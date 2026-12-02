@@ -45,6 +45,10 @@ mac:
 linux:
   executableName: chaterm-cn
   artifactName: ${name}-${version}-cn-linux-${arch}.${ext}
+  protocols:
+    - name: Chaterm CN
+      schemes:
+        - chaterm-cn
 
 deb:
   packageName: chaterm-cn
