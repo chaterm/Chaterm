@@ -1594,4 +1594,161 @@ describe('Model Component', () => {
       }
     })
   })
+
+  describe('OpenAI per-model endpoints', () => {
+    let secrets: Map<string, string>
+    let globals: Record<string, unknown>
+
+    const storedConfigs = () => JSON.parse(secrets.get('openAiModelConfigs') || '{}')
+
+    const mountWithStorage = async () => {
+      ;(getGlobalState as ReturnType<typeof vi.fn>).mockImplementation(async (key: string) => globals[key] ?? null)
+      ;(getSecret as ReturnType<typeof vi.fn>).mockImplementation(async (key: string) => secrets.get(key))
+      ;(storeSecret as ReturnType<typeof vi.fn>).mockImplementation(async (key: string, value?: string) => {
+        if (value) secrets.set(key, value)
+        else secrets.delete(key)
+      })
+      ;(getUser as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { models: [], llmGatewayAddr: 'https://api.example.com', key: 'k' } })
+
+      wrapper = createWrapper()
+      await nextTick()
+      await waitForMountedAsync()
+      return wrapper.vm as any
+    }
+
+    beforeEach(() => {
+      secrets = new Map()
+      globals = { modelOptions: [] }
+    })
+
+    it('binds the endpoint in the form to the model being added', async () => {
+      const vm = await mountWithStorage()
+      vm.openAiBaseUrl = 'https://provider-a.example.com/v1'
+      vm.openAiApiKey = 'key-a'
+      vm.openAiApiFormat = 'responses'
+      vm.openAiModelId = 'model-a'
+
+      await vm.handleSave('openai')
+
+      expect(storedConfigs()).toEqual({
+        'model-a': { baseUrl: 'https://provider-a.example.com/v1', apiKey: 'key-a', apiFormat: 'responses' }
+      })
+    })
+
+    it('keeps earlier models on their own endpoint when another provider is added', async () => {
+      const vm = await mountWithStorage()
+      vm.openAiBaseUrl = 'https://provider-a.example.com/v1'
+      vm.openAiApiKey = 'key-a'
+      vm.openAiModelId = 'model-a'
+      await vm.handleSave('openai')
+
+      vm.openAiBaseUrl = 'https://provider-b.example.com/v1'
+      vm.openAiApiKey = 'key-b'
+      vm.openAiModelId = 'model-b'
+      await vm.handleSave('openai')
+
+      expect(storedConfigs()).toMatchObject({
+        'model-a': { baseUrl: 'https://provider-a.example.com/v1', apiKey: 'key-a' },
+        'model-b': { baseUrl: 'https://provider-b.example.com/v1', apiKey: 'key-b' }
+      })
+    })
+
+    it('rotates the key for models that share the endpoint being saved', async () => {
+      const vm = await mountWithStorage()
+      vm.openAiBaseUrl = 'https://provider-a.example.com/v1'
+      vm.openAiApiKey = 'old-key'
+      vm.openAiModelId = 'model-a'
+      await vm.handleSave('openai')
+
+      vm.openAiApiKey = 'new-key'
+      vm.openAiModelId = 'model-a2'
+      await vm.handleSave('openai')
+
+      expect(storedConfigs()['model-a'].apiKey).toBe('new-key')
+      expect(storedConfigs()['model-a2'].apiKey).toBe('new-key')
+    })
+
+    it('pins the shared endpoint to models added before per-model endpoints existed', async () => {
+      globals = {
+        modelOptions: [
+          { id: 'legacy', name: 'legacy-model', checked: true, type: 'custom', apiProvider: 'openai' },
+          { id: 'bound', name: 'bound-model', checked: true, type: 'custom', apiProvider: 'openai' },
+          { id: 'lite', name: 'lite-model', checked: true, type: 'custom', apiProvider: 'litellm' }
+        ],
+        openAiBaseUrl: 'https://shared.example.com/v1',
+        openAiModelInfo: { apiFormat: 'responses' }
+      }
+      secrets.set('openAiApiKey', 'shared-key')
+      secrets.set('openAiModelConfigs', JSON.stringify({ 'bound-model': { baseUrl: 'https://bound.example.com/v1', apiKey: 'bound-key' } }))
+
+      await mountWithStorage()
+
+      expect(storedConfigs()).toEqual({
+        'legacy-model': { baseUrl: 'https://shared.example.com/v1', apiKey: 'shared-key', apiFormat: 'responses' },
+        'bound-model': { baseUrl: 'https://bound.example.com/v1', apiKey: 'bound-key' }
+      })
+    })
+
+    it('does not write model endpoints when no legacy OpenAI model exists', async () => {
+      globals = { modelOptions: [], openAiBaseUrl: 'https://shared.example.com/v1' }
+      secrets.set('openAiApiKey', 'shared-key')
+
+      await mountWithStorage()
+
+      expect(storeSecret).not.toHaveBeenCalledWith('openAiModelConfigs', expect.anything())
+    })
+
+    it('drops the bound endpoint when the model is removed', async () => {
+      globals = { modelOptions: [{ id: 'model-a', name: 'model-a', checked: true, type: 'custom', apiProvider: 'openai' }] }
+      secrets.set('openAiModelConfigs', JSON.stringify({ 'model-a': { baseUrl: 'https://provider-a.example.com/v1', apiKey: 'key-a' } }))
+      const vm = await mountWithStorage()
+
+      vm.removeModel(vm.modelOptions.find((m: any) => m.name === 'model-a'))
+      await flushPromises()
+
+      expect(secrets.has('openAiModelConfigs')).toBe(false)
+      expect(storeSecret).toHaveBeenCalledWith('openAiModelConfigs', undefined)
+    })
+
+    it('still removes the model when its endpoint cannot be cleaned up', async () => {
+      globals = { modelOptions: [{ id: 'model-a', name: 'model-a', checked: true, type: 'custom', apiProvider: 'openai' }] }
+      const vm = await mountWithStorage()
+      ;(getSecret as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('storage unavailable'))
+
+      vm.removeModel(vm.modelOptions.find((m: any) => m.name === 'model-a'))
+      await flushPromises()
+
+      expect(vm.modelOptions.some((m: any) => m.name === 'model-a')).toBe(false)
+    })
+
+    it('reports a failure to persist the model endpoint', async () => {
+      const vm = await mountWithStorage()
+      ;(storeSecret as ReturnType<typeof vi.fn>).mockImplementation(async (key: string) => {
+        if (key === 'openAiModelConfigs') throw new Error('storage unavailable')
+      })
+      vm.openAiBaseUrl = 'https://provider-a.example.com/v1'
+      vm.openAiApiKey = 'key-a'
+      vm.openAiModelId = 'model-a'
+
+      await vm.handleSave('openai')
+
+      expect(notification.error).toHaveBeenCalledWith({ message: 'Error', description: 'Failed to save OpenAI configuration' })
+    })
+
+    it('validates the endpoint in the form rather than one already bound to the model', async () => {
+      const vm = await mountWithStorage()
+      ;(getAllExtensionState as ReturnType<typeof vi.fn>).mockResolvedValue({
+        apiConfiguration: { openAiModelConfigs: { 'model-a': { baseUrl: 'https://old.example.com/v1', apiKey: 'old-key' } } }
+      })
+      vm.openAiBaseUrl = 'https://new.example.com/v1'
+      vm.openAiApiKey = 'new-key'
+      vm.openAiModelId = 'model-a'
+
+      await vm.handleCheck('openai')
+
+      expect(mockWindowApi.validateApiKey).toHaveBeenCalledWith(
+        expect.objectContaining({ openAiBaseUrl: 'https://new.example.com/v1', openAiApiKey: 'new-key', openAiModelConfigs: {} })
+      )
+    })
+  })
 })

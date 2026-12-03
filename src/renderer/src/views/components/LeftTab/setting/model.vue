@@ -680,6 +680,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { notification } from 'ant-design-vue'
 import { LockOutlined, SettingOutlined } from '@ant-design/icons-vue'
 import { updateGlobalState, getGlobalState, getSecret, storeSecret, getAllExtensionState } from '@renderer/agent/storage/state'
+import { parseOpenAiModelConfigs, type OpenAiApiFormat, type OpenAiModelConfig } from '@renderer/agent/storage/shared'
 import eventBus from '@/utils/eventBus'
 import i18n from '@/locales'
 import { getUser } from '@api/user/user'
@@ -874,6 +875,7 @@ const loadSavedConfig = async () => {
     if (enterpriseConfigLocked.value) {
       addModelSwitch.value = false
     }
+    await bindLegacyOpenAiModels()
   } catch (error) {
     logger.error('Failed to load config', { error: error })
     notification.error({
@@ -951,6 +953,64 @@ const saveOpenAiConfig = async () => {
       message: t('user.error'),
       description: t('user.saveOpenAiConfigFailed')
     })
+  }
+}
+
+const loadOpenAiModelConfigs = async (): Promise<Record<string, OpenAiModelConfig>> => {
+  return parseOpenAiModelConfigs(await getSecret('openAiModelConfigs'))
+}
+
+const saveOpenAiModelConfigs = async (configs: Record<string, OpenAiModelConfig>) => {
+  await storeSecret('openAiModelConfigs', Object.keys(configs).length > 0 ? JSON.stringify(configs) : undefined)
+}
+
+// Models added before per-model endpoints existed all use the shared endpoint.
+// Pin it to them so saving a different endpoint later does not break them.
+const bindLegacyOpenAiModels = async () => {
+  const baseUrl = (await getGlobalState('openAiBaseUrl')) as string | undefined
+  const apiKey = await getSecret('openAiApiKey')
+  if (!baseUrl || !apiKey) return
+
+  const configs = await loadOpenAiModelConfigs()
+  const legacyModels = modelOptions.value.filter((model) => model.apiProvider === 'openai' && model.type === 'custom' && !configs[model.name])
+  if (legacyModels.length === 0) return
+
+  const modelInfo = (await getGlobalState('openAiModelInfo')) as { apiFormat?: OpenAiApiFormat } | undefined
+  for (const model of legacyModels) {
+    configs[model.name] = { baseUrl, apiKey, apiFormat: modelInfo?.apiFormat }
+  }
+  await saveOpenAiModelConfigs(configs)
+}
+
+// Bind the endpoint currently in the form to the model being added.
+const bindOpenAiModelConfig = async (modelName: string) => {
+  try {
+    const configs = await loadOpenAiModelConfigs()
+    // A re-entered key for an already used endpoint is a key rotation for that provider.
+    for (const config of Object.values(configs)) {
+      if (config.baseUrl === openAiBaseUrl.value) {
+        config.apiKey = openAiApiKey.value
+      }
+    }
+    configs[modelName] = { baseUrl: openAiBaseUrl.value, apiKey: openAiApiKey.value, apiFormat: openAiApiFormat.value }
+    await saveOpenAiModelConfigs(configs)
+  } catch (error) {
+    logger.error('Failed to save OpenAI model config', { error: error })
+    notification.error({
+      message: t('user.error'),
+      description: t('user.saveOpenAiConfigFailed')
+    })
+  }
+}
+
+const removeOpenAiModelConfig = async (modelName: string) => {
+  try {
+    const configs = await loadOpenAiModelConfigs()
+    if (!configs[modelName]) return
+    delete configs[modelName]
+    await saveOpenAiModelConfigs(configs)
+  } catch (error) {
+    logger.error('Failed to remove OpenAI model config', { error: error })
   }
 }
 
@@ -1078,7 +1138,9 @@ const handleCheck = async (provider: string): Promise<void> => {
         openAiBaseUrl: openAiBaseUrl.value,
         openAiApiKey: openAiApiKey.value,
         openAiModelId: openAiModelId.value,
-        openAiModelInfo: { apiFormat: openAiApiFormat.value }
+        openAiModelInfo: { apiFormat: openAiApiFormat.value },
+        // Validate the endpoint in the form, not one already bound to this model name.
+        openAiModelConfigs: {}
       }
       break
     case 'ollama':
@@ -1303,6 +1365,9 @@ const removeModel = (model) => {
     if (index !== -1) {
       modelOptions.value.splice(index, 1)
       saveModelOptions()
+      if (model.apiProvider === 'openai') {
+        void removeOpenAiModelConfig(model.name)
+      }
     }
   }
 }
@@ -1596,6 +1661,7 @@ const handleSave = async (provider) => {
       break
     case 'openai':
       await saveOpenAiConfig()
+      await bindOpenAiModelConfig(modelName)
       break
     case 'ollama':
       await saveOllamaConfig()
