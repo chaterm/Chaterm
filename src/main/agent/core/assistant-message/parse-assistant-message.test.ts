@@ -416,6 +416,26 @@ ${dsmlBlock(`<${D}parameter name="command" string="true">echo "</command>"</${D}
     ])
   })
 
+  it('keeps an unregistered invoke as text when a block mixes it with a registered tool', () => {
+    const unregistered = `<${D}invoke name="foo_tool">
+<${D}parameter name="x" string="true">1</${D}parameter>
+</${D}invoke>`
+    const message = `<${D}tool_calls>
+${unregistered}
+<${D}invoke name="read_file">
+<${D}parameter name="path" string="true">a.txt</${D}parameter>
+</${D}invoke>
+</${D}tool_calls>`
+    for (const blocks of parsePrefixes(message)) {
+      expectNoBridgeLeak(blocks)
+      for (const tool of toolUses(blocks)) expect(tool.name).toBe('read_file')
+    }
+    expect(parseAssistantMessageV2(message)).toEqual([
+      { type: 'text', content: unregistered, partial: false },
+      { type: 'tool_use', name: 'read_file', params: { path: 'a.txt' }, partial: false }
+    ])
+  })
+
   it('does not convert a DSML example inside an XML parameter value', () => {
     const example = dsmlBlock(`<${D}parameter name="command" string="true">ls</${D}parameter>`)
     const message = `<write_to_file>

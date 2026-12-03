@@ -143,8 +143,7 @@ function endsInsideXmlTool(text: string, toolNames: readonly string[]): boolean 
   return openTool !== undefined
 }
 
-function toolToXml(tool: ParsedTool, toolNames: readonly string[], paramNames: readonly string[]): string {
-  if (!toolNames.includes(tool.name)) return ''
+function toolToXml(tool: ParsedTool, paramNames: readonly string[]): string {
   const params = tool.params
     .filter((param) => paramNames.includes(param.name))
     .map((param) => `<${param.name}>${encodeDsmlParam(param.value)}</${param.name}>`)
@@ -185,16 +184,13 @@ export function convertDsmlToolCalls(message: string, toolNames: readonly string
       return { text: message, converted: false }
     }
 
-    let blockXml = ''
-    for (const tool of parsed.tools) {
-      blockXml += toolToXml(tool, toolNames, paramNames)
-    }
-    if (!blockXml) {
-      // No registered tool in this block; leave it to Chaterm's existing
-      // parser, which preserves unregistered DSML as ordinary text.
+    if (parsed.tools.some((tool) => !toolNames.includes(tool.name))) {
+      // An unregistered tool in this block; leave the whole message to
+      // Chaterm's existing parser, which preserves unregistered DSML as
+      // ordinary text instead of dropping it.
       return { text: message, converted: false }
     }
-    output += blockXml
+    output += parsed.tools.map((tool) => toolToXml(tool, paramNames)).join('')
     converted = true
     cursor = parsed.end
   }
