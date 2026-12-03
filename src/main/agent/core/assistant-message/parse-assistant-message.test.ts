@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { hasUsableAssistantContent, parseAssistantMessageV2 } from './parse-assistant-message'
+import { DSML_PARAM_PREFIX } from './dsml-output-parser'
+import type { AssistantMessageContent, ToolUse } from '.'
 
 const issueMessage = `The service list was offloaded. Let me read it to understand the topology.
 <｜｜DSML｜｜ calls>
@@ -335,6 +337,99 @@ After.`
     expect(tools).toEqual([
       { type: 'tool_use', name: 'read_file', params: { path: 'a.txt' }, partial: false },
       { type: 'tool_use', name: 'read_file', params: { path: 'b.txt' }, partial: false }
+    ])
+  })
+
+  const D = '｜DSML｜'
+  const dsmlBlock = (inner: string) => `<${D}tool_calls>
+<${D}invoke name="execute_command">
+${inner}
+</${D}invoke>
+</${D}tool_calls>`
+  // Re-parse every prefix the way streaming chunks arrive.
+  const parsePrefixes = (message: string): AssistantMessageContent[][] =>
+    Array.from({ length: message.length }, (_, i) => parseAssistantMessageV2(message.slice(0, i + 1)))
+  const toolUses = (blocks: AssistantMessageContent[]): ToolUse[] => blocks.filter((block): block is ToolUse => block.type === 'tool_use')
+  const expectNoBridgeLeak = (blocks: AssistantMessageContent[]) => {
+    for (const tool of toolUses(blocks)) {
+      for (const value of Object.values(tool.params)) expect(value).not.toContain(DSML_PARAM_PREFIX)
+    }
+  }
+
+  it('streams a standard DSML call without leaking bridge encoding', () => {
+    const message = dsmlBlock(`<${D}parameter name="command" string="true">echo "</command>"</${D}parameter>`)
+    const expected = { type: 'tool_use', name: 'execute_command', params: { command: 'echo "</command>"' }, partial: false }
+    for (const blocks of parsePrefixes(message)) {
+      expectNoBridgeLeak(blocks)
+      for (const tool of toolUses(blocks)) expect(tool.name).toBe('execute_command')
+    }
+    expect(parseAssistantMessageV2(message)).toEqual([expected])
+  })
+
+  it('keeps DSML opener text inside a parameter value verbatim', () => {
+    const message = dsmlBlock(
+      `<${D}parameter name="command" string="true">printf 'invoke name="todo_read"'</${D}parameter>
+<${D}parameter name="requires_approval" string="true">false</${D}parameter>`
+    )
+    const expected = {
+      type: 'tool_use',
+      name: 'execute_command',
+      params: { command: `printf 'invoke name="todo_read"'`, requires_approval: 'false' },
+      partial: false
+    }
+    for (const blocks of parsePrefixes(message)) {
+      expectNoBridgeLeak(blocks)
+      for (const tool of toolUses(blocks)) {
+        expect(tool.name).toBe('execute_command')
+        if (!tool.partial) expect(tool).toEqual(expected)
+      }
+    }
+    expect(parseAssistantMessageV2(message)).toEqual([expected])
+  })
+
+  it('preserves XML parameters mixed into a DSML invoke', () => {
+    const message = dsmlBlock(`<${D}parameter name="command" string="true">ls</${D}parameter>
+<ip>10.0.0.1</ip>
+<requires_approval>false</requires_approval>`)
+    const expected = {
+      type: 'tool_use',
+      name: 'execute_command',
+      params: { command: 'ls', ip: '10.0.0.1', requires_approval: 'false' },
+      partial: false
+    }
+    for (const blocks of parsePrefixes(message)) {
+      expectNoBridgeLeak(blocks)
+      for (const tool of toolUses(blocks)) {
+        expect(tool.name).toBe('execute_command')
+        if (!tool.partial) expect(tool).toEqual(expected)
+      }
+    }
+    expect(parseAssistantMessageV2(message)).toEqual([expected])
+  })
+
+  it('converts a DSML block that follows a closed XML tool call', () => {
+    const message = `<read_file><path>a.txt</path></read_file>
+${dsmlBlock(`<${D}parameter name="command" string="true">echo "</command>"</${D}parameter>`)}`
+    expect(toolUses(parseAssistantMessageV2(message))).toEqual([
+      { type: 'tool_use', name: 'read_file', params: { path: 'a.txt' }, partial: false },
+      { type: 'tool_use', name: 'execute_command', params: { command: 'echo "</command>"' }, partial: false }
+    ])
+  })
+
+  it('does not convert a DSML example inside an XML parameter value', () => {
+    const example = dsmlBlock(`<${D}parameter name="command" string="true">ls</${D}parameter>`)
+    const message = `<write_to_file>
+<path>doc.md</path>
+<content>Example:
+${example}
+</content>
+</write_to_file>`
+    for (const blocks of parsePrefixes(message)) {
+      expectNoBridgeLeak(blocks)
+      for (const tool of toolUses(blocks)) expect(tool.name).toBe('write_to_file')
+    }
+    expect(parseAssistantMessageV2(message)).toEqual([
+      { type: 'tool_use', name: 'write_to_file', params: { path: 'doc.md', content: `Example:\n${example}` }, partial: false }
     ])
   })
 })

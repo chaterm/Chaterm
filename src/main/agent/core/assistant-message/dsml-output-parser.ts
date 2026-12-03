@@ -10,11 +10,7 @@ export function encodeDsmlParam(value: string): string {
 
 export function decodeDsmlParam(value: string): string {
   if (!value.startsWith(DSML_PARAM_PREFIX)) return value
-  try {
-    return Buffer.from(value.slice(DSML_PARAM_PREFIX.length), 'base64').toString('utf8')
-  } catch {
-    return value
-  }
+  return Buffer.from(value.slice(DSML_PARAM_PREFIX.length), 'base64').toString('utf8')
 }
 
 /**
@@ -62,89 +58,89 @@ const DSML = '(?:[｜|‖]\\s*)+DSML\\s*(?:[｜|‖]\\s*)+'
 
 const TOOL_CALLS_OPEN = new RegExp(`\\n*<${DSML}(?:tool_calls|calls)>`, 'i')
 const TOOL_CALLS_CLOSE = new RegExp(`^</${DSML}(?:tool_calls|calls)>`, 'i')
+const INVOKE_OPEN = new RegExp(`^<${DSML}invoke\\s+name="([^"<>]+)"\\s*>`, 'i')
 const INVOKE_CLOSE = new RegExp(`^</${DSML}invoke>`, 'i')
+const PARAM_OPEN = new RegExp(`^<${DSML}parameter\\s+name="([^"<>]+)"\\s+string="(?:true|false)"\\s*>`, 'i')
 const PARAM_CLOSE = new RegExp(`^</${DSML}parameter>`, 'i')
-const STRING_ATTR = /^\s*string="(?:true|false)">/i
-const INVOKE_OPEN = 'invoke name="'
-const PARAM_OPEN = 'parameter name='
+const LEADING_WHITESPACE = /^\s+/
 
+/**
+ * Parse one tool-call block strictly. Anything outside the official grammar
+ * (XML parameters, stray text, missing closers) returns null so the caller can
+ * hand the untouched message to the lenient parser.
+ */
 function parseBlock(message: string, start: number): BlockResult | null {
   let cursor = start
   let currentTool: ParsedTool | undefined
   let currentParam: ParsedParam | undefined
   const tools: ParsedTool[] = []
 
-  const finishTool = () => {
-    if (currentTool) {
-      if (currentParam) currentTool.params.push(currentParam)
-      tools.push(currentTool)
-    }
-    currentTool = undefined
-    currentParam = undefined
-  }
-
   while (cursor < message.length) {
     const rest = message.slice(cursor)
 
-    const close = TOOL_CALLS_CLOSE.exec(rest)
-    if (close) {
-      finishTool()
-      return { tools, end: cursor + close[0].length }
+    // Inside a parameter value only the parameter closer is a marker; every
+    // other byte, including text that spells a DSML opener, is kept verbatim.
+    if (currentParam) {
+      const paramClose = PARAM_CLOSE.exec(rest)
+      if (paramClose) {
+        currentParam = undefined
+        cursor += paramClose[0].length
+      } else {
+        currentParam.value += message[cursor]
+        cursor += 1
+      }
+      continue
     }
 
-    if (message.startsWith(INVOKE_OPEN, cursor)) {
-      finishTool()
-      const nameStart = cursor + INVOKE_OPEN.length
-      const nameEnd = message.indexOf('"', nameStart)
-      if (nameEnd === -1) return null
-      currentTool = { name: message.slice(nameStart, nameEnd), params: [] }
-      cursor = nameEnd + 1
+    const whitespace = LEADING_WHITESPACE.exec(rest)
+    if (whitespace) {
+      cursor += whitespace[0].length
+      continue
+    }
+
+    if (!currentTool) {
+      const close = TOOL_CALLS_CLOSE.exec(rest)
+      if (close) return { tools, end: cursor + close[0].length }
+      const invoke = INVOKE_OPEN.exec(rest)
+      if (!invoke) return null
+      currentTool = { name: invoke[1], params: [] }
+      tools.push(currentTool)
+      cursor += invoke[0].length
       continue
     }
 
     const invokeClose = INVOKE_CLOSE.exec(rest)
     if (invokeClose) {
-      finishTool()
+      currentTool = undefined
       cursor += invokeClose[0].length
       continue
     }
 
-    if (currentTool && message.startsWith(PARAM_OPEN, cursor)) {
-      const nameStart = cursor + PARAM_OPEN.length
-      if (message[nameStart] !== '"') return null
-      const nameEnd = message.indexOf('"', nameStart + 1)
-      if (nameEnd === -1) return null
-      const paramName = message.slice(nameStart + 1, nameEnd)
-      const attrStart = nameEnd + 1
-      const attr = STRING_ATTR.exec(message.slice(attrStart))
-      if (!attr) return null
-      currentParam = { name: paramName, value: '' }
-      cursor = attrStart + attr[0].length
-      continue
-    }
-
-    // The official parser only treats a parameter closer as a marker while a
-    // parameter value is open; otherwise the bytes belong to the tool block and
-    // are discarded.
-    if (currentParam) {
-      const paramClose = PARAM_CLOSE.exec(rest)
-      if (paramClose) {
-        currentTool?.params.push(currentParam)
-        currentParam = undefined
-        cursor += paramClose[0].length
-        continue
-      }
-      currentParam.value += message[cursor]
-      cursor += 1
-      continue
-    }
-
-    // Inside a tool-call block, unmatched bytes (including the leading
-    // "<｜DSML｜" spelling before `invoke name="`) are skipped.
-    cursor += 1
+    const param = PARAM_OPEN.exec(rest)
+    if (!param) return null
+    currentParam = { name: param[1], value: '' }
+    currentTool.params.push(currentParam)
+    cursor += param[0].length
   }
 
   return null
+}
+
+/**
+ * Return whether a registered XML tool call is still open at the end of `text`.
+ * Only the matching closer ends an open tool, so tags inside its parameter
+ * values do not change the state.
+ */
+function endsInsideXmlTool(text: string, toolNames: readonly string[]): boolean {
+  let openTool: string | undefined
+  for (const [, slash, name] of text.matchAll(/<(\/?)(\w+)>/g)) {
+    if (!openTool) {
+      if (!slash && toolNames.includes(name)) openTool = name
+    } else if (slash && name === openTool) {
+      openTool = undefined
+    }
+  }
+  return openTool !== undefined
 }
 
 function toolToXml(tool: ParsedTool, toolNames: readonly string[], paramNames: readonly string[]): string {
@@ -165,17 +161,18 @@ export function convertDsmlToolCalls(message: string, toolNames: readonly string
   let converted = false
 
   while (cursor < message.length) {
-    const relative = message.slice(cursor).search(TOOL_CALLS_OPEN)
-    if (relative === -1) {
+    const openMatch = TOOL_CALLS_OPEN.exec(message.slice(cursor))
+    if (!openMatch) {
       output += message.slice(cursor)
       break
     }
 
-    const blockStart = cursor + relative
-    const openMatch = TOOL_CALLS_OPEN.exec(message.slice(blockStart))
-    if (!openMatch) {
-      output += message.slice(cursor)
-      break
+    const blockStart = cursor + openMatch.index
+    if (endsInsideXmlTool(message.slice(cursor, blockStart), toolNames)) {
+      // The block sits inside an XML tool call (for example a DSML example in
+      // write_to_file content). It is data, not protocol, so leave the whole
+      // message to the existing parser.
+      return { text: message, converted: false }
     }
 
     output += message.slice(cursor, blockStart)
