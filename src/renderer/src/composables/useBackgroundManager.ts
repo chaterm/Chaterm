@@ -1,10 +1,12 @@
 import { computed, watch, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { userConfigStore } from '@/store/userConfigStore'
 import { userConfigStore as userConfigService } from '@/services/userConfigStoreService'
 import { applyThemeToDocument } from '@/themes/applyTheme'
 import { resolveThemePreset } from '../../../shared/themes/resolve'
 import { getSystemTheme } from '@/utils/themeUtils'
 import { convertFileLocalResourceSrc } from '@/utils/convertFileLocalResourceSrc'
+import { getSystemBackgroundIndex } from '@/utils/systemBackground'
 import type { ThemeId } from '../../../shared/themes/types'
 
 /**
@@ -13,25 +15,13 @@ import type { ThemeId } from '../../../shared/themes/types'
  */
 export function useBackgroundManager() {
   const configStore = userConfigStore()
-  const SYSTEM_BG_KEY_PREFIX = 'system-bg:'
 
   const resolveBackgroundImage = (imagePath: string): string => {
     if (!imagePath) {
       return imagePath
     }
 
-    let index: number | null = null
-    if (imagePath.startsWith(SYSTEM_BG_KEY_PREFIX)) {
-      const parsed = Number(imagePath.slice(SYSTEM_BG_KEY_PREFIX.length))
-      index = Number.isNaN(parsed) ? null : parsed
-    } else {
-      const match = imagePath.match(/wall-(\d+)\.jpg/)
-      if (match) {
-        const parsed = Number(match[1])
-        index = Number.isNaN(parsed) ? null : parsed
-      }
-    }
-
+    const index = getSystemBackgroundIndex(imagePath)
     if (index !== null) {
       return new URL(`../assets/backgroup/wall-${index}.jpg`, import.meta.url).href
     }
@@ -39,24 +29,29 @@ export function useBackgroundManager() {
     return convertFileLocalResourceSrc(imagePath)
   }
 
-  // Load background config from SQLite into Pinia Store on initialization,
-  // so background displays correctly even if the settings page is never opened.
-  userConfigService
-    .getConfig()
-    .then((savedConfig) => {
-      if (savedConfig?.background) {
-        const bg = savedConfig.background
-        if (bg.mode === 'image' && bg.image) {
-          configStore.updateBackgroundMode(bg.mode)
-          configStore.updateBackgroundImage(bg.image)
-          configStore.updateBackgroundOpacity(bg.opacity)
-          configStore.updateBackgroundBrightness(bg.brightness)
-        }
-      }
-    })
-    .catch(() => {
-      // Silently ignore - will use default empty background
-    })
+  // Load background config from SQLite into Pinia Store so the background displays
+  // correctly even if the settings page is never opened.
+  // Only authenticated routes have an initialized user database; elsewhere KV reads
+  // are served from the guest database. Reloading after each navigation to such a
+  // route also covers login and account switch.
+  const loadBackground = async () => {
+    const bg = (await userConfigService.getConfig()).background
+    configStore.updateBackgroundMode(bg.mode)
+    configStore.updateBackgroundImage(bg.mode === 'image' ? bg.image : '')
+    configStore.updateBackgroundOpacity(bg.opacity)
+    configStore.updateBackgroundBrightness(bg.brightness)
+  }
+
+  const router = useRouter()
+  // The app mounts after the initial navigation, so load for the current route too.
+  if (router.currentRoute.value.meta.requiresAuth) {
+    void loadBackground()
+  }
+  const removeAfterEach = router.afterEach((to, _from, failure) => {
+    if (!failure && to.meta.requiresAuth) {
+      void loadBackground()
+    }
+  })
 
   // Calculate background style
   const backgroundStyle = computed(() => {
@@ -112,6 +107,7 @@ export function useBackgroundManager() {
 
   // Automatically cleanup when component unmounts
   onUnmounted(() => {
+    removeAfterEach()
     cleanup()
   })
 

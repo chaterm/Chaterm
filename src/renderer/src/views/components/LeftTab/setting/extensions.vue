@@ -77,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import '@xterm/xterm/css/xterm.css'
 import { notification } from 'ant-design-vue'
 import { userConfigStore, remoteApplyGuard } from '@/services/userConfigStoreService'
@@ -99,9 +99,14 @@ const userConfig = ref({
 
 const keywordHighlightConfigLoading = ref(false)
 
+// True while loadSavedConfig assigns the loaded values, so the deep watcher below
+// does not write them straight back to storage.
+let isLoadingConfig = false
+
 const loadSavedConfig = async () => {
+  isLoadingConfig = true
   try {
-    const savedConfig = await userConfigStore.getConfig()
+    const savedConfig = await userConfigStore.getConfig({ strict: true })
     if (savedConfig) {
       userConfig.value = {
         ...userConfig.value,
@@ -115,6 +120,9 @@ const loadSavedConfig = async () => {
       message: t('user.loadConfigFailed'),
       description: t('user.loadConfigFailedDescription')
     })
+  } finally {
+    await nextTick()
+    isLoadingConfig = false
   }
 }
 
@@ -142,7 +150,7 @@ const saveConfig = async () => {
 watch(
   () => userConfig.value,
   async (newValue, oldValue) => {
-    if (remoteApplyGuard.isApplying) return
+    if (remoteApplyGuard.isApplying || isLoadingConfig) return
     if (oldValue && newValue.aliasStatus !== oldValue.aliasStatus) {
       return
     }

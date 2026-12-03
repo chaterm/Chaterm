@@ -624,9 +624,14 @@ const getDefaultFontFamily = async (): Promise<string> => {
 }
 
 // Load saved configuration
+// True while loadSavedConfig assigns the loaded values, so the deep watcher below
+// does not write them straight back to storage.
+let isLoadingConfig = false
+
 const loadSavedConfig = async () => {
+  isLoadingConfig = true
   try {
-    const savedConfig = await userConfigStore.getConfig()
+    const savedConfig = await userConfigStore.getConfig({ strict: true })
     if (savedConfig) {
       userConfig.value = {
         ...userConfig.value,
@@ -647,6 +652,9 @@ const loadSavedConfig = async () => {
       message: t('user.loadConfigFailed'),
       description: t('user.loadConfigFailedDescription')
     })
+  } finally {
+    await nextTick()
+    isLoadingConfig = false
   }
 }
 
@@ -881,7 +889,7 @@ const saveConfig = async () => {
 watch(
   () => userConfig.value,
   async () => {
-    if (remoteApplyGuard.isApplying) return
+    if (remoteApplyGuard.isApplying || isLoadingConfig) return
     await saveConfig()
   },
   { deep: true }

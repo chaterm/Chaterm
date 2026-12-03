@@ -381,6 +381,33 @@ describe('General Component', () => {
       expect(vm.userConfig.theme).toBe('dark')
       expect(document.documentElement.className).toBe('theme-dark')
     })
+
+    it('should read the stored config strictly and not write it back on load', async () => {
+      wrapper = createWrapper()
+      await new Promise((resolve) => setTimeout(resolve, 10))
+
+      expect(userConfigStore.getConfig).toHaveBeenCalledWith({ strict: true })
+      expect(userConfigStore.saveConfig).not.toHaveBeenCalled()
+    })
+
+    it('should not persist fallback values when loading the config fails', async () => {
+      ;(userConfigStore.getConfig as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('Load failed'))
+
+      wrapper = createWrapper()
+      await new Promise((resolve) => setTimeout(resolve, 10))
+
+      expect(userConfigStore.saveConfig).not.toHaveBeenCalled()
+    })
+
+    it('should save again when the config changes after loading', async () => {
+      wrapper = createWrapper()
+      await new Promise((resolve) => setTimeout(resolve, 10))
+
+      ;(wrapper.vm as any).userConfig.watermark = 'close'
+      await nextTick()
+
+      expect(userConfigStore.saveConfig).toHaveBeenCalledWith(expect.objectContaining({ watermark: 'close' }))
+    })
   })
 
   describe('Theme Switching', () => {
@@ -561,7 +588,7 @@ describe('General Component', () => {
       await vm.selectSystemBackground(1)
 
       expect(vm.userConfig.background.mode).toBe('image')
-      expect(vm.userConfig.background.image).toContain('wall-1.jpg')
+      expect(vm.userConfig.background.image).toBe('system-bg:1')
       expect(updateBackgroundModeSpy).toHaveBeenCalledWith('image')
       expect(updateBackgroundImageSpy).toHaveBeenCalled()
     })

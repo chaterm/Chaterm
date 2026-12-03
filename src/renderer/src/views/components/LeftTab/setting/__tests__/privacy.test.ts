@@ -181,7 +181,8 @@ vi.mock('vue-router', () => ({
     push: vi.fn(),
     onError: vi.fn(),
     beforeEach: vi.fn(),
-    afterEach: vi.fn()
+    afterEach: vi.fn(),
+    isReady: vi.fn(() => Promise.resolve())
   })),
   createWebHashHistory: vi.fn()
 }))

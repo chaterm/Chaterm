@@ -172,7 +172,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, watch, computed } from 'vue'
+import { ref, onMounted, onBeforeUnmount, watch, computed, nextTick } from 'vue'
 import { notification } from 'ant-design-vue'
 import { userConfigStore, remoteApplyGuard, getStoredUserConfigSnapshot, resolveDataSyncPreference } from '@/services/userConfigStoreService'
 import { dataSyncService } from '@/services/dataSyncService'
@@ -313,10 +313,15 @@ const secretPatterns = computed(() => [
   }
 ])
 
+// True while loadSavedConfig assigns the loaded values, so the deep watcher below
+// does not write them straight back to storage.
+let isLoadingConfig = false
+
 const loadSavedConfig = async () => {
+  isLoadingConfig = true
   try {
     const rawConfig = await getStoredUserConfigSnapshot()
-    const savedConfig = await userConfigStore.getConfig()
+    const savedConfig = await userConfigStore.getConfig({ strict: true })
     if (savedConfig) {
       const resolvedDataSync = resolveDataSyncPreference(rawConfig, isUserLoggedIn.value)
 
@@ -348,6 +353,9 @@ const loadSavedConfig = async () => {
       message: t('user.loadConfigFailed'),
       description: t('user.loadConfigFailedDescription')
     })
+  } finally {
+    await nextTick()
+    isLoadingConfig = false
   }
 }
 
@@ -371,7 +379,7 @@ const saveConfig = async () => {
 watch(
   () => userConfig.value,
   async () => {
-    if (remoteApplyGuard.isApplying) return
+    if (remoteApplyGuard.isApplying || isLoadingConfig) return
     await saveConfig()
   },
   { deep: true }
