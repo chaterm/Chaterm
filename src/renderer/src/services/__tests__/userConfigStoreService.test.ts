@@ -101,7 +101,6 @@ describe('UserConfigStoreService', () => {
     const { UserConfigStoreService } = await import('../userConfigStoreService')
     const service = new UserConfigStoreService()
 
-    await service.initDB()
     await service.saveConfig({ theme: 'dark' })
 
     expect(kvTransaction).toHaveBeenCalledTimes(1)
@@ -162,7 +161,6 @@ describe('UserConfigStoreService', () => {
     const { TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT } = await import('@/utils/terminalRuntimeConfig')
     const service = new UserConfigStoreService()
 
-    await service.initDB()
     await service.saveConfig({
       scrollBack: 8000,
       fontSize: 14

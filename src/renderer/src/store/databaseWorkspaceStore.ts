@@ -177,6 +177,10 @@ function getApi(): DbApi | null {
 
 const DEFAULT_GROUP_ID = 'group-default'
 
+function isVirtualGroupId(groupId: string): boolean {
+  return groupId === DEFAULT_GROUP_ID || groupId.startsWith('legacy-group-')
+}
+
 const GROUP_LABELS: Record<string, string> = {
   [DEFAULT_GROUP_ID]: 'Default Group'
 }
@@ -494,6 +498,8 @@ interface DatabaseWorkspaceState {
   loading: boolean
   lastError: string | null
   lastTestResult: { ok: boolean; message: string } | null
+  // Error from the last failed connection save, shown inside the modal.
+  connectionSaveError: string | null
   // Monotonic allocator for SqlResultTab.seq; never decremented.
   resultSeq: number
   // DB-AI track-A (single-turn) runtime state. Track B (ChatBot) lives in
@@ -519,6 +525,7 @@ export const useDatabaseWorkspaceStore = defineStore('databaseWorkspace', {
     loading: false,
     lastError: null,
     lastTestResult: null,
+    connectionSaveError: null,
     resultSeq: 0,
     dbAi: {
       modelOverride: undefined,
@@ -1463,7 +1470,9 @@ export const useDatabaseWorkspaceStore = defineStore('databaseWorkspace', {
       this.connectionDraft = {
         id: draft?.id ?? `conn-${Date.now()}`,
         name: draft?.name ?? '',
-        groupId: draft?.groupId,
+        // The default and legacy groups are tree-only nodes with no backing
+        // db_asset_groups row; the backend rejects them as "group not found".
+        groupId: draft?.groupId && !isVirtualGroupId(draft.groupId) ? draft.groupId : undefined,
         env: draft?.env ?? 'Development',
         dbType,
         host: draft?.host ?? (hasOracleConnectString ? null : '127.0.0.1'),
@@ -1516,6 +1525,7 @@ export const useDatabaseWorkspaceStore = defineStore('databaseWorkspace', {
       this.lastTestResult = null
     },
     _resetConnectionModal() {
+      this.connectionSaveError = null
       this.connectionModalVisible = false
       this.connectionModalMode = 'create'
       this.connectionDraft = null
@@ -1606,6 +1616,7 @@ export const useDatabaseWorkspaceStore = defineStore('databaseWorkspace', {
      */
     async saveConnection(draft: DatabaseConnectionDraft) {
       const api = getApi()
+      this.connectionSaveError = null
       if (this.connectionModalMode === 'edit') {
         if (api?.dbAssetUpdate) {
           const patch = this.draftToPayload(draft) as Record<string, unknown>
@@ -1617,6 +1628,7 @@ export const useDatabaseWorkspaceStore = defineStore('databaseWorkspace', {
           const result = await api.dbAssetUpdate({ id: draft.id, patch })
           if (!result.ok) {
             this.lastError = result.errorMessage ?? 'update failed'
+            this.connectionSaveError = this.lastError
             return cloneDraft(draft)
           }
           await this.loadAssetsFromBackend()
@@ -1645,6 +1657,7 @@ export const useDatabaseWorkspaceStore = defineStore('databaseWorkspace', {
         const result = await api.dbAssetCreate(this.draftToPayload(draft))
         if (!result.ok) {
           this.lastError = result.errorMessage ?? 'create failed'
+          this.connectionSaveError = this.lastError
           return cloneDraft(draft)
         }
         await this.loadAssetsFromBackend()
