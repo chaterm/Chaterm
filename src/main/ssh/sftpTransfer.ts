@@ -18,6 +18,7 @@ import {
 import { jumpserverConnections } from './jumpserverHandle'
 import { getConnectionPoolKey, createProxyCommandSocket } from './sshHandle'
 import { createProxySocket } from './proxy'
+import { createJumpHostTunnelByUuid } from './jumpHostResolver'
 import { getAlgorithmsByAssetType } from './algorithms'
 import { getPackageInfo } from './jumpserver/connectionManager'
 import type { SftpDownloadFileArgs } from '../../shared/sftp-types'
@@ -2779,8 +2780,21 @@ function openShell(conn: any, connectionInfo: any) {
 }
 
 const connectJumpServerSftpNew = async (_event: any, connectionInfo: any, options?: { skipReusableConn?: Client }): Promise<SftpConnectResult> => {
-  const { id, host, port, username, password, privateKey, passphrase, needProxy, proxyConfig, proxyCommand, connIdentToken, asset_type } =
-    connectionInfo
+  const {
+    id,
+    host,
+    port,
+    username,
+    password,
+    privateKey,
+    passphrase,
+    needProxy,
+    proxyConfig,
+    proxyCommand,
+    jumpHostUuid,
+    connIdentToken,
+    asset_type
+  } = connectionInfo
   // Try a live JumpServer connect-side session first, then fall back to an SFTP-owned one.
   const reusableConn = findReusableJumpServerConn(connectionInfo, options?.skipReusableConn)
   if (reusableConn) {
@@ -2843,6 +2857,15 @@ const connectJumpServerSftpNew = async (_event: any, connectionInfo: any, option
       connectConfig.sock = await createProxyCommandSocket(proxyCommand, host, port || 22)
       delete connectConfig.host
       delete connectConfig.port
+    } else if (jumpHostUuid) {
+      const tunnel = await createJumpHostTunnelByUuid(jumpHostUuid, host, port || 22)
+      connectConfig.sock = tunnel.sock
+      // Tear down the jump connection together with the SFTP-owned bastion connection.
+      const tearDownJump = () => {
+        tunnel.jumpClient.end()
+      }
+      conn.once('close', tearDownJump)
+      conn.once('error', tearDownJump)
     } else if (needProxy) {
       connectConfig.sock = await createProxySocket(proxyConfig, host, port || 22)
     }

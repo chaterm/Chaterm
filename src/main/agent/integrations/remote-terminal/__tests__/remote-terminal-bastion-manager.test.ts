@@ -174,4 +174,26 @@ describe('RemoteTerminalManager plugin bastion routing', () => {
     expect(secondTerminal.sessionId).not.toBe(firstTerminal.sessionId)
     expect(handleJumpServerConnectionMock).toHaveBeenCalledTimes(2)
   })
+
+  it('forwards the configured jump host to the JumpServer connection', async () => {
+    handleJumpServerConnectionMock.mockResolvedValueOnce({ status: 'connected', message: 'ok' })
+
+    const { RemoteTerminalManager } = await import('../index')
+    const manager = new RemoteTerminalManager()
+
+    manager.setConnectionInfo({
+      sshType: 'jumpserver',
+      asset_ip: '10.0.0.2',
+      host: '172.16.0.10',
+      port: 22,
+      username: 'root',
+      password: 'secret',
+      needProxy: false,
+      jumpHostUuid: 'jump-uuid'
+    })
+
+    await manager.createTerminal()
+
+    expect(handleJumpServerConnectionMock).toHaveBeenCalledWith(expect.objectContaining({ jumpHostUuid: 'jump-uuid' }))
+  })
 })

@@ -730,7 +730,8 @@ const buildSftpConnDataForFiles = async (node: any, side: PanelSide) => {
     isOfficeDevice: false,
     connIdentToken: jmsToken,
     asset_type: connAssetType,
-    proxyCommand: node?.proxyCommand || ''
+    proxyCommand: node?.proxyCommand || '',
+    jumpHostUuid: assetInfo?.jump_host_uuid || ''
   }
 
   connData.needProxy = assetInfo?.need_proxy === 1 || false

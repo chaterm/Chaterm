@@ -1,9 +1,8 @@
 import { ipcMain } from 'electron'
 import { Client } from 'ssh2'
-import net from 'net'
-import tls from 'tls'
 import type { Readable } from 'stream'
 import { createProxySocket } from '../proxy'
+import { createJumpHostTunnelByUuid } from '../jumpHostResolver'
 import { attemptSecondaryConnection, keyboardInteractiveOpts, sftpConnections, connectionStatus } from '../sshHandle'
 import { LEGACY_ALGORITHMS } from '../algorithms'
 import { jumpserverConnections, jumpserverShellStreams, jumpserverMarkedCommands, jumpserverInputBuffer } from './state'
@@ -115,9 +114,22 @@ const attemptJumpServerConnection = async (
     }
   }
 
-  let sock: net.Socket | tls.TLSSocket | undefined
-  if (connectionInfo.needProxy && connectionInfo.proxyConfig) {
+  let sock: Readable | undefined
+  let jumpClient: Client | undefined
+  // A reused bastion connection already has its transport; only dial the jump host for a new one.
+  const hasReusableConnection =
+    !!connectionInfo.assetUuid && Array.from(jumpserverConnections.values()).some((data) => data.jumpserverUuid === connectionInfo.assetUuid)
+  if (connectionInfo.jumpHostUuid) {
+    if (!hasReusableConnection) {
+      const tunnel = await createJumpHostTunnelByUuid(connectionInfo.jumpHostUuid, connectionInfo.host, connectionInfo.port || 22)
+      sock = tunnel.sock
+      jumpClient = tunnel.jumpClient
+    }
+  } else if (connectionInfo.needProxy && connectionInfo.proxyConfig) {
     sock = await createProxySocket(connectionInfo.proxyConfig, connectionInfo.host, connectionInfo.port || 22)
+  }
+  const tearDownJump = () => {
+    jumpClient?.end()
   }
   const identToken = connectionInfo.connIdentToken ? `_t=${connectionInfo.connIdentToken}` : ''
   const packageInfo = getPackageInfo()
@@ -163,6 +175,9 @@ const attemptJumpServerConnection = async (
     sendStatusUpdate('Connecting to remote bastion host...', 'info', 'ssh.jumpserver.connectingToBastionHost')
 
     const conn = new Client()
+    // Tear down the jump connection together with the bastion connection.
+    conn.once('close', tearDownJump)
+    conn.once('error', tearDownJump)
 
     const connectConfig: {
       host: string
@@ -199,12 +214,14 @@ const attemptJumpServerConnection = async (
           connectConfig.passphrase = connectionInfo.passphrase
         }
       } catch (err: unknown) {
+        tearDownJump()
         reject(new Error(`Private key format error: ${err instanceof Error ? err.message : String(err)}`))
         return
       }
     } else if (connectionInfo.password) {
       connectConfig.password = connectionInfo.password
     } else {
+      tearDownJump()
       reject(new Error('Missing authentication info: private key or password required'))
       return
     }

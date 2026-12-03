@@ -61,6 +61,10 @@ const setupModule = async (localPath: typeof path = path) => {
     createProxySocket: vi.fn()
   }))
 
+  vi.doMock('../jumpHostResolver', () => ({
+    createJumpHostTunnelByUuid: vi.fn()
+  }))
+
   vi.doMock('../algorithms', () => ({
     getAlgorithmsByAssetType: vi.fn()
   }))
@@ -514,5 +518,39 @@ describe('sftpTransfer root path', () => {
     } finally {
       fs.rmSync(root, { recursive: true, force: true })
     }
+  })
+
+  it('opens the SFTP-owned JumpServer connection through the configured jump host', async () => {
+    const { connectSftpNew } = await setupModule()
+    const { Client } = await import('ssh2')
+    const { createJumpHostTunnelByUuid } = await import('../jumpHostResolver')
+    const { EventEmitter } = await import('node:events')
+
+    const conn = Object.assign(new EventEmitter(), { connect: vi.fn(), end: vi.fn() })
+    vi.mocked(Client).mockImplementation(function () {
+      return conn
+    } as any)
+    const tunnel = { sock: { tunnel: true }, jumpClient: { end: vi.fn() } }
+    vi.mocked(createJumpHostTunnelByUuid).mockResolvedValue(tunnel as any)
+
+    const pending = connectSftpNew(
+      {},
+      {
+        id: 'files-left',
+        sshType: 'jumpserver',
+        host: '10.1.1.1',
+        username: 'ops',
+        password: 'secret',
+        jumpHostUuid: 'jump-uuid'
+      }
+    )
+    await vi.waitFor(() => expect(conn.connect).toHaveBeenCalledTimes(1))
+
+    expect(createJumpHostTunnelByUuid).toHaveBeenCalledWith('jump-uuid', '10.1.1.1', 22)
+    expect(conn.connect.mock.calls[0][0].sock).toBe(tunnel.sock)
+
+    conn.emit('error', new Error('handshake failed'))
+    await expect(pending).resolves.toEqual({ status: 'error', message: 'JumpServer SFTP connection failed: handshake failed' })
+    expect(tunnel.jumpClient.end).toHaveBeenCalledTimes(1)
   })
 })

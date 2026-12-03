@@ -1,10 +1,12 @@
 import { Client } from 'ssh2'
+import type { ClientChannel } from 'ssh2'
 import { ipcMain } from 'electron'
 import net from 'net'
 import tls from 'tls'
 import { getUserConfigFromRenderer } from '../../../index'
 import { createProxySocket } from '../../../ssh/proxy'
 import type { ProxyConfig } from '../../../ssh/proxy'
+import { createJumpHostTunnelByUuid } from '../../../ssh/jumpHostResolver'
 import { parseJumpServerUsers, hasUserSelectionPrompt } from '../../../ssh/jumpserver/parser'
 import { hasNoAssetsPrompt, createNoAssetsError } from '../../../ssh/jumpserver/navigator'
 import { handleJumpServerUserSelectionWithWindow } from '../../../ssh/jumpserver/userSelection'
@@ -357,6 +359,7 @@ export const handleJumpServerConnection = async (connectionInfo: {
   targetIp: string
   needProxy: boolean
   proxyName: string
+  jumpHostUuid?: string
   assetUuid?: string
   ident?: string
 }): Promise<{ status: string; message: string }> => {
@@ -372,8 +375,17 @@ export const handleJumpServerConnection = async (connectionInfo: {
     authMethod: connectionInfo.privateKey ? 'privateKey' : 'password'
   })
 
-  let sock: net.Socket | tls.TLSSocket
-  if (connectionInfo.needProxy) {
+  let sock: net.Socket | tls.TLSSocket | ClientChannel | undefined
+  let jumpClient: Client | undefined
+  if (connectionInfo.jumpHostUuid) {
+    // A reused bastion connection already has its transport; only dial the jump host for a new one.
+    const willReuse = jumpserverConnections.has(connectionId) || (!!connectionInfo.assetUuid && !!findReusableConnection(jumpserverUuid))
+    if (!willReuse) {
+      const tunnel = await createJumpHostTunnelByUuid(connectionInfo.jumpHostUuid, connectionInfo.host, connectionInfo.port || 22)
+      sock = tunnel.sock
+      jumpClient = tunnel.jumpClient
+    }
+  } else if (connectionInfo.needProxy) {
     const cfg = connectionInfo.proxyConfig
       ? { sshProxyConfigs: [{ ...connectionInfo.proxyConfig, name: connectionInfo.proxyName }] }
       : await getUserConfigFromRenderer()
@@ -438,6 +450,12 @@ export const handleJumpServerConnection = async (connectionInfo: {
 
     const conn = new Client()
     const startTime = Date.now()
+    // Tear down the jump connection together with the bastion connection.
+    const tearDownJump = () => {
+      jumpClient?.end()
+    }
+    conn.once('close', tearDownJump)
+    conn.once('error', tearDownJump)
 
     // Add connection timeout monitoring
     const connectionTimeout = setTimeout(() => {
@@ -458,7 +476,7 @@ export const handleJumpServerConnection = async (connectionInfo: {
       passphrase?: string
       password?: string
       ident?: string
-      sock?: net.Socket | tls.TLSSocket
+      sock?: net.Socket | tls.TLSSocket | ClientChannel
     } = {
       host: connectionInfo.host,
       port: connectionInfo.port || 22,
@@ -469,7 +487,7 @@ export const handleJumpServerConnection = async (connectionInfo: {
       tryKeyboard: true // Enable keyboard interactive authentication for 2FA
     }
 
-    if (connectionInfo.needProxy) {
+    if (connectionInfo.needProxy || jumpClient) {
       connectConfig.sock = sock
     }
 
@@ -482,6 +500,7 @@ export const handleJumpServerConnection = async (connectionInfo: {
         }
         logger.debug('Private key authentication configured', { event: 'remote-terminal.jumpserver.auth.privatekey', connectionId })
       } catch (err: unknown) {
+        tearDownJump()
         clearTimeout(connectionTimeout)
         logger.error('Private key format error', {
           event: 'remote-terminal.jumpserver.auth.key.error',
@@ -494,6 +513,7 @@ export const handleJumpServerConnection = async (connectionInfo: {
       connectConfig.password = connectionInfo.password
       logger.debug('Password authentication configured', { event: 'remote-terminal.jumpserver.auth.password.configured', connectionId })
     } else {
+      tearDownJump()
       clearTimeout(connectionTimeout)
       logger.error('Missing authentication information', { event: 'remote-terminal.jumpserver.auth.missing', connectionId })
       return reject(new Error('Missing authentication information: Private key or password required'))

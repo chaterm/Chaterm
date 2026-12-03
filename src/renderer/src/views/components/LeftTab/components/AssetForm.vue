@@ -374,7 +374,7 @@
           </a-form-item>
 
           <a-form-item
-            v-if="formData.asset_type === 'person'"
+            v-if="supportsJumpHost"
             :label="t('personal.jumpHost')"
           >
             <a-select
@@ -598,6 +598,9 @@ const showAuthMethodSelector = computed(() => {
   }
   return false
 })
+
+// Jump host (ProxyJump) applies to personal servers and the built-in JumpServer bastion.
+const supportsJumpHost = computed(() => formData.asset_type === 'person' || formData.asset_type === 'organization')
 
 const formData = reactive<AssetFormData>({
   username: '',
