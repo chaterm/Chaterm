@@ -1570,6 +1570,7 @@ export default {
   },
   ssh: {
     disconnected: '已斷開連接。',
+    scrollToBottom: '回到底部',
     pressEnterToReconnect: '按 Enter 鍵重新連接...',
     disconnectError: '斷開連接錯誤: {message}',
     unknownError: '未知錯誤',

@@ -204,6 +204,75 @@ describe('Terminal Settings Component', () => {
     expect(vm.userConfig.localEchoEnabled).toBe(true)
   })
 
+  describe('scrollback field', () => {
+    const mountLoaded = async () => {
+      wrapper = createWrapper()
+      await nextTick()
+      await nextTick()
+      vi.mocked(userConfigStore.saveConfig).mockClear()
+      return wrapper.vm as any
+    }
+
+    const scrollBackInput = () => wrapper.find('input[max="100000"]')
+
+    it('shows the stored scrollback', async () => {
+      mockGetConfig.mockResolvedValue({ fontSize: 12, fontFamily: 'Menlo', scrollBack: 5000, cursorStyle: 'block' })
+
+      const vm = await mountLoaded()
+
+      expect(vm.scrollBackDraft).toBe(5000)
+    })
+
+    it('does not save the number while it is still being typed', async () => {
+      const vm = await mountLoaded()
+
+      vm.scrollBackDraft = 5
+      await nextTick()
+      vm.scrollBackDraft = 50
+      await nextTick()
+
+      expect(vm.userConfig.scrollBack).toBe(1000)
+      expect(userConfigStore.saveConfig).not.toHaveBeenCalled()
+    })
+
+    it('saves the typed number once when the field loses focus', async () => {
+      await mountLoaded()
+
+      // The input component reports every keystroke through v-model.
+      const field = wrapper.findComponent('input[max="100000"]') as unknown as VueWrapper
+      field.vm.$emit('update:value', 5)
+      await nextTick()
+      field.vm.$emit('update:value', 5000)
+      await nextTick()
+      await scrollBackInput().trigger('blur')
+
+      expect(userConfigStore.saveConfig).toHaveBeenCalledTimes(1)
+      expect(userConfigStore.saveConfig).toHaveBeenCalledWith(expect.objectContaining({ scrollBack: 5000 }))
+    })
+
+    it('saves the typed number on Enter', async () => {
+      const vm = await mountLoaded()
+
+      vm.scrollBackDraft = 20000
+      await nextTick()
+      await scrollBackInput().trigger('press-enter')
+
+      expect(userConfigStore.saveConfig).toHaveBeenCalledWith(expect.objectContaining({ scrollBack: 20000 }))
+    })
+
+    it.each([null, 0, 1.5, 100001])('restores the saved scrollback when the field holds %s', async (invalid) => {
+      const vm = await mountLoaded()
+
+      vm.scrollBackDraft = invalid
+      await nextTick()
+      await scrollBackInput().trigger('blur')
+
+      expect(vm.scrollBackDraft).toBe(1000)
+      expect(vm.userConfig.scrollBack).toBe(1000)
+      expect(userConfigStore.saveConfig).not.toHaveBeenCalled()
+    })
+  })
+
   it('supports Intel One Mono and arbitrary installed font family names', async () => {
     mockGetConfig.mockResolvedValue({
       fontSize: 12,

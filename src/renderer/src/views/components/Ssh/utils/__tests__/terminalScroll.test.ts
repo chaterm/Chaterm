@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { shouldAutoScrollAfterTerminalStateUpdate, shouldAutoScrollAfterTerminalWrite } from '../terminalScroll'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createFrameCoalescer, shouldAutoScrollAfterTerminalStateUpdate, shouldAutoScrollAfterTerminalWrite } from '../terminalScroll'
 
 describe('terminal scroll behavior', () => {
   it('keeps following output when the viewport is already at the bottom', () => {
@@ -48,5 +48,78 @@ describe('terminal scroll behavior', () => {
         shouldAutoScrollAfterWrite: true
       })
     ).toBe(false)
+  })
+})
+
+describe('createFrameCoalescer', () => {
+  let frames: Map<number, () => void>
+  let nextHandle: number
+
+  const runFrames = () => {
+    const pending = Array.from(frames.values())
+    frames.clear()
+    pending.forEach((frame) => frame())
+  }
+
+  beforeEach(() => {
+    frames = new Map()
+    nextHandle = 1
+    vi.stubGlobal('requestAnimationFrame', (frame: () => void) => {
+      frames.set(nextHandle, frame)
+      return nextHandle++
+    })
+    vi.stubGlobal('cancelAnimationFrame', (handle: number) => {
+      frames.delete(handle)
+    })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('runs the callback once per frame for a burst of calls', () => {
+    const callback = vi.fn()
+    const coalescer = createFrameCoalescer(callback)
+
+    coalescer.schedule()
+    coalescer.schedule()
+    coalescer.schedule()
+
+    expect(callback).not.toHaveBeenCalled()
+    runFrames()
+    expect(callback).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs the callback again for calls made after the frame', () => {
+    const callback = vi.fn()
+    const coalescer = createFrameCoalescer(callback)
+
+    coalescer.schedule()
+    runFrames()
+    coalescer.schedule()
+    runFrames()
+
+    expect(callback).toHaveBeenCalledTimes(2)
+  })
+
+  it('drops the pending frame when cancelled and can be scheduled again', () => {
+    const callback = vi.fn()
+    const coalescer = createFrameCoalescer(callback)
+
+    coalescer.schedule()
+    coalescer.cancel()
+    runFrames()
+    expect(callback).not.toHaveBeenCalled()
+
+    coalescer.schedule()
+    runFrames()
+    expect(callback).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores a cancel when nothing is pending', () => {
+    const coalescer = createFrameCoalescer(vi.fn())
+
+    expect(() => coalescer.cancel()).not.toThrow()
+    expect(frames.size).toBe(0)
   })
 })

@@ -41,6 +41,17 @@
       <span class="main-text">Chat to AI</span>
       <span class="shortcut-text">{{ shortcutKey }}</span>
     </a-button>
+    <a-button
+      v-show="showScrollToBottom"
+      class="scroll-to-bottom-button"
+      size="small"
+      :title="t('ssh.scrollToBottom')"
+      :aria-label="t('ssh.scrollToBottom')"
+      @mousedown.prevent
+      @click="scheduleScrollToBottomAndFocus"
+    >
+      <template #icon><VerticalAlignBottomOutlined /></template>
+    </a-button>
     <SuggComp
       v-bind="{ ref: (el) => setRef(el, connectionId) }"
       :unique-key="connectionId"
@@ -104,6 +115,7 @@ import type { IBufferLine, ILink, ILinkProvider } from '@xterm/xterm'
 import { IDisposable, Terminal } from '@xterm/xterm'
 import ZmodemProgress from './utils/zmodemProgress.vue'
 import Context from './components/contextComp.vue'
+import { VerticalAlignBottomOutlined } from '@ant-design/icons-vue'
 import SuggComp from './components/suggestion.vue'
 import eventBus from '@/utils/eventBus'
 import { getActualTheme } from '@/utils/themeUtils'
@@ -145,10 +157,10 @@ import { isFocusInAiTab } from '@/utils/domUtils'
 import { checkUserDevice } from '@api/user/user'
 import { keywordHighlightService } from '@/services/keywordHighlightService'
 import { useZmodem } from './utils/chatermZmodem'
-import { shouldAutoScrollAfterTerminalStateUpdate, shouldAutoScrollAfterTerminalWrite } from './utils/terminalScroll'
+import { createFrameCoalescer, shouldAutoScrollAfterTerminalStateUpdate, shouldAutoScrollAfterTerminalWrite } from './utils/terminalScroll'
 import { alignPromptRedraw, createPtyResizeSync, type CursorAnchor, fitAndClearStaleSelection, fitKeepingCursorInLine } from './utils/terminalResize'
 import { LocalEchoController } from './utils/localEcho'
-import { resolveAliasExpansion, shouldSuppressCtrlVAfterNativePaste } from './utils/terminalInput'
+import { buildLineReplacement, preparePasteData, resolveAliasExpansion, shouldSuppressCtrlVAfterNativePaste } from './utils/terminalInput'
 import { applyTerminalRuntimeConfig, TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT, type TerminalRuntimeConfig } from '@/utils/terminalRuntimeConfig'
 import { resolveTerminalFontFamily } from '@/utils/terminalFontFamily'
 import { createTerminalWriteQueue, type TerminalWriteQueue } from '@/utils/terminalWriteQueue'
@@ -180,8 +192,10 @@ const selectFlag = ref(false)
 const configStore = userConfigStore()
 const isTransparent = computed(() => !!configStore.getUserConfig.background.image)
 const hasCustomBg = (): boolean => isTransparent.value === true
-let viewportScrollbarHideTimer: number | null = null
 let registerInstanceTimer: ReturnType<typeof setTimeout> | null = null
+
+// True while the viewport is scrolled away from the bottom; shows the jump button.
+const showScrollToBottom = ref(false)
 
 // Coalesced scrollToBottom: uses requestAnimationFrame for smooth alignment with browser repaint
 let scrollToBottomScheduled = false
@@ -189,6 +203,7 @@ let scrollToBottomNeedsFocus = false
 const scheduleScrollToBottom = (options?: { force?: boolean }) => {
   if (options?.force === true || scrollToBottomNeedsFocus) {
     terminalWriteQueue?.setPaused(false)
+    showScrollToBottom.value = false
   }
   if (scrollToBottomScheduled) return
   scrollToBottomScheduled = true
@@ -209,27 +224,17 @@ const scheduleScrollToBottomAndFocus = () => {
   scheduleScrollToBottom({ force: true })
 }
 
-const showTerminalScrollbarTemporarily = () => {
-  const container = terminalContainer.value
-  if (!container) return
-
-  container.classList.add('scrollbar-visible')
-
-  if (viewportScrollbarHideTimer) {
-    window.clearTimeout(viewportScrollbarHideTimer)
-  }
-
-  viewportScrollbarHideTimer = window.setTimeout(() => {
-    container.classList.remove('scrollbar-visible')
-    viewportScrollbarHideTimer = null
-  }, 2000)
-}
-
 const handleViewportScroll = () => {
-  terminalWriteQueue?.setPaused(!shouldAutoScrollAfterTerminalWrite(terminal.value))
+  const scrolledUp = !shouldAutoScrollAfterTerminalWrite(terminal.value)
+  terminalWriteQueue?.setPaused(scrolledUp)
+  showScrollToBottom.value = scrolledUp
   updateSelectionButtonPosition()
-  showTerminalScrollbarTemporarily()
 }
+
+// xterm reports a scroll for every line of output as well as for user scrolling,
+// so the handling above runs at most once per frame.
+const viewportScrollHandling = createFrameCoalescer(handleViewportScroll)
+let viewportScrollListeners: IDisposable[] = []
 
 const getContainerFunc = () => {
   return (terminalContainer.value as HTMLElement) || document.body
@@ -323,6 +328,10 @@ export interface sshConnectData {
   forkFromConnectionId?: string
 }
 
+// Clipboard text the app reads itself never goes through xterm's paste handling,
+// so it is prepared here the way xterm prepares a native paste.
+const toPasteData = (text: string): string => preparePasteData(text, terminal.value?.modes.bracketedPasteMode === true)
+
 const handleRightClick = (event) => {
   event.preventDefault()
 
@@ -335,7 +344,7 @@ const handleRightClick = (event) => {
       navigator.clipboard
         .readText()
         .then((text) => {
-          sendDataAutoSwitchTerminal(text)
+          sendDataAutoSwitchTerminal(toPasteData(text))
           terminal.value?.focus()
         })
         .catch(() => {
@@ -365,7 +374,7 @@ const handleMouseDown = (event) => {
         navigator.clipboard
           .readText()
           .then((text) => {
-            sendDataAutoSwitchTerminal(text)
+            sendDataAutoSwitchTerminal(toPasteData(text))
             terminal.value?.focus()
           })
           .catch(() => {
@@ -905,12 +914,11 @@ onMounted(async () => {
     }
     updateSelectionButtonPosition()
   })
-  nextTick(() => {
-    const viewport = terminalElement.value?.querySelector('.xterm-viewport')
-    if (viewport) {
-      viewport.addEventListener('scroll', handleViewportScroll, { passive: true })
-    }
-  })
+  // Since xterm 6 the viewport scrolls through xterm's own scrollable element, so
+  // a DOM scroll event on .xterm-viewport never fires. onScroll is the supported
+  // way to follow the viewport.
+  // A resize can bring the viewport back to the bottom without a scroll event.
+  viewportScrollListeners = [termInstance.onScroll(viewportScrollHandling.schedule), termInstance.onResize(viewportScrollHandling.schedule)]
 
   perfMark('chaterm/terminal/willLoadAddons')
   fitAddon.value = new FitAddon()
@@ -1282,6 +1290,12 @@ onMounted(async () => {
     localEcho.setEnabled(enabled)
   }
 
+  // The alias switch is read from the config snapshot taken at mount, so a tab
+  // that is already open has to be told when the switch changes.
+  const handleAliasStatusChanged = (status: number) => {
+    dbConfigStash.aliasStatus = status
+  }
+
   const handleTerminalRuntimeConfigChanged = (updatedConfig: Partial<TerminalRuntimeConfig>) => {
     if (!updatedConfig || typeof updatedConfig !== 'object') return
 
@@ -1318,6 +1332,7 @@ onMounted(async () => {
   eventBus.on('sendOrToggleAiFromTerminalForTab', handleSendOrToggleAiForTab)
   eventBus.on('updateTheme', handleUpdateTheme)
   eventBus.on('localEchoSettingChanged', handleLocalEchoSettingChanged)
+  eventBus.on('aliasStatusChanged', handleAliasStatusChanged)
   eventBus.on(TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT, handleTerminalRuntimeConfigChanged)
   eventBus.on('openSearch', openSearch)
   eventBus.on('pinchZoomStatusChanged', handlePinchZoomStatusChanged)
@@ -1365,6 +1380,7 @@ onMounted(async () => {
     eventBus.off('openSearch', openSearch)
     eventBus.off('pinchZoomStatusChanged', handlePinchZoomStatusChanged)
     eventBus.off('localEchoSettingChanged', handleLocalEchoSettingChanged)
+    eventBus.off('aliasStatusChanged', handleAliasStatusChanged)
     eventBus.off(TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT, handleTerminalRuntimeConfigChanged)
     eventBus.off('fontSizeIncrease')
     eventBus.off('fontSizeDecrease')
@@ -1486,15 +1502,9 @@ onBeforeUnmount(() => {
 
   cancelCurrentConnection()
 
-  const viewport = terminalElement.value?.querySelector('.xterm-viewport')
-  if (viewport) {
-    viewport.removeEventListener('scroll', handleViewportScroll)
-  }
-
-  if (viewportScrollbarHideTimer) {
-    window.clearTimeout(viewportScrollbarHideTimer)
-    viewportScrollbarHideTimer = null
-  }
+  viewportScrollListeners.forEach((listener) => listener.dispose())
+  viewportScrollListeners = []
+  viewportScrollHandling.cancel()
 
   // Cleanup AI suggestion state
   if (aiSuggestTimer.value) {
@@ -2511,8 +2521,7 @@ const connectLocalSSH = async () => {
           const aliasStore = aliasConfigStore()
           const newCommand = resolveAliasExpansion(command, dbConfigStash.aliasStatus, aliasStore.getCommand)
           if (newCommand) {
-            const delData = String.fromCharCode(127)
-            api.sendDataLocal(connectionId.value, delData.repeat(command.length) + newCommand + '\r')
+            api.sendDataLocal(connectionId.value, buildLineReplacement(command, terminalState.value.beforeCursor, newCommand) + '\r')
             return
           }
         }
@@ -3004,7 +3013,7 @@ const setupTerminalInput = () => {
         navigator.clipboard
           .readText()
           .then((text) => {
-            sendData(text)
+            sendData(toPasteData(text))
             // Ensure scroll to bottom after paste
             scheduleScrollToBottomAndFocus()
           })
@@ -3060,7 +3069,7 @@ const setupTerminalInput = () => {
         const aliasStore = aliasConfigStore()
         const newCommand = resolveAliasExpansion(command, dbConfigStash.aliasStatus, aliasStore.getCommand)
         if (newCommand) {
-          sendData(delData.repeat(command.length) + newCommand + '\r')
+          sendData(buildLineReplacement(command, terminalState.value.beforeCursor, newCommand) + '\r')
         } else if (config.quickVimStatus === 1) {
           // connectionSftpAvailable.value = await api.checkSftpConnAvailable(connectionId.value)
           const vimMatch = command.match(/^\s*vim\s+(.+)$/i)
@@ -5442,7 +5451,7 @@ const contextAct = (action) => {
       }
       pasteFlag.value = true
       navigator.clipboard.readText().then((text) => {
-        sendDataAutoSwitchTerminal(text)
+        sendDataAutoSwitchTerminal(toPasteData(text))
         terminal.value?.focus()
       })
       break
@@ -6355,46 +6364,25 @@ const createCtrlLinkProvider = (term: Terminal): ILinkProvider => {
   background-color: transparent !important;
 }
 
-.terminal ::-webkit-scrollbar {
-  width: 6px;
-}
-
-.terminal ::-webkit-scrollbar-track {
-  background: transparent;
-  border-radius: 3px;
-}
-
-.terminal ::-webkit-scrollbar-thumb {
-  background-color: transparent;
-  border-radius: 3px;
-}
-
-/* Firefox scrollbar styles */
-.terminal {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-}
-
+/* xterm 6 draws its own scrollbar, but the viewport element it leaves behind
+   still has overflow-y: scroll and would show the app-wide scrollbar track. */
 .terminal .xterm-viewport {
-  scrollbar-width: thin !important;
-  scrollbar-color: transparent transparent !important;
+  scrollbar-width: none;
 }
 
-/* Show scrollbar only while content is scrolling (hide after 2s of no scrolling) */
-.terminal-container.scrollbar-visible .terminal ::-webkit-scrollbar-thumb {
-  background-color: var(--border-color-light);
-}
+.scroll-to-bottom-button {
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+  z-index: 10;
+  color: var(--text-color);
+  background-color: var(--bg-color-secondary);
+  border: 1px solid var(--border-color-light);
 
-.terminal-container.scrollbar-visible .terminal ::-webkit-scrollbar-thumb:hover {
-  background-color: var(--text-color-tertiary);
-}
-
-.terminal-container.scrollbar-visible .terminal {
-  scrollbar-color: var(--border-color-light) transparent;
-}
-
-.terminal-container.scrollbar-visible .terminal .xterm-viewport {
-  scrollbar-color: var(--border-color-light) transparent !important;
+  &:hover {
+    color: var(--text-color) !important;
+    border: 1px solid var(--border-color-light) !important;
+  }
 }
 
 .select-button {

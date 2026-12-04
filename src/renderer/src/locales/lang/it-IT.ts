@@ -1600,6 +1600,7 @@ export default {
   },
   ssh: {
     disconnected: 'Disconnesso.',
+    scrollToBottom: 'Scorri fino in fondo',
     pressEnterToReconnect: 'Premi Enter per riconnettersi...',
     disconnectError: 'Errore disconnessione: {message}',
     unknownError: 'Errore sconosciuto',

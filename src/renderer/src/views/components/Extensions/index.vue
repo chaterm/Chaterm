@@ -382,9 +382,7 @@ onMounted(() => {
   loadStorePlugins()
   loadPlugins()
 
-  eventBus.on('aliasStatusChanged', () => {
-    loadConfig()
-  })
+  eventBus.on('aliasStatusChanged', loadConfig)
   eventBus.on('updateTheme', (payload) => {
     // Accept both legacy string and the new ThemeChangePayload shape.
     const themeId = typeof payload === 'string' ? payload : payload?.themeId
@@ -664,7 +662,7 @@ const onSubscribeClick = (_item: any) => {
 }
 
 onBeforeUnmount(() => {
-  eventBus.off('aliasStatusChanged')
+  eventBus.off('aliasStatusChanged', loadConfig)
   eventBus.off('reloadPlugins', refreshPlugins)
   eventBus.off('uninstallPluginEvent', uninstallPluginEvent)
   eventBus.off('installPluginEvent', installPluginEvent)

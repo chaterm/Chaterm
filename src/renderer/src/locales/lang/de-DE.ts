@@ -1604,6 +1604,7 @@ export default {
   },
   ssh: {
     disconnected: 'Getrennt.',
+    scrollToBottom: 'Zum Ende scrollen',
     pressEnterToReconnect: 'Drücken Sie Enter, um sich erneut zu verbinden...',
     disconnectError: 'Getrennt-Fehler: {message}',
     unknownError: 'Unbekannter Fehler',

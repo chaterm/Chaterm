@@ -1595,6 +1595,7 @@ export default {
   },
   ssh: {
     disconnected: 'Отключено.',
+    scrollToBottom: 'Прокрутить вниз',
     pressEnterToReconnect: 'Нажмите Enter для переподключения...',
     disconnectError: 'Ошибка отключения: {message}',
     unknownError: 'Неизвестная ошибка',

@@ -1584,6 +1584,7 @@ export default {
   },
   ssh: {
     disconnected: 'مفصول.',
+    scrollToBottom: 'التمرير إلى الأسفل',
     pressEnterToReconnect: 'اضغط على Enter لإعادة الاتصال...',
     disconnectError: 'فشل الاتصال: {message}',
     unknownError: 'خطأ غير معروف',
