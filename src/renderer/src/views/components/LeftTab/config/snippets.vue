@@ -199,9 +199,12 @@
         >
           <span>{{ QUICK_COMMAND_MASK }}</span>
           <a-button
+            type="text"
             size="small"
+            class="command-reveal-button"
             @click="scriptRevealed = true"
           >
+            <template #icon><EyeOutlined /></template>
             {{ $t('quickCommand.revealCommand') }}
           </a-button>
         </div>
@@ -475,6 +478,7 @@ import { ref, onMounted, onUnmounted, computed, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   EditOutlined,
+  EyeOutlined,
   DeleteOutlined,
   PlayCircleOutlined,
   CopyOutlined,
@@ -1731,6 +1735,25 @@ const toggleMacroRecording = () => {
   gap: 8px;
   color: var(--text-secondary-color);
   font-size: 12px;
+}
+
+.command-reveal-button.ant-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-secondary-color);
+  font-size: 12px;
+
+  &:hover,
+  &:active {
+    color: var(--text-color);
+    background-color: var(--hover-bg-color);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--text-secondary-color);
+    outline-offset: 2px;
+  }
 }
 
 .panel_title {
