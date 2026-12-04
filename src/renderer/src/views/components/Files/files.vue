@@ -36,6 +36,78 @@
         </div>
         <div class="fs-header-right">
           <a-space>
+            <div class="fs-header-right-item">
+              <a-dropdown
+                trigger="click"
+                placement="bottomRight"
+                @visible-change="reloadDirectoryStore"
+              >
+                <a-tooltip :title="$t('files.bookmarks')">
+                  <a-button
+                    type="primary"
+                    size="small"
+                    ghost
+                  >
+                    <template #icon>
+                      <StarFilled v-if="isCurrentBookmarked" />
+                      <StarOutlined v-else />
+                    </template>
+                  </a-button>
+                </a-tooltip>
+                <template #overlay>
+                  <a-menu class="bookmark-menu">
+                    <a-menu-item
+                      key="toggle"
+                      @click="toggleCurrentBookmark"
+                    >
+                      {{ isCurrentBookmarked ? $t('files.removeBookmark') : $t('files.addBookmark') }}
+                    </a-menu-item>
+                    <a-menu-divider />
+                    <a-menu-item-group :title="$t('files.bookmarks')">
+                      <a-menu-item
+                        v-if="directoryStore.bookmarks.length === 0"
+                        key="empty"
+                        disabled
+                      >
+                        {{ $t('files.noBookmarks') }}
+                      </a-menu-item>
+                      <a-menu-item
+                        v-for="bookmark in directoryStore.bookmarks"
+                        :key="`bookmark:${bookmark.path}`"
+                        :title="getLoadFilePath(bookmark.path)"
+                        @click="goToDirectory(bookmark.path)"
+                      >
+                        <div class="bookmark-item">
+                          <span class="bookmark-item-name">{{ bookmark.name }}</span>
+                          <EditOutlined
+                            class="bookmark-item-action"
+                            @click.stop="startRenameBookmark(bookmark)"
+                          />
+                          <DeleteOutlined
+                            class="bookmark-item-action"
+                            @click.stop="deleteBookmark(bookmark.path)"
+                          />
+                        </div>
+                      </a-menu-item>
+                    </a-menu-item-group>
+                    <a-menu-item-group
+                      v-if="directoryStore.recent.length > 0"
+                      :title="$t('files.recentDirectories')"
+                    >
+                      <a-menu-item
+                        v-for="recentPath in directoryStore.recent"
+                        :key="`recent:${recentPath}`"
+                        @click="goToDirectory(recentPath)"
+                      >
+                        <span class="bookmark-item-name">{{ getLoadFilePath(recentPath) }}</span>
+                      </a-menu-item>
+                    </a-menu-item-group>
+                  </a-menu>
+                </template>
+              </a-dropdown>
+            </div>
+          </a-space>
+          <a-space>
             <div
               v-if="isLocal"
               class="fs-header-right-item"
@@ -460,6 +532,28 @@
       </div>
     </a-modal>
 
+    <a-modal
+      v-model:visible="renameBookmarkDialog"
+      :title="$t('files.renameBookmark')"
+      :width="400"
+      :ok-text="$t('common.confirm')"
+      :cancel-text="$t('common.cancel')"
+      @ok="renameBookmarkOk"
+    >
+      <a-input
+        v-model:value="renameBookmarkName"
+        :placeholder="$t('files.bookmarkName')"
+        @press-enter="renameBookmarkOk"
+      />
+    </a-modal>
+
+    <a-image
+      v-if="imagePreview.src"
+      :src="imagePreview.src"
+      :style="{ display: 'none' }"
+      :preview="{ visible: imagePreview.visible, onVisibleChange: onImagePreviewVisibleChange }"
+    />
+
     <copyOrMoveModal
       :id="props.uuid"
       v-model:visible="copyOrMoveDialog"
@@ -474,6 +568,18 @@
 <script setup lang="ts">
 import { h, onBeforeUnmount, onMounted, reactive, ref, watch, computed, shallowRef } from 'vue'
 import copyOrMoveModal from './moveModal.vue'
+import {
+  addBookmark,
+  getBookmarkScope,
+  loadDirectoryStore,
+  normalizeDirectoryPath,
+  pushRecentDirectory,
+  removeBookmark,
+  renameBookmark,
+  saveDirectoryStore,
+  type DirectoryBookmark,
+  type DirectoryStore
+} from './fileBookmarks'
 import {
   CheckOutlined,
   CloseOutlined,
@@ -493,6 +599,8 @@ import {
   RedoOutlined,
   RollbackOutlined,
   ScissorOutlined,
+  StarFilled,
+  StarOutlined,
   UploadOutlined,
   FolderOpenOutlined
 } from '@ant-design/icons-vue'
@@ -727,6 +835,49 @@ const sortByName = (a: FileRecord, b: FileRecord): number => {
 
 let isFirstLoad = ref(true)
 
+// Directory bookmarks and recent directories, scoped per connection.
+const bookmarkScope = computed(() => getBookmarkScope(props.uuid))
+const directoryStore = ref<DirectoryStore>(loadDirectoryStore(bookmarkScope.value))
+const loadedDirectory = ref('')
+const isCurrentBookmarked = computed(() => directoryStore.value.bookmarks.some((b) => b.path === loadedDirectory.value))
+
+// Another panel may share this scope, so always re-read storage before showing or changing it.
+const reloadDirectoryStore = () => {
+  directoryStore.value = loadDirectoryStore(bookmarkScope.value)
+}
+const updateDirectoryStore = (update: (store: DirectoryStore) => DirectoryStore) => {
+  const current = loadDirectoryStore(bookmarkScope.value)
+  const next = update(current)
+  directoryStore.value = next
+  if (next !== current) saveDirectoryStore(bookmarkScope.value, next)
+}
+watch(bookmarkScope, reloadDirectoryStore)
+
+const toggleCurrentBookmark = () => {
+  const path = loadedDirectory.value
+  if (!path) return
+  updateDirectoryStore((store) => (store.bookmarks.some((b) => b.path === path) ? removeBookmark(store, path) : addBookmark(store, path)))
+}
+const deleteBookmark = (path: string) => {
+  updateDirectoryStore((store) => removeBookmark(store, path))
+}
+const goToDirectory = (path: string) => {
+  loadFiles(props.uuid, path)
+}
+
+const renameBookmarkDialog = ref(false)
+const renameBookmarkName = ref('')
+const renameBookmarkPath = ref('')
+const startRenameBookmark = (bookmark: DirectoryBookmark) => {
+  renameBookmarkPath.value = bookmark.path
+  renameBookmarkName.value = bookmark.name
+  renameBookmarkDialog.value = true
+}
+const renameBookmarkOk = () => {
+  updateDirectoryStore((store) => renameBookmark(store, renameBookmarkPath.value, renameBookmarkName.value))
+  renameBookmarkDialog.value = false
+}
+
 function removeBasePathInContent(content: string) {
   const escapedBase = basePath.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   let result = content.replace(new RegExp(escapedBase, 'g'), '')
@@ -859,6 +1010,10 @@ const loadFiles = async (uuid: string, filePath: string, options?: LoadFilesOpti
 
   files.value = dirs
   localCurrentDirectoryInput.value = displayPath
+  if (!isSftpListError(data)) {
+    loadedDirectory.value = normalizeDirectoryPath(loadedPath)
+    updateDirectoryStore((store) => pushRecentDirectory(store, loadedPath))
+  }
 
   loading.value = false
 
@@ -936,7 +1091,44 @@ const rowClick = (record: FileRecord): void => {
   }
 }
 
+const IMAGE_MIME_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  bmp: 'image/bmp',
+  svg: 'image/svg+xml'
+}
+const getImageMimeType = (name: string) => IMAGE_MIME_TYPES[name.slice(name.lastIndexOf('.') + 1).toLowerCase()]
+
+const imagePreview = reactive({ visible: false, src: '' })
+const onImagePreviewVisibleChange = (visible: boolean) => {
+  imagePreview.visible = visible
+  // Release the image data once the preview is closed.
+  if (!visible) imagePreview.src = ''
+}
+const previewImage = async (record: FileRecord, mimeType: string) => {
+  loading.value = true
+  try {
+    const res = await api.readRemoteFile({ id: props.uuid, remotePath: record.path })
+    if (res?.status !== 'success') {
+      message.error(res?.code === 'too_large' ? t('files.imageTooLarge') : `${t('files.imagePreviewFailed')}: ${res?.message || ''}`)
+      return
+    }
+    imagePreview.src = `data:${mimeType};base64,${res.base64}`
+    imagePreview.visible = true
+  } finally {
+    loading.value = false
+  }
+}
+
 const openFile = (record: FileRecord): void => {
+  const imageMimeType = getImageMimeType(record.name)
+  if (imageMimeType) {
+    void previewImage(record, imageMimeType)
+    return
+  }
   emit('openFile', {
     filePath: record.path,
     terminalId: props.uuid,
@@ -2360,5 +2552,38 @@ defineExpose({
 .files-table :deep(.ant-table-body)::-webkit-scrollbar-thumb:hover,
 .files-table :deep(.ant-table-content)::-webkit-scrollbar-thumb:hover {
   background-color: var(--sb-thumb-hover, #555) !important;
+}
+
+.bookmark-menu {
+  max-width: 320px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.bookmark-menu :deep(.ant-dropdown-menu-item-group-title) {
+  color: var(--text-color-tertiary);
+}
+
+.bookmark-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bookmark-item-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bookmark-item-action {
+  flex-shrink: 0;
+  opacity: 0.65;
+}
+
+.bookmark-item-action:hover {
+  opacity: 1;
 }
 </style>
