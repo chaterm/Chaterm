@@ -4,6 +4,7 @@ import { getUserInfo, removeToken, setUserInfo } from '@/utils/permission'
 import { dataSyncService } from '@/services/dataSyncService'
 import { mark, reportMarksToMainAsync } from '@/utils/perf'
 import { getDevelopmentUserId, getSkipLoginUserId } from '@/utils/devUser'
+import eventBus from '@/utils/eventBus'
 
 const logger = createRendererLogger('router')
 let aiModelWarmupScheduled = false
@@ -117,6 +118,7 @@ export const beforeEach = async (to, _from, next) => {
       logger.info('Database initialization result', { success: dbResult.success })
 
       if (dbResult.success) {
+        await eventBus.emitAsync('userDatabaseInitialized', { userId: getSkipLoginUserId() })
         if (to.path === '/') {
           finish()
         } else {
@@ -152,6 +154,7 @@ export const beforeEach = async (to, _from, next) => {
         mark('chaterm/renderer/didInitUserDatabase')
 
         if (dbResult.success) {
+          await eventBus.emitAsync('userDatabaseInitialized', { userId: userInfo.uid })
           // Verify token against server before starting sync services.
           // Only redirect on explicit 401; network errors are ignored to allow offline use.
           mark('chaterm/renderer/willVerifyToken')

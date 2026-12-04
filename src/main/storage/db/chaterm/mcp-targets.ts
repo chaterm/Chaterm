@@ -27,6 +27,14 @@ export function getMcpTarget(db: Database.Database, targetId: string): McpTarget
   return (db.prepare(`${TARGETS_SQL} WHERE target_id = ?`).get(targetId) as McpTarget | undefined) || null
 }
 
+// Bastion roots whose asset lists feed TARGETS_SQL; the same predicate as the organization branch above.
+export function listMcpOrganizationUuids(db: Database.Database): string[] {
+  const rows = db
+    .prepare(`SELECT uuid FROM t_assets WHERE asset_type = 'organization' OR asset_type LIKE 'organization-%' ORDER BY uuid`)
+    .all() as Array<{ uuid: string }>
+  return rows.map((row) => row.uuid)
+}
+
 // Exact match on the host address; one address may belong to several assets (e.g. behind different bastions).
 export function findMcpTargetsByHost(db: Database.Database, host: string): McpTarget[] {
   return db.prepare(`${TARGETS_SQL} WHERE host = ? ORDER BY target_id`).all(host) as McpTarget[]

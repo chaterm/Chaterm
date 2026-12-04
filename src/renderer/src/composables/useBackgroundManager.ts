@@ -5,6 +5,7 @@ import { applyThemeToDocument } from '@/themes/applyTheme'
 import { resolveThemePreset } from '../../../shared/themes/resolve'
 import { getSystemTheme } from '@/utils/themeUtils'
 import { convertFileLocalResourceSrc } from '@/utils/convertFileLocalResourceSrc'
+import eventBus from '@/utils/eventBus'
 import type { ThemeId } from '../../../shared/themes/types'
 
 /**
@@ -14,6 +15,7 @@ import type { ThemeId } from '../../../shared/themes/types'
 export function useBackgroundManager() {
   const configStore = userConfigStore()
   const SYSTEM_BG_KEY_PREFIX = 'system-bg:'
+  let loadRequestId = 0
 
   const resolveBackgroundImage = (imagePath: string): string => {
     if (!imagePath) {
@@ -39,24 +41,29 @@ export function useBackgroundManager() {
     return convertFileLocalResourceSrc(imagePath)
   }
 
-  // Load background config from SQLite into Pinia Store on initialization,
-  // so background displays correctly even if the settings page is never opened.
-  userConfigService
-    .getConfig()
-    .then((savedConfig) => {
-      if (savedConfig?.background) {
-        const bg = savedConfig.background
-        if (bg.mode === 'image' && bg.image) {
-          configStore.updateBackgroundMode(bg.mode)
-          configStore.updateBackgroundImage(bg.image)
-          configStore.updateBackgroundOpacity(bg.opacity)
-          configStore.updateBackgroundBrightness(bg.brightness)
-        }
+  // Read the config again after the router has initialized the active user's
+  // database. The first read can happen before that switch and use the guest DB.
+  const loadBackgroundConfig = async (): Promise<void> => {
+    const requestId = ++loadRequestId
+    try {
+      const savedConfig = await userConfigService.getConfig()
+      if (requestId !== loadRequestId || !savedConfig?.background) return
+
+      if (savedConfig.theme) {
+        configStore.updateTheme(savedConfig.theme)
       }
-    })
-    .catch(() => {
+      configStore.updateBackgroundMode(savedConfig.background.mode)
+      configStore.updateBackgroundImage(savedConfig.background.image)
+      configStore.updateBackgroundOpacity(savedConfig.background.opacity)
+      configStore.updateBackgroundBrightness(savedConfig.background.brightness)
+    } catch {
       // Silently ignore - will use default empty background
-    })
+    }
+  }
+
+  const reloadBackgroundConfig = () => loadBackgroundConfig()
+  eventBus.on('userDatabaseInitialized', reloadBackgroundConfig)
+  void loadBackgroundConfig()
 
   // Calculate background style
   const backgroundStyle = computed(() => {
@@ -112,6 +119,7 @@ export function useBackgroundManager() {
 
   // Automatically cleanup when component unmounts
   onUnmounted(() => {
+    eventBus.off('userDatabaseInitialized', reloadBackgroundConfig)
     cleanup()
   })
 
