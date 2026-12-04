@@ -1579,6 +1579,7 @@ export default {
   },
   ssh: {
     disconnected: '연결 끊김.',
+    scrollToBottom: '맨 아래로 스크롤',
     pressEnterToReconnect: '연결 재시도 (Enter)',
     disconnectError: '연결 오류: {message}',
     unknownError: '알 수 없는 오류',

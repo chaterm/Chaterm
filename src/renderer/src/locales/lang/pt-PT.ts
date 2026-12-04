@@ -1598,6 +1598,7 @@ export default {
   },
   ssh: {
     disconnected: 'Desconectado.',
+    scrollToBottom: 'Deslocar para o fim',
     pressEnterToReconnect: 'Pressione Enter para reconectar...',
     disconnectError: 'Erro ao desconectar: {message}',
     unknownError: 'Erro desconhecido',

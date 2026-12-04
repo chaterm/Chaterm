@@ -69,11 +69,15 @@
           class="user_my-ant-form-item"
         >
           <a-input-number
-            v-model:value="userConfig.scrollBack"
+            v-model:value="scrollBackDraft"
             :bordered="false"
             style="width: 20%"
             :min="1"
+            :max="SCROLL_BACK_MAX"
+            :precision="0"
             class="user_my-ant-form-item-content"
+            @blur="commitScrollBack"
+            @press-enter="commitScrollBack"
           />
         </a-form-item>
         <a-form-item
@@ -490,6 +494,31 @@ const userConfig = ref<{
   sshProxyStatus: false,
   sshProxyConfigs: []
 })
+
+// Same upper bound the config sync validator accepts for scrollBack.
+const SCROLL_BACK_MAX = 100000
+
+// The scrollback field is edited through a draft and applied on blur or Enter.
+// Binding it straight to the config saved every keystroke, so the prefixes of the
+// number being typed ("5" on the way to "5000") reached every open terminal, and
+// xterm drops the history above a smaller scrollback as soon as it is set.
+const scrollBackDraft = ref<number | null>(userConfig.value.scrollBack)
+
+const commitScrollBack = () => {
+  const value = scrollBackDraft.value
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > SCROLL_BACK_MAX) {
+    scrollBackDraft.value = userConfig.value.scrollBack
+    return
+  }
+  userConfig.value.scrollBack = value
+}
+
+watch(
+  () => userConfig.value.scrollBack,
+  (value) => {
+    scrollBackDraft.value = value
+  }
+)
 
 interface FontFamilyOption {
   value: string

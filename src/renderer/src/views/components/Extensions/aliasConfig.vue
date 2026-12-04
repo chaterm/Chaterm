@@ -398,24 +398,26 @@ const columnOpt = async (type, record) => {
   }
 }
 
+const reloadOnAliasStatusChange = () => {
+  // Reload data
+  handleTableChange()
+    .then(() => {})
+    .catch((err) => {
+      logger.error('Reload alias data failed', { error: err })
+    })
+}
+
 // Listen to alias status change events
 onMounted(() => {
   // Initial data load
   handleTableChange()
   // Use eventBus to listen
-  eventBus.on('aliasStatusChanged', () => {
-    // Reload data
-    handleTableChange()
-      .then(() => {})
-      .catch((err) => {
-        logger.error('Reload alias data failed', { error: err })
-      })
-  })
+  eventBus.on('aliasStatusChanged', reloadOnAliasStatusChange)
 })
 
 // Remove event listener
 onBeforeUnmount(() => {
-  eventBus.off('aliasStatusChanged')
+  eventBus.off('aliasStatusChanged', reloadOnAliasStatusChange)
 })
 
 const cloneRecordReset = () => {

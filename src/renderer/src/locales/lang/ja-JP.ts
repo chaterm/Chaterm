@@ -1586,6 +1586,7 @@ export default {
   },
   ssh: {
     disconnected: '切断されました。',
+    scrollToBottom: '最下部へスクロール',
     pressEnterToReconnect: 'Enterキーを押して再接続...',
     disconnectError: '切断エラー: {message}',
     unknownError: '不明なエラー',

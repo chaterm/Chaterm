@@ -1595,6 +1595,7 @@ export default {
   },
   ssh: {
     disconnected: 'Disconnected.',
+    scrollToBottom: 'Scroll to bottom',
     pressEnterToReconnect: 'Press Enter to reconnect...',
     disconnectError: 'Disconnect error: {message}',
     unknownError: 'Unknown error',
