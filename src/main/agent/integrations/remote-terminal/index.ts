@@ -1096,6 +1096,7 @@ export class RemoteTerminalManager {
           privateKey: this.connectionInfo.privateKey,
           passphrase: this.connectionInfo.passphrase,
           targetIp: this.connectionInfo.host!,
+          targetHostname: this.connectionInfo.hostname,
           needProxy: this.connectionInfo.needProxy || false,
           proxyName: this.connectionInfo.proxyName || '',
           jumpHostUuid: this.connectionInfo.jumpHostUuid,

@@ -1,5 +1,5 @@
 import { hasPasswordPrompt, hasPasswordError, detectDirectConnectionReason } from './navigator'
-import { hasUserSelectionPrompt } from './parser'
+import { hasUserSelectionPrompt, pickJumpServerAssetId } from './parser'
 import { OutputParser } from './executor'
 import { jumpserverConnections, jumpserverExecStreams, deleteExecStreamPromise, getExecStreamPromise, setExecStreamPromise } from './state'
 import { JUMPSERVER_CONSTANTS, type JumpServerNavigationPath } from './constants'
@@ -9,7 +9,8 @@ export async function navigateToJumpServerAsset(
   stream: any,
   targetIp: string,
   navigationPath: JumpServerNavigationPath,
-  jumpserverUuid: string
+  jumpserverUuid: string,
+  targetHostname?: string
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     let outputBuffer = ''
@@ -46,6 +47,17 @@ export async function navigateToJumpServerAsset(
       }
 
       if (connectionPhase === 'inputIp') {
+        const assetId = pickJumpServerAssetId(outputBuffer, targetIp, targetHostname)
+        if (assetId !== null) {
+          logger.debug('JumpServer exec stream: Multiple assets share the target IP, selecting by name', {
+            event: 'jumpserver.exec.asset.select',
+            assetId
+          })
+          outputBuffer = ''
+          stream.write(assetId.toString() + '\r')
+          return
+        }
+
         if (hasUserSelectionPrompt(outputBuffer)) {
           if (navigationPath.selectedUserId !== undefined) {
             logger.debug('JumpServer exec stream: User selection prompt detected, auto-selecting', {
@@ -198,7 +210,7 @@ export async function createJumpServerExecStream(connectionId: string): Promise<
         throw new Error(`JumpServer connection not found: ${connectionId}`)
       }
 
-      const { conn, jumpserverUuid, targetIp, navigationPath } = connData
+      const { conn, jumpserverUuid, targetIp, targetHostname, navigationPath } = connData
 
       if (!targetIp) {
         logger.error('Target asset information missing', { event: 'jumpserver.exec.target.missing', connectionId })
@@ -221,7 +233,7 @@ export async function createJumpServerExecStream(connectionId: string): Promise<
         })
       })
 
-      await navigateToJumpServerAsset(execStream, targetIp, navigationPath, jumpserverUuid)
+      await navigateToJumpServerAsset(execStream, targetIp, navigationPath, jumpserverUuid, targetHostname)
 
       jumpserverExecStreams.set(connectionId, execStream)
 
