@@ -204,7 +204,8 @@ const mockWindowApi = {
   showOpenDialog: vi.fn(),
   saveCustomBackground: vi.fn(),
   getCustomBackground: vi.fn(),
-  onSystemThemeChanged: vi.fn()
+  onSystemThemeChanged: vi.fn(),
+  kvGet: vi.fn()
 }
 
 describe('General Component', () => {
@@ -307,6 +308,7 @@ describe('General Component', () => {
     mockWindowApi.saveCustomBackground.mockResolvedValue({ success: true, url: 'file:///test.jpg' })
     mockWindowApi.getCustomBackground.mockResolvedValue({ exists: false })
     mockWindowApi.onSystemThemeChanged.mockImplementation(() => () => {})
+    mockWindowApi.kvGet.mockResolvedValue(undefined)
 
     // Clear console output for cleaner test results
     vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -397,6 +399,47 @@ describe('General Component', () => {
       await new Promise((resolve) => setTimeout(resolve, 10))
 
       expect(userConfigStore.saveConfig).not.toHaveBeenCalled()
+    })
+
+    it('should not save user changes after the config read failed', async () => {
+      ;(userConfigStore.getConfig as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('Load failed'))
+      wrapper = createWrapper()
+      await new Promise((resolve) => setTimeout(resolve, 10))
+
+      const vm = wrapper.vm as any
+      vm.userConfig.watermark = 'close'
+      await nextTick()
+      await vm.selectSystemBackground(2)
+
+      expect(userConfigStore.saveConfig).not.toHaveBeenCalled()
+    })
+
+    it('should load the editor settings even when the config read fails', async () => {
+      ;(userConfigStore.getConfig as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('Load failed'))
+      mockWindowApi.kvGet.mockResolvedValue({ value: JSON.stringify({ fontSize: 21 }) })
+
+      wrapper = createWrapper()
+      await new Promise((resolve) => setTimeout(resolve, 10))
+
+      expect(mockWindowApi.kvGet).toHaveBeenCalledWith({ key: 'editorConfig' })
+      expect((wrapper.vm as any).editorConfig.fontSize).toBe(21)
+    })
+
+    it('should save a watermark change made while the editor settings load', async () => {
+      let resolveEditor: (value: unknown) => void = () => undefined
+      mockWindowApi.kvGet.mockReturnValue(new Promise((resolve) => (resolveEditor = resolve)))
+
+      wrapper = createWrapper()
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      expect(mockWindowApi.kvGet).toHaveBeenCalled()
+
+      ;(wrapper.vm as any).userConfig.watermark = 'close'
+      await nextTick()
+      resolveEditor(undefined)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(userConfigStore.saveConfig).toHaveBeenCalledWith(expect.objectContaining({ watermark: 'close' }))
+      expect(eventBus.emit).toHaveBeenCalledWith('updateWatermark', 'close')
     })
 
     it('should save again when the config changes after loading', async () => {

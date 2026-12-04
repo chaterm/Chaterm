@@ -480,6 +480,9 @@ const editorConfig = ref<EditorConfig>({
 // True while loadSavedConfig assigns the loaded values, so the deep watcher below
 // does not write them straight back to storage.
 let isLoadingConfig = false
+// False until the stored config has been read once. Saving before that would write
+// the form defaults over the stored config.
+let hasLoadedConfig = false
 
 const loadSavedConfig = async () => {
   isLoadingConfig = true
@@ -521,10 +524,7 @@ const loadSavedConfig = async () => {
       })
       api.updateTheme(userConfig.value.theme)
     }
-
-    // Load editor config from store
-    await editorConfigStore.loadConfig()
-    editorConfig.value = editorConfigStore.getConfigSnapshot()
+    hasLoadedConfig = true
   } catch (error) {
     logger.error('Failed to load config', { error: error })
     notification.error({
@@ -538,9 +538,16 @@ const loadSavedConfig = async () => {
     await nextTick()
     isLoadingConfig = false
   }
+
+  // Editor settings are stored separately, so load them even if the user config
+  // read failed. This runs after isLoadingConfig is cleared, so edits made
+  // meanwhile are saved.
+  await editorConfigStore.loadConfig()
+  editorConfig.value = editorConfigStore.getConfigSnapshot()
 }
 
 const saveConfig = async () => {
+  if (!hasLoadedConfig) return
   try {
     const configToStore = {
       language: userConfig.value.language,

@@ -316,12 +316,17 @@ const secretPatterns = computed(() => [
 // True while loadSavedConfig assigns the loaded values, so the deep watcher below
 // does not write them straight back to storage.
 let isLoadingConfig = false
+// False until the stored config has been read once. Saving before that would write
+// the form defaults over the stored config. A later reload (sync or reopening the
+// page) retries the read.
+let hasLoadedConfig = false
 
 const loadSavedConfig = async () => {
   isLoadingConfig = true
   try {
     const rawConfig = await getStoredUserConfigSnapshot()
     const savedConfig = await userConfigStore.getConfig({ strict: true })
+    hasLoadedConfig = true
     if (savedConfig) {
       const resolvedDataSync = resolveDataSyncPreference(rawConfig, isUserLoggedIn.value)
 
@@ -360,6 +365,7 @@ const loadSavedConfig = async () => {
 }
 
 const saveConfig = async () => {
+  if (!hasLoadedConfig) return
   try {
     const configToStore = {
       secretRedaction: (userConfig.value.secretRedaction || 'enabled') as 'enabled' | 'disabled',

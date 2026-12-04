@@ -364,6 +364,18 @@ describe('Privacy Component', () => {
       })
     })
 
+    it('should not save defaults after a failed config load', async () => {
+      mockUserConfigGetConfig.mockRejectedValue(new Error('Load failed'))
+
+      wrapper = createWrapper()
+      await waitForUpdates()
+      vi.mocked(userConfigStore.saveConfig).mockClear()
+
+      await (wrapper.vm as any).changeSecretRedaction()
+
+      expect(userConfigStore.saveConfig).not.toHaveBeenCalled()
+    })
+
     it('should merge saved config with defaults', async () => {
       const savedConfig = {
         secretRedaction: 'disabled',

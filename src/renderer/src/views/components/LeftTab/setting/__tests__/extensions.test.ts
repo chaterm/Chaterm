@@ -208,6 +208,19 @@ describe('Extensions Component', () => {
         description: 'Failed to load configuration'
       })
     })
+
+    it('should not save defaults after a failed config load', async () => {
+      ;(userConfigStore.getConfig as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('Load failed'))
+
+      wrapper = createWrapper()
+      await nextTick()
+      await nextTick()
+      vi.mocked(userConfigStore.saveConfig).mockClear()
+
+      await (wrapper.vm as any).handleAliasStatusChange(true)
+
+      expect(userConfigStore.saveConfig).not.toHaveBeenCalled()
+    })
   })
 
   describe('Auto Complete Toggle', () => {

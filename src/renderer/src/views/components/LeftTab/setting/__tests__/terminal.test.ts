@@ -171,6 +171,19 @@ describe('Terminal Settings Component', () => {
     )
   })
 
+  it('does not save the form defaults after the initial load fails', async () => {
+    mockGetConfig.mockRejectedValueOnce(new Error('read failed'))
+    wrapper = createWrapper()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    const vm = wrapper.vm as any
+    vm.userConfig.cursorBlink = false
+    await nextTick()
+    await vm.saveConfig()
+
+    expect(userConfigStore.saveConfig).not.toHaveBeenCalled()
+  })
+
   it('handleCursorBlinkChange updates local state', async () => {
     wrapper = createWrapper()
     await nextTick()

@@ -103,6 +103,38 @@ describe('migrateCnUserDataOnFirstLaunch', () => {
     expect(readMarker().status).toBe('completed')
   })
 
+  it('does not copy a CN sidecar next to an existing Global top-level database', async () => {
+    writeFile(cnDb('legacy.db'), 'cn-legacy')
+    writeFile(cnDb('legacy.db-wal'), 'cn-wal')
+    writeFile(cnDb('other.db'), 'cn-other')
+    writeFile(cnDb('other.db-shm'), 'cn-shm')
+    writeFile(globalDb('legacy.db'), 'global-legacy')
+    writeMarker('failed')
+
+    await migrateCnUserDataOnFirstLaunch()
+
+    expect(fs.readFileSync(globalDb('legacy.db'), 'utf8')).toBe('global-legacy')
+    expect(fs.existsSync(globalDb('legacy.db-wal'))).toBe(false)
+    expect(fs.readFileSync(globalDb('other.db'), 'utf8')).toBe('cn-other')
+    expect(fs.readFileSync(globalDb('other.db-shm'), 'utf8')).toBe('cn-shm')
+  })
+
+  it('keeps preserving Global databases after a failed copy followed by a blocked launch', async () => {
+    writeFile(cnDb('1001', 'chaterm_data.db'), 'cn')
+    writeFile(globalDb('1001', 'chaterm_data.db'), 'global')
+    writeMarker('failed')
+    state.processList = process.platform === 'win32' ? '"Chaterm CN.exe","1"\r\n' : '/Applications/Chaterm CN.app/Contents/MacOS/Chaterm CN\n'
+
+    await migrateCnUserDataOnFirstLaunch()
+    expect(readMarker()).toMatchObject({ status: 'blocked', preserveExisting: true })
+
+    state.processList = ''
+    await migrateCnUserDataOnFirstLaunch()
+
+    expect(fs.readFileSync(globalDb('1001', 'chaterm_data.db'), 'utf8')).toBe('global')
+    expect(readMarker().status).toBe('completed')
+  })
+
   it('overwrites when retrying after a blocked launch', async () => {
     writeFile(cnDb('1001', 'chaterm_data.db'), 'cn')
     writeFile(globalDb('1001', 'chaterm_data.db'), 'global')
@@ -120,6 +152,7 @@ describe('migrateCnUserDataOnFirstLaunch', () => {
     await migrateCnUserDataOnFirstLaunch()
 
     expect(readMarker()).toMatchObject({ status: 'blocked', reason: 'other-version-running' })
+    expect(readMarker().preserveExisting).toBeUndefined()
     expect(app.quit).toHaveBeenCalled()
     expect(fs.existsSync(globalDb('1001', 'chaterm_data.db'))).toBe(false)
   })

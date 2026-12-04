@@ -15,6 +15,8 @@ interface MigrationMarker {
   sourcePath?: string
   targetPath?: string
   error?: string
+  // Set once a failed copy let the app run on the Global databases; kept across blocked launches.
+  preserveExisting?: boolean
 }
 
 const MIGRATION_MARKER_FILE = '.cn-to-global-migration.json'
@@ -50,7 +52,7 @@ export async function migrateCnUserDataOnFirstLaunch(): Promise<void> {
   }
   // After a failed copy the app kept running on the Global databases, so a retry
   // must not overwrite them. A blocked launch quit before the app was used.
-  const preserveExisting = existingMarker?.status === 'failed'
+  const preserveExisting = existingMarker?.status === 'failed' || existingMarker?.preserveExisting === true
 
   await ensureDir(targetUserDataPath)
 
@@ -73,7 +75,8 @@ export async function migrateCnUserDataOnFirstLaunch(): Promise<void> {
       timestamp: new Date().toISOString(),
       reason: 'other-version-running',
       sourcePath: sourceUserDataPath,
-      targetPath: targetUserDataPath
+      targetPath: targetUserDataPath,
+      ...(preserveExisting && { preserveExisting: true })
     })
     logger.warn('[Migration] Detected other edition running, please close it and retry.')
     app.quit()
@@ -211,12 +214,16 @@ async function copyDatabasesOnly(sourceUserDataPath: string, targetUserDataPath:
   }
 
   // Skip whole top-level entries (one directory per user) that already exist, so a
-  // database file is never paired with WAL/SHM files from the other edition.
+  // database file is never paired with WAL/SHM files from the other edition. A
+  // top-level file is skipped when any member of its database family existed
+  // before this copy started.
   await ensureDir(targetDatabasesPath)
+  const familyOf = (name: string) => name.replace(/-(wal|shm|journal)$/, '')
+  const existingFamilies = new Set((await fs.promises.readdir(targetDatabasesPath)).map(familyOf))
   const entries = await fs.promises.readdir(sourceDatabasesPath, { withFileTypes: true })
   for (const entry of entries) {
     const targetPath = path.join(targetDatabasesPath, entry.name)
-    if (await safeLstat(targetPath)) {
+    if (existingFamilies.has(familyOf(entry.name))) {
       continue
     }
     const sourcePath = path.join(sourceDatabasesPath, entry.name)

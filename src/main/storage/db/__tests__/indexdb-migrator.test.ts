@@ -27,8 +27,11 @@ function createFakeDb() {
     const text = sql.replace(/\s+/g, ' ').trim()
     return {
       run: (...args: any[]) => {
-        if (text.startsWith('INSERT OR IGNORE INTO t_aliases')) {
-          if (!aliases.has(args[0])) aliases.set(args[0], { id: args[0], alias: args[1], command: args[2] })
+        if (text.startsWith('INSERT INTO t_aliases') && text.endsWith('ON CONFLICT DO NOTHING')) {
+          // Mirrors SQLite: NOT NULL violations abort, key conflicts keep the existing row.
+          if (args[1] == null || args[2] == null) throw new Error('NOT NULL constraint failed: t_aliases.alias')
+          const conflict = aliases.has(args[0]) || [...aliases.values()].some((row) => row.alias === args[1])
+          if (!conflict) aliases.set(args[0], { id: args[0], alias: args[1], command: args[2] })
         } else if (text.startsWith('INSERT OR IGNORE INTO key_value_store')) {
           if (!kv.has(args[0])) kv.set(args[0], args[1])
         } else if (text.includes('VALUES (?, 1, ?, ?)')) {
@@ -157,14 +160,17 @@ describe('IndexDBMigrator', () => {
     expect(fake.aliases.get('a1')?.command).toBe('ls -la')
   })
 
-  it('fails the migration when migrated aliases contain null fields', async () => {
+  it('fails the migration when an alias has null fields next to a valid one', async () => {
     const fake = createFakeDb()
     const { migrator } = createMigrator(fake, {
-      aliases: [{ id: 'a1', alias: null, command: null }]
+      aliases: [
+        { id: 'a1', alias: 'll', command: 'ls' },
+        { id: 'a2', alias: null, command: null }
+      ]
     })
 
     await expect(migrator.migrateAllDataWithRetry(1)).resolves.toBe(false)
 
-    expect(fake.status.get('aliases')?.migrated).toBe(0)
+    expect(fake.status.get('aliases')).toMatchObject({ migrated: 0, error_message: expect.stringContaining('NOT NULL') })
   })
 })

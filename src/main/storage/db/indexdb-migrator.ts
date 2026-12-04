@@ -105,11 +105,13 @@ export class IndexDBMigrator {
 
       logger.info(`[Migration] Read ${data.length} aliases from IndexedDB`)
 
-      // Transaction ensures atomicity
+      // Transaction ensures atomicity. ON CONFLICT DO NOTHING keeps existing rows on
+      // key conflicts only; unlike OR IGNORE, a NOT NULL violation still aborts.
       this.db.transaction(() => {
         const stmt = this.db.prepare(`
- INSERT OR IGNORE INTO t_aliases (id, alias, command, created_at)
+ INSERT INTO t_aliases (id, alias, command, created_at)
  VALUES (?, ?, ?, ?)
+ ON CONFLICT DO NOTHING
  `)
         data.forEach((item: any) => {
           stmt.run(item.id, item.alias, item.command, item.createdAt || Date.now())
