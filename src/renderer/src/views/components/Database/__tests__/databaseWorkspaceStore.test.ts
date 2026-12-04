@@ -1291,3 +1291,153 @@ describe('table context-menu actions', () => {
     expect(last.sql).toBe('CREATE TABLE `t` (...)')
   })
 })
+
+describe('connection save from virtual groups', () => {
+  let mockApi: {
+    dbAssetCreate: ReturnType<typeof vi.fn>
+    dbAssetUpdate: ReturnType<typeof vi.fn>
+    dbAssetList: ReturnType<typeof vi.fn>
+    dbAssetGroupList: ReturnType<typeof vi.fn>
+  }
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    mockApi = {
+      dbAssetCreate: vi.fn().mockResolvedValue({ ok: true }),
+      dbAssetUpdate: vi.fn().mockResolvedValue({ ok: true }),
+      dbAssetList: vi.fn().mockResolvedValue([]),
+      dbAssetGroupList: vi.fn().mockResolvedValue([])
+    }
+    ;(window as unknown as { api: unknown }).api = mockApi
+  })
+
+  afterEach(() => {
+    ;(window as unknown as { api?: unknown }).api = undefined
+  })
+
+  const fillRequired = (store: ReturnType<typeof useDatabaseWorkspaceStore>): DatabaseConnectionDraft => ({
+    ...store.connectionDraft!,
+    name: 'pg-2',
+    user: 'postgres'
+  })
+
+  it.each(['group-default', 'legacy-group-old'])('drops the tree-only group id %s so the backend does not reject it', async (groupId) => {
+    const store = useDatabaseWorkspaceStore()
+    store.openConnectionModal({ dbType: 'PostgreSQL', groupId })
+
+    expect(store.connectionDraft!.groupId).toBeUndefined()
+    await store.saveConnection(fillRequired(store))
+
+    expect(mockApi.dbAssetCreate).toHaveBeenCalledWith(expect.objectContaining({ group_id: null }))
+    expect(store.connectionModalVisible).toBe(false)
+  })
+
+  it('keeps a real group id', () => {
+    const store = useDatabaseWorkspaceStore()
+    store.openConnectionModal({ dbType: 'PostgreSQL', groupId: 'group-1' })
+
+    expect(store.connectionDraft!.groupId).toBe('group-1')
+  })
+
+  it('keeps the modal open and exposes the error when create fails', async () => {
+    mockApi.dbAssetCreate.mockResolvedValue({ ok: false, errorMessage: 'group not found' })
+    const store = useDatabaseWorkspaceStore()
+    store.openConnectionModal({ dbType: 'PostgreSQL' })
+
+    await store.saveConnection(fillRequired(store))
+
+    expect(store.connectionModalVisible).toBe(true)
+    expect(store.connectionSaveError).toBe('group not found')
+
+    store.closeConnectionModal()
+    expect(store.connectionSaveError).toBeNull()
+  })
+
+  it('falls back to a generic message when create fails without one', async () => {
+    mockApi.dbAssetCreate.mockResolvedValue({ ok: false })
+    const store = useDatabaseWorkspaceStore()
+    store.openConnectionModal({ dbType: 'PostgreSQL' })
+
+    await store.saveConnection(fillRequired(store))
+
+    expect(store.connectionSaveError).toBe('create failed')
+  })
+
+  it('exposes the error when update fails in edit mode', async () => {
+    mockApi.dbAssetUpdate.mockResolvedValue({ ok: false, errorMessage: 'update boom' })
+    const store = useDatabaseWorkspaceStore()
+    store.applyAssets(
+      [],
+      [
+        {
+          id: 'asset-1',
+          name: 'pg-1',
+          group_id: null,
+          group_name: null,
+          db_type: 'postgresql' as const,
+          host: '127.0.0.1',
+          port: 5432,
+          database_name: null,
+          username: 'postgres',
+          hasPassword: true,
+          status: 'idle' as const
+        }
+      ]
+    )
+    store.openEditConnectionModal('asset-1')
+
+    await store.saveConnection(store.connectionDraft!)
+
+    expect(store.connectionModalVisible).toBe(true)
+    expect(store.connectionSaveError).toBe('update boom')
+  })
+
+  it('does not show a create error in a modal opened after the failing one was cancelled', async () => {
+    let resolveCreate!: (value: { ok: boolean; errorMessage?: string }) => void
+    mockApi.dbAssetCreate.mockReturnValue(new Promise((resolve) => (resolveCreate = resolve)))
+    const store = useDatabaseWorkspaceStore()
+    store.openConnectionModal({ dbType: 'PostgreSQL' })
+
+    const pending = store.saveConnection(fillRequired(store))
+    store.closeConnectionModal()
+    store.openConnectionModal({ dbType: 'MySQL' })
+    resolveCreate({ ok: false, errorMessage: 'stale failure' })
+    await pending
+
+    expect(store.lastError).toBe('stale failure')
+    expect(store.connectionSaveError).toBeNull()
+    expect(store.connectionModalVisible).toBe(true)
+  })
+
+  it('does not show an update error after the edit modal was closed', async () => {
+    let resolveUpdate!: (value: { ok: boolean; errorMessage?: string }) => void
+    mockApi.dbAssetUpdate.mockReturnValue(new Promise((resolve) => (resolveUpdate = resolve)))
+    const store = useDatabaseWorkspaceStore()
+    store.applyAssets(
+      [],
+      [
+        {
+          id: 'asset-1',
+          name: 'pg-1',
+          group_id: null,
+          group_name: null,
+          db_type: 'postgresql' as const,
+          host: '127.0.0.1',
+          port: 5432,
+          database_name: null,
+          username: 'postgres',
+          hasPassword: true,
+          status: 'idle' as const
+        }
+      ]
+    )
+    store.openEditConnectionModal('asset-1')
+
+    const pending = store.saveConnection(store.connectionDraft!)
+    store.closeConnectionModal()
+    resolveUpdate({ ok: false, errorMessage: 'stale update' })
+    await pending
+
+    expect(store.connectionSaveError).toBeNull()
+  })
+})
