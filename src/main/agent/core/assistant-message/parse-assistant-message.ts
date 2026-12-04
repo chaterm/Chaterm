@@ -5,6 +5,7 @@
 // Licensed under the Apache License, Version 2.0
 
 import { AssistantMessageContent, TextContent, ToolUse, ToolParamName, toolParamNames, toolUseNames, ToolUseName } from '.' // Assuming types are defined in index.ts or a similar file
+import { decodeNativeParam } from '../../shared/native-tools'
 
 const DSML_PREFIX = '(?:[｜|‖]\\s*)+DSML\\s*(?:[｜|‖]\\s*)+'
 const DSML_MARKUP_TAG = new RegExp(`<\\s*/?\\s*${DSML_PREFIX}\\s*(?:calls|tool_calls|function_calls|invoke|parameter)\\b[^<>]*>?`, 'gi')
@@ -288,7 +289,7 @@ export function parseAssistantMessageV1(assistantMessage: string): AssistantMess
  * @returns An array of `AssistantMessageContent` objects, which can be `TextContent` or `ToolUse`.
  *          Blocks that were not fully closed by the end of the input string will have their `partial` flag set to `true`.
  */
-export function parseAssistantMessageV2(assistantMessage: string): AssistantMessageContent[] {
+export function parseAssistantMessageV2(assistantMessage: string, options: { nativeToolCall?: boolean } = {}): AssistantMessageContent[] {
   // GLM models wrap tool calls with <tool_call>/<tool_call>, strip them so
   // the standard XML parser can find the actual tool tags directly.
   assistantMessage = assistantMessage.replace(/<\/?tool_call>/g, '')
@@ -606,6 +607,20 @@ export function parseAssistantMessageV2(assistantMessage: string): AssistantMess
     currentTextContent.content = cleanText(currentTextContent.content)
     if (currentTextContent.content.length > 0) {
       contentBlocks.push(currentTextContent)
+    }
+  }
+
+  // Native tool calls are bridged into XML with base64 parameter values so
+  // commands and file contents survive transport unchanged. The caller passes
+  // the bridge provenance out of band, so message text is never inspected for
+  // a marker and ordinary XML values are left untouched.
+  if (options.nativeToolCall) {
+    for (const block of contentBlocks) {
+      if (block.type !== 'tool_use') continue
+      for (const key of Object.keys(block.params) as ToolParamName[]) {
+        const value = block.params[key]
+        if (value !== undefined) block.params[key] = decodeNativeParam(value)
+      }
     }
   }
 

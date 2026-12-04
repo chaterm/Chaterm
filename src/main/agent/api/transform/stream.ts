@@ -4,6 +4,8 @@ export type ApiStreamChunk = ApiStreamTextChunk | ApiStreamReasoningChunk | ApiS
 export interface ApiStreamTextChunk {
   type: 'text'
   text: string
+  /** Set when the text is XML bridged from a provider-native tool call. */
+  nativeToolCall?: boolean
 }
 
 export interface ApiStreamReasoningChunk {
