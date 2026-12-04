@@ -1713,6 +1713,10 @@ export default {
     tunnelConfigSaved: 'Tunnel configuration has been saved'
   },
   quickCommand: {
+    hideCommandContent: 'Hide snippet content',
+    hideCommandContentDescription:
+      'Hide all snippet content in the sidebar and Quick Jump while keeping names visible. Reveal individual commands when editing. This only hides previews; running or pasting commands may still show them in the terminal.',
+    revealCommand: 'Show command',
     scriptName: 'Script Name',
     scriptContent: 'Please enter script content...',
     scriptSyntaxHelp: 'Script Syntax Help',
