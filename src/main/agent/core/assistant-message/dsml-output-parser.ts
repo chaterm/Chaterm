@@ -1,15 +1,17 @@
 //  Copyright (c) 2025-present, chaterm.ai  All rights reserved.
 //  This source code is licensed under the GPL-3.0
 
+import { randomBytes } from 'crypto'
+
 export const DSML_PARAM_PREFIX = '__chaterm_dsml_b64__'
 
-export function encodeDsmlParam(value: string): string {
-  return `${DSML_PARAM_PREFIX}${Buffer.from(value, 'utf8').toString('base64')}`
+function encodeDsmlParam(value: string, paramPrefix: string): string {
+  return `${paramPrefix}${Buffer.from(value, 'utf8').toString('base64')}`
 }
 
-export function decodeDsmlParam(value: string): string {
-  if (!value.startsWith(DSML_PARAM_PREFIX)) return value
-  return Buffer.from(value.slice(DSML_PARAM_PREFIX.length), 'base64').toString('utf8')
+export function decodeDsmlParam(value: string, paramPrefix: string): string {
+  if (!value.startsWith(paramPrefix)) return value
+  return Buffer.from(value.slice(paramPrefix.length), 'base64').toString('utf8')
 }
 
 /**
@@ -30,12 +32,16 @@ export function decodeDsmlParam(value: string): string {
  *   </｜DSML｜tool_calls>
  *
  * Parameter values are base64-framed because DSML values can contain XML-like
- * text; the assistant-message parser decodes them before dispatch.
+ * text; the assistant-message parser decodes them before dispatch. Each
+ * conversion uses its own random prefix so native XML values that merely spell
+ * a bridge prefix are never decoded.
  */
 
 export interface DsmlConversionResult {
   text: string
   converted: boolean
+  // Prefix of the parameter values this conversion encoded.
+  paramPrefix: string
 }
 
 interface ParsedParam {
@@ -148,17 +154,18 @@ function endsInsideXmlTool(text: string, toolNames: readonly string[], paramName
   return openTool !== undefined
 }
 
-function toolToXml(tool: ParsedTool, paramNames: readonly string[]): string {
+function toolToXml(tool: ParsedTool, paramNames: readonly string[], paramPrefix: string): string {
   const params = tool.params
     .filter((param) => paramNames.includes(param.name))
-    .map((param) => `<${param.name}>${encodeDsmlParam(param.value)}</${param.name}>`)
+    .map((param) => `<${param.name}>${encodeDsmlParam(param.value, paramPrefix)}</${param.name}>`)
     .join('')
   return `<${tool.name}>${params}</${tool.name}>`
 }
 
 export function convertDsmlToolCalls(message: string, toolNames: readonly string[], paramNames: readonly string[]): DsmlConversionResult {
+  const paramPrefix = `${DSML_PARAM_PREFIX}${randomBytes(8).toString('hex')}_`
   // Fast path: no DSML marker spelling.
-  if (!/DSML/i.test(message)) return { text: message, converted: false }
+  if (!/DSML/i.test(message)) return { text: message, converted: false, paramPrefix }
 
   let cursor = 0
   let output = ''
@@ -172,33 +179,35 @@ export function convertDsmlToolCalls(message: string, toolNames: readonly string
     }
 
     const blockStart = cursor + openMatch.index
+    // On fallback, keep blocks already converted and hand the rest of the
+    // message, from this block on, to the existing parser.
+    const fallback = (): DsmlConversionResult => ({ text: output + message.slice(blockStart), converted, paramPrefix })
+    output += message.slice(cursor, blockStart)
     if (endsInsideXmlTool(message.slice(cursor, blockStart), toolNames, paramNames)) {
       // The block sits inside an XML tool call (for example a DSML example in
-      // write_to_file content). It is data, not protocol, so leave the whole
-      // message to the existing parser.
-      return { text: message, converted: false }
+      // write_to_file content). It is data, not protocol.
+      return fallback()
     }
 
-    output += message.slice(cursor, blockStart)
     const parsed = parseBlock(message, blockStart + openMatch[0].length)
 
     if (!parsed) {
       // Keep Chaterm's existing lenient DSML/mangled-opener compatibility for
       // variants the official grammar rejects. The generic parser handles them
       // and the recovery layer protects against residue.
-      return { text: message, converted: false }
+      return fallback()
     }
 
     if (parsed.tools.some((tool) => !toolNames.includes(tool.name))) {
-      // An unregistered tool in this block; leave the whole message to
-      // Chaterm's existing parser, which preserves unregistered DSML as
-      // ordinary text instead of dropping it.
-      return { text: message, converted: false }
+      // An unregistered tool in this block; leave it to Chaterm's existing
+      // parser, which preserves unregistered DSML as ordinary text instead of
+      // dropping it.
+      return fallback()
     }
-    output += parsed.tools.map((tool) => toolToXml(tool, paramNames)).join('')
+    output += parsed.tools.map((tool) => toolToXml(tool, paramNames, paramPrefix)).join('')
     converted = true
     cursor = parsed.end
   }
 
-  return { text: output, converted }
+  return { text: output, converted, paramPrefix }
 }

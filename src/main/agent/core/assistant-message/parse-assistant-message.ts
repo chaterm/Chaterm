@@ -607,7 +607,7 @@ export function parseAssistantMessageV2(assistantMessage: string): AssistantMess
       if (block.type !== 'tool_use') continue
       for (const key of Object.keys(block.params) as ToolParamName[]) {
         const value = block.params[key]
-        if (value !== undefined) block.params[key] = decodeDsmlParam(value).trim()
+        if (value !== undefined) block.params[key] = decodeDsmlParam(value, dsmlConversion.paramPrefix).trim()
       }
     }
   }

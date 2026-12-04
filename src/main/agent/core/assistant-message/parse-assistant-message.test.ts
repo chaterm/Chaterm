@@ -480,6 +480,37 @@ ${example}
     ])
   })
 
+  it('keeps earlier DSML conversions when a later block falls back', () => {
+    const command = { type: 'tool_use', name: 'execute_command', params: { command: 'printf "</command>"' }, partial: false }
+    const first = dsmlBlock(`<${D}parameter name="command" string="true">printf "</command>"</${D}parameter>`)
+    const example = dsmlBlock(`<${D}parameter name="command" string="true">ls</${D}parameter>`)
+    const content = `Example:\n${example}`
+    const insideXml = `${first}\n<write_to_file><path>doc.md</path><content>${content}</content></write_to_file>`
+    expect(toolUses(parseAssistantMessageV2(insideXml))).toEqual([
+      command,
+      { type: 'tool_use', name: 'write_to_file', params: { path: 'doc.md', content }, partial: false }
+    ])
+    const lenient = `${first}\n<${D}calls>\n<${D}invoke name="read_file">\n<${D}parameter name="path">a.txt</${D}parameter>\n</${D}invoke>\n</${D}calls>`
+    expect(toolUses(parseAssistantMessageV2(lenient))).toEqual([
+      command,
+      { type: 'tool_use', name: 'read_file', params: { path: 'a.txt' }, partial: false }
+    ])
+    const unregistered = `<${D}invoke name="foo_tool">\n<${D}parameter name="x" string="true">1</${D}parameter>\n</${D}invoke>`
+    const blocks = parseAssistantMessageV2(`${first}\n<${D}tool_calls>\n${unregistered}\n</${D}tool_calls>`)
+    expect(toolUses(blocks)).toEqual([command])
+    expect(blocks).toContainEqual({ type: 'text', content: unregistered, partial: true })
+  })
+
+  it('decodes only parameters produced by DSML conversion', () => {
+    const content = `${DSML_PARAM_PREFIX}YQ==`
+    const message = `<write_to_file><path>a.txt</path><content>${content}</content></write_to_file>
+${dsmlBlock(`<${D}parameter name="command" string="true">ls</${D}parameter>`)}`
+    expect(toolUses(parseAssistantMessageV2(message))).toEqual([
+      { type: 'tool_use', name: 'write_to_file', params: { path: 'a.txt', content }, partial: false },
+      { type: 'tool_use', name: 'execute_command', params: { command: 'ls' }, partial: false }
+    ])
+  })
+
   it('trims newlines around standard DSML parameter values', () => {
     const message = `<${D}tool_calls>
 <${D}invoke name="read_file">
