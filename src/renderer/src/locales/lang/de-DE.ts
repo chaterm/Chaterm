@@ -1722,6 +1722,10 @@ export default {
     tunnelConfigSaved: 'Tunnelkonfiguration gespeichert'
   },
   quickCommand: {
+    hideCommandContent: 'Snippet-Inhalte ausblenden',
+    hideCommandContentDescription:
+      'Blendet alle Snippet-Inhalte in der Seitenleiste und im Schnellsprung aus. Namen bleiben sichtbar. Einzelne Befehle lassen sich beim Bearbeiten anzeigen. Dies betrifft nur die Anzeige; nach dem Ausführen oder Einfügen können Befehle im Terminal sichtbar sein.',
+    revealCommand: 'Befehl anzeigen',
     scriptName: 'Skript Name',
     scriptContent: 'Bitte geben Sie den Skriptinhalt ein...',
     scriptSyntaxHelp: 'Skript Syntax Hilfe',

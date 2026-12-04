@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
+import { createPinia } from 'pinia'
+import { useQuickCommandPrivacyStore } from '@/store/quickCommandPrivacyStore'
 import QuickJumpPalette from '../QuickJumpPalette.vue'
 import eventBus from '@/utils/eventBus'
 import { executeScript } from '@views/components/Ssh/utils/commandScript'
@@ -50,6 +52,7 @@ const api = {
 
 describe('QuickJumpPalette', () => {
   let wrapper: VueWrapper<any> | null = null
+  let pinia: ReturnType<typeof createPinia>
 
   const mountPalette = async (props: Record<string, unknown> = {}) => {
     wrapper = mount(QuickJumpPalette, {
@@ -60,7 +63,7 @@ describe('QuickJumpPalette', () => {
         ...props
       },
       attachTo: document.body,
-      global: { stubs: { teleport: true } }
+      global: { plugins: [pinia], stubs: { teleport: true } }
     })
     await flushPromises()
     return wrapper
@@ -74,6 +77,7 @@ describe('QuickJumpPalette', () => {
   }
 
   beforeEach(() => {
+    pinia = createPinia()
     api.getLocalAssetRoute.mockImplementation(async ({ params }: { params: string[] }) => ({
       data: { routers: params[0] === 'person' ? personTree : [] }
     }))
@@ -199,6 +203,48 @@ describe('QuickJumpPalette', () => {
     expect(eventBus.emit).toHaveBeenCalledWith('autoExecuteCode', { command: 'df -h\r', tabId: 'term-1' })
     expect(eventBus.emit).toHaveBeenCalledWith('focusActiveTerminal', 'term-1')
     expect(wrapper!.emitted('update:visible')![0]).toEqual([false])
+  })
+
+  it('masks snippet subtitles in place without changing content search or execution', async () => {
+    const content = 'echo example-start\necho example-finish'
+    api.userSnippetOperation.mockResolvedValue({
+      data: {
+        snippets: [
+          { uuid: 's1', snippet_name: 'Example script', snippet_content: content },
+          { uuid: 's2', snippet_name: 'Blank script', snippet_content: '  ' }
+        ]
+      }
+    })
+    const palette = await mountPalette()
+    const snippet = () => palette.get('[data-row-id="snippet:s1"]')
+    const blank = () => palette.get('[data-row-id="snippet:s2"]')
+    await palette.get('[data-row-id="group:snippets"]').trigger('click')
+    const other = palette.get('[data-row-id="recent:uuid:uuid-prod"] .quick-jump-subtitle')
+    const otherSubtitle = other.text()
+    expect(snippet().get('.quick-jump-subtitle').text()).toBe('echo example-start')
+    expect(blank().find('.quick-jump-subtitle').exists()).toBe(false)
+    const selected = activeRowId()
+
+    const privacy = useQuickCommandPrivacyStore(pinia)
+    privacy.enabled = true
+    await nextTick()
+    expect(snippet().get('.quick-jump-subtitle').text()).toBe('******')
+    expect(blank().get('.quick-jump-subtitle').text()).toBe('******')
+    expect(snippet().html()).not.toContain('example-start')
+    expect(other.text()).toBe(otherSubtitle)
+    expect(activeRowId()).toBe(selected)
+    expect(api.userSnippetOperation).toHaveBeenCalledTimes(1)
+
+    privacy.enabled = false
+    await nextTick()
+    expect(snippet().get('.quick-jump-subtitle').text()).toBe('echo example-start')
+
+    privacy.enabled = true
+    await palette.get<HTMLInputElement>('.quick-jump-input').setValue('example-finish')
+    expect(snippet().get('.quick-jump-title').text()).toBe('Example script')
+    expect(snippet().get('.quick-jump-subtitle').text()).toBe('******')
+    await snippet().trigger('click')
+    expect(executeScript).toHaveBeenCalledWith(content, expect.objectContaining({ write: expect.any(Function) }), true)
   })
 
   it('warns and stays open when a snippet is chosen without an active terminal', async () => {
@@ -399,7 +445,7 @@ describe('QuickJumpPalette', () => {
     wrapper = mount(Palette, {
       props: { visible: true, tabs: [], activeTerminalTabId: null },
       attachTo: document.body,
-      global: { stubs: { teleport: true } }
+      global: { plugins: [pinia], stubs: { teleport: true } }
     })
     await flushPromises()
 

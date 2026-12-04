@@ -1689,6 +1689,10 @@ export default {
     tunnelConfigSaved: '隧道配置已保存'
   },
   quickCommand: {
+    hideCommandContent: '隐藏快捷命令正文',
+    hideCommandContentDescription:
+      '在侧栏和快速跳转中隐藏所有快捷命令正文，保留命令名称。编辑时可单独显示命令。仅影响正文展示，执行或粘贴后仍可能显示在终端中。',
+    revealCommand: '显示命令',
     scriptName: '脚本名称',
     scriptContent: '请输入脚本内容...',
     scriptSyntaxHelp: '脚本语法说明',
