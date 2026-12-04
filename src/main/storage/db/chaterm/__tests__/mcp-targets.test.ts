@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3'
 import { describe, expect, it } from 'vitest'
-import { findMcpTargetsByHost, getMcpTarget, listMcpTargets } from '../mcp-targets'
+import { findMcpTargetsByHost, getMcpTarget, listMcpOrganizationUuids, listMcpTargets } from '../mcp-targets'
 
 describe('MCP target catalog', () => {
   it('lists managed targets without mutating the database or exposing credentials', () => {
@@ -38,6 +38,17 @@ describe('MCP target catalog', () => {
     expect(shared.find((t) => t.target_id === 'c2')).toMatchObject({ connection_type: 'qizhi', group: 'bastion-b' })
     expect(findMcpTargetsByHost(db, '10.0.0')).toEqual([])
     expect(JSON.stringify(shared)).not.toContain('secret')
+    db.close()
+  })
+
+  it('lists only bastion roots as organization uuids for refresh', () => {
+    const db = new Database(':memory:')
+    db.exec(`CREATE TABLE t_assets (uuid TEXT, asset_ip TEXT, asset_type TEXT, label TEXT, port INTEGER, username TEXT, password TEXT);`)
+    const insertAsset = db.prepare('INSERT INTO t_assets VALUES (?, ?, ?, ?, ?, ?, ?)')
+    insertAsset.run('p1', '10.0.0.1', 'person', 'api', 22, 'root', 'secret')
+    insertAsset.run('b2', '192.168.1.2', 'organization-qizhi', 'bastion-b', 22, 'ops', 'secret')
+    insertAsset.run('b1', '192.168.1.1', 'organization', 'bastion-a', 22, 'ops', 'secret')
+    expect(listMcpOrganizationUuids(db)).toEqual(['b1', 'b2'])
     db.close()
   })
 })
