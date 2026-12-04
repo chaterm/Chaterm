@@ -131,6 +131,9 @@
     },
     "esbuild": "^0.28.1",
     "fast-xml-parser": "^5.7.0",
+    "filelist": {
+      "minimatch": "^5.1.9"
+    },
     "form-data": "^4.0.6",
     "js-beautify": {
       "glob": "^14.0.7"
