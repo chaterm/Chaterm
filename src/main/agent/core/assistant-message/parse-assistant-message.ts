@@ -12,6 +12,10 @@ const DSML_MARKUP_TAG = new RegExp(`<\\s*/?\\s*${DSML_PREFIX}\\s*(?:calls|tool_c
 // XML-looking closer, e.g. "</parameter>\n</invoke>".
 const BARE_DSML_CLOSE_TAG = /<\s*\/\s*(?:invoke|parameter)\s*>/gi
 const MARKDOWN_CODE_SEGMENT = /(```[\s\S]*?```|`[^`\n]*`)/g
+// MiniMax and GLM models can return their reasoning inline as a leading
+// <think> block instead of a separate reasoning field. An unclosed block means
+// the stream is still (or was cut) inside the reasoning.
+const LEADING_THINK_BLOCK = /^\s*<(think|thinking)>[\s\S]*?(?:<\/\1>|$)/
 
 // `toolUseNames` is initialized by the barrel module after this file loads, so
 // these patterns are built lazily instead of at module scope.
@@ -355,8 +359,18 @@ export function parseAssistantMessageV2(assistantMessage: string): AssistantMess
     toolParamOpenTags.set(`<${name}>`, name)
   }
 
+  // Tool tags mentioned while the model is thinking are not tool calls, so the
+  // reasoning block is kept as plain text without being scanned for tags.
+  const thinkBlockEnd = assistantMessage.match(LEADING_THINK_BLOCK)?.[0].length ?? 0
+
   const len = assistantMessage.length
   for (let i = 0; i < len; i++) {
+    if (i === 0 && thinkBlockEnd > 0) {
+      currentTextContentStart = 0
+      currentTextContent = { type: 'text', content: '', partial: true }
+      i = thinkBlockEnd - 1
+      continue
+    }
     const currentCharIndex = i
     const dsmlTag = dsmlTags.get(i)
     // Some responses omit the closing quote in name="limit> / name="offset>.
@@ -603,10 +617,16 @@ export function parseAssistantMessageV2(assistantMessage: string): AssistantMess
  * removing recognized Chaterm/DSML protocol markup. Ordinary angle-bracket
  * text (comparisons, HTML examples) stays substantive. A turn that only
  * contains markup residue (for example `</execute_command>` or a stream cut in
- * the middle of a tool tag) must not be treated as a final answer.
+ * the middle of a tool tag) must not be treated as a final answer. Neither
+ * must a turn that only contains a leading reasoning block.
  */
 export function hasUsableTextContent(content: string): boolean {
-  const stripped = content.replace(toolMarkupTag(), '').replace(DSML_MARKUP_TAG, '').replace(BARE_DSML_CLOSE_TAG, '').trim()
+  const stripped = content
+    .replace(LEADING_THINK_BLOCK, '')
+    .replace(toolMarkupTag(), '')
+    .replace(DSML_MARKUP_TAG, '')
+    .replace(BARE_DSML_CLOSE_TAG, '')
+    .trim()
   if (stripped.length === 0) return false
 
   const truncated = stripped.match(/^<\/?([a-z_]+)$/i)
