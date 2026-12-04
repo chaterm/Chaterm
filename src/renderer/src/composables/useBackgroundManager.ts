@@ -7,6 +7,7 @@ import { resolveThemePreset } from '../../../shared/themes/resolve'
 import { getSystemTheme } from '@/utils/themeUtils'
 import { convertFileLocalResourceSrc } from '@/utils/convertFileLocalResourceSrc'
 import { getSystemBackgroundIndex } from '@/utils/systemBackground'
+import eventBus from '@/utils/eventBus'
 import type { ThemeId } from '../../../shared/themes/types'
 
 /**
@@ -15,6 +16,7 @@ import type { ThemeId } from '../../../shared/themes/types'
  */
 export function useBackgroundManager() {
   const configStore = userConfigStore()
+  let loadRequestId = 0
 
   const resolveBackgroundImage = (imagePath: string): string => {
     if (!imagePath) {
@@ -31,27 +33,37 @@ export function useBackgroundManager() {
 
   // Load background config from SQLite into Pinia Store so the background displays
   // correctly even if the settings page is never opened.
-  // Only authenticated routes have an initialized user database; elsewhere KV reads
-  // are served from the guest database. Reloading after each navigation to such a
-  // route also covers login and account switch.
-  const loadBackground = async () => {
-    const bg = (await userConfigService.getConfig()).background
-    configStore.updateBackgroundMode(bg.mode)
-    configStore.updateBackgroundImage(bg.mode === 'image' ? bg.image : '')
-    configStore.updateBackgroundOpacity(bg.opacity)
-    configStore.updateBackgroundBrightness(bg.brightness)
+  // Only an initialized user database holds the user's config; before that, KV reads
+  // are served from the guest database. The router guard emits userDatabaseInitialized
+  // after each successful init, which also covers login and account switch.
+  const loadBackgroundConfig = async (): Promise<void> => {
+    const requestId = ++loadRequestId
+    try {
+      const savedConfig = await userConfigService.getConfig()
+      if (requestId !== loadRequestId || !savedConfig?.background) return
+
+      const bg = savedConfig.background
+      if (savedConfig.theme) {
+        configStore.updateTheme(savedConfig.theme)
+      }
+      configStore.updateBackgroundMode(bg.mode)
+      configStore.updateBackgroundImage(bg.mode === 'image' ? bg.image : '')
+      configStore.updateBackgroundOpacity(bg.opacity)
+      configStore.updateBackgroundBrightness(bg.brightness)
+    } catch {
+      // Silently ignore - will use default empty background
+    }
   }
 
+  const reloadBackgroundConfig = () => loadBackgroundConfig()
+  eventBus.on('userDatabaseInitialized', reloadBackgroundConfig)
+
+  // The app mounts after the initial navigation, so the event for it has already
+  // fired. Load for the current route if it is authenticated.
   const router = useRouter()
-  // The app mounts after the initial navigation, so load for the current route too.
   if (router.currentRoute.value.meta.requiresAuth) {
-    void loadBackground()
+    void loadBackgroundConfig()
   }
-  const removeAfterEach = router.afterEach((to, _from, failure) => {
-    if (!failure && to.meta.requiresAuth) {
-      void loadBackground()
-    }
-  })
 
   // Calculate background style
   const backgroundStyle = computed(() => {
@@ -107,7 +119,7 @@ export function useBackgroundManager() {
 
   // Automatically cleanup when component unmounts
   onUnmounted(() => {
-    removeAfterEach()
+    eventBus.off('userDatabaseInitialized', reloadBackgroundConfig)
     cleanup()
   })
 

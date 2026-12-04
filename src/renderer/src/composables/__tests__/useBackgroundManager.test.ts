@@ -3,27 +3,31 @@ import { defineComponent } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
-type AfterEachHook = (to: { meta: Record<string, unknown> }, from: unknown, failure?: unknown) => void
-
-const { mockGetConfig, currentRoute, afterEachHooks, mockRemoveAfterEach } = vi.hoisted(() => ({
+const { mockGetConfig, currentRoute, handlers, mockOff } = vi.hoisted(() => ({
   mockGetConfig: vi.fn(),
   currentRoute: { value: { meta: {} as Record<string, unknown> } },
-  afterEachHooks: [] as AfterEachHook[],
-  mockRemoveAfterEach: vi.fn()
+  handlers: new Map<string, (payload: unknown) => unknown>(),
+  mockOff: vi.fn()
 }))
 
 vi.mock('vue-router', () => ({
-  useRouter: () => ({
-    currentRoute,
-    afterEach: (hook: AfterEachHook) => {
-      afterEachHooks.push(hook)
-      return mockRemoveAfterEach
-    }
-  })
+  useRouter: () => ({ currentRoute })
 }))
 
 vi.mock('@/services/userConfigStoreService', () => ({
   userConfigStore: { getConfig: mockGetConfig }
+}))
+
+vi.mock('@/utils/eventBus', () => ({
+  default: {
+    on: (event: string, handler: (payload: unknown) => unknown) => {
+      handlers.set(event, handler)
+    },
+    off: (event: string, handler: (payload: unknown) => unknown) => {
+      mockOff(event, handler)
+      handlers.delete(event)
+    }
+  }
 }))
 
 vi.mock('@/themes/applyTheme', () => ({
@@ -37,16 +41,18 @@ const mountManager = () =>
   mount(
     defineComponent({
       setup() {
-        useBackgroundManager()
-        return () => null
-      }
+        return useBackgroundManager()
+      },
+      template: '<div />'
     })
   )
+
+const reload = () => handlers.get('userDatabaseInitialized')?.({ userId: 1 })
 
 describe('useBackgroundManager', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    afterEachHooks.length = 0
+    handlers.clear()
     currentRoute.value = { meta: {} }
     setActivePinia(createPinia())
   })
@@ -55,7 +61,7 @@ describe('useBackgroundManager', () => {
     mountManager()
 
     expect(mockGetConfig).not.toHaveBeenCalled()
-    expect(afterEachHooks).toHaveLength(1)
+    expect(handlers.has('userDatabaseInitialized')).toBe(true)
   })
 
   it('loads the background on mount when the current route is authenticated', async () => {
@@ -70,21 +76,27 @@ describe('useBackgroundManager', () => {
     expect(userConfigStore().getUserConfig.background.image).toBe('system-bg:3')
   })
 
-  it('loads the background after navigating to an authenticated route', async () => {
+  it('reloads the theme and background after the user database is initialized', async () => {
     mockGetConfig.mockResolvedValue({
+      theme: 'light',
       background: { mode: 'image', image: 'system-bg:2', opacity: 0.3, brightness: 0.8 }
     })
-    mountManager()
+    const wrapper = mountManager()
 
-    afterEachHooks[0]({ meta: { requiresAuth: true } }, {})
+    await reload()
     await flushPromises()
 
-    expect(userConfigStore().getUserConfig.background).toEqual({
+    const store = userConfigStore()
+    expect(store.getUserConfig.theme).toBe('light')
+    expect(store.getUserConfig.background).toEqual({
       mode: 'image',
       image: 'system-bg:2',
       opacity: 0.3,
       brightness: 0.8
     })
+    const style = (wrapper.vm as unknown as { backgroundStyle: Record<string, string> }).backgroundStyle
+    expect(style.filter).toBe('brightness(0.8)')
+    expect(style.backgroundImage).toContain('wall-2.jpg')
   })
 
   it('clears the previous background when the loaded config has none', async () => {
@@ -96,28 +108,50 @@ describe('useBackgroundManager', () => {
     })
     mountManager()
 
-    afterEachHooks[0]({ meta: { requiresAuth: true } }, {})
+    await reload()
     await flushPromises()
 
     expect(store.getUserConfig.background.mode).toBe('none')
     expect(store.getUserConfig.background.image).toBe('')
   })
 
-  it('skips loading for the login route and for failed navigations', async () => {
+  it('ignores a stale response that resolves after a newer load', async () => {
+    let resolveFirst: (value: unknown) => void = () => undefined
+    mockGetConfig.mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve))).mockResolvedValueOnce({
+      background: { mode: 'image', image: 'system-bg:4', opacity: 0.1, brightness: 0.5 }
+    })
     mountManager()
 
-    afterEachHooks[0]({ meta: { requiresAuth: false } }, {})
-    afterEachHooks[0]({ meta: { requiresAuth: true } }, {}, new Error('aborted'))
+    const first = reload()
+    await reload()
+    resolveFirst({ background: { mode: 'image', image: 'system-bg:1', opacity: 0.9, brightness: 0.9 } })
+    await first
     await flushPromises()
 
-    expect(mockGetConfig).not.toHaveBeenCalled()
+    expect(userConfigStore().getUserConfig.background.image).toBe('system-bg:4')
   })
 
-  it('removes the navigation hook on unmount', () => {
+  it('keeps the current background when the config has none or the read fails', async () => {
+    const store = userConfigStore()
+    store.updateBackgroundMode('image')
+    store.updateBackgroundImage('system-bg:5')
+    mockGetConfig.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('read failed'))
+    mountManager()
+
+    await reload()
+    await reload()
+    await flushPromises()
+
+    expect(mockGetConfig).toHaveBeenCalledTimes(2)
+    expect(store.getUserConfig.background.image).toBe('system-bg:5')
+  })
+
+  it('removes the event listener on unmount', () => {
     const wrapper = mountManager()
+    const handler = handlers.get('userDatabaseInitialized')
 
     wrapper.unmount()
 
-    expect(mockRemoveAfterEach).toHaveBeenCalledTimes(1)
+    expect(mockOff).toHaveBeenCalledWith('userDatabaseInitialized', handler)
   })
 })
