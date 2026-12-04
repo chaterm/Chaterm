@@ -1726,6 +1726,10 @@ export default {
     tunnelConfigSaved: 'Configuration du tunnel enregistrée'
   },
   quickCommand: {
+    hideCommandContent: 'Masquer le contenu des snippets',
+    hideCommandContentDescription:
+      'Masque le contenu de tous les snippets dans la barre latérale et la navigation rapide, tout en conservant les noms. Chaque commande peut être affichée lors de la modification. Seul cet affichage est masqué ; les commandes peuvent apparaître dans le terminal après exécution ou collage.',
+    revealCommand: 'Afficher la commande',
     scriptName: 'Nom du script',
     scriptContent: 'Veuillez entrer le contenu du script...',
     scriptSyntaxHelp: 'Syntaxe du script',

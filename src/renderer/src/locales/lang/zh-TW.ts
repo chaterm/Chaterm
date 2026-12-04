@@ -1686,6 +1686,10 @@ export default {
     tunnelConfigSaved: '隧道配置已儲存'
   },
   quickCommand: {
+    hideCommandContent: '隱藏快捷命令正文',
+    hideCommandContentDescription:
+      '在側欄和快速跳轉中隱藏所有快捷命令正文，保留命令名稱。編輯時可單獨顯示命令。僅影響正文顯示，執行或貼上後仍可能顯示在終端中。',
+    revealCommand: '顯示命令',
     scriptName: '腳本名稱',
     scriptContent: '請輸入腳本內容...',
     scriptSyntaxHelp: '腳本語法說明',

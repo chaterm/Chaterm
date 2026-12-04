@@ -169,7 +169,10 @@
             >{{ g.group_name }}</a-select-option
           >
         </a-select>
-        <div class="script-editor-container">
+        <div
+          v-if="showScriptEditor"
+          class="script-editor-container"
+        >
           <div
             ref="lineNumbersRef"
             class="line-numbers"
@@ -188,6 +191,19 @@
             :placeholder="$t('quickCommand.scriptContent')"
             @scroll="syncScroll"
           ></textarea>
+        </div>
+
+        <div
+          v-else
+          class="command-privacy-placeholder"
+        >
+          <span>{{ QUICK_COMMAND_MASK }}</span>
+          <a-button
+            size="small"
+            @click="scriptRevealed = true"
+          >
+            {{ $t('quickCommand.revealCommand') }}
+          </a-button>
         </div>
 
         <!-- Script syntax help -->
@@ -278,8 +294,7 @@
               sudo systemctl status nginx
               # Interrupt after 3 seconds
               sleep==3000
-              ctrl+c</pre
-                >
+              ctrl+c</pre>
               </div>
             </div>
           </div>
@@ -394,7 +409,7 @@
                 />
                 {{ cmd.snippet_name }}
               </span>
-              <span class="snippet-preview">{{ cmd.snippet_content }}</span>
+              <span class="snippet-preview">{{ quickCommandPrivacy.enabled ? QUICK_COMMAND_MASK : cmd.snippet_content }}</span>
             </div>
             <div
               class="snippet-actions"
@@ -456,7 +471,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue'
+import { ref, onMounted, onUnmounted, computed, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   EditOutlined,
@@ -475,6 +490,7 @@ import snippetIcon from '@/assets/menu/snippet.svg'
 import { executeScript } from '../../Ssh/utils/commandScript'
 import { inputManager } from '../../Ssh/utils/termInputManager'
 import { useMacroRecorderStore } from '@/store/macroRecorderStore'
+import { QUICK_COMMAND_MASK, useQuickCommandPrivacyStore } from '@/store/quickCommandPrivacyStore'
 import eventBus from '@/utils/eventBus'
 import { message } from 'ant-design-vue'
 
@@ -482,10 +498,12 @@ const { t } = useI18n()
 const logger = createRendererLogger('config.snippets')
 const props = defineProps<{
   getActiveDockTerminalTabId: () => string | null
+  panelVisible: boolean
 }>()
 
 // Macro recording state
 const macroRecorder = useMacroRecorderStore()
+const quickCommandPrivacy = useQuickCommandPrivacyStore()
 
 interface QuickCommand {
   id: number
@@ -512,6 +530,16 @@ const newCommandValue = ref('')
 const newCommandGroupUuid = ref<string | undefined>(undefined)
 const selectedCommandId = ref<number | null>(null)
 const isEditMode = ref(false)
+const scriptRevealed = ref(false)
+const showScriptEditor = computed(() => !isEditMode.value || !quickCommandPrivacy.enabled || scriptRevealed.value)
+
+watch(
+  [() => props.panelVisible, () => quickCommandPrivacy.enabled],
+  () => {
+    scriptRevealed.value = false
+  },
+  { flush: 'sync' }
+)
 
 // Group Inline Editing State
 const editingGroupId = ref<number | null | undefined>(undefined) // undefined = not editing, null = adding new, number = editing existing
@@ -636,6 +664,7 @@ const handleEditCommand = async (id: number | null) => {
   if (id === null) return
   const cmd = quickCommands.value.find((item) => item.id === id)
   if (!cmd) return
+  scriptRevealed.value = false
   newCommandLabel.value = cmd.snippet_name
   newCommandValue.value = cmd.snippet_content
   newCommandGroupUuid.value = cmd.group_uuid || undefined
@@ -1694,6 +1723,14 @@ const toggleMacroRecording = () => {
 .panel_header {
   padding: 16px 16px 8px 16px;
   flex-shrink: 0;
+}
+
+.command-privacy-placeholder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary-color);
+  font-size: 12px;
 }
 
 .panel_title {
