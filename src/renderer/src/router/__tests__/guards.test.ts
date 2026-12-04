@@ -6,12 +6,17 @@ const { setUserInfo, getUserInfo, removeToken } = vi.hoisted(() => ({
   removeToken: vi.fn()
 }))
 
+const { emitAsync } = vi.hoisted(() => ({
+  emitAsync: vi.fn().mockResolvedValue(undefined)
+}))
+
 vi.mock('@/utils/permission', () => ({ setUserInfo, getUserInfo, removeToken }))
 vi.mock('@/services/dataSyncService', () => ({
   dataSyncService: { initialize: vi.fn(), disableDataSync: vi.fn(), reset: vi.fn() }
 }))
 vi.mock('@/utils/perf', () => ({ mark: vi.fn(), reportMarksToMainAsync: vi.fn() }))
 vi.mock('@/config', () => ({ default: { api: 'http://localhost' } }))
+vi.mock('@/utils/eventBus', () => ({ default: { emitAsync } }))
 
 import { beforeEach as routeGuard } from '../guards'
 
@@ -21,6 +26,7 @@ describe('router beforeEach dev user auto skip', () => {
   beforeEach(() => {
     localStorage.clear()
     initUserDatabase.mockResolvedValue({ success: true })
+    emitAsync.mockResolvedValue(undefined)
     ;(window as any).api = { initUserDatabase }
   })
 
@@ -47,6 +53,7 @@ describe('router beforeEach dev user auto skip', () => {
     expect(setUserInfo).toHaveBeenCalledWith(expect.objectContaining({ uid: 123456, token: 'guest_token' }))
     expect(initUserDatabase).toHaveBeenCalledTimes(1)
     expect(initUserDatabase).toHaveBeenCalledWith({ uid: 123456 })
+    expect(emitAsync).toHaveBeenCalledWith('userDatabaseInitialized', { userId: 123456 })
     expect(next).toHaveBeenCalledWith()
   })
 
