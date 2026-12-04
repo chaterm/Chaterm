@@ -30,6 +30,11 @@
             >
               <div class="output-title-section">
                 <span class="output-title">{{ isSqlCommand ? 'SQL' : 'Command' }}</span>
+                <HostTag
+                  :host-id="props.hostId"
+                  :host-name="props.hostName"
+                  :color-tag="props.colorTag"
+                />
                 <a-tooltip
                   :title="t('ai.explainCommand')"
                   placement="top"
@@ -199,6 +204,11 @@
               <CaretRightOutlined v-else />
             </a-button>
             <span class="output-title">OUTPUT</span>
+            <span
+              v-if="commandDurationText"
+              class="output-duration"
+              >{{ commandDurationText }}</span
+            >
           </div>
           <div class="output-controls">
             <span class="output-lines">{{ props.content.split('\n').length }} {{ props.content.split('\n').length === 1 ? 'line' : 'lines' }}</span>
@@ -228,6 +238,9 @@
         :host-id="props.hostId"
         :host-name="props.hostName"
         :color-tag="props.colorTag"
+        :started-at="props.commandStartedAt"
+        :duration-ms="props.commandDurationMs"
+        :running="props.partial && props.commandRunning"
       />
       <div
         v-else-if="props.say === 'search_result'"
@@ -466,12 +479,14 @@ import skillsIconSvg from '@/assets/icons/skills.svg'
 import { message } from 'ant-design-vue'
 import i18n from '@/locales'
 import { extractFinalOutput, cleanAnsiEscapeSequences } from '@/utils/terminalOutputExtractor'
+import { useCommandDuration } from '../../composables/useCommandDuration'
 import { userConfigStore as userConfigStoreService } from '@/services/userConfigStoreService'
 import { getCustomTheme, isDarkTheme } from '@/utils/themeUtils'
 import eventBus from '@/utils/eventBus'
 import type { KbSearchProgress } from '@shared/ExtensionMessage'
 import type { ContentPart, ContextDocRef } from '@shared/WebviewMessage'
 import TerminalOutputRenderer from '../format/terminalOutputRenderer.vue'
+import HostTag from './HostTag.vue'
 
 const logger = createRendererLogger('ai.markdown')
 
@@ -631,10 +646,20 @@ const props = defineProps<{
   hostId?: string
   hostName?: string
   colorTag?: string
+  // Command run time shown in the OUTPUT header
+  commandStartedAt?: number
+  commandDurationMs?: number
+  commandRunning?: boolean
   // AI explanation for command (inline, not in history)
   explanation?: string
   explanationLoading?: boolean
 }>()
+
+const commandDurationText = useCommandDuration(() => ({
+  startedAt: props.commandStartedAt,
+  durationMs: props.commandDurationMs,
+  running: props.partial && props.commandRunning
+}))
 
 const emit = defineEmits<{
   (e: 'explain-command', command: string): void
@@ -2619,6 +2644,13 @@ body.has-custom-bg .monaco-editor .margin {
   margin-right: 6px;
   font-size: 12px;
   vertical-align: -1px;
+}
+
+.output-duration {
+  margin-left: 4px;
+  font-size: 10px;
+  color: #7e8ba3;
+  font-variant-numeric: tabular-nums;
 }
 
 .output-controls {

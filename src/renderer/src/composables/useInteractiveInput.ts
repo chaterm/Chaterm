@@ -6,7 +6,7 @@
  */
 
 import { ref, onMounted, onUnmounted } from 'vue'
-import type { InteractionRequest, InteractionResponse, InteractionType, InteractionSubmitResult } from '../../../preload/index.d'
+import type { CommandActivity, InteractionRequest, InteractionResponse, InteractionType, InteractionSubmitResult } from '../../../preload/index.d'
 
 const logger = createRendererLogger('composable.interactiveInput')
 
@@ -64,6 +64,24 @@ function createInitialState(): InteractionState {
 }
 
 /**
+ * Get the display message for a failed interaction submission
+ */
+export function getInteractionErrorMessage(code?: string, fallbackError?: string): string {
+  switch (code) {
+    case 'timeout':
+      return 'Connection timeout, please try again'
+    case 'closed':
+      return 'Connection closed, command may have ended'
+    case 'not-writable':
+      return 'Cannot send input, connection is not writable'
+    case 'write-failed':
+      return fallbackError || 'Failed to send input'
+    default:
+      return fallbackError || 'Unknown error occurred'
+  }
+}
+
+/**
  * useInteractiveInput composable
  */
 export function useInteractiveInput() {
@@ -72,6 +90,9 @@ export function useInteractiveInput() {
 
   // Reverse index: commandId -> key in interactionStates
   const commandIdToKey = ref<Map<string, string>>(new Map())
+
+  // Running remote commands keyed by taskId
+  const runningCommands = ref<Map<string, CommandActivity>>(new Map())
 
   // Backward-compatible single state ref (returns first visible state or initial)
   const interactionState = ref<InteractionState>(createInitialState())
@@ -224,6 +245,18 @@ export function useInteractiveInput() {
   }
 
   /**
+   * Handle command running status from main process
+   */
+  function handleCommandActivity(activity: CommandActivity): void {
+    if (!activity.taskId) return
+    if (activity.running) {
+      runningCommands.value.set(activity.taskId, activity)
+    } else if (runningCommands.value.get(activity.taskId)?.commandId === activity.commandId) {
+      runningCommands.value.delete(activity.taskId)
+    }
+  }
+
+  /**
    * Submit interaction response
    */
   async function submitInteraction(
@@ -232,7 +265,8 @@ export function useInteractiveInput() {
     appendNewline: boolean,
     interactionType: InteractionType
   ): Promise<InteractionSubmitResult> {
-    const shouldCloseImmediately = interactionType !== 'pager'
+    // Pager stays open for continuous paging; free text stays open until the send succeeds so a failed send can be retried
+    const shouldCloseImmediately = interactionType !== 'pager' && interactionType !== 'freeform'
 
     const key = commandIdToKey.value.get(commandId)
     const state = key ? interactionStates.value.get(key) : undefined
@@ -267,13 +301,13 @@ export function useInteractiveInput() {
           if (result.success) {
             // Hide interaction on success
             // For pager, keep visible for continuous mode unless quit
-            if (input === 'q') {
+            if (interactionType === 'freeform' || input === 'q') {
               state.visible = false
             }
             state.errorMessage = ''
           } else {
             // Set error message for UI display
-            state.errorMessage = getErrorMessage(result.code, result.error)
+            state.errorMessage = getInteractionErrorMessage(result.code, result.error)
           }
         }
         syncLegacyState()
@@ -293,24 +327,6 @@ export function useInteractiveInput() {
       }
 
       return { success: false, error: String(error) }
-    }
-  }
-
-  /**
-   * Get localized error message based on error code
-   */
-  function getErrorMessage(code?: string, fallbackError?: string): string {
-    switch (code) {
-      case 'timeout':
-        return 'Connection timeout, please try again'
-      case 'closed':
-        return 'Connection closed, command may have ended'
-      case 'not-writable':
-        return 'Cannot send input, connection is not writable'
-      case 'write-failed':
-        return fallbackError || 'Failed to send input'
-      default:
-        return fallbackError || 'Unknown error occurred'
     }
   }
 
@@ -443,6 +459,13 @@ export function useInteractiveInput() {
   }
 
   /**
+   * Get the running remote command for a specific tab/task
+   */
+  function getRunningCommandForTab(tabId: string): CommandActivity | undefined {
+    return runningCommands.value.get(tabId)
+  }
+
+  /**
    * Check if any interaction is active
    */
   function hasActiveInteraction(): boolean {
@@ -477,6 +500,10 @@ export function useInteractiveInput() {
       const cleanupAlternateScreen = window.api.onAlternateScreenEntered(handleAlternateScreenEntered)
       cleanupFunctions.push(cleanupAlternateScreen)
 
+      // Listen for running status of remote commands
+      const cleanupActivity = window.api.onCommandActivity(handleCommandActivity)
+      cleanupFunctions.push(cleanupActivity)
+
       logger.info('IPC listeners registered')
     }
   })
@@ -505,6 +532,7 @@ export function useInteractiveInput() {
 
     // Helpers
     getInteractionStateForTab,
+    getRunningCommandForTab,
     hasActiveInteraction
   }
 }

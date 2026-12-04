@@ -11,7 +11,7 @@ import { registeredToolNames, type ToolUseName as RegistryToolUseName } from '..
 
 export type AssistantMessageContent = TextContent | ToolUse
 
-export { parseAssistantMessageV2 } from './parse-assistant-message'
+export { hasUsableAssistantContent, hasUsableTextContent, parseAssistantMessageV2 } from './parse-assistant-message'
 
 export interface TextContent {
   type: 'text'
@@ -77,6 +77,7 @@ export const toolParamNames = [
   'max_results',
   'extract_mode',
   'max_chars',
+  'search',
   'database',
   'schema',
   'table',

@@ -326,7 +326,7 @@
             @click="handleSendClick('send')"
           >
             <img
-              v-if="responseLoading"
+              v-if="responseLoading && !shouldQueueOnSend()"
               :src="stopIcon"
               alt="stop"
               class="interrupt-icon"
@@ -392,7 +392,7 @@ interface Props {
   mode?: 'create' | 'edit'
   initialContentParts?: ContentPart[]
   onConfirmEdit?: (contentParts: ContentPart[], hosts: Host[]) => void
-  openHistoryTab?: (history: HistoryItem, options?: { forceNewTab?: boolean }) => Promise<void>
+  openHistoryTab?: (history: HistoryItem, options?: { forceNewTab?: boolean }) => Promise<boolean>
   messageHosts?: Host[]
   /**
    * AiTab workspace — when `'database'` the agent/cmd mode selector is
@@ -606,10 +606,17 @@ const hasSendableContent = () => {
   )
 }
 
+// While the agent runs, typed content is queued instead of interrupting it
+const shouldQueueOnSend = () => props.mode !== 'edit' && hasSendableContent()
+
 // Send click handler supporting both modes (defined before useEditableContent for dependency)
 const handleSendClick = async (type: string) => {
   if (responseLoading.value) {
-    props.handleInterrupt()
+    if (shouldQueueOnSend()) {
+      props.sendMessage(type)
+    } else {
+      props.handleInterrupt()
+    }
     return
   }
 

@@ -212,6 +212,20 @@ export function useTabManagement(options: TabManagementOptions) {
 
       const messageKind = item.ask ?? item.say
       if (!isDuplicate && messageKind && HISTORY_MESSAGE_TYPES.has(messageKind)) {
+        // A plain-text answer is followed by an empty ask completion marker.
+        // Render the answer itself as the completion block and do not restore a
+        // second empty assistant message.
+        if (item.ask === 'completion_result' && !item.text) {
+          const previousMessage = historyChatMessages.at(-1)
+          if (previousMessage?.role === 'assistant' && (previousMessage.say === 'text' || previousMessage.say === 'completion_result')) {
+            previousMessage.say = 'completion_result'
+            previousMessage.ask = undefined
+            previousMessage.type = 'say'
+            lastItem = item
+            return
+          }
+        }
+
         const isConversationStartUserMessage = !!options?.includesConversationStart && index === 0 && item.type === 'say' && item.say === 'text'
         const role: 'assistant' | 'user' = item.say === 'user_feedback' || isConversationStartUserMessage ? 'user' : 'assistant'
 
@@ -222,7 +236,7 @@ export function useTabManagement(options: TabManagementOptions) {
           contentParts: item.contentParts,
           type: item.type,
           ask: item.ask,
-          say: item.say,
+          say: item.ask === 'completion_result' ? 'completion_result' : item.say,
           ts: item.ts,
           hosts: item.hosts && item.hosts.length > 0 ? item.hosts : fallbackHosts
         }
@@ -242,6 +256,7 @@ export function useTabManagement(options: TabManagementOptions) {
             if (item.ask === 'followup') {
               message.content = contentJson
               message.selectedOption = contentJson?.selected
+              message.skipped = contentJson?.skipped
             } else {
               message.content = contentJson?.question
             }
@@ -265,14 +280,15 @@ export function useTabManagement(options: TabManagementOptions) {
     pageSize: HISTORY_RESTORE_PAGE_SIZE
   })
 
-  const restoreHistoryTab = async (history: HistoryItem, options?: { forceNewTab?: boolean }) => {
+  // Resolves to whether the history tab is open and selected afterwards
+  const restoreHistoryTab = async (history: HistoryItem, options?: { forceNewTab?: boolean }): Promise<boolean> => {
     try {
       const restoreStartTime = performance.now()
 
       const existingTabIndex = chatTabs.value.findIndex((tab) => tab.id === history.id)
       if (existingTabIndex !== -1) {
         currentChatId.value = history.id
-        return
+        return true
       }
 
       let loadedHosts: Host[] = []
@@ -357,6 +373,7 @@ export function useTabManagement(options: TabManagementOptions) {
         lastStateChatermMessages: null,
         shouldStickToBottom: true,
         isCancelled: false,
+        messageQueue: [],
         historyPagination: createHistoryPaginationState(pageResult)
       }
 
@@ -395,8 +412,10 @@ export function useTabManagement(options: TabManagementOptions) {
       }
 
       focusChatInput()
+      return true
     } catch (err) {
       logger.error('Failed to restore history tab', { error: err })
+      return false
     }
   }
 

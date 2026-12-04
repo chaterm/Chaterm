@@ -91,6 +91,7 @@
             :search-term="aiChatSearchTerm"
             :match-count="aiChatMatchCount"
             :current-match-index="aiChatCurrentMatchIndex"
+            :focus-token="aiChatSearchFocusToken"
             @update:search-term="aiChatSearchTerm = $event"
             @find-next="findNextAiChatMatch"
             @find-previous="findPreviousAiChatMatch"
@@ -195,6 +196,16 @@
                         <div class="message-feedback">
                           <a-button
                             type="text"
+                            class="feedback-btn completion-action-btn"
+                            size="small"
+                            @click="handleCopyCompletion(message)"
+                          >
+                            <template #icon>
+                              <CopyOutlined />
+                            </template>
+                          </a-button>
+                          <a-button
+                            type="text"
                             class="feedback-btn like-btn"
                             size="small"
                             @click="handleFeedback(message, 'like')"
@@ -251,7 +262,26 @@
                               </template>
                             </a-button>
                           </a-tooltip>
+                          <a-tooltip :title="$t('ai.forkConversation')">
+                            <a-button
+                              type="text"
+                              class="feedback-btn completion-action-btn"
+                              size="small"
+                              :loading="forkingMessageId === message.id"
+                              @click="handleForkConversation(tab, message)"
+                            >
+                              <template #icon>
+                                <BranchesOutlined />
+                              </template>
+                            </a-button>
+                          </a-tooltip>
                         </div>
+                      </div>
+                      <div
+                        v-if="typeof message.content === 'object' && (message.content as MessageContent).title"
+                        class="followup-title"
+                      >
+                        {{ (message.content as MessageContent).title }}
                       </div>
                       <MarkdownRenderer
                         v-if="typeof message.content === 'object' && 'question' in message.content"
@@ -283,6 +313,9 @@
                         :host-id="message.hostId"
                         :host-name="message.hostName"
                         :color-tag="message.colorTag"
+                        :command-started-at="message.ts"
+                        :command-duration-ms="message.commandDurationMs"
+                        :command-running="tab.session.responseLoading"
                         :explanation="message.explanation"
                         :explanation-loading="explainLoadingMessageId === message.id"
                         @explain-command="(cmd: string) => handleExplainCommand(message.id, cmd, tab.id)"
@@ -323,60 +356,13 @@
                       </div>
 
                       <div class="message-actions">
-                        <template v-if="typeof message.content === 'object' && 'options' in message.content && isLastMessage(tab.id, message.id)">
-                          <div class="options-container">
-                            <!-- Display original options as radio buttons -->
-                            <div class="options-radio-group">
-                              <a-radio-group
-                                :value="getSelectedOption(message)"
-                                @change="(e) => handleOptionSelect(message, e.target.value)"
-                              >
-                                <a-radio
-                                  v-for="(option, optionIndex) in (message.content as MessageContent).options"
-                                  :key="`option-${optionIndex}-${option}`"
-                                  :value="option"
-                                  class="option-radio"
-                                >
-                                  {{ option }}
-                                </a-radio>
-                                <!-- Add custom input option when there are more than 1 options -->
-                                <div
-                                  v-if="(message.content as MessageContent).options && (message.content as MessageContent).options!.length > 1"
-                                  class="option-radio custom-option"
-                                >
-                                  <a-radio
-                                    value="__custom__"
-                                    class="custom-radio"
-                                  />
-                                  <a-textarea
-                                    :value="getCustomInput(message)"
-                                    :placeholder="$t('ai.enterCustomOption')"
-                                    :auto-size="{ minRows: 1, maxRows: 4 }"
-                                    class="custom-input"
-                                    @input="(e) => handleCustomInputChange(message, (e.target as HTMLInputElement).value || '')"
-                                    @focus="() => handleOptionSelect(message, '__custom__')"
-                                  />
-                                </div>
-                              </a-radio-group>
-                            </div>
-
-                            <!-- Submit button - shown after selecting any option -->
-                            <div
-                              v-if="(message.content as MessageContent).options && !message.selectedOption && getSelectedOption(message)"
-                              class="submit-button-container"
-                            >
-                              <a-button
-                                type="primary"
-                                size="small"
-                                :disabled="!canSubmitOption(message)"
-                                class="submit-option-btn"
-                                @click="handleOptionSubmit(message)"
-                              >
-                                {{ $t('ai.submit') }}
-                              </a-button>
-                            </div>
-                          </div>
-                        </template>
+                        <div
+                          v-if="message.ask === 'followup' && isOptionAnswered(message)"
+                          class="followup-answer"
+                          :class="{ 'is-skipped': message.skipped }"
+                        >
+                          {{ message.skipped ? $t('ai.skip') : message.selectedOption }}
+                        </div>
                         <!-- Inline approval buttons for Agent mode: attach to the pending command message -->
                         <template
                           v-if="
@@ -556,10 +542,10 @@
               {{ $t('ai.retry') }}
             </a-button>
           </div>
-          <!-- Interactive command input component -->
+          <!-- Interactive command input component (typed prompts; free text goes to CommandInputBar) -->
           <CommandInteractionInput
             v-if="getInteractionStateForTab(tab.id)"
-            :visible="getInteractionStateForTab(tab.id)?.visible ?? false"
+            :visible="isTypedInteractionVisible(tab.id)"
             :command-id="getInteractionStateForTab(tab.id)?.commandId || ''"
             :interaction-type="getInteractionStateForTab(tab.id)?.interactionType || 'freeform'"
             :prompt-hint="getInteractionStateForTab(tab.id)?.promptHint || ''"
@@ -607,6 +593,28 @@
               @update:model-value="(v: string) => emit('db-schema-change', v)"
             />
           </div>
+          <CommandInputBar
+            v-if="getCommandInputBarProps(tab.id)"
+            :key="getCommandInputBarProps(tab.id)?.commandId"
+            :command-id="getCommandInputBarProps(tab.id)?.commandId ?? ''"
+            :started-at="getCommandInputBarProps(tab.id)?.startedAt ?? 0"
+            :last-output-at="getCommandInputBarProps(tab.id)?.lastOutputAt ?? null"
+            :force-visible="getCommandInputBarProps(tab.id)?.forceVisible ?? false"
+            :submit-input="(commandId: string, input: string) => submitInteraction(commandId, input, true, 'freeform')"
+            @cancel="cancelInteraction"
+          />
+          <FollowupOptions
+            v-if="getPendingFollowup(tab.id)"
+            :key="getPendingFollowup(tab.id)?.id"
+            :message="getPendingFollowup(tab.id)!"
+          />
+          <MessageQueuePanel
+            :items="tab.session.messageQueue"
+            @send-now="messageQueue.sendNow"
+            @remove="messageQueue.remove"
+            @edit="messageQueue.edit"
+            @move="messageQueue.move"
+          />
           <InputSendContainer
             :is-active-tab="tab.id === currentChatId"
             :send-message="sendMessage"
@@ -834,6 +842,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
+import { notification } from 'ant-design-vue'
 import { useAutoScroll } from './composables/useAutoScroll'
 import { useAiChatSearch } from './composables/useAiChatSearch'
 import { useChatNavRail } from './composables/useChatNavRail'
@@ -857,13 +866,16 @@ import ConnectionPicker from '@views/components/Database/components/ConnectionPi
 import DatabasePicker from '@views/components/Database/components/DatabasePicker.vue'
 import SchemaPicker from '@views/components/Database/components/SchemaPicker.vue'
 import InputSendContainer from './components/InputSendContainer.vue'
+import MessageQueuePanel from './components/MessageQueuePanel.vue'
 import AiChatSearchBar from './components/AiChatSearchBar.vue'
 import ChatNavRail from './components/ChatNavRail.vue'
 import MarkdownRenderer from './components/format/markdownRenderer.vue'
 import DbQueryResultCard from './components/DbQueryResultCard.vue'
 import TodoInlineDisplay from './components/todo/TodoInlineDisplay.vue'
 import UserMessage from './components/message/UserMessage.vue'
+import FollowupOptions from './components/FollowupOptions.vue'
 import CommandInteractionInput from '@/components/agent/CommandInteractionInput.vue'
+import CommandInputBar from '@/components/agent/CommandInputBar.vue'
 import { useInteractiveInput } from '@/composables/useInteractiveInput'
 import {
   CheckCircleFilled,
@@ -878,6 +890,7 @@ import {
   EllipsisOutlined,
   ExportOutlined,
   BookOutlined,
+  BranchesOutlined,
   LikeOutlined,
   PlayCircleOutlined,
   ReloadOutlined,
@@ -888,7 +901,7 @@ import {
 } from '@ant-design/icons-vue'
 import { isFocusInAiTab } from '@/utils/domUtils'
 import { getGlobalState } from '@renderer/agent/storage/state'
-import type { MessageContent } from './types'
+import type { ChatMessage, MessageContent } from './types'
 import i18n from '@/locales'
 import eventBus from '@/utils/eventBus'
 import { mark } from '@/utils/perf'
@@ -1020,6 +1033,7 @@ const {
   searchTerm: aiChatSearchTerm,
   matchCount: aiChatMatchCount,
   currentMatchIndex: aiChatCurrentMatchIndex,
+  searchFocusToken: aiChatSearchFocusToken,
   openSearch: openAiChatSearch,
   closeSearch: closeAiChatSearch,
   findNext: findNextAiChatMatch,
@@ -1043,13 +1057,21 @@ const {
 })
 
 // Message options management
-const { handleOptionSelect, getSelectedOption, handleCustomInputChange, getCustomInput, canSubmitOption, handleOptionSubmit } = useMessageOptions()
+const { isOptionAnswered } = useMessageOptions()
+
+// The newest message of a tab, when it is a follow-up question with options still waiting for an answer
+const getPendingFollowup = (tabId: string): ChatMessage | undefined => {
+  const message = chatTabs.value.find((t) => t.id === tabId)?.session.chatHistory.at(-1)
+  if (message?.ask !== 'followup' || typeof message.content !== 'object' || isOptionAnswered(message)) return undefined
+  return (message.content as MessageContent).options?.length ? message : undefined
+}
 
 // Message management
 const {
   markdownRendererRefs,
   sendMessage,
   sendMessageWithContent,
+  messageQueue,
   setMarkdownRendererRef,
   formatParamValue,
   handleFeedback,
@@ -1111,9 +1133,59 @@ let unsubscribeExplainResponse: (() => void) | null = null
 // Export chat functionality
 const { exportChat } = useExportChat()
 
+const forkingMessageId = ref<string | null>(null)
+
+const getCompletionText = (message: ChatMessage): string => {
+  if (typeof message.content === 'string') return message.content
+  return message.content?.question || ''
+}
+
+const handleCopyCompletion = async (message: ChatMessage) => {
+  const content = getCompletionText(message)
+  if (!content) return
+  try {
+    await navigator.clipboard.writeText(content)
+    notification.success({ message: t('ai.copyCompletionSuccess'), duration: 2 })
+  } catch (error) {
+    notification.error({ message: t('ai.copyCompletionFailed'), duration: 2 })
+  }
+}
+
+const handleForkConversation = async (tab: ChatTab, message: ChatMessage) => {
+  if (typeof message.ts !== 'number' || forkingMessageId.value) return
+  forkingMessageId.value = message.id
+  try {
+    const result = await window.api.forkTask({ sourceTaskId: tab.id, cutoffTs: message.ts })
+    if (!result.success || !result.data) {
+      throw new Error(result.error?.message || 'Fork failed')
+    }
+    const opened = await restoreHistoryTab(
+      {
+        id: result.data.taskId,
+        chatTitle: result.data.title,
+        chatContent: []
+      },
+      { forceNewTab: true }
+    )
+    if (!opened) {
+      throw new Error('Forked conversation could not be opened')
+    }
+    notification.success({ message: t('ai.forkConversationSuccess'), duration: 2 })
+  } catch (error) {
+    notification.error({
+      message: t('ai.forkConversationFailed'),
+      description: error instanceof Error ? error.message : String(error),
+      duration: 4
+    })
+  } finally {
+    forkingMessageId.value = null
+  }
+}
+
 // Interactive command input
 const {
   getInteractionStateForTab,
+  getRunningCommandForTab,
   submitInteraction,
   cancelInteraction,
   dismissInteraction,
@@ -1121,6 +1193,25 @@ const {
   unsuppressInteraction,
   clearError
 } = useInteractiveInput()
+
+// Free-text prompts are answered in CommandInputBar; the panel only handles typed prompts
+const isTypedInteractionVisible = (tabId: string): boolean => {
+  const state = getInteractionStateForTab(tabId)
+  return !!state?.visible && state.interactionType !== 'freeform'
+}
+
+const getCommandInputBarProps = (tabId: string) => {
+  const running = getRunningCommandForTab(tabId)
+  const state = getInteractionStateForTab(tabId)
+  const freeformVisible = !!state?.visible && state.interactionType === 'freeform'
+  if (isTypedInteractionVisible(tabId) || (!running && !freeformVisible)) return undefined
+  return {
+    commandId: running?.commandId ?? state!.commandId,
+    startedAt: running?.startedAt ?? 0,
+    lastOutputAt: running?.lastOutputAt ?? null,
+    forceVisible: freeformVisible
+  }
+}
 
 const interruptAndSendIfBusy = async (sendType: string) => {
   if (!currentSession.value) {
@@ -1360,7 +1451,8 @@ useWatchers({
   updateHostsForCommandMode
 })
 
-// Keyboard handler for Ctrl+F / Cmd+F search in AI chat
+// Keyboard handler for Ctrl+F / Cmd+F search in AI chat. Registered in the capture
+// phase so a focused Monaco editor never opens its own find widget next to this bar.
 const handleAiChatSearchKeyDown = (e: KeyboardEvent) => {
   if (!isFocusInAiTab(e)) return
   const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0
@@ -1387,7 +1479,7 @@ onMounted(async () => {
 
   initializeAutoScroll()
 
-  window.addEventListener('keydown', handleAiChatSearchKeyDown)
+  window.addEventListener('keydown', handleAiChatSearchKeyDown, true)
   window.addEventListener('click', hideTabContextMenu, true)
   window.addEventListener('keydown', hideTabContextMenu, true)
 
@@ -1404,7 +1496,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   unsubscribeExplainResponse?.()
-  window.removeEventListener('keydown', handleAiChatSearchKeyDown)
+  window.removeEventListener('keydown', handleAiChatSearchKeyDown, true)
   window.removeEventListener('click', hideTabContextMenu, true)
   window.removeEventListener('keydown', hideTabContextMenu, true)
 })

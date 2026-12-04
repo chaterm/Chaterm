@@ -11,6 +11,8 @@ import type { ContentPart, ToolResultPayload, WebviewMessage } from '@shared/Web
 import { createNewMessage, parseMessageContent, pickHostInfo, isSwitchAssetType } from '../utils'
 import { Notice } from '@/views/components/Notice'
 import { useSessionState } from './useSessionState'
+import { reconcileUserTurnTimestamps } from './useChatNavRail'
+import { useMessageQueue } from './useMessageQueue'
 import { getGlobalState, updateGlobalState } from '@renderer/agent/storage/state'
 import i18n from '@/locales'
 import { AI_TAB_DEFAULT_WORKSPACE, type AiTabWorkspace } from '../workspace'
@@ -341,6 +343,12 @@ export function useChatMessages(
     //   return 'ASSET_ERROR'
     // }
 
+    if (sendType === 'send' && currentSession.value?.responseLoading) {
+      chatInputParts.value = []
+      messageQueue.enqueue(userContent, contentParts)
+      return
+    }
+
     if (sendType === 'send' && currentTodos.value.length > 0) {
       if (currentSession.value) {
         clearTodoState(currentSession.value.chatHistory)
@@ -372,6 +380,9 @@ export function useChatMessages(
     session.isCancelled = false
     // Strip Vue proxies before IPC to avoid structured clone failures.
     contentParts = contentParts ? contentParts.map((part) => (isProxy(part) ? (toRaw(part) as ContentPart) : part)) : undefined
+    // The main process stamps the persisted turn no earlier than this; the state
+    // message that follows swaps it for the stored timestamp.
+    const sentAt = Date.now()
     const sendResult = await sendMessageToMain(userContent, sendType, tabId, truncateAtMessageTs, contentParts, overrideHosts, toolResult)
     if (sendResult === 'BLOCKED') {
       return
@@ -385,7 +396,7 @@ export function useChatMessages(
       type: 'message',
       ask: '',
       say: '',
-      ts: 0
+      ts: sentAt
     }
 
     // Set hosts: use overrideHosts if provided, otherwise use targetTab.hosts
@@ -398,6 +409,7 @@ export function useChatMessages(
     if (sendType === 'commandSend') {
       userMessage.role = 'assistant'
       userMessage.say = 'command_output'
+      userMessage.ts = 0
     }
 
     session.chatHistory.push(userMessage)
@@ -410,6 +422,8 @@ export function useChatMessages(
 
     return
   }
+
+  const messageQueue = useMessageQueue({ sendMessageWithContent, clearTodoState, currentTodos, scrollToBottom })
 
   const handleModelApiReqFailed = (message: any, targetTab: ChatTab) => {
     const session = targetTab.session
@@ -557,9 +571,20 @@ export function useChatMessages(
 
       if (partial.type === 'ask' && partial.ask === 'completion_result') {
         session.responseLoading = false
+        // Plain-text completions are persisted as `say: text` followed by an
+        // empty `ask: completion_result` stop marker. Promote the visible
+        // answer to the same completion presentation used by attempt_completion.
+        // Other assistant messages (e.g. command output) keep their own rendering.
+        const lastMessage = session.chatHistory.at(-1)
+        if (lastMessage?.role === 'assistant' && lastMessage.say === 'text') {
+          lastMessage.say = 'completion_result'
+          lastMessage.type = 'say'
+          lastMessage.ask = undefined
+        }
         if (isActiveTab) {
           scrollToBottom()
         }
+        await messageQueue.drainNext(targetTabId)
         return
       }
 
@@ -633,6 +658,10 @@ export function useChatMessages(
           newAssistantMessage.mcpToolCall = partial.mcpToolCall
         }
 
+        if (partial.commandDurationMs !== undefined) {
+          newAssistantMessage.commandDurationMs = partial.commandDurationMs
+        }
+
         if (partial.type === 'say' && partial.say === 'command') {
           session.isExecutingCommand = true
         }
@@ -652,6 +681,10 @@ export function useChatMessages(
 
         if (partial.mcpToolCall) {
           lastMessageInChat.mcpToolCall = partial.mcpToolCall
+        }
+
+        if (partial.commandDurationMs !== undefined) {
+          lastMessageInChat.commandDurationMs = partial.commandDurationMs
         }
 
         // Update host info for existing message
@@ -692,6 +725,7 @@ export function useChatMessages(
       // partialMessage overwrites lastStreamMessage during streaming.
       if (chatermMessages.length > 0) {
         session.lastStateChatermMessages = chatermMessages
+        reconcileUserTurnTimestamps(session.chatHistory, chatermMessages)
       }
       const isWaitingForUserResponse =
         lastStateChatermMessages?.type === 'ask' ||
@@ -705,6 +739,10 @@ export function useChatMessages(
         isWaitingForUserResponse
       ) {
         session.responseLoading = false
+      }
+    } else if (message?.type === 'userMessageInjected') {
+      if (message.queuedMessageId) {
+        messageQueue.handleInjected(targetTabId, message.queuedMessageId)
       }
     } else if (message?.type === 'todoUpdated') {
       logger.info('Received todoUpdated message', { data: message })
@@ -908,6 +946,7 @@ export function useChatMessages(
     sendMessageToMain,
     sendMessage,
     sendMessageWithContent,
+    messageQueue,
     handleIncomingMainMessage,
     processMainMessage,
     handleModelApiReqFailed,

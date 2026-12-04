@@ -670,6 +670,11 @@ export default {
     noModelsConfigured: '모델이 구성되지 않았습니다. 설정에서 모델을 구성하세요',
     selectModel: '모델 선택'
   },
+  quickJump: {
+    placeholder: '호스트, 탭, 스니펫, 지식 베이스 검색',
+    hosts: '호스트',
+    tabs: '탭'
+  },
   shortcuts: {
     actions: {
       openSettings: '설정 열기',
@@ -683,7 +688,7 @@ export default {
       searchHost: '호스트 검색',
       newTab: '새 탭',
       openFileManager: '파일 관리자 열기',
-      clearTerminal: '터미널 지우기',
+      quickJump: '빠른 이동',
       fontSizeIncrease: '글꼴 크기 증가',
       fontSizeDecrease: '글꼴 크기 감소',
       toggleLayout: '레이아웃 토글 (터미널/에이전트)',
@@ -694,10 +699,10 @@ export default {
     hints: {
       sendOrToggleAi: 'AI와 대화',
       toggleLeftSidebar: '자산 목록',
+      quickJump: '빠른 이동',
       openSettings: '설정 열기',
       openCommandDialog: '인라인 명령 생성기 열기',
       openFileManager: '파일 관리자 열기',
-      clearTerminal: '터미널 지우기',
       toggleLayout: '레이아웃 토글 (터미널/에이전트)'
     }
   },
@@ -753,7 +758,7 @@ export default {
         },
         aiToggle: {
           title: '오른쪽 AI 대화 진입점',
-          description: '여기를 클릭하거나 Command/Ctrl + L을 사용해 터미널 오른쪽 AI 대화 바를 엽니다.'
+          description: '여기를 클릭하거나 Command/Alt + L을 사용해 터미널 오른쪽 AI 대화 바를 엽니다.'
         },
         aiSidebar: {
           title: '오른쪽 AI 사이드바',
@@ -831,7 +836,7 @@ export default {
       aiChat: {
         sidebar: {
           title: '오른쪽 AI 바 열기',
-          description: '오른쪽 위 진입점을 클릭하거나 Command/Ctrl + L을 사용합니다. 왼쪽 모듈 전환 바의 AI 아이콘으로도 열 수 있습니다.'
+          description: '오른쪽 위 진입점을 클릭하거나 Command/Alt + L을 사용합니다. 왼쪽 모듈 전환 바의 AI 아이콘으로도 열 수 있습니다.'
         },
         sidebarOverview: {
           title: '오른쪽 AI 사이드바',
@@ -886,6 +891,8 @@ export default {
     name: '이름',
     password: '비밀번호',
     copyPassword: '비밀번호 복사',
+    copyIp: 'IP 복사',
+    copyHostname: '호스트 이름 복사',
     copyPasswordSuccess: '비밀번호가 복사되었습니다',
     copySuccess: '복사되었습니다',
     copyFailed: '복사 실패',
@@ -1134,11 +1141,23 @@ export default {
     closeAiSidebar: 'AI 사이드바 닫기',
     addHost: '호스트 추가',
     processing: '처리 중...',
+    queuedMessages: '대기 중 · {count}',
+    queueSendNow: '지금 보내기',
+    queueRemove: '대기 중인 메시지 삭제',
+    queueMore: '더 보기',
+    queueEdit: '편집',
+    queueDragHandle: '드래그하여 순서 변경',
     searchHistoryPH: '입력해주세요',
     loading: '로딩 중...',
     loadMore: '더 로드',
     historyLoadHint: '더 이전 메시지가 있습니다. 위로 스크롤하면 계속 불러올 수 있습니다.',
     copyToClipboard: '클립보드에 복사',
+    copyCompletion: '완료 내용 복사',
+    copyCompletionSuccess: '완료 내용이 복사되었습니다',
+    copyCompletionFailed: '완료 내용 복사에 실패했습니다',
+    forkConversation: '여기서 대화 분기',
+    forkConversationSuccess: '분기된 대화가 생성되었습니다',
+    forkConversationFailed: '분기된 대화 생성에 실패했습니다',
     retry: '다시 시도',
     taskCompleted: '작업 완료',
     kbSearchProgressRunning: '지식 베이스 검색 중 · {seconds}초',
@@ -1180,6 +1199,7 @@ export default {
     explainCommandLoading: '해설 중…',
     enterCustomOption: '답변을 입력해주세요...',
     submit: '제출',
+    skip: '건너뛰기',
     startVoiceInput: '음성 입력 시작',
     stopRecording: '음성 녹음 중지',
     startRecording: '음성 녹음 시작',
@@ -1397,7 +1417,10 @@ export default {
     downloading: '업데이트 다운로드 중',
     complete: '다운로드 완료, 설치하시겠습니까?',
     install: '설치',
-    clickUpdate: '클릭하여 업데이트'
+    clickUpdate: '클릭하여 업데이트',
+    cardTitle: '사용 가능한 업데이트',
+    cardReady: 'Chaterm v{version} 준비가 완료되었습니다.',
+    releaseNotes: '릴리스 노트'
   },
   versionPrompt: {
     highlights: '새로운 기능',
@@ -1866,7 +1889,7 @@ export default {
     switchToTerminal: '터미널로 전환',
     tuiDetected: '전체 화면 프로그램이 감지되어 Ctrl+C를 자동 전송해 종료했습니다. 필요하면 명령을 다시 실행하세요.',
     pagerMode: '페이지 모드',
-    longSilence: '명령이 오랫동안 응답하지 않습니다. 필요한 경우 여기에 입력하세요',
+    inputCommand: '입력 전송',
     serviceUnavailable: '감지 서비스를 사용할 수 없습니다. 필요한 경우 수동으로 입력하세요',
     mayNeedInput: '명령이 입력을 기다리고 있을 수 있습니다',
     sending: '전송 중...',

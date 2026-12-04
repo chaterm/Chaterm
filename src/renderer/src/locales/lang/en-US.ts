@@ -684,6 +684,11 @@ export default {
     noModelsConfigured: 'No models configured. Please configure models in settings',
     selectModel: 'Select Model'
   },
+  quickJump: {
+    placeholder: 'Search hosts, tabs, snippets, knowledge base',
+    hosts: 'Hosts',
+    tabs: 'Tabs'
+  },
   shortcuts: {
     actions: {
       openSettings: 'Open Settings',
@@ -697,7 +702,7 @@ export default {
       searchHost: 'Search Host',
       newTab: 'New Tab',
       openFileManager: 'Open File Manager',
-      clearTerminal: 'Clear Terminal',
+      quickJump: 'Quick Jump',
       fontSizeIncrease: 'Font Size Increase',
       fontSizeDecrease: 'Font Size Decrease',
       toggleLayout: 'Toggle Layout (Terminal/Agents)',
@@ -708,10 +713,10 @@ export default {
     hints: {
       sendOrToggleAi: 'Chat With AI',
       toggleLeftSidebar: 'Asset List',
+      quickJump: 'Quick Jump',
       openSettings: 'Open Settings',
       openCommandDialog: 'Inline Command Generator',
       openFileManager: 'Open File Manager',
-      clearTerminal: 'Clear Terminal',
       toggleLayout: 'Toggle Layout (Terminal/Agents)'
     }
   },
@@ -767,7 +772,7 @@ export default {
         },
         aiToggle: {
           title: 'Right AI chat entry',
-          description: 'Click here, or press Command/Ctrl + L, to open the AI sidebar for terminal workflows.'
+          description: 'Click here, or press Command/Alt + L, to open the AI sidebar for terminal workflows.'
         },
         aiSidebar: {
           title: 'Right AI sidebar',
@@ -847,7 +852,7 @@ export default {
         sidebar: {
           title: 'Open the right AI sidebar',
           description:
-            'Click the top-right entry, or press Command/Ctrl + L, to open the AI sidebar. The AI icon in the left module rail opens it too.'
+            'Click the top-right entry, or press Command/Alt + L, to open the AI sidebar. The AI icon in the left module rail opens it too.'
         },
         sidebarOverview: {
           title: 'Right AI sidebar',
@@ -902,6 +907,8 @@ export default {
     name: 'Name',
     password: 'Password',
     copyPassword: 'Copy Password',
+    copyIp: 'Copy IP',
+    copyHostname: 'Copy Hostname',
     copyPasswordSuccess: 'Password copied',
     copySuccess: 'Copied',
     copyFailed: 'Copy failed',
@@ -1150,11 +1157,23 @@ export default {
     closeAiSidebar: 'Close AI Sidebar',
     addHost: 'Add Host',
     processing: 'processing...',
+    queuedMessages: 'Queued · {count}',
+    queueSendNow: 'Send now',
+    queueRemove: 'Remove queued message',
+    queueMore: 'More actions',
+    queueEdit: 'Edit',
+    queueDragHandle: 'Drag to reorder',
     searchHistoryPH: 'Please Input',
     loading: 'loading...',
     loadMore: 'load more',
     historyLoadHint: 'Older messages are available. Scroll up to load them.',
     copyToClipboard: 'Copy to clipboard',
+    copyCompletion: 'Copy completion',
+    copyCompletionSuccess: 'Completion copied',
+    copyCompletionFailed: 'Failed to copy completion',
+    forkConversation: 'Fork conversation from here',
+    forkConversationSuccess: 'Forked conversation created',
+    forkConversationFailed: 'Failed to create forked conversation',
     retry: 'Retry',
     taskCompleted: 'Task Completed',
     kbSearchProgressRunning: 'Searching knowledge base · {seconds}s',
@@ -1196,6 +1215,7 @@ export default {
     explainCommandLoading: 'Explaining…',
     enterCustomOption: 'Enter your answer...',
     submit: 'Submit',
+    skip: 'Skip',
     startVoiceInput: 'Start Voice Input',
     stopRecording: 'Stop Voice Recording',
     startRecording: 'Start Voice Recording',
@@ -1413,7 +1433,10 @@ export default {
     downloading: 'Downloading update',
     complete: 'Download complete, install now?',
     install: 'Install',
-    clickUpdate: 'Click Restart to update'
+    clickUpdate: 'Click Restart to update',
+    cardTitle: 'Update available',
+    cardReady: 'Chaterm v{version} is ready.',
+    releaseNotes: 'Release notes'
   },
   versionPrompt: {
     highlights: "What's new",
@@ -1890,7 +1913,7 @@ export default {
     switchToTerminal: 'Switch to terminal',
     tuiDetected: 'Full-screen program detected; Ctrl+C was sent to stop it. Re-run the command if needed.',
     pagerMode: 'Paging mode',
-    longSilence: 'Command silent for too long, enter input here if needed',
+    inputCommand: 'Send input',
     serviceUnavailable: 'Detection service unavailable, enter input manually if needed',
     mayNeedInput: 'Command may be waiting for input',
     sending: 'Sending...',

@@ -665,6 +665,11 @@ export default {
     noModelsConfigured: '未配置模型，請前往設置配置模型',
     selectModel: '選擇模型'
   },
+  quickJump: {
+    placeholder: '搜尋主機、標籤頁、快捷命令、知識庫',
+    hosts: '主機',
+    tabs: '標籤頁'
+  },
   shortcuts: {
     actions: {
       openSettings: '打開設置',
@@ -678,7 +683,7 @@ export default {
       searchHost: '搜尋主機',
       newTab: '新Tab頁',
       openFileManager: '打開文件管理',
-      clearTerminal: '清屏',
+      quickJump: '快速跳轉',
       fontSizeIncrease: '字體放大',
       fontSizeDecrease: '字體縮小',
       toggleLayout: '切換布局（Terminal/Agents）',
@@ -689,10 +694,10 @@ export default {
     hints: {
       sendOrToggleAi: '與AI對話',
       toggleLeftSidebar: '資產列表',
+      quickJump: '快速跳轉',
       openSettings: '打開設置',
       openCommandDialog: '內聯命令生成',
       openFileManager: '打開文件管理',
-      clearTerminal: '清屏',
       toggleLayout: '切換布局（Terminal/Agents）'
     }
   },
@@ -747,7 +752,7 @@ export default {
         },
         aiToggle: {
           title: '右側 AI 對話入口',
-          description: '點擊這裡，或使用 Command/Ctrl + L，開啟終端右側的 AI 對話欄。'
+          description: '點擊這裡，或使用 Command/Alt + L，開啟終端右側的 AI 對話欄。'
         },
         aiSidebar: {
           title: '右側 AI 側邊欄',
@@ -825,7 +830,7 @@ export default {
       aiChat: {
         sidebar: {
           title: '開啟右側 AI 欄',
-          description: '點擊右上角入口，或使用 Command/Ctrl + L 開啟右側 AI 欄；左側模組切換欄的 AI 圖示也能開啟它。'
+          description: '點擊右上角入口，或使用 Command/Alt + L 開啟右側 AI 欄；左側模組切換欄的 AI 圖示也能開啟它。'
         },
         sidebarOverview: {
           title: '右側 AI 側邊欄',
@@ -880,6 +885,8 @@ export default {
     name: '名稱',
     password: '密碼',
     copyPassword: '複製密碼',
+    copyIp: '複製IP',
+    copyHostname: '複製主機名',
     copyPasswordSuccess: '密碼已複製',
     copySuccess: '已複製',
     copyFailed: '複製失敗',
@@ -1125,11 +1132,23 @@ export default {
     closeAiSidebar: '關閉AI側邊欄',
     addHost: '添加主機',
     processing: '處理中...',
+    queuedMessages: '已排隊 · {count}',
+    queueSendNow: '立即傳送',
+    queueRemove: '刪除排隊訊息',
+    queueMore: '更多操作',
+    queueEdit: '編輯',
+    queueDragHandle: '拖曳排序',
     searchHistoryPH: '請輸入',
     loading: '載入中...',
     loadMore: '載入更多',
     historyLoadHint: '還有更早的歷史訊息，向上捲動可繼續載入',
     copyToClipboard: '已複製到剪貼板',
+    copyCompletion: '複製完成內容',
+    copyCompletionSuccess: '完成內容已複製',
+    copyCompletionFailed: '複製完成內容失敗',
+    forkConversation: '分支到新聊天',
+    forkConversationSuccess: '已建立分叉對話',
+    forkConversationFailed: '建立分叉對話失敗',
     retry: '重試',
     taskCompleted: '任務已完成',
     kbSearchProgressRunning: '正在檢索知識庫 · {seconds}秒',
@@ -1171,6 +1190,7 @@ export default {
     explainCommandLoading: '正在解讀…',
     enterCustomOption: '請輸入您的答案...',
     submit: '提交',
+    skip: '跳過',
     startVoiceInput: '開始語音輸入',
     stopRecording: '停止語音錄製',
     startRecording: '開始語音錄制',
@@ -1388,7 +1408,10 @@ export default {
     downloading: '正在下載更新',
     complete: '已下載完畢，是否立即安裝',
     install: '安裝',
-    clickUpdate: '點擊重啟以更新'
+    clickUpdate: '點擊重啟以更新',
+    cardTitle: '可用更新',
+    cardReady: 'Chaterm v{version} 已準備就緒。',
+    releaseNotes: '發行說明'
   },
   versionPrompt: {
     highlights: '更新亮點',
@@ -1857,7 +1880,7 @@ export default {
     switchToTerminal: '切換到終端',
     tuiDetected: '檢測到全螢幕程式，已自動送出 Ctrl+C 終止。如需繼續請重新執行命令',
     pagerMode: '翻頁瀏覽中',
-    longSilence: '命令長時間無回應，如需輸入請在此操作',
+    inputCommand: '輸入命令',
     serviceUnavailable: '檢測服務不可用，如需輸入請手動操作',
     mayNeedInput: '命令可能在等待輸入',
     sending: '發送中...',
