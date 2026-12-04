@@ -131,8 +131,9 @@ const loadSavedConfig = async () => {
   }
 }
 
-const saveConfig = async () => {
-  if (!hasLoadedConfig) return
+// Resolves to false when nothing was stored (config not loaded yet, or the save failed).
+const saveConfig = async (): Promise<boolean> => {
+  if (!hasLoadedConfig) return false
   try {
     const configToStore = {
       autoCompleteStatus: userConfig.value.autoCompleteStatus,
@@ -144,12 +145,14 @@ const saveConfig = async () => {
     }
 
     await userConfigStore.saveConfig(configToStore)
+    return true
   } catch (error) {
     logger.error('Failed to save config', { error: error })
     notification.error({
       message: t('user.error'),
       description: t('user.saveConfigFailedDescription')
     })
+    return false
   }
 }
 
@@ -196,10 +199,15 @@ const handleSwitchChange = async (value) => {
 
 const handleAliasStatusChange = async (checked) => {
   const newValue = checked ? 1 : 2
+  const previousValue = userConfig.value.aliasStatus
   userConfig.value.aliasStatus = newValue
 
   try {
-    await saveConfig()
+    if (!(await saveConfig())) {
+      // Nothing was stored, so restore the switch and do not announce the change.
+      userConfig.value.aliasStatus = previousValue
+      return
+    }
     eventBus.emit('aliasStatusChanged', newValue)
 
     const status = checked ? ExtensionStatus.ENABLED : ExtensionStatus.DISABLED

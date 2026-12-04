@@ -364,8 +364,9 @@ const loadSavedConfig = async () => {
   }
 }
 
-const saveConfig = async () => {
-  if (!hasLoadedConfig) return
+// Resolves to false when nothing was stored (config not loaded yet, or the save failed).
+const saveConfig = async (): Promise<boolean> => {
+  if (!hasLoadedConfig) return false
   try {
     const configToStore = {
       secretRedaction: (userConfig.value.secretRedaction || 'enabled') as 'enabled' | 'disabled',
@@ -373,12 +374,14 @@ const saveConfig = async () => {
       telemetry: ((userConfig.value as any).telemetry || 'unset') as 'unset' | 'enabled' | 'disabled'
     }
     await userConfigStore.saveConfig(configToStore as any)
+    return true
   } catch (error) {
     logger.error('Failed to save config', { error: error })
     notification.error({
       message: t('user.error'),
       description: t('user.saveConfigFailedDescription')
     })
+    return false
   }
 }
 
@@ -435,9 +438,12 @@ const changeDataSync = async () => {
     await dataSyncService.disableDataSync()
     return
   }
-  await saveConfig()
-
   const isEnabled = userConfig.value.dataSync === 'enabled'
+  if (!(await saveConfig())) {
+    // Nothing was stored, so restore the previous choice and leave sync unchanged.
+    userConfig.value.dataSync = isEnabled ? 'disabled' : 'enabled'
+    return
+  }
 
   try {
     let success = false

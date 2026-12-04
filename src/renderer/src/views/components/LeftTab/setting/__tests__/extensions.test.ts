@@ -221,6 +221,24 @@ describe('Extensions Component', () => {
 
       expect(userConfigStore.saveConfig).not.toHaveBeenCalled()
     })
+
+    it('should not report an alias change that was skipped after a failed config load', async () => {
+      ;(userConfigStore.getConfig as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('Load failed'))
+
+      wrapper = createWrapper()
+      await nextTick()
+      await nextTick()
+      const vm = wrapper.vm as any
+      vm.userConfig.aliasStatus = 2
+      await nextTick()
+      vi.mocked(eventBus.emit).mockClear()
+
+      await vm.handleAliasStatusChange(true)
+
+      expect(vm.userConfig.aliasStatus).toBe(2)
+      expect(eventBus.emit).not.toHaveBeenCalledWith('aliasStatusChanged', expect.anything())
+      expect(captureExtensionUsage).not.toHaveBeenCalledWith(ExtensionNames.ALIAS, expect.anything())
+    })
   })
 
   describe('Auto Complete Toggle', () => {
@@ -344,6 +362,17 @@ describe('Extensions Component', () => {
       expect(errorCall.message).toBe('Error')
       // Accept either error message since both can occur depending on the error
       expect(['Failed to save alias status', 'Failed to save configuration']).toContain(errorCall.description)
+    })
+
+    it('should restore the alias switch and not emit when the save fails', async () => {
+      ;(userConfigStore.saveConfig as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('Save failed'))
+
+      const vm = wrapper.vm as any
+      vi.mocked(eventBus.emit).mockClear()
+      await vm.handleAliasStatusChange(false)
+
+      expect(vm.userConfig.aliasStatus).toBe(1)
+      expect(eventBus.emit).not.toHaveBeenCalledWith('aliasStatusChanged', expect.anything())
     })
   })
 
