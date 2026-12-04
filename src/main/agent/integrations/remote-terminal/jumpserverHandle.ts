@@ -1,10 +1,12 @@
 import { Client } from 'ssh2'
+import type { ClientChannel } from 'ssh2'
 import { ipcMain } from 'electron'
 import net from 'net'
 import tls from 'tls'
 import { getUserConfigFromRenderer } from '../../../index'
 import { createProxySocket } from '../../../ssh/proxy'
 import type { ProxyConfig } from '../../../ssh/proxy'
+import { createJumpHostTunnelByUuid } from '../../../ssh/jumpHostResolver'
 import { parseJumpServerUsers, hasUserSelectionPrompt } from '../../../ssh/jumpserver/parser'
 import { hasNoAssetsPrompt, createNoAssetsError } from '../../../ssh/jumpserver/navigator'
 import { handleJumpServerUserSelectionWithWindow } from '../../../ssh/jumpserver/userSelection'
@@ -357,6 +359,7 @@ export const handleJumpServerConnection = async (connectionInfo: {
   targetIp: string
   needProxy: boolean
   proxyName: string
+  jumpHostUuid?: string
   assetUuid?: string
   ident?: string
 }): Promise<{ status: string; message: string }> => {
@@ -372,8 +375,17 @@ export const handleJumpServerConnection = async (connectionInfo: {
     authMethod: connectionInfo.privateKey ? 'privateKey' : 'password'
   })
 
-  let sock: net.Socket | tls.TLSSocket
-  if (connectionInfo.needProxy) {
+  let sock: net.Socket | tls.TLSSocket | ClientChannel | undefined
+  let jumpClient: Client | undefined
+  if (connectionInfo.jumpHostUuid) {
+    // A reused bastion connection already has its transport; only dial the jump host for a new one.
+    const willReuse = jumpserverConnections.has(connectionId) || (!!connectionInfo.assetUuid && !!findReusableConnection(jumpserverUuid))
+    if (!willReuse) {
+      const tunnel = await createJumpHostTunnelByUuid(connectionInfo.jumpHostUuid, connectionInfo.host, connectionInfo.port || 22)
+      sock = tunnel.sock
+      jumpClient = tunnel.jumpClient
+    }
+  } else if (connectionInfo.needProxy) {
     const cfg = connectionInfo.proxyConfig
       ? { sshProxyConfigs: [{ ...connectionInfo.proxyConfig, name: connectionInfo.proxyName }] }
       : await getUserConfigFromRenderer()
@@ -382,9 +394,15 @@ export const handleJumpServerConnection = async (connectionInfo: {
       sock = await createProxySocket(proxyConfig, connectionInfo.host || '', connectionInfo.port || 22)
     }
   }
+  // Tear down the jump connection together with the bastion connection. Reuse paths
+  // also call it, since a reusable connection may appear while the tunnel is being created.
+  const tearDownJump = () => {
+    jumpClient?.end()
+  }
 
   return new Promise((resolve, reject) => {
     if (jumpserverConnections.has(connectionId)) {
+      tearDownJump()
       logger.debug('Reusing existing JumpServer connection', { event: 'remote-terminal.jumpserver.reuse', connectionId })
       jumpserverConnectionStatus.set(connectionId, {
         isVerified: true,
@@ -397,6 +415,7 @@ export const handleJumpServerConnection = async (connectionInfo: {
     if (connectionInfo.assetUuid) {
       const reusable = findReusableConnection(jumpserverUuid)
       if (reusable) {
+        tearDownJump()
         logger.debug('Found globally authenticated connection, attempting reuse', { event: 'remote-terminal.jumpserver.reuse.global', connectionId })
         const startTime = Date.now()
         const connectionTimeout = setTimeout(() => {
@@ -438,6 +457,8 @@ export const handleJumpServerConnection = async (connectionInfo: {
 
     const conn = new Client()
     const startTime = Date.now()
+    conn.once('close', tearDownJump)
+    conn.once('error', tearDownJump)
 
     // Add connection timeout monitoring
     const connectionTimeout = setTimeout(() => {
@@ -458,7 +479,7 @@ export const handleJumpServerConnection = async (connectionInfo: {
       passphrase?: string
       password?: string
       ident?: string
-      sock?: net.Socket | tls.TLSSocket
+      sock?: net.Socket | tls.TLSSocket | ClientChannel
     } = {
       host: connectionInfo.host,
       port: connectionInfo.port || 22,
@@ -469,7 +490,7 @@ export const handleJumpServerConnection = async (connectionInfo: {
       tryKeyboard: true // Enable keyboard interactive authentication for 2FA
     }
 
-    if (connectionInfo.needProxy) {
+    if (connectionInfo.needProxy || jumpClient) {
       connectConfig.sock = sock
     }
 
@@ -482,6 +503,7 @@ export const handleJumpServerConnection = async (connectionInfo: {
         }
         logger.debug('Private key authentication configured', { event: 'remote-terminal.jumpserver.auth.privatekey', connectionId })
       } catch (err: unknown) {
+        tearDownJump()
         clearTimeout(connectionTimeout)
         logger.error('Private key format error', {
           event: 'remote-terminal.jumpserver.auth.key.error',
@@ -494,6 +516,7 @@ export const handleJumpServerConnection = async (connectionInfo: {
       connectConfig.password = connectionInfo.password
       logger.debug('Password authentication configured', { event: 'remote-terminal.jumpserver.auth.password.configured', connectionId })
     } else {
+      tearDownJump()
       clearTimeout(connectionTimeout)
       logger.error('Missing authentication information', { event: 'remote-terminal.jumpserver.auth.missing', connectionId })
       return reject(new Error('Missing authentication information: Private key or password required'))
@@ -581,6 +604,8 @@ export const handleJumpServerConnection = async (connectionInfo: {
         if (err) {
           clearTimeout(connectionTimeout)
           logger.error('Shell creation failed', { event: 'remote-terminal.jumpserver.shell.error', connectionId, error: err.message })
+          // A refused channel does not close the client; end it so the jump tunnel is released too.
+          conn.end()
           return reject(new Error(`Shell creation failed: ${err.message}`))
         }
 
@@ -625,7 +650,14 @@ export const handleJumpServerConnection = async (connectionInfo: {
     })
 
     logger.debug('Starting SSH connection', { event: 'remote-terminal.jumpserver.connect.init', connectionId })
-    conn.connect(connectConfig)
+    try {
+      conn.connect(connectConfig)
+    } catch (err: unknown) {
+      // ssh2 can throw synchronously (e.g. key parsing) before it emits any event.
+      tearDownJump()
+      clearTimeout(connectionTimeout)
+      reject(err)
+    }
   })
 }
 

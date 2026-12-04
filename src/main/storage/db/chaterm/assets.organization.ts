@@ -1,5 +1,7 @@
 import Database from 'better-sqlite3'
 import JumpServerClient from '../../../ssh/jumpserver/asset'
+import { buildJumpHostAuth } from '../../../ssh/jumpHost'
+import type { JumpHostAuth } from '../../../ssh/jumpHost'
 import { v4 as uuidv4 } from 'uuid'
 import { capabilityRegistry } from '../../../ssh/capabilityRegistry'
 import { getOrganizationAssetTypesWithExisting } from './assets.routes'
@@ -127,7 +129,7 @@ export function connectAssetInfoLogic(db: Database.Database, uuid: string, fallb
     if (!result) {
       const orgAssetStmt = db.prepare(`
         SELECT oa.hostname, oa.host, oa.bastion_comment as comment, a.asset_ip, oa.organization_uuid, oa.uuid, oa.jump_server_type,
-              a.asset_type, a.auth_type, a.port, a.username, a.password, a.key_chain_id, a.need_proxy, a.proxy_name
+              a.asset_type, a.auth_type, a.port, a.username, a.password, a.key_chain_id, a.need_proxy, a.proxy_name, a.jump_host_uuid
         FROM t_organization_assets oa
         JOIN t_assets a ON oa.organization_uuid = a.uuid
         WHERE oa.uuid = ?
@@ -151,7 +153,7 @@ export function connectAssetInfoLogic(db: Database.Database, uuid: string, fallb
     if (!result && fallback?.organizationUuid && fallback?.ip) {
       const fallbackStmt = db.prepare(`
         SELECT oa.hostname, oa.host, oa.bastion_comment as comment, a.asset_ip, oa.organization_uuid, oa.uuid, oa.jump_server_type,
-              a.asset_type, a.auth_type, a.port, a.username, a.password, a.key_chain_id, a.need_proxy, a.proxy_name
+              a.asset_type, a.auth_type, a.port, a.username, a.password, a.key_chain_id, a.need_proxy, a.proxy_name, a.jump_host_uuid
         FROM t_organization_assets oa
         JOIN t_assets a ON oa.organization_uuid = a.uuid
         WHERE oa.organization_uuid = ? AND oa.host = ?
@@ -475,7 +477,17 @@ export async function refreshOrganizationAssetsLogic(
     } else {
       // Use JumpServer client
       logger.info('Using JumpServer client...')
-      const client = new JumpServerClient(finalConfig, keyboardInteractiveHandler, authResultCallback)
+      // Reach the bastion through the configured jump host (ProxyJump), if any.
+      const jumpHostRow = db.prepare('SELECT jump_host_uuid FROM t_assets WHERE uuid = ?').get(organizationUuid)
+      let jumpHostAuth: JumpHostAuth | undefined
+      if (jumpHostRow?.jump_host_uuid) {
+        const jumpAsset = connectAssetInfoLogic(db, jumpHostRow.jump_host_uuid)
+        if (!jumpAsset) {
+          throw new Error('Jump host asset not found')
+        }
+        jumpHostAuth = buildJumpHostAuth(jumpAsset)
+      }
+      const client = new JumpServerClient({ ...finalConfig, jumpHostAuth }, keyboardInteractiveHandler, authResultCallback)
       assets = await client.getAllAssets()
       client.close()
     }
