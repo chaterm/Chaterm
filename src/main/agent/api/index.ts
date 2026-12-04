@@ -5,7 +5,14 @@
 // Licensed under the Apache License, Version 2.0
 
 import { Anthropic } from '@anthropic-ai/sdk'
-import { ApiConfiguration, ModelInfo, applyOpenAiModelConfig, liteLlmModelInfoSaneDefaults } from '../shared/api'
+import {
+  ApiConfiguration,
+  ModelInfo,
+  applyAnthropicModelConfig,
+  applyLiteLlmModelConfig,
+  applyOpenAiModelConfig,
+  liteLlmModelInfoSaneDefaults
+} from '../shared/api'
 import { AwsBedrockHandler } from './providers/bedrock'
 import { LiteLlmHandler } from './providers/litellm'
 import { DeepSeekHandler } from './providers/deepseek'
@@ -78,11 +85,11 @@ export function buildApiHandler(configuration: ApiConfiguration): ApiHandler {
   const { apiProvider, ...options } = configuration
   switch (apiProvider) {
     case 'anthropic':
-      return new AnthropicHandler(options)
+      return new AnthropicHandler(applyAnthropicModelConfig(options))
     case 'bedrock':
       return new AwsBedrockHandler(options)
     case 'litellm':
-      return LiteLlmHandler.createSync(options)
+      return LiteLlmHandler.createSync(applyLiteLlmModelConfig(options))
     case 'deepseek':
       return new DeepSeekHandler(options)
     case 'openai':
