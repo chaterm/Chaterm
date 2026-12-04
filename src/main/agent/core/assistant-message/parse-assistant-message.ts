@@ -5,7 +5,7 @@
 // Licensed under the Apache License, Version 2.0
 
 import { AssistantMessageContent, TextContent, ToolUse, ToolParamName, toolParamNames, toolUseNames, ToolUseName } from '.' // Assuming types are defined in index.ts or a similar file
-import { decodeNativeParam, NATIVE_MESSAGE_MARKER } from '../../shared/native-tools'
+import { decodeNativeParam } from '../../shared/native-tools'
 
 const DSML_PREFIX = '(?:[｜|‖]\\s*)+DSML\\s*(?:[｜|‖]\\s*)+'
 const DSML_MARKUP_TAG = new RegExp(`<\\s*/?\\s*${DSML_PREFIX}\\s*(?:calls|tool_calls|function_calls|invoke|parameter)\\b[^<>]*>?`, 'gi')
@@ -285,18 +285,10 @@ export function parseAssistantMessageV1(assistantMessage: string): AssistantMess
  * @returns An array of `AssistantMessageContent` objects, which can be `TextContent` or `ToolUse`.
  *          Blocks that were not fully closed by the end of the input string will have their `partial` flag set to `true`.
  */
-export function parseAssistantMessageV2(assistantMessage: string): AssistantMessageContent[] {
+export function parseAssistantMessageV2(assistantMessage: string, options: { nativeToolCall?: boolean } = {}): AssistantMessageContent[] {
   // GLM models wrap tool calls with <tool_call>/<tool_call>, strip them so
   // the standard XML parser can find the actual tool tags directly.
   assistantMessage = assistantMessage.replace(/<\/?tool_call>/g, '')
-
-  // Native tool calls are bridged into XML by the provider. Only that bridge
-  // marks the message, so ordinary XML values that resemble the encoding are
-  // never decoded by accident.
-  const nativeBridge = assistantMessage.includes(NATIVE_MESSAGE_MARKER)
-  if (nativeBridge) {
-    assistantMessage = assistantMessage.split(NATIVE_MESSAGE_MARKER).join('')
-  }
 
   // DeepSeek-compatible endpoints can leak DSML tool calls into the text stream.
   // Recognize them here so they use the same registry, approval and dispatch path
@@ -605,8 +597,10 @@ export function parseAssistantMessageV2(assistantMessage: string): AssistantMess
   }
 
   // Native tool calls are bridged into XML with base64 parameter values so
-  // commands and file contents survive transport unchanged.
-  if (nativeBridge) {
+  // commands and file contents survive transport unchanged. The caller passes
+  // the bridge provenance out of band, so message text is never inspected for
+  // a marker and ordinary XML values are left untouched.
+  if (options.nativeToolCall) {
     for (const block of contentBlocks) {
       if (block.type !== 'tool_use') continue
       for (const key of Object.keys(block.params) as ToolParamName[]) {

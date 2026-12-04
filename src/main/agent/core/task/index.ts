@@ -2951,6 +2951,7 @@ export class Task {
   private async processStream(stream: ApiStream, streamMetrics: StreamMetrics, messageUpdater: MessageUpdater): Promise<string> {
     let assistantMessage = ''
     let reasoningMessage = ''
+    let nativeToolCall = false
     this.isStreaming = true
 
     const abortStream = async (cancelReason: ChatermApiReqCancelReason, streamingFailedMessage?: string) => {
@@ -2969,7 +2970,8 @@ export class Task {
             reasoningMessage = await this.handleReasoningChunk(chunk, reasoningMessage)
             break
           case 'text':
-            assistantMessage = await this.handleTextChunk(chunk, assistantMessage, reasoningMessage)
+            nativeToolCall ||= chunk.nativeToolCall === true
+            assistantMessage = await this.handleTextChunk(chunk, assistantMessage, reasoningMessage, nativeToolCall)
             break
         }
 
@@ -3005,7 +3007,12 @@ export class Task {
     return reasoningMessage
   }
 
-  private async handleTextChunk(chunk: ApiStreamTextChunk, assistantMessage: string, reasoningMessage: string): Promise<string> {
+  private async handleTextChunk(
+    chunk: ApiStreamTextChunk,
+    assistantMessage: string,
+    reasoningMessage: string,
+    nativeToolCall: boolean
+  ): Promise<string> {
     if (reasoningMessage && assistantMessage.length === 0) {
       await this.say('reasoning', reasoningMessage, false)
     }
@@ -3013,7 +3020,7 @@ export class Task {
     assistantMessage += chunk.text
     const prevLength = this.assistantMessageContent.length
 
-    this.assistantMessageContent = parseAssistantMessageV2(assistantMessage)
+    this.assistantMessageContent = parseAssistantMessageV2(assistantMessage, { nativeToolCall })
 
     if (this.assistantMessageContent.length > prevLength) {
       this.userMessageContentReady = false

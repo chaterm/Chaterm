@@ -9,7 +9,6 @@ vi.mock('openai', () => ({
 }))
 
 import { parseAssistantMessageV2 } from '../../../core/assistant-message'
-import { NATIVE_MESSAGE_MARKER } from '../../../shared/native-tools'
 import { DeepSeekHandler, buildNativeToolXml, buildNativeTools } from '../deepseek'
 
 function streamEvents() {
@@ -72,14 +71,13 @@ describe('DeepSeek native tool calls', () => {
     expect(request.thinking).toEqual({ type: 'disabled' })
     expect(request.messages[0].content).toContain('Native tool calling')
 
-    const text = chunks
-      .filter((chunk) => chunk.type === 'text')
-      .map((chunk) => chunk.text)
-      .join('')
+    const textChunks = chunks.filter((chunk) => chunk.type === 'text')
+    expect(textChunks).toHaveLength(1)
+    expect(textChunks[0].nativeToolCall).toBe(true)
+    const text = textChunks[0].text
     expect(text).not.toContain('Checking.')
-    expect(text).toContain(NATIVE_MESSAGE_MARKER)
 
-    const blocks = parseAssistantMessageV2(text)
+    const blocks = parseAssistantMessageV2(text, { nativeToolCall: true })
     expect(blocks).toContainEqual({
       type: 'tool_use',
       name: 'execute_command',
@@ -123,7 +121,7 @@ describe('DeepSeek native tool calls', () => {
 
     expect(xml).toContain('<command>')
     expect(xml).not.toContain('not_a_param')
-    expect(parseAssistantMessageV2(`${NATIVE_MESSAGE_MARKER}${xml}`)).toEqual([
+    expect(parseAssistantMessageV2(xml, { nativeToolCall: true })).toEqual([
       {
         type: 'tool_use',
         name: 'execute_command',

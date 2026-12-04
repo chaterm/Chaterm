@@ -227,6 +227,34 @@ describe('Task dispatch and state flow', () => {
     expect(result).toBe(false)
   })
 
+  describe('processStream native tool provenance', () => {
+    const encoded = `__chaterm_native_b64__${Buffer.from('ls -la', 'utf8').toString('base64')}`
+    const run = async (chunk: { type: 'text'; text: string; nativeToolCall?: boolean }) => {
+      task.presentAssistantMessage = vi.fn()
+      task.abort = false
+      task.didRejectTool = false
+      task.didAlreadyUseTool = false
+      const stream = (async function* () {
+        yield chunk
+      })()
+      return task.processStream(stream, {}, vi.fn())
+    }
+
+    it('decodes parameters when the chunk comes from the native bridge', async () => {
+      const text = `<execute_command><command>${encoded}</command></execute_command>`
+      const result = await run({ type: 'text', text, nativeToolCall: true })
+
+      expect(result).toBe(text)
+      expect(task.assistantMessageContent).toEqual([{ type: 'tool_use', name: 'execute_command', params: { command: 'ls -la' }, partial: false }])
+    })
+
+    it('keeps prefix-like parameters verbatim for ordinary text chunks', async () => {
+      await run({ type: 'text', text: `<execute_command><command>${encoded}</command></execute_command>` })
+
+      expect(task.assistantMessageContent).toEqual([{ type: 'tool_use', name: 'execute_command', params: { command: encoded }, partial: false }])
+    })
+  })
+
   it('processAssistantResponse should save message and recurse for non-empty response', async () => {
     task.assistantMessageContent = [{ type: 'text', content: 'assistant text', partial: false }]
     const result = await task.processAssistantResponse('assistant text')
