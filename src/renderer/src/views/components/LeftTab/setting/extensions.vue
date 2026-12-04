@@ -77,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import '@xterm/xterm/css/xterm.css'
 import { notification } from 'ant-design-vue'
 import { userConfigStore, remoteApplyGuard } from '@/services/userConfigStoreService'
@@ -99,9 +99,19 @@ const userConfig = ref({
 
 const keywordHighlightConfigLoading = ref(false)
 
+// True while loadSavedConfig assigns the loaded values, so the deep watcher below
+// does not write them straight back to storage.
+let isLoadingConfig = false
+// False until the stored config has been read once. Saving before that would write
+// the form defaults over the stored config. A later reload (sync or reopening the
+// page) retries the read.
+let hasLoadedConfig = false
+
 const loadSavedConfig = async () => {
+  isLoadingConfig = true
   try {
-    const savedConfig = await userConfigStore.getConfig()
+    const savedConfig = await userConfigStore.getConfig({ strict: true })
+    hasLoadedConfig = true
     if (savedConfig) {
       userConfig.value = {
         ...userConfig.value,
@@ -115,10 +125,15 @@ const loadSavedConfig = async () => {
       message: t('user.loadConfigFailed'),
       description: t('user.loadConfigFailedDescription')
     })
+  } finally {
+    await nextTick()
+    isLoadingConfig = false
   }
 }
 
-const saveConfig = async () => {
+// Resolves to false when nothing was stored (config not loaded yet, or the save failed).
+const saveConfig = async (): Promise<boolean> => {
+  if (!hasLoadedConfig) return false
   try {
     const configToStore = {
       autoCompleteStatus: userConfig.value.autoCompleteStatus,
@@ -130,19 +145,21 @@ const saveConfig = async () => {
     }
 
     await userConfigStore.saveConfig(configToStore)
+    return true
   } catch (error) {
     logger.error('Failed to save config', { error: error })
     notification.error({
       message: t('user.error'),
       description: t('user.saveConfigFailedDescription')
     })
+    return false
   }
 }
 
 watch(
   () => userConfig.value,
   async (newValue, oldValue) => {
-    if (remoteApplyGuard.isApplying) return
+    if (remoteApplyGuard.isApplying || isLoadingConfig) return
     if (oldValue && newValue.aliasStatus !== oldValue.aliasStatus) {
       return
     }
@@ -182,10 +199,15 @@ const handleSwitchChange = async (value) => {
 
 const handleAliasStatusChange = async (checked) => {
   const newValue = checked ? 1 : 2
+  const previousValue = userConfig.value.aliasStatus
   userConfig.value.aliasStatus = newValue
 
   try {
-    await saveConfig()
+    if (!(await saveConfig())) {
+      // Nothing was stored, so restore the switch and do not announce the change.
+      userConfig.value.aliasStatus = previousValue
+      return
+    }
     eventBus.emit('aliasStatusChanged', newValue)
 
     const status = checked ? ExtensionStatus.ENABLED : ExtensionStatus.DISABLED
