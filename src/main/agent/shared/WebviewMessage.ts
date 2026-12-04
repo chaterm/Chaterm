@@ -9,7 +9,8 @@ import { TelemetrySetting } from './TelemetrySetting'
 import { z } from 'zod'
 import type { DbTaskContext, TaskWorkspace } from './task-workspace'
 
-export type Host = { host: string; uuid: string; connection: string; organizationUuid?: string; assetType?: string }
+// `username` is the SSH account, filled in by the main process when several hosts share an address.
+export type Host = { host: string; uuid: string; connection: string; organizationUuid?: string; assetType?: string; username?: string }
 
 export type CommandGenerationContext = {
   platform: string
