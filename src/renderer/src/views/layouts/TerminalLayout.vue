@@ -370,7 +370,7 @@ import AgentsSidebar from '@views/components/AgentsSidebar/index.vue'
 import TabsPanel from './tabsPanel.vue'
 import ExtensionViewHost from './ExtensionViewHost.vue'
 import EditorActions from './components/EditorActions.vue'
-import { getDockTerminalTabId, getMenuForDockBackedUserTab } from './terminalLayoutNavigation'
+import { activateAdjacentPanelOnClose, getDockTerminalTabId, getMenuForDockBackedUserTab } from './terminalLayoutNavigation'
 import { getSqueezedLeftSidebarWidthPx } from './aiSidebarSqueeze'
 import { v4 as uuidv4 } from 'uuid'
 import { userInfoStore } from '@/store'
@@ -2647,7 +2647,7 @@ const sendGlobalCommand = () => {
   }
 }
 const checkActiveTab = (type) => {
-  isShowCommandBar.value = type == 'term' ? true : false
+  isShowCommandBar.value = type == 'term' || type == 'ssh'
 }
 
 const onVerticalSplitResize = (params) => {
@@ -2938,8 +2938,12 @@ const onDockReady = (event: DockviewReadyEvent) => {
 
   dockApi.onDidActivePanelChange(() => {
     isPreviewActionsVisible.value = computePreviewActionsVisible()
+    // Tab clicks and tab closes activate panels without going through checkActiveTab
+    isShowCommandBar.value = getDockTerminalTabId(dockApi?.activePanel) !== null
     handleActivePanelChange()
   })
+
+  activateAdjacentPanelOnClose(dockApi)
 
   panelCount.value = dockApi.panels.length
   nextTick(() => {
