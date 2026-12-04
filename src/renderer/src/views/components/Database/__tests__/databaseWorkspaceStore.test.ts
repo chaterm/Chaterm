@@ -1391,4 +1391,53 @@ describe('connection save from virtual groups', () => {
     expect(store.connectionModalVisible).toBe(true)
     expect(store.connectionSaveError).toBe('update boom')
   })
+
+  it('does not show a create error in a modal opened after the failing one was cancelled', async () => {
+    let resolveCreate!: (value: { ok: boolean; errorMessage?: string }) => void
+    mockApi.dbAssetCreate.mockReturnValue(new Promise((resolve) => (resolveCreate = resolve)))
+    const store = useDatabaseWorkspaceStore()
+    store.openConnectionModal({ dbType: 'PostgreSQL' })
+
+    const pending = store.saveConnection(fillRequired(store))
+    store.closeConnectionModal()
+    store.openConnectionModal({ dbType: 'MySQL' })
+    resolveCreate({ ok: false, errorMessage: 'stale failure' })
+    await pending
+
+    expect(store.lastError).toBe('stale failure')
+    expect(store.connectionSaveError).toBeNull()
+    expect(store.connectionModalVisible).toBe(true)
+  })
+
+  it('does not show an update error after the edit modal was closed', async () => {
+    let resolveUpdate!: (value: { ok: boolean; errorMessage?: string }) => void
+    mockApi.dbAssetUpdate.mockReturnValue(new Promise((resolve) => (resolveUpdate = resolve)))
+    const store = useDatabaseWorkspaceStore()
+    store.applyAssets(
+      [],
+      [
+        {
+          id: 'asset-1',
+          name: 'pg-1',
+          group_id: null,
+          group_name: null,
+          db_type: 'postgresql' as const,
+          host: '127.0.0.1',
+          port: 5432,
+          database_name: null,
+          username: 'postgres',
+          hasPassword: true,
+          status: 'idle' as const
+        }
+      ]
+    )
+    store.openEditConnectionModal('asset-1')
+
+    const pending = store.saveConnection(store.connectionDraft!)
+    store.closeConnectionModal()
+    resolveUpdate({ ok: false, errorMessage: 'stale update' })
+    await pending
+
+    expect(store.connectionSaveError).toBeNull()
+  })
 })

@@ -181,6 +181,10 @@ function isVirtualGroupId(groupId: string): boolean {
   return groupId === DEFAULT_GROUP_ID || groupId.startsWith('legacy-group-')
 }
 
+// Bumped whenever the connection modal opens or closes, so a save that
+// resolves after its modal was dismissed cannot report into a newer one.
+let connectionModalSession = 0
+
 const GROUP_LABELS: Record<string, string> = {
   [DEFAULT_GROUP_ID]: 'Default Group'
 }
@@ -1458,6 +1462,7 @@ export const useDatabaseWorkspaceStore = defineStore('databaseWorkspace', {
       }
     },
     openConnectionModal(draft?: Partial<DatabaseConnectionDraft>) {
+      connectionModalSession++
       this.connectionModalMode = 'create'
       this.connectionModalVisible = true
       this.lastTestResult = null
@@ -1515,6 +1520,7 @@ export const useDatabaseWorkspaceStore = defineStore('databaseWorkspace', {
         filePath: asset.file_path ?? '',
         readonly: asset.connection_mode === 'readonly'
       }
+      connectionModalSession++
       this.connectionDraft = draft
       this.connectionModalVisible = true
       this.connectionModalMode = 'edit'
@@ -1525,6 +1531,7 @@ export const useDatabaseWorkspaceStore = defineStore('databaseWorkspace', {
       this.lastTestResult = null
     },
     _resetConnectionModal() {
+      connectionModalSession++
       this.connectionSaveError = null
       this.connectionModalVisible = false
       this.connectionModalMode = 'create'
@@ -1616,6 +1623,7 @@ export const useDatabaseWorkspaceStore = defineStore('databaseWorkspace', {
      */
     async saveConnection(draft: DatabaseConnectionDraft) {
       const api = getApi()
+      const session = connectionModalSession
       this.connectionSaveError = null
       if (this.connectionModalMode === 'edit') {
         if (api?.dbAssetUpdate) {
@@ -1628,7 +1636,7 @@ export const useDatabaseWorkspaceStore = defineStore('databaseWorkspace', {
           const result = await api.dbAssetUpdate({ id: draft.id, patch })
           if (!result.ok) {
             this.lastError = result.errorMessage ?? 'update failed'
-            this.connectionSaveError = this.lastError
+            if (session === connectionModalSession) this.connectionSaveError = this.lastError
             return cloneDraft(draft)
           }
           await this.loadAssetsFromBackend()
@@ -1657,7 +1665,7 @@ export const useDatabaseWorkspaceStore = defineStore('databaseWorkspace', {
         const result = await api.dbAssetCreate(this.draftToPayload(draft))
         if (!result.ok) {
           this.lastError = result.errorMessage ?? 'create failed'
-          this.connectionSaveError = this.lastError
+          if (session === connectionModalSession) this.connectionSaveError = this.lastError
           return cloneDraft(draft)
         }
         await this.loadAssetsFromBackend()
