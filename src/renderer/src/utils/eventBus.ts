@@ -25,6 +25,7 @@ export interface AppEvents {
   updateWatermark: string // Update watermark status
   updateSecretRedaction: string // Update secret redaction status
   updateDataSync: string // Update data sync status
+  userDatabaseInitialized: { userId: number } // User database is ready for renderer config reads
   keyChainUpdated: void // Keychain update event, used to sync key options in host configuration
   aliasStatusChanged: number // Alias status change event, 1 means enabled, 2 means disabled
   openUserTab: any // Open Tab
