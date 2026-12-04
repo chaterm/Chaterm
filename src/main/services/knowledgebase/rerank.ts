@@ -3,7 +3,7 @@ import axios from 'axios'
 import { buildApiHandler, type ApiHandler } from '../../agent/api'
 import { createProxyAgent } from '../../agent/api/providers/proxy'
 import { buildApiConfigurationForProviderModel, getAllExtensionState, getModelOptions, type ModelOption } from '../../agent/core/storage/state'
-import type { ApiConfiguration, ApiProvider } from '../../agent/shared/api'
+import { applyOpenAiModelConfig, type ApiConfiguration, type ApiProvider } from '../../agent/shared/api'
 import { getDefaultKbRerankConfig, type KbRerankConfig, type KbRerankEdition, type KbRerankModelSelection } from '../../agent/shared/kb-rerank'
 import { getEdition } from '../../config/edition'
 import type { KbRerankCandidate, KbReranker, KbRerankScore } from './search/types'
@@ -277,10 +277,12 @@ function getDedicatedProviderConfig(selection: KbRerankModelSelection, apiConfig
       baseUrl = apiConfiguration.defaultBaseUrl
       apiKey = apiConfiguration.defaultApiKey
       break
-    case 'openai':
-      baseUrl = apiConfiguration.openAiBaseUrl
-      apiKey = apiConfiguration.openAiApiKey
+    case 'openai': {
+      const openAiConfiguration = applyOpenAiModelConfig(apiConfiguration, selection.modelId)
+      baseUrl = openAiConfiguration.openAiBaseUrl
+      apiKey = openAiConfiguration.openAiApiKey
       break
+    }
     case 'litellm':
       baseUrl = apiConfiguration.liteLlmBaseUrl
       apiKey = apiConfiguration.liteLlmApiKey

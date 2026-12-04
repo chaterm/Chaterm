@@ -195,6 +195,27 @@ describe('State Management', () => {
       // ... add more assertions for other parts of the state
     })
 
+    test('should expose endpoints bound to individual OpenAI Compatible models', async () => {
+      const configs = { 'model-a': { baseUrl: 'https://provider-a.example.com/v1', apiKey: 'key-a', apiFormat: 'responses' } }
+      ;(storageContext.globalState.get as any).mockResolvedValue(undefined)
+      ;(storageContext.workspaceState.get as any).mockResolvedValue(undefined)
+      ;(storageContext.secrets.get as any).mockImplementation(async (key) => (key === 'openAiModelConfigs' ? JSON.stringify(configs) : undefined))
+
+      const state = await getAllExtensionState()
+
+      expect(state.apiConfiguration.openAiModelConfigs).toEqual(configs)
+    })
+
+    test.each(['not json', '["model-a"]', 'null'])('should ignore malformed OpenAI model endpoints: %s', async (raw) => {
+      ;(storageContext.globalState.get as any).mockResolvedValue(undefined)
+      ;(storageContext.workspaceState.get as any).mockResolvedValue(undefined)
+      ;(storageContext.secrets.get as any).mockImplementation(async (key) => (key === 'openAiModelConfigs' ? raw : undefined))
+
+      const state = await getAllExtensionState()
+
+      expect(state.apiConfiguration.openAiModelConfigs).toEqual({})
+    })
+
     test('should default to openrouter if apiProvider and apiKey are not present', async () => {
       ;(storageContext.globalState.get as any).mockResolvedValue(undefined) // No stored apiProvider
       ;(storageContext.secrets.get as any).mockResolvedValue(undefined) // No stored apiKey

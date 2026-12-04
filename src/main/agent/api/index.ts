@@ -5,7 +5,7 @@
 // Licensed under the Apache License, Version 2.0
 
 import { Anthropic } from '@anthropic-ai/sdk'
-import { ApiConfiguration, ModelInfo, liteLlmModelInfoSaneDefaults } from '../shared/api'
+import { ApiConfiguration, ModelInfo, applyOpenAiModelConfig, liteLlmModelInfoSaneDefaults } from '../shared/api'
 import { AwsBedrockHandler } from './providers/bedrock'
 import { LiteLlmHandler } from './providers/litellm'
 import { DeepSeekHandler } from './providers/deepseek'
@@ -86,7 +86,7 @@ export function buildApiHandler(configuration: ApiConfiguration): ApiHandler {
     case 'deepseek':
       return new DeepSeekHandler(options)
     case 'openai':
-      return new OpenAiHandler(options)
+      return new OpenAiHandler(applyOpenAiModelConfig(options))
     case 'ollama':
       return new OllamaHandler(options)
     case 'default': {
