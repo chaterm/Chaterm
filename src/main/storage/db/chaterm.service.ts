@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3'
 import type { Anthropic } from '@anthropic-ai/sdk'
 import { initChatermDatabase, getCurrentUserId } from './connection'
-import { findMcpTargetsByHost, getMcpTarget, listMcpTargets } from './chaterm/mcp-targets'
+import { findMcpTargetsByHost, getMcpTarget, listMcpOrganizationUuids, listMcpTargets } from './chaterm/mcp-targets'
 import {
   getLocalAssetRouteLogic,
   updateLocalAssetLabelLogic,
@@ -278,6 +278,10 @@ export class ChatermDatabaseService {
 
   getMcpTarget(targetId: string) {
     return getMcpTarget(this.db, targetId)
+  }
+
+  listMcpOrganizationUuids(): string[] {
+    return listMcpOrganizationUuids(this.db)
   }
 
   findMcpTargetsByHost(host: string) {
