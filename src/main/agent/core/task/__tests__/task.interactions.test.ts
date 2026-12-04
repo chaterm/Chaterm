@@ -87,6 +87,8 @@ import { Task } from '../index'
 import { HostResolutionError } from '../host-resolver'
 import { ChatermDatabaseService } from '@storage/db/chaterm.service'
 import { getGlobalState } from '@core/storage/state'
+import { connectAssetInfo } from '@storage/database'
+import { ExternalAssetCache } from '../../../../plugin/pluginIpc'
 
 describe('Task interaction-heavy branches', () => {
   let task: any
@@ -799,5 +801,123 @@ describe('Task access to hosts that were not @-selected', () => {
       expect(task.chatermMessages[0]).toMatchObject({ text: 'uptime', partial: false, ...hostInfo })
       expect(task.saveChatermMessagesAndUpdateHistory).toHaveBeenCalled()
     })
+  })
+})
+
+describe('Task with several SSH accounts on one address', () => {
+  let task: any
+  const accounts: Record<string, unknown> = {
+    'asset-alice': { username: 'alice' },
+    'asset-bob': { username: 'bob' },
+    'asset-child': { username: 'bastion-login', organization_uuid: 'org-1' },
+    'asset-nameless': { username: '' }
+  }
+  const useManaged = (targets: unknown[]) => {
+    const dbService = { findMcpTargetsByHost: vi.fn(() => targets), listMcpTargets: vi.fn(() => targets) }
+    vi.mocked(ChatermDatabaseService.getInstance).mockResolvedValue(dbService as any)
+    return dbService
+  }
+  const managed = (target_id: string, host = '10.0.0.9') => ({ target_id, name: 'db', host, port: 22, connection_type: 'ssh', group: null })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(getGlobalState).mockResolvedValue({ mode: 'agent' })
+    vi.mocked(connectAssetInfo).mockImplementation(async (uuid: string) => accounts[uuid])
+    ExternalAssetCache.clear()
+    task = Object.create((Task as unknown as { prototype: object }).prototype) as any
+    task.taskId = 'task-accounts'
+    task.workspace = 'server'
+    task.hosts = [
+      { host: '10.0.0.1', uuid: 'asset-alice', connection: 'ssh' },
+      { host: '10.0.0.1', uuid: 'asset-bob', connection: 'ssh' },
+      { host: '10.0.0.2', uuid: 'asset-other', connection: 'ssh' }
+    ]
+    task.chatermMessages = []
+    task.api = { getModel: () => ({ id: 'model', info: { contextWindow: 200_000 } }) }
+    task.hostSystemInfoCache = new Map()
+    task.say = vi.fn().mockResolvedValue(undefined)
+    task.pushToolResult = vi.fn().mockResolvedValue(undefined)
+    task.saveCheckpoint = vi.fn().mockResolvedValue(undefined)
+    task.handleToolError = vi.fn().mockResolvedValue(undefined)
+    task.getToolDescription = vi.fn(() => '[mock-tool]')
+    task.buildMcpToolsSection = vi.fn().mockResolvedValue(null)
+    task.buildSkillsSection = vi.fn(() => null)
+    task.messages = {
+      currentTimeTitle: 'Current Time',
+      currentHostsTitle: 'Current Hosts',
+      contextWindowUsageTitle: 'Context Window Usage',
+      tokensUsed: '{used} / {total}K ({percentage}%)',
+      systemInformationTitle: 'SYSTEM INFORMATION',
+      user: 'User',
+      unableToRetrieve: 'unavailable',
+      languageSettingsTitle: 'Language',
+      defaultLanguage: '{language}',
+      languageRules: ''
+    }
+  })
+
+  it('resolves user@host to the account it names and rejects the bare shared address', async () => {
+    await expect(task.resolveTargetHost('bob@10.0.0.1')).resolves.toMatchObject({ uuid: 'asset-bob', username: 'bob' })
+    await expect(task.resolveTargetHost(' alice@10.0.0.1 ')).resolves.toMatchObject({ uuid: 'asset-alice' })
+    await expect(task.resolveTargetHost('10.0.0.1')).rejects.toThrow(/alice@10\.0\.0\.1, bob@10\.0\.0\.1/)
+    await expect(task.resolveTargetHost('10.0.0.2')).resolves.toMatchObject({ uuid: 'asset-other' })
+    expect(connectAssetInfo).not.toHaveBeenCalledWith('asset-other')
+  })
+
+  it('does not treat the bastion account or an empty username as the account on the host', async () => {
+    await expect(task.lookupUsername('asset-child')).resolves.toBeUndefined()
+    await expect(task.lookupUsername('asset-nameless')).resolves.toBeUndefined()
+    await expect(task.lookupUsername('asset-unknown')).resolves.toBeUndefined()
+  })
+
+  it('reads the account of a plugin-provided asset from the external asset cache', async () => {
+    ExternalAssetCache.set('asset-plugin', { username: 'carol' } as any)
+    await expect(task.lookupUsername('asset-plugin')).resolves.toBe('carol')
+  })
+
+  it('resolves user@host for managed hosts that were not selected', async () => {
+    const dbService = useManaged([managed('asset-alice'), managed('asset-bob')])
+    await expect(task.resolveTargetHost('bob@10.0.0.9')).resolves.toEqual({ host: '10.0.0.9', uuid: 'asset-bob', connection: 'ssh', username: 'bob' })
+    expect(dbService.findMcpTargetsByHost).toHaveBeenCalledWith('10.0.0.9')
+    await expect(task.resolveTargetHost('10.0.0.9')).rejects.toThrow(/db \(user: alice, port 22\); db \(user: bob, port 22\)/)
+    await expect(task.resolveTargetHost('root@10.0.0.9')).rejects.toThrow(/not a host managed by Chaterm/)
+  })
+
+  it('lists selected accounts as user@host in the environment details', async () => {
+    const details = await task.getEnvironmentDetails()
+    expect(details).toContain('# Current Hosts:[alice@10.0.0.1, bob@10.0.0.1, 10.0.0.2]')
+  })
+
+  it('collects system information once per account and labels each section', async () => {
+    task.isK8sHost = vi.fn().mockReturnValue(false)
+    task.executeCommandInRemoteServer = vi.fn(async (_command: string, ip: string) => {
+      if (ip === '10.0.0.2') throw new Error('unreachable')
+      return `USERNAME:${ip.split('@')[0]}`
+    })
+
+    const prompt = await task.buildSystemPrompt()
+
+    expect(task.executeCommandInRemoteServer.mock.calls.map((call: unknown[]) => call[1])).toEqual(['alice@10.0.0.1', 'bob@10.0.0.1', '10.0.0.2'])
+    expect(prompt).toMatch(/## Host: alice@10\.0\.0\.1\n[\s\S]*?User: alice\n[\s\S]*?## Host: bob@10\.0\.0\.1\n[\s\S]*?User: bob\n/)
+    expect(prompt).toMatch(/## Host: 10\.0\.0\.2\n[\s\S]*?User: unavailable/)
+    expect([...task.hostSystemInfoCache.keys()]).toEqual(['asset-alice', 'asset-bob'])
+
+    await task.buildSystemPrompt()
+    expect(task.executeCommandInRemoteServer).toHaveBeenCalledTimes(4)
+  })
+
+  it('does not route user@host to Kubernetes because of its username', () => {
+    expect(task.isK8sHost('k8s-admin@10.0.0.1')).toBe(false)
+  })
+
+  it('lists managed hosts that share an address as user@host', async () => {
+    useManaged([managed('asset-alice'), managed('asset-bob'), managed('asset-other', '10.0.0.8')])
+
+    await task.handleListHostsToolUse({ name: 'list_hosts', params: {}, partial: false })
+
+    const summary = task.pushToolResult.mock.calls[0][1] as string
+    expect(summary).toContain('- host: alice@10.0.0.9 |')
+    expect(summary).toContain('- host: bob@10.0.0.9 |')
+    expect(summary).toContain('- host: 10.0.0.8 |')
   })
 })
