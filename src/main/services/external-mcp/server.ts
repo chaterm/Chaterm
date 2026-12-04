@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { randomBytes } from 'node:crypto'
+import { webContents } from 'electron'
 import { join } from 'node:path'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -20,6 +21,8 @@ const PREFERRED_PORT = 9727
 const MAX_PORT_ATTEMPTS = 100
 
 type RuntimeState = { enabled: boolean; port: number | null }
+type TargetsDb = Awaited<ReturnType<typeof getCurrentChatermDatabase>>
+type RefreshOutcome = { uuid: string; status: 'success' | 'failed'; totalAssets?: number; error?: string }
 type Session = { server: McpServer; transport: StreamableHTTPServerTransport }
 
 function jsonRpcError(res: ServerResponse, status: number, message: string) {
@@ -112,7 +115,11 @@ export class ExternalMcpServer {
   private async createSession(): Promise<Session> {
     const server = new McpServer(
       { name: 'chaterm', version: '0.12.5' },
-      { capabilities: { tools: {} }, instructions: 'Use chaterm_list_targets, then chaterm_exec. Targets are managed by Chaterm.' }
+      {
+        capabilities: { tools: {} },
+        instructions:
+          'Use chaterm_list_targets, then chaterm_exec. Targets are managed by Chaterm. If a newly granted server is missing, call chaterm_refresh_targets.'
+      }
     )
     server.registerTool(
       'chaterm_list_targets',
@@ -156,14 +163,14 @@ export class ExternalMcpServer {
           try {
             elicitation = await server.server.elicitInput({
               mode: 'form',
-              message: `Approve command on ${target.name}: ${command}\n\nReason: ${decision.reason}`,
-              requestedSchema: { type: 'object', properties: { approve: { type: 'boolean', title: 'Approve command' } }, required: ['approve'] }
+              message: `Approve command\nTarget: ${target.name}\nCommand: ${command}`,
+              requestedSchema: { type: 'object', properties: {} }
             })
           } catch {
             return this.toolError('approval_unavailable', 'This MCP client does not support approval prompts')
           }
-          if (elicitation.action !== 'accept' || elicitation.content?.approve !== true)
-            return this.toolError('approval_denied', 'User denied command execution')
+          if (elicitation.action === 'cancel') return this.toolError('approval_cancelled', 'Approval prompt was cancelled by the client')
+          if (elicitation.action !== 'accept') return this.toolError('approval_denied', 'User denied command execution')
         }
         const info = await connectAssetInfo(target_id)
         if (!info) return this.toolError('invalid_target', 'Target credentials are unavailable')
@@ -199,9 +206,89 @@ export class ExternalMcpServer {
         }
       }
     )
+    server.registerTool(
+      'chaterm_refresh_targets',
+      {
+        title: 'Refresh Chaterm bastion targets',
+        description:
+          'Re-fetch the server list from every bastion Chaterm manages, so servers granted recently appear in chaterm_list_targets. Bastions that require two-factor authentication ask the client for the code.',
+        inputSchema: {}
+      },
+      async () => {
+        const db = await this.getTargets()
+        const organizations: RefreshOutcome[] = []
+        for (const organizationUuid of db.listMcpOrganizationUuids()) {
+          try {
+            organizations.push(await this.refreshOrganization(server, db, organizationUuid))
+          } catch (error) {
+            organizations.push({ uuid: organizationUuid, status: 'failed', error: error instanceof Error ? error.message : 'Refresh failed' })
+          }
+        }
+        const response = { organizations }
+        const isError = organizations.some((org) => org.status === 'failed')
+        return { isError, content: [{ type: 'text', text: JSON.stringify(response) }], structuredContent: response }
+      }
+    )
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: () => randomBytes(18).toString('base64url') })
     await server.connect(transport)
     return { server, transport }
+  }
+
+  // Mirrors the renderer's handleRefreshOrganizationAssets, using the credentials already stored for the bastion asset.
+  private async refreshOrganization(server: McpServer, db: TargetsDb, organizationUuid: string): Promise<RefreshOutcome> {
+    const info = await connectAssetInfo(organizationUuid)
+    if (!info) return { uuid: organizationUuid, status: 'failed', error: 'Organization credentials are unavailable' }
+    const result = await db.refreshOrganizationAssetsWithAuth(
+      organizationUuid,
+      {
+        host: info.asset_ip,
+        port: info.port || 22,
+        username: info.username,
+        password: info.password,
+        keyChain: info.auth_type === 'keyBased' ? info.key_chain_id : undefined,
+        connIdentToken: await this.connIdentToken()
+      },
+      this.mfaHandler(server)
+    )
+    if (result?.data?.message === 'success') return { uuid: organizationUuid, status: 'success', totalAssets: result.data.totalAssets }
+    const error = result?.data?.error instanceof Error ? result.data.error.message : 'Refresh failed'
+    return { uuid: organizationUuid, status: 'failed', error }
+  }
+
+  // Two-factor prompts from the bastion are answered by the MCP client through an elicitation form.
+  private mfaHandler(server: McpServer) {
+    return async (prompts: Array<{ prompt: string }>, finish: (responses: string[]) => void) => {
+      const fields = prompts.map((_, index) => `response${index}`)
+      const properties = Object.fromEntries(prompts.map((item, index) => [fields[index], { type: 'string' as const, title: item.prompt }]))
+      let elicitation
+      try {
+        elicitation = await server.server.elicitInput({
+          mode: 'form',
+          message: 'Chaterm needs a two-factor code to refresh the bastion server list',
+          requestedSchema: { type: 'object', properties, required: fields }
+        })
+      } catch {
+        finish([])
+        throw new Error('This MCP client does not support two-factor prompts')
+      }
+      if (elicitation.action !== 'accept') {
+        finish([])
+        throw new Error('Two-factor prompt was declined')
+      }
+      finish(fields.map((field) => String(elicitation.content?.[field] ?? '')))
+    }
+  }
+
+  // The bastion session token lives in the renderer's localStorage, the same source the UI reads.
+  private async connIdentToken(): Promise<string> {
+    try {
+      const target = webContents.getFocusedWebContents() ?? webContents.getAllWebContents()[0]
+      if (!target) return ''
+      const token = await target.executeJavaScript(`localStorage.getItem('jms-token')`)
+      return typeof token === 'string' ? token : ''
+    } catch {
+      return ''
+    }
   }
 
   private toolError(code: string, message: string) {

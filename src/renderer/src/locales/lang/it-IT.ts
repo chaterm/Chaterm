@@ -685,6 +685,11 @@ export default {
     noModelsConfigured: 'Nessun modello configurato. Per favore, configura i modelli in impostazioni',
     selectModel: 'Seleziona modello'
   },
+  quickJump: {
+    placeholder: 'Cerca host, tab, snippets, base di conoscenza',
+    hosts: 'Host',
+    tabs: 'Tab'
+  },
   shortcuts: {
     actions: {
       openSettings: 'Apri impostazioni',
@@ -698,7 +703,7 @@ export default {
       searchHost: 'Cerca host',
       newTab: 'Nuovo Tab',
       openFileManager: 'Apri gestore file',
-      clearTerminal: 'Cancella terminale',
+      quickJump: 'Salto rapido',
       fontSizeIncrease: 'Aumenta dimensione font',
       fontSizeDecrease: 'Diminuisci dimensione font',
       toggleLayout: 'Attiva layout (Terminal/Agents)',
@@ -709,10 +714,10 @@ export default {
     hints: {
       sendOrToggleAi: 'Chat con AI',
       toggleLeftSidebar: 'Lista asset',
+      quickJump: 'Salto rapido',
       openSettings: 'Apri impostazioni',
       openCommandDialog: 'Apri generatore comando inline',
       openFileManager: 'Apri gestore file',
-      clearTerminal: 'Cancella terminale',
       toggleLayout: 'Attiva layout (Terminal/Agents)'
     }
   },
@@ -768,7 +773,7 @@ export default {
         },
         aiToggle: {
           title: 'Ingresso chat AI a destra',
-          description: 'Fai clic qui o usa Command/Ctrl + L per aprire la barra chat AI a destra del terminale.'
+          description: 'Fai clic qui o usa Command/Alt + L per aprire la barra chat AI a destra del terminale.'
         },
         aiSidebar: {
           title: 'Barra laterale AI destra',
@@ -848,7 +853,7 @@ export default {
       aiChat: {
         sidebar: {
           title: 'Apri barra AI destra',
-          description: "Fai clic in alto a destra o usa Command/Ctrl + L; anche l'icona AI nella barra moduli sinistra la apre."
+          description: "Fai clic in alto a destra o usa Command/Alt + L; anche l'icona AI nella barra moduli sinistra la apre."
         },
         sidebarOverview: {
           title: 'Barra laterale AI destra',
@@ -903,6 +908,8 @@ export default {
     name: 'Nome',
     password: 'Password',
     copyPassword: 'Copia password',
+    copyIp: 'Copia IP',
+    copyHostname: 'Copia nome host',
     copyPasswordSuccess: 'Password copiata',
     copySuccess: 'Copiato',
     copyFailed: 'Copia fallita',
@@ -1151,11 +1158,23 @@ export default {
     closeAiSidebar: 'Chiudi Sidebar AI',
     addHost: 'Aggiungi Host',
     processing: 'In lavorazione...',
+    queuedMessages: 'In coda · {count}',
+    queueSendNow: 'Invia ora',
+    queueRemove: 'Rimuovi messaggio in coda',
+    queueMore: 'Altre azioni',
+    queueEdit: 'Modifica',
+    queueDragHandle: 'Trascina per riordinare',
     searchHistoryPH: 'Inserisci',
     loading: 'Caricamento...',
     loadMore: 'Carica di più',
     historyLoadHint: "Sono disponibili messaggi più vecchi. Scorri verso l'alto per caricarli.",
     copyToClipboard: 'Copia nel Clipboard',
+    copyCompletion: 'Copia risultato',
+    copyCompletionSuccess: 'Risultato copiato',
+    copyCompletionFailed: 'Impossibile copiare il risultato',
+    forkConversation: 'Crea un ramo della conversazione da qui',
+    forkConversationSuccess: 'Ramo della conversazione creato',
+    forkConversationFailed: 'Impossibile creare il ramo della conversazione',
     retry: 'Riprova',
     taskCompleted: 'Task Completato',
     kbSearchProgressRunning: 'Ricerca nella base di conoscenza · {seconds}s',
@@ -1197,6 +1216,7 @@ export default {
     explainCommandLoading: 'Spiegazione in corso…',
     enterCustomOption: 'Inserisci la tua risposta...',
     submit: 'Invia',
+    skip: 'Salta',
     startVoiceInput: 'Inizia input vocale',
     stopRecording: 'Ferma registrazione vocale',
     startRecording: 'Inizia registrazione vocale',
@@ -1414,7 +1434,10 @@ export default {
     downloading: 'Downloading aggiornamento',
     complete: 'Download completato, installare ora?',
     install: 'Installa',
-    clickUpdate: 'Clicca Restart per aggiornare'
+    clickUpdate: 'Clicca Restart per aggiornare',
+    cardTitle: 'Aggiornamento disponibile',
+    cardReady: 'Chaterm v{version} è pronto.',
+    releaseNotes: 'Note di rilascio'
   },
   versionPrompt: {
     highlights: "Cosa c'è di nuovo",
@@ -1908,7 +1931,7 @@ export default {
     manual: 'Inserimento manuale',
     switchToTerminal: 'Passa al terminale',
     pagerMode: 'Modalità paginazione',
-    longSilence: 'Il comando non risponde da tempo. Inserisci qui se necessario',
+    inputCommand: 'Invia input',
     serviceUnavailable: 'Servizio di rilevamento non disponibile. Inserisci manualmente se necessario',
     mayNeedInput: 'Il comando potrebbe attendere input',
     sending: 'Invio in corso...',

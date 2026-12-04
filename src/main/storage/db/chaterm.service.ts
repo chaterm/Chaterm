@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3'
 import type { Anthropic } from '@anthropic-ai/sdk'
 import { initChatermDatabase, getCurrentUserId } from './connection'
-import { getMcpTarget, listMcpTargets } from './chaterm/mcp-targets'
+import { findMcpTargetsByHost, getMcpTarget, listMcpOrganizationUuids, listMcpTargets } from './chaterm/mcp-targets'
 import {
   getLocalAssetRouteLogic,
   updateLocalAssetLabelLogic,
@@ -39,6 +39,8 @@ import {
   getSavedChatermMessagesLogic,
   getSavedChatermMessagesPageLogic,
   saveChatermMessagesLogic,
+  buildForkTaskLogic,
+  type ForkTaskPayload,
   getTaskMetadataLogic,
   saveTaskMetadataLogic,
   saveTaskTitleLogic,
@@ -278,6 +280,14 @@ export class ChatermDatabaseService {
     return getMcpTarget(this.db, targetId)
   }
 
+  listMcpOrganizationUuids(): string[] {
+    return listMcpOrganizationUuids(this.db)
+  }
+
+  findMcpTargetsByHost(host: string) {
+    return findMcpTargetsByHost(this.db, host)
+  }
+
   // Transaction handling
   transaction(fn: () => void): any {
     return this.db.transaction(fn)()
@@ -308,6 +318,10 @@ export class ChatermDatabaseService {
 
   async saveChatermMessages(taskId: string, uiMessages: any[]): Promise<void> {
     return saveChatermMessagesLogic(this.db, taskId, uiMessages)
+  }
+
+  async buildForkTask(sourceTaskId: string, targetTaskId: string, cutoffTs?: number, title?: string): Promise<ForkTaskPayload> {
+    return buildForkTaskLogic(this.db, sourceTaskId, targetTaskId, cutoffTs, title)
   }
 
   // Agent task metadata related methods

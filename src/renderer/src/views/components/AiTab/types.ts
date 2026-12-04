@@ -3,6 +3,7 @@ import type { ContentPart, ContextRefs, Host } from '@shared/WebviewMessage'
 export type { Host }
 
 export interface MessageContent {
+  title?: string
   question: string
   options?: string[]
   selected?: string
@@ -29,6 +30,7 @@ export interface ChatMessage {
   action?: 'approved' | 'rejected'
   ts?: number
   selectedOption?: string
+  skipped?: boolean
   partial?: boolean
   actioned?: boolean
   // Todo related properties
@@ -43,6 +45,8 @@ export interface ChatMessage {
   hostName?: string
   colorTag?: string
   hosts?: Host[]
+  // Command execution time, set when a command_output message is finalized
+  commandDurationMs?: number
   // AI explanation for command (inline, not in history)
   explanation?: string
 }

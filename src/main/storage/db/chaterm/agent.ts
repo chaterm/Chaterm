@@ -280,6 +280,125 @@ export async function saveChatermMessagesLogic(db: Database.Database, taskId: st
   }
 }
 
+export interface ForkTaskResult {
+  taskId: string
+  title: string
+}
+
+/**
+ * Everything a forked task consists of, assembled in memory so it can be written in one transaction
+ */
+export interface ForkTaskPayload extends ForkTaskResult {
+  metadata: any
+  messages: ChatermMessage[]
+  apiHistory: any[]
+  contextHistory: any | null
+}
+
+/**
+ * The stored truncation notice replaces the first assistant message once the context window is
+ * condensed. Its timestamp is not the moment the summary was produced: it can be the start time of
+ * the request before it. The summary is therefore kept only when a request that started after that
+ * timestamp is part of the fork; otherwise it may summarise turns beyond the selected boundary.
+ */
+function contextHistoryAtBoundary(contextHistory: any, messagesAtBoundary: ChatermMessage[], hasCutoff: boolean): any | null {
+  if (contextHistory === null || contextHistory === undefined) return null
+  if (!hasCutoff) return contextHistory
+
+  const notice = contextHistory.version === 2 ? contextHistory.truncationNotice : null
+  if (!notice) return null
+  return messagesAtBoundary.some((message) => message.say === 'api_req_started' && message.ts > notice.timestamp) ? contextHistory : null
+}
+
+/**
+ * Read a conversation and assemble the payload of the new task that copies it up to the selected
+ * completion boundary. The boundary is also normalised so a plain-text response that was followed
+ * by an ask completion marker is rendered as a completed task in the fork.
+ */
+export async function buildForkTaskLogic(
+  db: Database.Database,
+  sourceTaskId: string,
+  targetTaskId: string,
+  cutoffTs?: number,
+  title?: string
+): Promise<ForkTaskPayload> {
+  if (!sourceTaskId || !targetTaskId || sourceTaskId === targetTaskId) {
+    throw new Error('Invalid fork task identifiers')
+  }
+  if (cutoffTs !== undefined && !Number.isFinite(cutoffTs)) {
+    throw new Error('Invalid fork boundary')
+  }
+
+  const sourceMessages = await getSavedChatermMessagesLogic(db, sourceTaskId)
+  const sourceApiHistory = await getApiConversationHistoryLogic(db, sourceTaskId)
+  if (sourceMessages.length === 0 && sourceApiHistory.length === 0) {
+    throw new Error('Source task has no conversation history')
+  }
+
+  const existingTarget = db.prepare('SELECT 1 FROM agent_task_metadata_v1 WHERE task_id = ? LIMIT 1').get(targetTaskId)
+  if (existingTarget) {
+    throw new Error('Fork target already exists')
+  }
+
+  const hasCutoff = cutoffTs !== undefined
+  const messagesAtBoundary = hasCutoff ? sourceMessages.filter((message) => message.ts <= cutoffTs!) : sourceMessages
+  if (hasCutoff && messagesAtBoundary.length === 0) {
+    throw new Error('Fork boundary was not found')
+  }
+
+  const boundaryApiIndex = [...messagesAtBoundary]
+    .reverse()
+    .find((message) => typeof message.conversationHistoryIndex === 'number')?.conversationHistoryIndex
+  // Without a position in the API history the whole history would be copied, past the selected boundary
+  if (hasCutoff && typeof boundaryApiIndex !== 'number') {
+    throw new Error('Fork boundary has no API history position')
+  }
+
+  const forkMessages = messagesAtBoundary.map((message) => ({ ...message }))
+  const boundaryMessage = forkMessages.at(-1)
+
+  // The renderer receives ask completion_result as a stop signal after a
+  // plain-text say message. Keep one visible completion message in persisted
+  // history, and avoid restoring an empty duplicate ask row.
+  if (boundaryMessage?.ask === 'completion_result' && !boundaryMessage.text) {
+    forkMessages.pop()
+    const previousMessage = forkMessages.at(-1)
+    if (previousMessage && (previousMessage.say === 'text' || previousMessage.say === 'completion_result')) {
+      previousMessage.say = 'completion_result'
+      previousMessage.ask = undefined
+    }
+  } else if (boundaryMessage?.say === 'text' && boundaryMessage.text) {
+    boundaryMessage.say = 'completion_result'
+  }
+
+  let forkApiHistory = typeof boundaryApiIndex === 'number' ? sourceApiHistory.slice(0, boundaryApiIndex) : sourceApiHistory
+  const completionMessage = forkMessages.at(-1)
+  if (completionMessage?.say === 'completion_result' && completionMessage.text && forkApiHistory.at(-1)?.role !== 'assistant') {
+    forkApiHistory = [
+      ...forkApiHistory,
+      {
+        role: 'assistant',
+        content: [{ type: 'text', text: completionMessage.text }]
+      }
+    ]
+  }
+
+  const sourceMetadata = await getTaskMetadataLogic(db, sourceTaskId)
+  const sourceTitle = typeof sourceMetadata.title === 'string' && sourceMetadata.title.trim() ? sourceMetadata.title.trim() : 'New chat'
+  const forkTitle = title?.trim() || `${sourceTitle} (Fork)`
+  // The hosts chosen when the boundary message was sent, not the ones the source task ended up with
+  const boundaryHosts = [...forkMessages].reverse().find((message) => message.hosts && message.hosts.length > 0)?.hosts ?? []
+
+  return {
+    taskId: targetTaskId,
+    title: forkTitle,
+    metadata: { ...sourceMetadata, hosts: boundaryHosts, title: forkTitle, favorite: false },
+    messages: forkMessages,
+    apiHistory: forkApiHistory,
+    contextHistory: contextHistoryAtBoundary(await getContextHistoryLogic(db, sourceTaskId), messagesAtBoundary, hasCutoff)
+  }
+}
+
 // Agent task metadata related methods
 export async function getTaskMetadataLogic(db: Database.Database, taskId: string): Promise<any> {
   try {

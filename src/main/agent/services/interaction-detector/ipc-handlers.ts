@@ -10,7 +10,7 @@
  */
 
 import { ipcMain, webContents } from 'electron'
-import type { InteractionRequest, InteractionResponse, InteractionSubmitResult } from './types'
+import type { CommandActivity, InteractionRequest, InteractionResponse, InteractionSubmitResult } from './types'
 import { Task, type CommandContext } from '../../core/task'
 const logger = createLogger('agent')
 
@@ -87,12 +87,21 @@ export function broadcastAlternateScreenEntered(commandId: string, message: stri
 }
 
 /**
+ * Broadcast command running status. Sent on every output burst, so it is not logged.
+ */
+export function broadcastCommandActivity(activity: CommandActivity): void {
+  for (const wc of webContents.getAllWebContents()) {
+    wc.send('command-activity', activity)
+  }
+}
+
+/**
  * Helper to wrap IPC handlers with command context lookup and error handling
  */
 async function withCommandContext(
   commandId: string,
   actionName: string,
-  operation: (context: CommandContext) => void | Promise<void>
+  operation: (context: CommandContext) => void | Promise<void | InteractionSubmitResult>
 ): Promise<InteractionSubmitResult> {
   const context = Task.getCommandContext(commandId)
   if (!context) {
@@ -100,7 +109,10 @@ async function withCommandContext(
   }
 
   try {
-    await operation(context)
+    const result = await operation(context)
+    if (result && !result.success) {
+      return result
+    }
     logger.info(`[InteractionIpc] ${actionName} for command: ${commandId}`)
     return { success: true }
   } catch (error) {
@@ -190,10 +202,9 @@ export function setupInteractionIpcHandlers(): void {
   ipcMain.handle('cancel-interaction', async (_event, commandId: string): Promise<InteractionSubmitResult> => {
     return withCommandContext(commandId, 'Cancelled command', async (context) => {
       if (context.cancel) {
-        await context.cancel()
-      } else {
-        await context.sendInput('\x03')
+        return context.cancel()
       }
+      return context.sendInput('\x03')
     })
   })
 

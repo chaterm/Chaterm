@@ -69,7 +69,15 @@ interface MessageUpdater {
   updateApiReqMsg: (cancelReason?: ChatermApiReqCancelReason, streamingFailedMessage?: string) => void
 }
 
-import { AssistantMessageContent, parseAssistantMessageV2, ToolParamName, ToolUseName, TextContent, ToolUse } from '@core/assistant-message'
+import {
+  AssistantMessageContent,
+  hasUsableAssistantContent,
+  parseAssistantMessageV2,
+  ToolParamName,
+  ToolUseName,
+  TextContent,
+  ToolUse
+} from '@core/assistant-message'
 import { isToolAllowed, type TaskWorkspace } from './tool-registry'
 import { DEFAULT_WORKSPACE, hasValidDbContext, normaliseWorkspace, type DbTaskContext } from './workspace'
 import {
@@ -94,7 +102,7 @@ import { LocalTerminalManager, LocalCommandProcess } from '../../integrations/lo
 import { getK8sAgentManager } from '../../integrations/k8s'
 import { createExperienceManager } from '../../services/experience'
 import { createLlmCaller } from '../../services/interaction-detector/llm-caller'
-import type { InteractionResult } from '../../services/interaction-detector/types'
+import type { InteractionResult, SendInputResult } from '../../services/interaction-detector/types'
 import { getFormatResponse } from '@core/prompts/responses'
 import { addUserInstructions, selectSystemPrompt } from '@core/prompts/system'
 import { getSwitchPromptByAssetType } from '@core/prompts/switch-prompts'
@@ -116,6 +124,15 @@ import {
 
 import { getGlobalState, getUserConfig } from '@core/storage/state'
 import { connectAssetInfo } from '../../../storage/database'
+import {
+  HostResolutionError,
+  LIST_HOSTS_DEFAULT_LIMIT,
+  LIST_HOSTS_MAX_LIMIT,
+  formatManagedHosts,
+  parseBoundedInt,
+  pickManagedTarget,
+  targetToHost
+} from './host-resolver'
 import { findWakeupConnectionInfoByHost } from '../../../ssh/agentHandle'
 import { getMessages, formatMessage, Messages } from './messages'
 import { decodeHtmlEntities } from '@utils/decodeHtmlEntities'
@@ -148,8 +165,8 @@ export interface CommandContext {
   taskId: string
   /** Function to send input to the command */
   sendInput: (input: string) => Promise<import('../../services/interaction-detector/types').SendInputResult>
-  /** Function to cancel the command (async, may throw) */
-  cancel?: () => Promise<void> | void
+  /** Function to cancel the command and report whether Ctrl+C was written */
+  cancel?: () => Promise<SendInputResult> | SendInputResult
   /** Function to force terminate the process and resolve/reject its Promise */
   forceTerminate?: () => void
   /** Function called when interaction is dismissed */
@@ -290,6 +307,10 @@ export class Task {
   private commandSecurityManager: CommandSecurityManager
   private askResponsePayload?: { response: ChatermAskResponse; text?: string; contentParts?: ContentPart[]; toolResult?: ToolResultPayload }
   private nextUserInputContentParts?: ContentPart[]
+  // Messages the user chose to send immediately while the agent is running.
+  // They are merged into the next LLM request, or answer a pending completion ask.
+  private pendingInjectedMessages: { id: string; text: string; contentParts?: ContentPart[] }[] = []
+  private isAwaitingCompletionAsk = false
   private lastMessageTs?: number
   private consecutiveMistakeCount: number = 0
   private abort: boolean = false
@@ -934,6 +955,28 @@ export class Task {
     return value
   }
 
+  /**
+   * Remove assistant turns that contain no actionable text or tool use.
+   *
+   * Older tasks may already have a malformed DSML closer (for example
+   * `</execute_command>`) persisted as an assistant message. Sending it back to
+   * the model reinforces the same malformed output on the next retry, so drop
+   * those turns before building the API request.
+   */
+  private dropNonActionableAssistantMessages(conversationHistory: Anthropic.MessageParam[]): Anthropic.MessageParam[] {
+    const hasUsableHistoryText = (text: string): boolean => {
+      // Fast path: without markup there is nothing to classify.
+      if (!/[<｜|]/.test(text)) return true
+      return hasUsableAssistantContent(parseAssistantMessageV2(text))
+    }
+
+    return conversationHistory.filter((message) => {
+      if (message.role !== 'assistant') return true
+      if (typeof message.content === 'string') return hasUsableHistoryText(message.content)
+      return message.content.some((block) => block.type === 'tool_use' || (block.type === 'text' && hasUsableHistoryText(block.text)))
+    })
+  }
+
   private normalizeToolResultsForApi(conversationHistory: Anthropic.MessageParam[]): Anthropic.MessageParam[] {
     return conversationHistory.map((message) => {
       if (!Array.isArray(message.content)) {
@@ -1249,6 +1292,8 @@ export class Task {
         })
       })
     } catch (err) {
+      // The named host is unknown or ambiguous: let the calling tool report it to the model.
+      if (err instanceof HostResolutionError) throw err
       // Check if we're in chat or cmd mode, if so return empty string
       const chatSettings = await getGlobalState('chatSettings')
       if (chatSettings?.mode === 'chat' || chatSettings?.mode === 'cmd') {
@@ -1292,13 +1337,20 @@ export class Task {
     return message?.hostId === hostInfo.hostId
   }
 
+  /**
+   * Resolve the host a tool call targets. Hosts the user @-selected win; any other address must
+   * map to exactly one asset Chaterm manages, otherwise a HostResolutionError is thrown.
+   */
+  private async resolveTargetHost(ip?: string): Promise<Host | undefined> {
+    const selected = ip ? this.hosts?.find((host) => host.host === ip) : this.hosts?.[0]
+    if (selected || !ip) return selected
+    const dbService = await ChatermDatabaseService.getInstance()
+    return targetToHost(pickManagedTarget(ip.trim(), dbService.findMcpTargetsByHost(ip.trim())))
+  }
+
   private async connectTerminal(ip?: string) {
-    if (!this.hosts) {
-      logger.debug('Terminal UUID is not set', { event: 'agent.task.terminal.uuid.missing' })
-      return
-    }
     let terminalInfo: RemoteTerminalInfo | null = null
-    const targetHost = ip ? this.hosts.find((host) => host.host === ip) : this.hosts[0]
+    const targetHost = await this.resolveTargetHost(ip)
     if (!targetHost || !targetHost.uuid) {
       logger.debug('Terminal UUID is not set', { event: 'agent.task.terminal.uuid.missing' })
       return
@@ -1527,7 +1579,8 @@ export class Task {
     type: ChatermAsk,
     text?: string,
     partial?: boolean,
-    mcpToolCall?: { serverName: string; toolName: string; arguments: Record<string, unknown> }
+    mcpToolCall?: { serverName: string; toolName: string; arguments: Record<string, unknown> },
+    hostInfo?: HostInfo
   ): Promise<{
     response: ChatermAskResponse
     text?: string
@@ -1548,7 +1601,7 @@ export class Task {
     this.lastMessageTs = askTsRef.value
 
     if (partial !== undefined) {
-      await this.handleAskPartialMessage(type, askTsRef, text, partial, mcpToolCall)
+      await this.handleAskPartialMessage(type, askTsRef, text, partial, mcpToolCall, hostInfo)
       if (partial) {
         throw new Error('Current ask promise was ignored')
       }
@@ -1559,14 +1612,23 @@ export class Task {
         type: 'ask',
         ask: type,
         text,
-        mcpToolCall
+        mcpToolCall,
+        ...(hostInfo ?? {})
       })
       await this.postStateToWebview()
     }
 
-    await pWaitFor(() => this.askResponsePayload !== undefined || this.lastMessageTs !== askTsRef.value, {
-      interval: 100
-    })
+    if (type === 'completion_result') {
+      this.isAwaitingCompletionAsk = true
+      await this.deliverNextInjectedMessageAsReply()
+    }
+    try {
+      await pWaitFor(() => this.askResponsePayload !== undefined || this.lastMessageTs !== askTsRef.value, {
+        interval: 100
+      })
+    } finally {
+      this.isAwaitingCompletionAsk = false
+    }
 
     if (this.lastMessageTs !== askTsRef.value) {
       throw new Error('Current ask promise was ignored')
@@ -1591,7 +1653,8 @@ export class Task {
     },
     text?: string,
     isPartial?: boolean,
-    mcpToolCall?: { serverName: string; toolName: string; arguments: Record<string, unknown> }
+    mcpToolCall?: { serverName: string; toolName: string; arguments: Record<string, unknown> },
+    hostInfo?: HostInfo
   ): Promise<void> {
     const lastMessage = this.chatermMessages.at(-1)
     const isUpdatingPreviousPartial = lastMessage && lastMessage.partial && lastMessage.type === 'ask' && lastMessage.ask === type
@@ -1605,6 +1668,7 @@ export class Task {
         if (mcpToolCall) {
           lastMessage.mcpToolCall = mcpToolCall
         }
+        Object.assign(lastMessage, hostInfo)
         await this.postMessageToWebview({
           type: 'partialMessage',
           partialMessage: lastMessage
@@ -1619,7 +1683,8 @@ export class Task {
           ask: type,
           text,
           partial: isPartial,
-          mcpToolCall
+          mcpToolCall,
+          ...(hostInfo ?? {})
         })
         await this.postStateToWebview()
       }
@@ -1636,6 +1701,7 @@ export class Task {
         if (mcpToolCall) {
           lastMessage.mcpToolCall = mcpToolCall
         }
+        Object.assign(lastMessage, hostInfo)
         await this.saveChatermMessagesAndUpdateHistory()
         await this.postMessageToWebview({
           type: 'partialMessage',
@@ -1650,7 +1716,8 @@ export class Task {
           type: 'ask',
           ask: type,
           text,
-          mcpToolCall
+          mcpToolCall,
+          ...(hostInfo ?? {})
         }
         await this.addToChatermMessages(newMessage)
         await this.postMessageToWebview({
@@ -1659,6 +1726,51 @@ export class Task {
         })
       }
     }
+  }
+
+  /**
+   * Queue a user message to be sent with the next LLM request without interrupting the run.
+   * When the agent is already waiting on a completion ask, the message answers it directly.
+   */
+  async injectUserMessage(id: string, text: string, contentParts?: ContentPart[]): Promise<void> {
+    this.pendingInjectedMessages.push({ id, text, contentParts })
+    if (this.isAwaitingCompletionAsk) {
+      await this.deliverNextInjectedMessageAsReply()
+    }
+  }
+
+  private async deliverNextInjectedMessageAsReply(): Promise<void> {
+    if (this.askResponsePayload) return
+    const next = this.pendingInjectedMessages.shift()
+    if (!next) return
+    this.setNextUserInputContentParts(next.contentParts)
+    this.askResponsePayload = { response: 'messageResponse', text: next.text, contentParts: next.contentParts }
+    Task.clearCommandContextsForTask(this.taskId)
+    await this.clearTodos('new_user_input')
+    await this.postMessageToWebview({ type: 'userMessageInjected', queuedMessageId: next.id })
+  }
+
+  /**
+   * Fold pending injected messages into the user content of the upcoming LLM request.
+   */
+  private async drainInjectedMessages(userContent: UserContent): Promise<void> {
+    if (this.pendingInjectedMessages.length === 0) return
+    const drained = this.pendingInjectedMessages
+    this.pendingInjectedMessages = []
+
+    const mergedParts: ContentPart[] = [...(this.consumeNextUserInputContentParts() ?? [])]
+    for (const message of drained) {
+      await this.saveUserMessage(message.text, message.contentParts)
+      userContent.push({
+        type: 'text',
+        text: formatMessage(this.messages.userInjectedMessage, { message: message.text })
+      })
+      if (message.contentParts) {
+        mergedParts.push(...message.contentParts)
+      }
+      await this.postMessageToWebview({ type: 'userMessageInjected', queuedMessageId: message.id })
+    }
+    this.setNextUserInputContentParts(mergedParts)
   }
 
   async handleWebviewAskResponse(
@@ -1692,7 +1804,8 @@ export class Task {
       throw new Error('Chaterm instance aborted')
     }
     const hasContentParts = (contentParts?.length ?? 0) > 0
-    if ((text === undefined || text === '') && !hasContentParts) {
+    // An empty command_output still opens and finalizes the OUTPUT block that shows the run time
+    if ((text === undefined || text === '') && !hasContentParts && type !== 'command_output') {
       // logger.warn('Chaterm say called with empty text, ignoring')
       return
     }
@@ -1725,7 +1838,11 @@ export class Task {
     const lastMessage = this.chatermMessages.at(-1)
     // Check if updating previous partial message with same type AND same host
     const isUpdatingPreviousPartial =
-      lastMessage && lastMessage.partial && lastMessage.type === 'say' && lastMessage.say === type && this.isSameHost(lastMessage, hostInfo)
+      lastMessage &&
+      lastMessage.partial &&
+      lastMessage.type === 'say' &&
+      (lastMessage.say === type || (type === 'completion_result' && lastMessage.say === 'text')) &&
+      this.isSameHost(lastMessage, hostInfo)
     if (partial) {
       if (isUpdatingPreviousPartial) {
         lastMessage.text = text
@@ -1974,6 +2091,7 @@ export class Task {
 
   async abortTask() {
     this.abort = true // will stop any autonomously running promises
+    this.pendingInjectedMessages = []
     this.remoteTerminalManager.disposeAll()
     // Clean up command contexts to prevent stale IPC references
     Task.clearCommandContextsForTask(this.taskId)
@@ -1987,6 +2105,7 @@ export class Task {
 
   async gracefulAbortTask() {
     this.gracefulCancel = true
+    this.pendingInjectedMessages = []
     // Don't set abort = true, so the main loop continues
     // Just stop the current process
     if (this.currentRunningProcess) {
@@ -2061,6 +2180,32 @@ export class Task {
   /**
    * Execute command tool on local host
    */
+  /**
+   * Open the OUTPUT block before the command runs so its run time is visible even without output.
+   * Returns the start time used for the duration recorded by finalizeCommandOutput.
+   */
+  private async openCommandOutput(hostInfo?: HostInfo): Promise<number> {
+    try {
+      await this.say('command_output', '', true, hostInfo)
+    } catch (error) {
+      // A cancelled task must not go on to start the command; only display failures are tolerated
+      if (this.abort) throw error
+      logger.error('Error while opening command output', { error: error })
+    }
+    return Date.now()
+  }
+
+  /**
+   * Finalize the OUTPUT block of the command that just finished, recording its run time
+   */
+  private async finalizeCommandOutput(startedAt: number, endedAt: number, hostInfo?: HostInfo): Promise<void> {
+    const lastMessage = this.chatermMessages.at(-1)
+    if (lastMessage?.say === 'command_output') {
+      lastMessage.commandDurationMs = endedAt - startedAt
+      await this.say('command_output', lastMessage.text, false, hostInfo)
+    }
+  }
+
   async executeLocalCommandTool(command: string): Promise<ToolResponse> {
     let result = ''
     let chunkTimer: NodeJS.Timeout | null = null
@@ -2070,6 +2215,7 @@ export class Task {
 
     try {
       const terminal = await this.localTerminalManager.createTerminal()
+      const startedAt = await this.openCommandOutput(hostInfo)
       const process = this.localTerminalManager.runCommand(terminal, command)
 
       // Store the current running process so it can receive interactive input
@@ -2163,6 +2309,7 @@ export class Task {
         }
         checkCompletion()
       })
+      const endedAt = Date.now()
 
       // Wait for a short delay to ensure all messages are sent to the webview
       // This delay allows time for non-awaited promises to be created and
@@ -2170,10 +2317,7 @@ export class Task {
       // the correct order of messages
       await new Promise((resolve) => setTimeout(resolve, 100))
 
-      const lastMessage = this.chatermMessages.at(-1)
-      if (lastMessage?.say === 'command_output') {
-        await this.say('command_output', lastMessage.text, false, hostInfo)
-      }
+      await this.finalizeCommandOutput(startedAt, endedAt, hostInfo)
 
       if (completed) {
         const modelOutput = await this.filterCommandOutputForModel(command, result)
@@ -2220,6 +2364,7 @@ export class Task {
       }
       terminalInfo.terminal.show()
       const userLocale = await this.getUserLocale()
+      const startedAt = await this.openCommandOutput(hostInfo)
       const process = this.remoteTerminalManager.runCommand(terminalInfo, command, undefined, {
         taskId: this.taskId,
         enableInteraction: true,
@@ -2308,6 +2453,7 @@ export class Task {
         taskId: this.taskId
       })
       await process
+      const endedAt = Date.now()
       logger.debug('Command process completed', {
         event: 'agent.task.execute_command.complete',
         taskId: this.taskId
@@ -2319,10 +2465,7 @@ export class Task {
       // the correct order of messages
       await new Promise((resolve) => setTimeout(resolve, 100))
 
-      const lastMessage = this.chatermMessages.at(-1)
-      if (lastMessage?.say === 'command_output') {
-        await this.say('command_output', lastMessage.text, false, hostInfo)
-      }
+      await this.finalizeCommandOutput(startedAt, endedAt, hostInfo)
       result = result.trim()
 
       if (completed) {
@@ -2334,6 +2477,10 @@ export class Task {
         }${this.messages.commandUpdateFuture}`
       }
     } catch (err) {
+      // The named host is unknown or ambiguous: report it to the model and keep the task running.
+      if (err instanceof HostResolutionError) {
+        return this.responseFormatter.toolError(err.message)
+      }
       // Clear the current running process reference on error
       this.currentRunningProcess = null
 
@@ -2440,6 +2587,10 @@ export class Task {
       this.summarizeUpToTs = undefined
     }
 
+    // Drop assistant turns that only contain malformed markup so the model does
+    // not keep imitating its own broken output.
+    conversationHistory = this.dropNonActionableAssistantMessages(conversationHistory)
+
     // Normalize tool_result and legacy file_ref blocks into text-only content
     // so that downstream provider adapters see only supported block types.
     conversationHistory = this.normalizeToolResultsForApi(conversationHistory)
@@ -2539,6 +2690,8 @@ export class Task {
     // that were accumulated during the previous assistant turn into the
     // API conversation history as dedicated tool_result messages.
     await this.flushPendingToolResults()
+
+    await this.drainInjectedMessages(userContent)
 
     // Check if user input needs todo creation (for subsequent conversations)
     await this.checkUserContentForTodo(userContent)
@@ -2975,13 +3128,13 @@ export class Task {
       block.partial = false
     })
 
-    if (partialBlocks.length > 0) {
+    if (partialBlocks.length > 0 && hasUsableAssistantContent(this.assistantMessageContent)) {
       this.presentAssistantMessage()
     }
   }
 
   private async processAssistantResponse(assistantMessage: string): Promise<boolean> {
-    if (assistantMessage.length === 0) {
+    if (assistantMessage.length === 0 || !hasUsableAssistantContent(this.assistantMessageContent)) {
       return await this.handleEmptyAssistantResponse()
     }
     // telemetryService.captureConversationTurnEvent(this.taskId, await getGlobalState('apiProvider'), this.api.getModel().id, 'assistant')
@@ -3133,6 +3286,8 @@ export class Task {
         this.consecutiveMistakeCount = 0
         let didAutoApprove = false
         const chatSettings = await getGlobalState('chatSettings')
+        // The command card names the target host so the user knows where an approved command will run.
+        const hostInfo = chatSettings?.mode === 'agent' ? this.buildHostInfo(ip) : undefined
 
         if (chatSettings?.mode === 'cmd' || needsSecurityApproval) {
           // If security confirmation needed, show security warning first
@@ -3142,7 +3297,13 @@ export class Task {
           }
 
           // Unified user confirmation (including security confirmation and command execution confirmation)
-          const didApprove = await this.askApproval(toolDescription, 'command', command, { command, targetHosts: ip, toolName: 'execute_command' })
+          const didApprove = await this.askApproval(
+            toolDescription,
+            'command',
+            command,
+            { command, targetHosts: ip, toolName: 'execute_command' },
+            hostInfo
+          )
           if (!didApprove) {
             if (needsSecurityApproval) {
               await this.say('error', formatMessage(this.messages.userRejectedCommand, { command }), false)
@@ -3178,7 +3339,7 @@ export class Task {
         ) {
           // In auto-approval mode, commands without security risks execute directly
           this.removeLastPartialMessageIfExistsWithType('ask', 'command')
-          await this.say('command', command, false)
+          await this.say('command', command, false, hostInfo)
           didAutoApprove = true
         } else if (!needsSecurityApproval) {
           // Check if read-only commands can be auto-approved:
@@ -3203,10 +3364,16 @@ export class Task {
             const reason = globalAutoExecuteReadOnly ? 'global setting' : 'session auto-approval'
             logger.info(`[Command Execution] Auto-approving read-only command (${reason} enabled)`)
             this.removeLastPartialMessageIfExistsWithType('ask', 'command')
-            await this.say('command', command, false)
+            await this.say('command', command, false, hostInfo)
             didAutoApprove = true
           } else {
-            const didApprove = await this.askApproval(toolDescription, 'command', command, { command, targetHosts: ip, toolName: 'execute_command' })
+            const didApprove = await this.askApproval(
+              toolDescription,
+              'command',
+              command,
+              { command, targetHosts: ip, toolName: 'execute_command' },
+              hostInfo
+            )
             logger.debug(`[Command Execution] User approval result: ${didApprove}`)
             if (!didApprove) {
               await this.saveCheckpoint()
@@ -3494,10 +3661,11 @@ export class Task {
     toolDescription: string,
     type: ChatermAsk,
     partialMessage?: string,
-    usageMeta?: { command?: string; targetHosts?: string; toolName?: string }
+    usageMeta?: { command?: string; targetHosts?: string; toolName?: string },
+    hostInfo?: HostInfo
   ): Promise<boolean> {
     this.showNotificationIfNeeded(`Chaterm needs your approval: ${partialMessage || toolDescription}`)
-    const { response, text, contentParts, toolResult } = await this.ask(type, partialMessage, false)
+    const { response, text, contentParts, toolResult } = await this.ask(type, partialMessage, false, undefined, hostInfo)
     const approved = response === 'yesButtonClicked' || response === 'autoApproveReadOnlyClicked'
 
     // If user clicked "auto-approve read-only" button, enable session-level auto-approval for subsequent read-only commands
@@ -3569,12 +3737,23 @@ export class Task {
     await this.pushToolResult(toolDescription, this.responseFormatter.toolError(errorString))
   }
 
+  /** Persist the user's answer on the question record so it stays visible in the conversation. */
+  private async recordFollowupAnswer(question: ChatermAskQuestion, answer: Pick<ChatermAskQuestion, 'selected' | 'skipped'>): Promise<void> {
+    const lastFollowupMessage = findLast(this.chatermMessages, (m) => m.ask === 'followup')
+    if (!lastFollowupMessage) return
+
+    lastFollowupMessage.text = JSON.stringify({ ...question, ...answer } as ChatermAskQuestion)
+    await this.saveChatermMessagesAndUpdateHistory()
+  }
+
   private async handleAskFollowupQuestionToolUse(block: ToolUse): Promise<void> {
     const toolDescription = this.getToolDescription(block)
+    const title: string | undefined = block.params.title
     const question: string | undefined = block.params.question
     const optionsRaw: string | undefined = block.params.options
 
     const sharedMessage: ChatermAskQuestion = {
+      title: this.removeClosingTag(block.partial, 'title', title),
       question: this.removeClosingTag(block.partial, 'question', question),
       options: parsePartialArrayString(this.removeClosingTag(block.partial, 'options', optionsRaw))
     }
@@ -3602,21 +3781,29 @@ export class Task {
       // Store the number of options for telemetry
       const options = parsePartialArrayString(optionsRaw || '[]')
 
-      const { text, contentParts } = await this.ask('followup', JSON.stringify(sharedMessage), false)
+      const { response, text, contentParts } = await this.ask('followup', JSON.stringify(sharedMessage), false)
 
-      if (optionsRaw && text && parsePartialArrayString(optionsRaw).includes(text)) {
-        const lastFollowupMessage = findLast(this.chatermMessages, (m) => m.ask === 'followup')
-        if (lastFollowupMessage) {
-          lastFollowupMessage.text = JSON.stringify({
-            ...sharedMessage,
-            selected: text
-          } as ChatermAskQuestion)
-          await this.saveChatermMessagesAndUpdateHistory()
-          telemetryService.captureOptionSelected(this.taskId, options.length, 'act')
-        }
+      if (response === 'noButtonClicked') {
+        await this.recordFollowupAnswer(sharedMessage, { skipped: true })
+        telemetryService.captureOptionsIgnored(this.taskId, options.length, 'act')
+        await this.pushToolResult(
+          toolDescription,
+          this.responseFormatter.toolResult(`<answer>\n${this.responseFormatter.questionSkipped()}\n</answer>`)
+        )
+        await this.saveCheckpoint()
+        return
+      }
+
+      const isPresetOption = !!optionsRaw && !!text && parsePartialArrayString(optionsRaw).includes(text)
+      if (response === 'optionResponse' || isPresetOption) {
+        await this.recordFollowupAnswer(sharedMessage, { selected: text })
+      } else {
+        await this.saveUserMessage(text ?? '', contentParts)
+      }
+      if (isPresetOption) {
+        telemetryService.captureOptionSelected(this.taskId, options.length, 'act')
       } else {
         telemetryService.captureOptionsIgnored(this.taskId, options.length, 'act')
-        await this.saveUserMessage(text ?? '', contentParts)
       }
 
       await this.pushToolResult(toolDescription, this.responseFormatter.toolResult(`<answer>\n${text}\n</answer>`))
@@ -3986,6 +4173,9 @@ export class Task {
         break
       case 'grep_search':
         await this.handleGrepSearchToolUse(block)
+        break
+      case 'list_hosts':
+        await this.handleListHostsToolUse(block)
         break
       case 'read_file':
         await this.handleReadFileToolUse(block)
@@ -4777,7 +4967,8 @@ export class Task {
       }
     }
 
-    await this.say('text', content, block.partial)
+    const isFinalTextBlock = !block.partial && this.currentStreamingContentIndex === this.assistantMessageContent.length - 1
+    await this.say(isFinalTextBlock ? 'completion_result' : 'text', content, block.partial)
 
     // If this is a complete text block and the last content block, wait for user input
     if (!block.partial && this.currentStreamingContentIndex === this.assistantMessageContent.length - 1) {
@@ -5563,6 +5754,23 @@ USERNAME:${localSystemInfo.userName}`
         this.dbAiSession = undefined
       }
       await this.pushToolResult(toolDescription, this.responseFormatter.toolError(`E_UNEXPECTED: ${err?.code ?? 'driver error'}`))
+    }
+  }
+
+  private async handleListHostsToolUse(block: ToolUse): Promise<void> {
+    const toolDescription = this.getToolDescription(block)
+    try {
+      const search = block.params.search ?? ''
+      const limit = parseBoundedInt(block.params.limit, LIST_HOSTS_DEFAULT_LIMIT, 1, LIST_HOSTS_MAX_LIMIT)
+      const offset = parseBoundedInt(block.params.offset, 0, 0, Number.MAX_SAFE_INTEGER)
+      const dbService = await ChatermDatabaseService.getInstance()
+      const summary = formatManagedHosts(dbService.listMcpTargets(search, limit, offset), limit, offset)
+      await this.say('search_result', summary, false)
+      await this.pushToolResult(toolDescription, summary)
+      await this.saveCheckpoint()
+    } catch (error) {
+      await this.handleToolError(toolDescription, 'listing hosts', error as Error)
+      await this.saveCheckpoint()
     }
   }
 

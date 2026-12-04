@@ -676,6 +676,11 @@ export default {
     noModelsConfigured: 'モデルが設定されていません。設定でモデルを設定してください',
     selectModel: 'モデルを選択'
   },
+  quickJump: {
+    placeholder: 'ホスト、タブ、スニペット、知識ベースを検索',
+    hosts: 'ホスト',
+    tabs: 'タブ'
+  },
   shortcuts: {
     actions: {
       openSettings: '設定を開く',
@@ -689,7 +694,7 @@ export default {
       searchHost: 'ホストを検索',
       newTab: '新しいタブ',
       openFileManager: 'ファイルマネージャーを開く',
-      clearTerminal: 'ターミナルをクリア',
+      quickJump: 'クイックジャンプ',
       fontSizeIncrease: 'フォントサイズを増やす',
       fontSizeDecrease: 'フォントサイズを減らす',
       toggleLayout: 'レイアウトを切り替え(ターミナル/エージェント)',
@@ -700,10 +705,10 @@ export default {
     hints: {
       sendOrToggleAi: 'AIとチャット',
       toggleLeftSidebar: '資産リスト',
+      quickJump: 'クイックジャンプ',
       openSettings: '設定を開く',
       openCommandDialog: 'インラインコマンドジェネレーターを開く',
       openFileManager: 'ファイルマネージャーを開く',
-      clearTerminal: 'ターミナルをクリア',
       toggleLayout: 'レイアウトを切り替え(ターミナル/エージェント)'
     }
   },
@@ -759,7 +764,7 @@ export default {
         },
         aiToggle: {
           title: '右側 AI チャット入口',
-          description: 'ここをクリックするか Command/Ctrl + L を使うと、ターミナル右側の AI チャットバーを開けます。'
+          description: 'ここをクリックするか Command/Alt + L を使うと、ターミナル右側の AI チャットバーを開けます。'
         },
         aiSidebar: {
           title: '右側 AI サイドバー',
@@ -837,7 +842,7 @@ export default {
       aiChat: {
         sidebar: {
           title: '右側 AI バーを開く',
-          description: '右上入口をクリックするか Command/Ctrl + L を使用します。左側モジュールバーの AI アイコンからも開けます。'
+          description: '右上入口をクリックするか Command/Alt + L を使用します。左側モジュールバーの AI アイコンからも開けます。'
         },
         sidebarOverview: {
           title: '右側 AI サイドバー',
@@ -893,6 +898,8 @@ export default {
     name: '名前',
     password: 'パスワード',
     copyPassword: 'パスワードをコピー',
+    copyIp: 'IPをコピー',
+    copyHostname: 'ホスト名をコピー',
     copyPasswordSuccess: 'パスワードをコピーしました',
     copySuccess: 'コピーしました',
     copyFailed: 'コピーに失敗しました',
@@ -1141,11 +1148,23 @@ export default {
     closeAiSidebar: 'AIサイドバーを閉じる',
     addHost: 'ホストを追加',
     processing: '処理中...',
+    queuedMessages: 'キュー済み · {count}',
+    queueSendNow: '今すぐ送信',
+    queueRemove: 'キューのメッセージを削除',
+    queueMore: 'その他の操作',
+    queueEdit: '編集',
+    queueDragHandle: 'ドラッグして並べ替え',
     searchHistoryPH: '入力してください',
     loading: '読み込み中...',
     loadMore: 'さらに読み込む',
     historyLoadHint: 'さらに古いメッセージがあります。上にスクロールして読み込めます。',
     copyToClipboard: 'クリップボードにコピー',
+    copyCompletion: '完了内容をコピー',
+    copyCompletionSuccess: '完了内容をコピーしました',
+    copyCompletionFailed: '完了内容のコピーに失敗しました',
+    forkConversation: 'ここから会話を分岐',
+    forkConversationSuccess: '分岐した会話を作成しました',
+    forkConversationFailed: '分岐した会話の作成に失敗しました',
     retry: '再試行',
     taskCompleted: 'タスク完了',
     kbSearchProgressRunning: 'ナレッジベースを検索中 · {seconds}秒',
@@ -1187,6 +1206,7 @@ export default {
     explainCommandLoading: '解説中…',
     enterCustomOption: '答えを入力してください...',
     submit: '送信',
+    skip: 'スキップ',
     startVoiceInput: '音声入力を開始',
     stopRecording: '音声録音を停止',
     startRecording: '音声録音を開始',
@@ -1404,7 +1424,10 @@ export default {
     downloading: '更新をダウンロード中',
     complete: 'ダウンロードが完了しました、インストールしますか？',
     install: 'インストール',
-    clickUpdate: '再起動して更新'
+    clickUpdate: '再起動して更新',
+    cardTitle: '利用可能なアップデート',
+    cardReady: 'Chaterm v{version} の準備ができました。',
+    releaseNotes: 'リリースノート'
   },
   versionPrompt: {
     highlights: '新機能',
@@ -1876,7 +1899,7 @@ export default {
     switchToTerminal: 'ターミナルに切り替え',
     tuiDetected: 'フルスクリーンプログラムを検出しました。Ctrl+C を送信して停止しました。必要なら再実行してください。',
     pagerMode: 'ページング中',
-    longSilence: 'コマンドが長時間無応答です。入力が必要な場合はここで操作してください',
+    inputCommand: '入力を送信',
     serviceUnavailable: '検出サービスが利用できません。必要に応じて手動で入力してください',
     mayNeedInput: 'コマンドが入力待ちの可能性があります',
     sending: '送信中...',

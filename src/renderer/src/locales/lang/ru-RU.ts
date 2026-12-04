@@ -684,6 +684,11 @@ export default {
     noModelsConfigured: 'Нет настроенных моделей. Пожалуйста, настройте модели в настройках',
     selectModel: 'Выбрать модель'
   },
+  quickJump: {
+    placeholder: 'Поиск хостов, вкладок, фрагментов, базы знаний',
+    hosts: 'Хосты',
+    tabs: 'Вкладки'
+  },
   shortcuts: {
     actions: {
       openSettings: 'Открыть настройки',
@@ -697,7 +702,7 @@ export default {
       searchHost: 'Поиск хоста',
       newTab: 'Новая вкладка',
       openFileManager: 'Открыть менеджер файлов',
-      clearTerminal: 'Очистить терминал',
+      quickJump: 'Быстрый переход',
       fontSizeIncrease: 'Увеличить размер шрифта',
       fontSizeDecrease: 'Уменьшить размер шрифта',
       toggleLayout: 'Переключить макет (терминал/агенты)',
@@ -708,10 +713,10 @@ export default {
     hints: {
       sendOrToggleAi: 'Чат с ИИ',
       toggleLeftSidebar: 'Список активов',
+      quickJump: 'Быстрый переход',
       openSettings: 'Открыть настройки',
       openCommandDialog: 'Генератор встроенных команд',
       openFileManager: 'Открыть менеджер файлов',
-      clearTerminal: 'Очистить терминал',
       toggleLayout: 'Переключить макет (терминал/агенты)'
     }
   },
@@ -767,7 +772,7 @@ export default {
         },
         aiToggle: {
           title: 'Вход в правый чат AI',
-          description: 'Нажмите здесь или используйте Command/Ctrl + L, чтобы открыть чат AI справа от терминала.'
+          description: 'Нажмите здесь или используйте Command/Alt + L, чтобы открыть чат AI справа от терминала.'
         },
         aiSidebar: {
           title: 'Правая боковая панель AI',
@@ -846,7 +851,7 @@ export default {
       aiChat: {
         sidebar: {
           title: 'Открыть правую панель AI',
-          description: 'Нажмите вход справа вверху или используйте Command/Ctrl + L; значок AI на левой панели модулей тоже открывает ее.'
+          description: 'Нажмите вход справа вверху или используйте Command/Alt + L; значок AI на левой панели модулей тоже открывает ее.'
         },
         sidebarOverview: {
           title: 'Правая боковая панель AI',
@@ -901,6 +906,8 @@ export default {
     name: 'Имя',
     password: 'Пароль',
     copyPassword: 'Копировать пароль',
+    copyIp: 'Копировать IP',
+    copyHostname: 'Копировать имя хоста',
     copyPasswordSuccess: 'Пароль скопирован',
     copySuccess: 'Скопировано',
     copyFailed: 'Ошибка копирования',
@@ -1149,11 +1156,23 @@ export default {
     closeAiSidebar: 'Закрыть боковую панель AI',
     addHost: 'Добавить хост',
     processing: 'Обработка...',
+    queuedMessages: 'В очереди · {count}',
+    queueSendNow: 'Отправить сейчас',
+    queueRemove: 'Удалить сообщение из очереди',
+    queueMore: 'Другие действия',
+    queueEdit: 'Изменить',
+    queueDragHandle: 'Перетащите для сортировки',
     searchHistoryPH: 'Пожалуйста, введите',
     loading: 'Загрузка...',
     loadMore: 'Загрузить больше',
     historyLoadHint: 'Доступны более старые сообщения. Прокрутите вверх, чтобы загрузить их.',
     copyToClipboard: 'Копировать в буфер обмена',
+    copyCompletion: 'Копировать результат',
+    copyCompletionSuccess: 'Результат скопирован',
+    copyCompletionFailed: 'Не удалось скопировать результат',
+    forkConversation: 'Создать ответвление беседы отсюда',
+    forkConversationSuccess: 'Ответвление беседы создано',
+    forkConversationFailed: 'Не удалось создать ответвление беседы',
     retry: 'Повторить',
     taskCompleted: 'Задача выполнена',
     kbSearchProgressRunning: 'Поиск в базе знаний · {seconds} с',
@@ -1195,6 +1214,7 @@ export default {
     explainCommandLoading: 'Объясняю…',
     enterCustomOption: 'Пожалуйста, введите ваш ответ...',
     submit: 'Отправить',
+    skip: 'Пропустить',
     startVoiceInput: 'Начать голосовой ввод',
     stopRecording: 'Остановить запись голоса',
     startRecording: 'Начать запись',
@@ -1412,7 +1432,10 @@ export default {
     downloading: 'Скачивание обновления',
     complete: 'Скачивание завершено, установить сейчас?',
     install: 'Установить',
-    clickUpdate: 'Нажмите Restart для обновления'
+    clickUpdate: 'Нажмите Restart для обновления',
+    cardTitle: 'Доступно обновление',
+    cardReady: 'Chaterm v{version} готов.',
+    releaseNotes: 'Примечания к выпуску'
   },
   versionPrompt: {
     highlights: 'Что нового',
@@ -1903,7 +1926,7 @@ export default {
     manual: 'Ручной ввод',
     switchToTerminal: 'Переключиться на терминал',
     pagerMode: 'Режим пагинации',
-    longSilence: 'Команда долго не отвечает. Введите здесь при необходимости',
+    inputCommand: 'Отправить ввод',
     serviceUnavailable: 'Служба обнаружения недоступна. Введите вручную при необходимости',
     mayNeedInput: 'Команда может ожидать ввода',
     sending: 'Отправка...',
