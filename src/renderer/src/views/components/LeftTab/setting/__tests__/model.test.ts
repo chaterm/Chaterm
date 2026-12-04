@@ -1689,6 +1689,78 @@ describe('Model Component', () => {
       })
     })
 
+    it('pins Chat Completions to legacy models when no API format was saved', async () => {
+      globals = {
+        modelOptions: [{ id: 'legacy', name: 'legacy-model', checked: true, type: 'custom', apiProvider: 'openai' }],
+        openAiBaseUrl: 'https://shared.example.com/v1'
+      }
+      secrets.set('openAiApiKey', 'shared-key')
+
+      await mountWithStorage()
+
+      expect(storedConfigs()).toEqual({
+        'legacy-model': { baseUrl: 'https://shared.example.com/v1', apiKey: 'shared-key', apiFormat: 'chat-completions' }
+      })
+    })
+
+    it('binds the endpoint that was in the form when saving started', async () => {
+      const vm = await mountWithStorage()
+      vm.openAiBaseUrl = 'https://provider-a.example.com/v1'
+      vm.openAiApiKey = 'key-a'
+      vm.openAiApiFormat = 'responses'
+      vm.openAiModelId = 'model-a'
+
+      const saving = vm.handleSave('openai')
+      vm.openAiBaseUrl = 'https://edited.example.com/v1'
+      vm.openAiApiKey = 'edited-key'
+      vm.openAiApiFormat = 'chat-completions'
+      await saving
+
+      expect(storedConfigs()).toEqual({
+        'model-a': { baseUrl: 'https://provider-a.example.com/v1', apiKey: 'key-a', apiFormat: 'responses' }
+      })
+      expect(updateGlobalState).toHaveBeenCalledWith('openAiBaseUrl', 'https://provider-a.example.com/v1')
+      expect(storeSecret).toHaveBeenCalledWith('openAiApiKey', 'key-a')
+      expect(updateGlobalState).toHaveBeenCalledWith('openAiModelInfo', { apiFormat: 'responses' })
+    })
+
+    it('does not lose a new binding when a removal overlaps with it', async () => {
+      globals = { modelOptions: [{ id: 'model-a', name: 'model-a', checked: true, type: 'custom', apiProvider: 'openai' }] }
+      secrets.set(
+        'openAiModelConfigs',
+        JSON.stringify({ 'model-a': { baseUrl: 'https://provider-a.example.com/v1', apiKey: 'key-a', apiFormat: 'chat-completions' } })
+      )
+      const vm = await mountWithStorage()
+
+      // Hold the removal's write so the add would read a stale map without serialization.
+      let releaseRemoval: () => void = () => {}
+      let held = false
+      ;(storeSecret as ReturnType<typeof vi.fn>).mockImplementation(async (key: string, value?: string) => {
+        if (key === 'openAiModelConfigs' && !held) {
+          held = true
+          await new Promise<void>((resolve) => {
+            releaseRemoval = resolve
+          })
+        }
+        if (value) secrets.set(key, value)
+        else secrets.delete(key)
+      })
+
+      vm.removeModel(vm.modelOptions.find((m: any) => m.name === 'model-a'))
+      vm.openAiBaseUrl = 'https://provider-b.example.com/v1'
+      vm.openAiApiKey = 'key-b'
+      vm.openAiModelId = 'model-b'
+      const saving = vm.handleSave('openai')
+      await vi.waitFor(() => expect(held).toBe(true))
+      releaseRemoval()
+      await saving
+      await flushPromises()
+
+      expect(storedConfigs()).toEqual({
+        'model-b': { baseUrl: 'https://provider-b.example.com/v1', apiKey: 'key-b', apiFormat: 'chat-completions' }
+      })
+    })
+
     it('does not write model endpoints when no legacy OpenAI model exists', async () => {
       globals = { modelOptions: [], openAiBaseUrl: 'https://shared.example.com/v1' }
       secrets.set('openAiApiKey', 'shared-key')
@@ -1733,6 +1805,9 @@ describe('Model Component', () => {
       await vm.handleSave('openai')
 
       expect(notification.error).toHaveBeenCalledWith({ message: 'Error', description: 'Failed to save OpenAI configuration' })
+      // The model is not added without its endpoint binding.
+      expect(vm.modelOptions.some((m: any) => m.name === 'model-a')).toBe(false)
+      expect(notification.success).not.toHaveBeenCalled()
     })
 
     it('validates the endpoint in the form rather than one already bound to the model', async () => {

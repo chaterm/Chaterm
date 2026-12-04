@@ -942,11 +942,19 @@ const saveAnthropicConfig = async () => {
   }
 }
 
+const readOpenAiForm = (): OpenAiModelConfig => ({
+  baseUrl: openAiBaseUrl.value,
+  apiKey: openAiApiKey.value,
+  apiFormat: openAiApiFormat.value
+})
+
 const saveOpenAiConfig = async () => {
+  // Read the form once so edits made while saving cannot mix into this write.
+  const form = readOpenAiForm()
   try {
-    await updateGlobalState('openAiBaseUrl', openAiBaseUrl.value)
-    await storeSecret('openAiApiKey', openAiApiKey.value)
-    await updateGlobalState('openAiModelInfo', { apiFormat: openAiApiFormat.value })
+    await updateGlobalState('openAiBaseUrl', form.baseUrl)
+    await storeSecret('openAiApiKey', form.apiKey)
+    await updateGlobalState('openAiModelInfo', { apiFormat: form.apiFormat })
   } catch (error) {
     logger.error('Failed to save OpenAI config', { error: error })
     notification.error({
@@ -964,6 +972,20 @@ const saveOpenAiModelConfigs = async (configs: Record<string, OpenAiModelConfig>
   await storeSecret('openAiModelConfigs', Object.keys(configs).length > 0 ? JSON.stringify(configs) : undefined)
 }
 
+let openAiModelConfigsQueue: Promise<void> = Promise.resolve()
+
+// Serialize each read-modify-write of the bindings so overlapping updates cannot
+// overwrite each other. `update` returns whether it changed the map.
+const updateOpenAiModelConfigs = (update: (configs: Record<string, OpenAiModelConfig>) => boolean): Promise<void> => {
+  const run = openAiModelConfigsQueue.then(async () => {
+    const configs = await loadOpenAiModelConfigs()
+    if (!update(configs)) return
+    await saveOpenAiModelConfigs(configs)
+  })
+  openAiModelConfigsQueue = run.catch(() => undefined)
+  return run
+}
+
 // Models added before per-model endpoints existed all use the shared endpoint.
 // Pin it to them so saving a different endpoint later does not break them.
 const bindLegacyOpenAiModels = async () => {
@@ -971,44 +993,51 @@ const bindLegacyOpenAiModels = async () => {
   const apiKey = await getSecret('openAiApiKey')
   if (!baseUrl || !apiKey) return
 
-  const configs = await loadOpenAiModelConfigs()
-  const legacyModels = modelOptions.value.filter((model) => model.apiProvider === 'openai' && model.type === 'custom' && !configs[model.name])
-  if (legacyModels.length === 0) return
-
   const modelInfo = (await getGlobalState('openAiModelInfo')) as { apiFormat?: OpenAiApiFormat } | undefined
-  for (const model of legacyModels) {
-    configs[model.name] = { baseUrl, apiKey, apiFormat: modelInfo?.apiFormat }
-  }
-  await saveOpenAiModelConfigs(configs)
+  // Without a saved format these models used Chat Completions; keep that explicit.
+  const apiFormat = modelInfo?.apiFormat ?? 'chat-completions'
+  await updateOpenAiModelConfigs((configs) => {
+    const legacyModels = modelOptions.value.filter((model) => model.apiProvider === 'openai' && model.type === 'custom' && !configs[model.name])
+    if (legacyModels.length === 0) return false
+    for (const model of legacyModels) {
+      configs[model.name] = { baseUrl, apiKey, apiFormat }
+    }
+    return true
+  })
 }
 
-// Bind the endpoint currently in the form to the model being added.
-const bindOpenAiModelConfig = async (modelName: string) => {
+// Bind the endpoint captured from the form to the model being added.
+// Returns false when the binding could not be saved.
+const bindOpenAiModelConfig = async (modelName: string, form: OpenAiModelConfig): Promise<boolean> => {
   try {
-    const configs = await loadOpenAiModelConfigs()
-    // A re-entered key for an already used endpoint is a key rotation for that provider.
-    for (const config of Object.values(configs)) {
-      if (config.baseUrl === openAiBaseUrl.value) {
-        config.apiKey = openAiApiKey.value
+    await updateOpenAiModelConfigs((configs) => {
+      // A re-entered key for an already used endpoint is a key rotation for that provider.
+      for (const config of Object.values(configs)) {
+        if (config.baseUrl === form.baseUrl) {
+          config.apiKey = form.apiKey
+        }
       }
-    }
-    configs[modelName] = { baseUrl: openAiBaseUrl.value, apiKey: openAiApiKey.value, apiFormat: openAiApiFormat.value }
-    await saveOpenAiModelConfigs(configs)
+      configs[modelName] = { ...form }
+      return true
+    })
+    return true
   } catch (error) {
     logger.error('Failed to save OpenAI model config', { error: error })
     notification.error({
       message: t('user.error'),
       description: t('user.saveOpenAiConfigFailed')
     })
+    return false
   }
 }
 
 const removeOpenAiModelConfig = async (modelName: string) => {
   try {
-    const configs = await loadOpenAiModelConfigs()
-    if (!configs[modelName]) return
-    delete configs[modelName]
-    await saveOpenAiModelConfigs(configs)
+    await updateOpenAiModelConfigs((configs) => {
+      if (!configs[modelName]) return false
+      delete configs[modelName]
+      return true
+    })
   } catch (error) {
     logger.error('Failed to remove OpenAI model config', { error: error })
   }
@@ -1659,10 +1688,14 @@ const handleSave = async (provider) => {
     case 'anthropic':
       await saveAnthropicConfig()
       break
-    case 'openai':
+    case 'openai': {
+      // Snapshot the form before the first await; saveOpenAiConfig reads the same values synchronously.
+      const openAiForm = readOpenAiForm()
       await saveOpenAiConfig()
-      await bindOpenAiModelConfig(modelName)
+      // Do not add a model whose endpoint binding was not saved.
+      if (!(await bindOpenAiModelConfig(modelName, openAiForm))) return
       break
+    }
     case 'ollama':
       await saveOllamaConfig()
       break
