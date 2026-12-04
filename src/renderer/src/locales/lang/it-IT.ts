@@ -1718,6 +1718,10 @@ export default {
     tunnelConfigSaved: 'Configurazione del tunnel salvata'
   },
   quickCommand: {
+    hideCommandContent: 'Nascondi il contenuto degli snippet',
+    hideCommandContentDescription:
+      'Nasconde il contenuto di tutti gli snippet nella barra laterale e nella navigazione rapida, mantenendo visibili i nomi. Puoi mostrare i singoli comandi durante la modifica. Viene nascosta solo questa visualizzazione; dopo esecuzione o incolla, i comandi potrebbero apparire nel terminale.',
+    revealCommand: 'Mostra comando',
     scriptName: 'Nome script',
     scriptContent: 'Inserisci contenuto script...',
     scriptSyntaxHelp: 'Guida sintassi script',
