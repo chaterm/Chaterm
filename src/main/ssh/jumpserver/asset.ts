@@ -266,7 +266,13 @@ class JumpServerClient {
         reject(err)
       })
 
-      this.conn.connect(connectConfig)
+      try {
+        this.conn.connect(connectConfig)
+      } catch (err) {
+        // ssh2 can throw synchronously (e.g. key parsing) before it emits any event.
+        tearDownJump()
+        reject(err)
+      }
     })
   }
 

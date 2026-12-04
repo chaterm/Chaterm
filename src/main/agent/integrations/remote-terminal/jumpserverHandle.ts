@@ -394,9 +394,15 @@ export const handleJumpServerConnection = async (connectionInfo: {
       sock = await createProxySocket(proxyConfig, connectionInfo.host || '', connectionInfo.port || 22)
     }
   }
+  // Tear down the jump connection together with the bastion connection. Reuse paths
+  // also call it, since a reusable connection may appear while the tunnel is being created.
+  const tearDownJump = () => {
+    jumpClient?.end()
+  }
 
   return new Promise((resolve, reject) => {
     if (jumpserverConnections.has(connectionId)) {
+      tearDownJump()
       logger.debug('Reusing existing JumpServer connection', { event: 'remote-terminal.jumpserver.reuse', connectionId })
       jumpserverConnectionStatus.set(connectionId, {
         isVerified: true,
@@ -409,6 +415,7 @@ export const handleJumpServerConnection = async (connectionInfo: {
     if (connectionInfo.assetUuid) {
       const reusable = findReusableConnection(jumpserverUuid)
       if (reusable) {
+        tearDownJump()
         logger.debug('Found globally authenticated connection, attempting reuse', { event: 'remote-terminal.jumpserver.reuse.global', connectionId })
         const startTime = Date.now()
         const connectionTimeout = setTimeout(() => {
@@ -450,10 +457,6 @@ export const handleJumpServerConnection = async (connectionInfo: {
 
     const conn = new Client()
     const startTime = Date.now()
-    // Tear down the jump connection together with the bastion connection.
-    const tearDownJump = () => {
-      jumpClient?.end()
-    }
     conn.once('close', tearDownJump)
     conn.once('error', tearDownJump)
 
@@ -601,6 +604,8 @@ export const handleJumpServerConnection = async (connectionInfo: {
         if (err) {
           clearTimeout(connectionTimeout)
           logger.error('Shell creation failed', { event: 'remote-terminal.jumpserver.shell.error', connectionId, error: err.message })
+          // A refused channel does not close the client; end it so the jump tunnel is released too.
+          conn.end()
           return reject(new Error(`Shell creation failed: ${err.message}`))
         }
 
@@ -645,7 +650,14 @@ export const handleJumpServerConnection = async (connectionInfo: {
     })
 
     logger.debug('Starting SSH connection', { event: 'remote-terminal.jumpserver.connect.init', connectionId })
-    conn.connect(connectConfig)
+    try {
+      conn.connect(connectConfig)
+    } catch (err: unknown) {
+      // ssh2 can throw synchronously (e.g. key parsing) before it emits any event.
+      tearDownJump()
+      clearTimeout(connectionTimeout)
+      reject(err)
+    }
   })
 }
 

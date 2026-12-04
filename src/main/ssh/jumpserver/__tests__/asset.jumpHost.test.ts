@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   instances: [] as any[],
+  connectError: undefined as Error | undefined,
   createJumpHostTunnel: vi.fn()
 }))
 
@@ -11,6 +12,7 @@ vi.mock('ssh2', async () => {
     connectConfig: any
     connect = vi.fn((config: any) => {
       this.connectConfig = config
+      if (mocks.connectError) throw mocks.connectError
     })
     end = vi.fn()
     constructor() {
@@ -33,6 +35,7 @@ const jumpHostAuth = { host: '10.0.0.2', port: 22, username: 'jump', password: '
 describe('JumpServer asset refresh through a jump host', () => {
   beforeEach(() => {
     mocks.instances.length = 0
+    mocks.connectError = undefined
     mocks.createJumpHostTunnel.mockReset()
   })
 
@@ -62,6 +65,16 @@ describe('JumpServer asset refresh through a jump host', () => {
     expect(mocks.createJumpHostTunnel).toHaveBeenCalledWith(jumpHostAuth, '10.1.1.1', 2222)
     expect(tunnel.jumpClient.end).toHaveBeenCalledTimes(1)
     expect(mocks.instances).toHaveLength(0)
+  })
+
+  it('closes the tunnel when the bastion connect throws synchronously', async () => {
+    const tunnel = { sock: {}, jumpClient: { end: vi.fn() } }
+    mocks.createJumpHostTunnel.mockResolvedValue(tunnel)
+    mocks.connectError = new Error('Cannot parse privateKey')
+    const client = new JumpServerClient({ host: '10.1.1.1', username: 'ops', privateKey: 'not-a-key', jumpHostAuth })
+
+    await expect(client.connect()).rejects.toThrow('Cannot parse privateKey')
+    expect(tunnel.jumpClient.end).toHaveBeenCalledTimes(1)
   })
 
   it('connects directly when no jump host is configured', async () => {

@@ -14,6 +14,7 @@ require.cache[electronPath] = mockElectronModule
 
 const mocks = vi.hoisted(() => ({
   instances: [] as any[],
+  connectError: undefined as Error | undefined,
   createJumpHostTunnelByUuid: vi.fn(),
   createProxySocket: vi.fn(),
   globalJumpserverConnections: new Map<string, any>()
@@ -30,6 +31,7 @@ vi.mock('ssh2', async () => {
     connectConfig: any
     connect = vi.fn((config: any) => {
       this.connectConfig = config
+      if (mocks.connectError) throw mocks.connectError
     })
     end = vi.fn()
     constructor() {
@@ -65,6 +67,7 @@ const createTunnel = () => ({ sock: { tunnel: true }, jumpClient: { end: vi.fn()
 describe('agent JumpServer connection through a jump host', () => {
   beforeEach(() => {
     mocks.instances.length = 0
+    mocks.connectError = undefined
     mocks.createJumpHostTunnelByUuid.mockReset()
     mocks.createProxySocket.mockReset()
     mocks.globalJumpserverConnections.clear()
@@ -133,6 +136,55 @@ describe('agent JumpServer connection through a jump host', () => {
     await expect(handleJumpServerConnection({ ...baseInfo, jumpHostUuid: 'jump-uuid' })).rejects.toThrow('shell refused')
     expect(mocks.createJumpHostTunnelByUuid).not.toHaveBeenCalled()
     expect(mocks.instances).toHaveLength(0)
+  })
+
+  it('closes the tunnel when the session connection appears while the tunnel is being created', async () => {
+    const tunnel = createTunnel()
+    mocks.createJumpHostTunnelByUuid.mockImplementation(async () => {
+      jumpserverConnections.set(baseInfo.id, {})
+      return tunnel
+    })
+
+    await expect(handleJumpServerConnection({ ...baseInfo, jumpHostUuid: 'jump-uuid' })).resolves.toMatchObject({ status: 'connected' })
+    expect(tunnel.jumpClient.end).toHaveBeenCalledTimes(1)
+    expect(mocks.instances).toHaveLength(0)
+  })
+
+  it('closes the tunnel when a shareable bastion connection appears while the tunnel is being created', async () => {
+    const tunnel = createTunnel()
+    const sharedConn = { shell: vi.fn((cb: (err: Error) => void) => cb(new Error('shell refused'))) }
+    mocks.createJumpHostTunnelByUuid.mockImplementation(async () => {
+      mocks.globalJumpserverConnections.set('terminal-session', { conn: sharedConn, jumpserverUuid: 'bastion-uuid' })
+      return tunnel
+    })
+
+    await expect(handleJumpServerConnection({ ...baseInfo, jumpHostUuid: 'jump-uuid' })).rejects.toThrow('shell refused')
+    expect(tunnel.jumpClient.end).toHaveBeenCalledTimes(1)
+    expect(mocks.instances).toHaveLength(0)
+  })
+
+  it('ends the new bastion connection when the shell channel is refused', async () => {
+    mocks.createJumpHostTunnelByUuid.mockResolvedValue(createTunnel())
+
+    const pending = handleJumpServerConnection({ ...baseInfo, jumpHostUuid: 'jump-uuid' })
+    await vi.waitFor(() => expect(mocks.instances).toHaveLength(1))
+    const conn = mocks.instances[0]
+    conn.shell = vi.fn((cb: (err: Error) => void) => cb(new Error('channel refused')))
+    conn.emit('ready')
+
+    await expect(pending).rejects.toThrow('Shell creation failed: channel refused')
+    expect(conn.end).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes the tunnel when the bastion connect throws synchronously', async () => {
+    const tunnel = createTunnel()
+    mocks.createJumpHostTunnelByUuid.mockResolvedValue(tunnel)
+    mocks.connectError = new Error('Cannot parse privateKey')
+
+    await expect(handleJumpServerConnection({ ...baseInfo, privateKey: 'not-a-key', jumpHostUuid: 'jump-uuid' })).rejects.toThrow(
+      'Cannot parse privateKey'
+    )
+    expect(tunnel.jumpClient.end).toHaveBeenCalledTimes(1)
   })
 
   it('still connects through the proxy when no jump host is configured', async () => {

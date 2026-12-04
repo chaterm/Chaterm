@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   instances: [] as any[],
+  connectError: undefined as Error | undefined,
   createJumpHostTunnelByUuid: vi.fn(),
   createProxySocket: vi.fn(),
   setupJumpServerInteraction: vi.fn()
@@ -17,6 +18,7 @@ vi.mock('ssh2', async () => {
     connectConfig: any
     connect = vi.fn((config: any) => {
       this.connectConfig = config
+      if (mocks.connectError) throw mocks.connectError
     })
     shell = vi.fn((_opts: any, cb: (err: Error | undefined, stream: any) => void) => cb(undefined, {}))
     end = vi.fn()
@@ -59,6 +61,7 @@ const createTunnel = () => ({ sock: { tunnel: true }, jumpClient: { end: vi.fn()
 describe('JumpServer connection through a jump host', () => {
   beforeEach(() => {
     mocks.instances.length = 0
+    mocks.connectError = undefined
     mocks.createJumpHostTunnelByUuid.mockReset()
     mocks.createProxySocket.mockReset()
     mocks.setupJumpServerInteraction.mockReset()
@@ -128,6 +131,32 @@ describe('JumpServer connection through a jump host', () => {
     expect(mocks.createJumpHostTunnelByUuid).not.toHaveBeenCalled()
     expect(existingConn.shell).toHaveBeenCalledTimes(1)
     expect(mocks.instances).toHaveLength(0)
+  })
+
+  it('closes the tunnel when a reusable bastion connection appears while the tunnel is being created', async () => {
+    const tunnel = createTunnel()
+    const existingConn = { shell: vi.fn((_opts: any, cb: (err: Error | undefined, stream: any) => void) => cb(undefined, {})), sftp: vi.fn() }
+    mocks.createJumpHostTunnelByUuid.mockImplementation(async () => {
+      jumpserverConnections.set('other-session', { conn: existingConn, jumpserverUuid: 'bastion-uuid' } as any)
+      return tunnel
+    })
+
+    await expect(handleJumpServerConnection({ ...baseInfo, jumpHostUuid: 'jump-uuid' })).resolves.toEqual({ status: 'connected', message: 'ok' })
+
+    expect(tunnel.jumpClient.end).toHaveBeenCalledTimes(1)
+    expect(existingConn.shell).toHaveBeenCalledTimes(1)
+    expect(mocks.instances).toHaveLength(0)
+  })
+
+  it('closes the tunnel when the bastion connect throws synchronously', async () => {
+    const tunnel = createTunnel()
+    mocks.createJumpHostTunnelByUuid.mockResolvedValue(tunnel)
+    mocks.connectError = new Error('Cannot parse privateKey')
+
+    await expect(handleJumpServerConnection({ ...baseInfo, privateKey: 'not-a-key', jumpHostUuid: 'jump-uuid' })).rejects.toThrow(
+      'Cannot parse privateKey'
+    )
+    expect(tunnel.jumpClient.end).toHaveBeenCalled()
   })
 
   it('still connects through the proxy when no jump host is configured', async () => {

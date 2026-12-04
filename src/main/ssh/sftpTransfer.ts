@@ -2852,6 +2852,7 @@ const connectJumpServerSftpNew = async (_event: any, connectionInfo: any, option
     return { status: 'error', message: 'Missing authentication info: private key or password required' }
   }
 
+  let jumpClient: Client | undefined
   try {
     if (proxyCommand) {
       connectConfig.sock = await createProxyCommandSocket(proxyCommand, host, port || 22)
@@ -2859,7 +2860,15 @@ const connectJumpServerSftpNew = async (_event: any, connectionInfo: any, option
       delete connectConfig.port
     } else if (jumpHostUuid) {
       const tunnel = await createJumpHostTunnelByUuid(jumpHostUuid, host, port || 22)
+      // The request may have been cancelled or superseded while the tunnel was being created.
+      const p = getPending(id)
+      if (!p || p.requestId !== requestId || p.cancelled) {
+        tunnel.jumpClient.end()
+        if (p?.requestId === requestId) clearPending(id)
+        return { status: 'cancelled', message: 'cancelled' }
+      }
       connectConfig.sock = tunnel.sock
+      jumpClient = tunnel.jumpClient
       // Tear down the jump connection together with the SFTP-owned bastion connection.
       const tearDownJump = () => {
         tunnel.jumpClient.end()
@@ -2931,7 +2940,14 @@ const connectJumpServerSftpNew = async (_event: any, connectionInfo: any, option
       await cleanupJumpServerSftpOnlySession('SFTP connection ended')
     })
 
-    conn.connect(connectConfig)
+    try {
+      conn.connect(connectConfig)
+    } catch (err: any) {
+      // ssh2 can throw synchronously (e.g. key parsing) before it emits any event.
+      clearPending(id)
+      jumpClient?.end()
+      safeResolve({ status: 'error', message: `JumpServer SFTP connection failed: ${err?.message || String(err)}` })
+    }
   })
 }
 

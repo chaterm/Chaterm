@@ -553,4 +553,98 @@ describe('sftpTransfer root path', () => {
     await expect(pending).resolves.toEqual({ status: 'error', message: 'JumpServer SFTP connection failed: handshake failed' })
     expect(tunnel.jumpClient.end).toHaveBeenCalledTimes(1)
   })
+
+  const setupJumpHostSftp = async () => {
+    const mod = await setupModule()
+    const { Client } = await import('ssh2')
+    const { createJumpHostTunnelByUuid } = await import('../jumpHostResolver')
+    const { EventEmitter } = await import('node:events')
+
+    const conn = Object.assign(new EventEmitter(), { connect: vi.fn(), end: vi.fn() })
+    vi.mocked(Client).mockImplementation(function () {
+      return conn
+    } as any)
+    const tunnel = { sock: { tunnel: true }, jumpClient: { end: vi.fn() } }
+    let resolveTunnel: (value: unknown) => void = () => {}
+    vi.mocked(createJumpHostTunnelByUuid).mockReturnValue(
+      new Promise((resolve) => {
+        resolveTunnel = resolve
+      }) as any
+    )
+    const info = {
+      id: 'files-left',
+      sshType: 'jumpserver',
+      host: '10.1.1.1',
+      username: 'ops',
+      password: 'secret',
+      jumpHostUuid: 'jump-uuid',
+      sftpRequestId: 'req-1'
+    }
+    return { ...mod, conn, tunnel, info, createJumpHostTunnelByUuid, resolveTunnel: () => resolveTunnel(tunnel) }
+  }
+
+  it('closes the jump tunnel and skips connecting when the SFTP request is cancelled during tunnel setup', async () => {
+    const { connectSftpNew, registerFileSystemHandlers, conn, tunnel, info, createJumpHostTunnelByUuid, resolveTunnel } = await setupJumpHostSftp()
+    registerFileSystemHandlers()
+
+    const pending = connectSftpNew({}, info)
+    await vi.waitFor(() => expect(createJumpHostTunnelByUuid).toHaveBeenCalledTimes(1))
+    await expect(sshState.ipcHandlers.get('ssh:sftp:cancel')({}, { id: 'files-left', requestId: 'req-1' })).resolves.toMatchObject({
+      status: 'cancelled'
+    })
+    resolveTunnel()
+
+    await expect(pending).resolves.toEqual({ status: 'cancelled', message: 'cancelled' })
+    expect(tunnel.jumpClient.end).toHaveBeenCalledTimes(1)
+    expect(conn.connect).not.toHaveBeenCalled()
+    // The cancelled request cleared its own pending record.
+    await expect(sshState.ipcHandlers.get('ssh:sftp:cancel')({}, { id: 'files-left' })).resolves.toMatchObject({ status: 'noop' })
+  })
+
+  it('closes the jump tunnel when the SFTP panel is closed during tunnel setup', async () => {
+    const { connectSftpNew, closeSftpOnly, conn, tunnel, info, createJumpHostTunnelByUuid, resolveTunnel } = await setupJumpHostSftp()
+
+    const pending = connectSftpNew({}, info)
+    await vi.waitFor(() => expect(createJumpHostTunnelByUuid).toHaveBeenCalledTimes(1))
+    await closeSftpOnly('files-left')
+    resolveTunnel()
+
+    await expect(pending).resolves.toEqual({ status: 'cancelled', message: 'cancelled' })
+    expect(tunnel.jumpClient.end).toHaveBeenCalledTimes(1)
+    expect(conn.connect).not.toHaveBeenCalled()
+  })
+
+  it('closes the jump tunnel when the SFTP request is superseded during tunnel setup', async () => {
+    const { connectSftpNew, registerFileSystemHandlers, conn, tunnel, info, createJumpHostTunnelByUuid, resolveTunnel } = await setupJumpHostSftp()
+    registerFileSystemHandlers()
+
+    const pending = connectSftpNew({}, info)
+    await vi.waitFor(() => expect(createJumpHostTunnelByUuid).toHaveBeenCalledTimes(1))
+    // A newer request for the same panel takes over the pending slot.
+    const newer = connectSftpNew({}, { ...info, sftpRequestId: 'req-2' })
+    resolveTunnel()
+
+    await expect(pending).resolves.toEqual({ status: 'cancelled', message: 'cancelled' })
+    expect(tunnel.jumpClient.end).toHaveBeenCalledTimes(1)
+    // The newer request keeps its pending record and goes on to connect.
+    await vi.waitFor(() => expect(conn.connect).toHaveBeenCalledTimes(1))
+    await expect(sshState.ipcHandlers.get('ssh:sftp:cancel')({}, { id: 'files-left', requestId: 'req-2' })).resolves.toMatchObject({
+      status: 'cancelled'
+    })
+    conn.emit('error', new Error('cancelled'))
+    await expect(newer).resolves.toMatchObject({ status: 'error' })
+  })
+
+  it('closes the jump tunnel when the bastion connect throws synchronously', async () => {
+    const { connectSftpNew, conn, tunnel, info, resolveTunnel } = await setupJumpHostSftp()
+    conn.connect.mockImplementation(() => {
+      throw new Error('Cannot parse privateKey')
+    })
+
+    const pending = connectSftpNew({}, info)
+    resolveTunnel()
+
+    await expect(pending).resolves.toEqual({ status: 'error', message: 'JumpServer SFTP connection failed: Cannot parse privateKey' })
+    expect(tunnel.jumpClient.end).toHaveBeenCalledTimes(1)
+  })
 })

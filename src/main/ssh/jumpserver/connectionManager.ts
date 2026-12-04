@@ -141,6 +141,8 @@ const attemptJumpServerConnection = async (
     if (connectionInfo.assetUuid) {
       for (const [, existingData] of jumpserverConnections.entries()) {
         if (existingData.jumpserverUuid === jumpserverUuid) {
+          // A reusable connection may appear while the tunnel is being created; it is not needed then.
+          tearDownJump()
           sendStatusUpdate('Reusing existing connection, creating new shell session...', 'info', 'ssh.jumpserver.reuseConnection')
 
           const conn = existingData.conn
@@ -311,7 +313,13 @@ const attemptJumpServerConnection = async (
       reject(new Error(`JumpServer connection failed: ${err.message}`))
     })
 
-    conn.connect(connectConfig)
+    try {
+      conn.connect(connectConfig)
+    } catch (err: unknown) {
+      // ssh2 can throw synchronously (e.g. key parsing) before it emits any event.
+      tearDownJump()
+      reject(err as Error)
+    }
   })
 }
 
