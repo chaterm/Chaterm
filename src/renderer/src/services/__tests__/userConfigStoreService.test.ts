@@ -101,7 +101,6 @@ describe('UserConfigStoreService', () => {
     const { UserConfigStoreService } = await import('../userConfigStoreService')
     const service = new UserConfigStoreService()
 
-    await service.initDB()
     await service.saveConfig({ theme: 'dark' })
 
     expect(kvTransaction).toHaveBeenCalledTimes(1)
@@ -162,7 +161,6 @@ describe('UserConfigStoreService', () => {
     const { TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT } = await import('@/utils/terminalRuntimeConfig')
     const service = new UserConfigStoreService()
 
-    await service.initDB()
     await service.saveConfig({
       scrollBack: 8000,
       fontSize: 14
@@ -452,5 +450,63 @@ describe('UserConfigStoreService', () => {
     expect(SYNC_FIELD_VALIDATORS.localEchoEnabled(true)).toBe(true)
     expect(SYNC_FIELD_VALIDATORS.localEchoEnabled(false)).toBe(true)
     expect(SYNC_FIELD_VALIDATORS.localEchoEnabled(1 as any)).toBe(false)
+  })
+
+  it('does not touch the KV store when the service is constructed', async () => {
+    const kvGet = vi.fn()
+    const kvMutate = vi.fn()
+    ;(window as any).api = { kvGet, kvMutate, kvTransaction: vi.fn() }
+
+    const { UserConfigStoreService } = await import('../userConfigStoreService')
+    new UserConfigStoreService()
+    await Promise.resolve()
+
+    expect(kvGet).not.toHaveBeenCalled()
+    expect(kvMutate).not.toHaveBeenCalled()
+  })
+
+  it('getConfig falls back to defaults when the read fails', async () => {
+    ;(window as any).api = {
+      kvGet: vi.fn().mockRejectedValue(new Error('db unavailable')),
+      kvMutate: vi.fn(),
+      kvTransaction: vi.fn()
+    }
+
+    const { UserConfigStoreService, buildDefaultUserConfig } = await import('../userConfigStoreService')
+    const service = new UserConfigStoreService()
+
+    const config = await service.getConfig()
+
+    expect(config.fontSize).toBe(buildDefaultUserConfig().fontSize)
+    await expect(service.getConfig({ strict: true })).rejects.toThrow('db unavailable')
+  })
+
+  it('saveConfig aborts without writing when the stored config cannot be read', async () => {
+    const kvTransaction = vi.fn()
+    ;(window as any).api = {
+      kvGet: vi.fn().mockRejectedValue(new Error('db unavailable')),
+      kvMutate: vi.fn(),
+      kvTransaction
+    }
+
+    const { UserConfigStoreService } = await import('../userConfigStoreService')
+    const service = new UserConfigStoreService()
+
+    await expect(service.saveConfig({ fontSize: 16 })).rejects.toThrow('db unavailable')
+    expect(kvTransaction).not.toHaveBeenCalled()
+  })
+
+  it('applyRemoteConfig aborts without writing when the stored config cannot be read', async () => {
+    const kvTransaction = vi.fn()
+    ;(window as any).api = {
+      kvGet: vi.fn().mockRejectedValue(new Error('db unavailable')),
+      kvMutate: vi.fn(),
+      kvTransaction
+    }
+
+    const { applyRemoteConfig } = await import('../userConfigStoreService')
+
+    await expect(applyRemoteConfig({ scrollBack: 5000 })).rejects.toThrow('db unavailable')
+    expect(kvTransaction).not.toHaveBeenCalled()
   })
 })

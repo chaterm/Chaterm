@@ -1,31 +1,32 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, reactive } from 'vue'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent } from 'vue'
+import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 
-const mockState = vi.hoisted(() => ({
-  store: null as any,
-  getConfig: vi.fn(),
-  handlers: new Map<string, (payload: unknown) => unknown>()
+const { mockGetConfig, currentRoute, handlers, mockOff } = vi.hoisted(() => ({
+  mockGetConfig: vi.fn(),
+  currentRoute: { value: { meta: {} as Record<string, unknown> } },
+  handlers: new Map<string, (payload: unknown) => unknown>(),
+  mockOff: vi.fn()
 }))
 
-vi.mock('@/store/userConfigStore', () => ({
-  userConfigStore: () => mockState.store
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ currentRoute })
 }))
 
 vi.mock('@/services/userConfigStoreService', () => ({
-  userConfigStore: {
-    getConfig: mockState.getConfig
-  }
+  userConfigStore: { getConfig: mockGetConfig }
 }))
 
 vi.mock('@/utils/eventBus', () => ({
   default: {
-    on: vi.fn((event: string, handler: (payload: unknown) => unknown) => {
-      mockState.handlers.set(event, handler)
-    }),
-    off: vi.fn((event: string) => {
-      mockState.handlers.delete(event)
-    })
+    on: (event: string, handler: (payload: unknown) => unknown) => {
+      handlers.set(event, handler)
+    },
+    off: (event: string, handler: (payload: unknown) => unknown) => {
+      mockOff(event, handler)
+      handlers.delete(event)
+    }
   }
 }))
 
@@ -33,96 +34,124 @@ vi.mock('@/themes/applyTheme', () => ({
   applyThemeToDocument: vi.fn()
 }))
 
-vi.mock('@/utils/themeUtils', () => ({
-  getSystemTheme: vi.fn(() => 'dark')
-}))
-
-vi.mock('@/utils/convertFileLocalResourceSrc', () => ({
-  convertFileLocalResourceSrc: (value: string) => value
-}))
-
 import { useBackgroundManager } from '../useBackgroundManager'
+import { userConfigStore } from '@/store/userConfigStore'
 
-function buildConfig(mode: 'none' | 'image', image: string) {
-  return {
-    theme: 'dark',
-    background: {
-      mode,
-      image,
-      opacity: 0.15,
-      brightness: 0.45
-    }
-  }
-}
-
-function setupHarness() {
-  const userConfig = reactive(buildConfig('none', ''))
-  const store = {
-    get getUserConfig() {
-      return userConfig
-    },
-    updateTheme: vi.fn((theme: string) => {
-      userConfig.theme = theme
-    }),
-    updateBackgroundMode: vi.fn((mode: 'none' | 'image') => {
-      userConfig.background.mode = mode
-    }),
-    updateBackgroundImage: vi.fn((image: string) => {
-      userConfig.background.image = image
-    }),
-    updateBackgroundOpacity: vi.fn((opacity: number) => {
-      userConfig.background.opacity = opacity
-    }),
-    updateBackgroundBrightness: vi.fn((brightness: number) => {
-      userConfig.background.brightness = brightness
+const mountManager = () =>
+  mount(
+    defineComponent({
+      setup() {
+        return useBackgroundManager()
+      },
+      template: '<div />'
     })
-  }
-  mockState.store = store
+  )
 
-  const Harness = defineComponent({
-    setup() {
-      return useBackgroundManager()
-    },
-    template: '<div />'
-  })
-
-  return { wrapper: mount(Harness), store, userConfig }
-}
+const reload = () => handlers.get('userDatabaseInitialized')?.({ userId: 1 })
 
 describe('useBackgroundManager', () => {
-  let wrapper: VueWrapper | undefined
-
-  afterEach(() => {
-    wrapper?.unmount()
-    wrapper = undefined
-    mockState.handlers.clear()
-    mockState.getConfig.mockReset()
+  beforeEach(() => {
+    vi.clearAllMocks()
+    handlers.clear()
+    currentRoute.value = { meta: {} }
+    setActivePinia(createPinia())
   })
 
-  it('reloads the active user background after the user database is initialized', async () => {
-    mockState.getConfig.mockResolvedValueOnce(buildConfig('none', '')).mockResolvedValueOnce(buildConfig('image', 'system-bg:2'))
+  it('does not read the config while the current route is unauthenticated', () => {
+    mountManager()
 
-    const harness = setupHarness()
-    wrapper = harness.wrapper
+    expect(mockGetConfig).not.toHaveBeenCalled()
+    expect(handlers.has('userDatabaseInitialized')).toBe(true)
+  })
+
+  it('loads the background on mount when the current route is authenticated', async () => {
+    currentRoute.value = { meta: { requiresAuth: true } }
+    mockGetConfig.mockResolvedValue({
+      background: { mode: 'image', image: 'system-bg:3', opacity: 0.2, brightness: 0.6 }
+    })
+
+    mountManager()
     await flushPromises()
 
-    expect(harness.userConfig.background.image).toBe('')
+    expect(userConfigStore().getUserConfig.background.image).toBe('system-bg:3')
+  })
 
-    const reload = mockState.handlers.get('userDatabaseInitialized')
-    expect(reload).toBeDefined()
-    await reload?.({ userId: 2000823 })
+  it('reloads the theme and background after the user database is initialized', async () => {
+    mockGetConfig.mockResolvedValue({
+      theme: 'light',
+      background: { mode: 'image', image: 'system-bg:2', opacity: 0.3, brightness: 0.8 }
+    })
+    const wrapper = mountManager()
+
+    await reload()
     await flushPromises()
 
-    expect(harness.store.updateBackgroundImage).toHaveBeenCalledWith('system-bg:2')
-    expect(harness.userConfig.background).toMatchObject({
+    const store = userConfigStore()
+    expect(store.getUserConfig.theme).toBe('light')
+    expect(store.getUserConfig.background).toEqual({
       mode: 'image',
       image: 'system-bg:2',
-      opacity: 0.15,
-      brightness: 0.45
+      opacity: 0.3,
+      brightness: 0.8
     })
-    expect((wrapper.vm as any).backgroundStyle).toMatchObject({
-      filter: 'brightness(0.45)'
+    const style = (wrapper.vm as unknown as { backgroundStyle: Record<string, string> }).backgroundStyle
+    expect(style.filter).toBe('brightness(0.8)')
+    expect(style.backgroundImage).toContain('wall-2.jpg')
+  })
+
+  it('clears the previous background when the loaded config has none', async () => {
+    const store = userConfigStore()
+    store.updateBackgroundMode('image')
+    store.updateBackgroundImage('system-bg:1')
+    mockGetConfig.mockResolvedValue({
+      background: { mode: 'none', image: 'system-bg:1', opacity: 0.15, brightness: 0.45 }
     })
-    expect((wrapper.vm as any).backgroundStyle.backgroundImage).toContain('wall-2.jpg')
+    mountManager()
+
+    await reload()
+    await flushPromises()
+
+    expect(store.getUserConfig.background.mode).toBe('none')
+    expect(store.getUserConfig.background.image).toBe('')
+  })
+
+  it('ignores a stale response that resolves after a newer load', async () => {
+    let resolveFirst: (value: unknown) => void = () => undefined
+    mockGetConfig.mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve))).mockResolvedValueOnce({
+      background: { mode: 'image', image: 'system-bg:4', opacity: 0.1, brightness: 0.5 }
+    })
+    mountManager()
+
+    const first = reload()
+    await reload()
+    resolveFirst({ background: { mode: 'image', image: 'system-bg:1', opacity: 0.9, brightness: 0.9 } })
+    await first
+    await flushPromises()
+
+    expect(userConfigStore().getUserConfig.background.image).toBe('system-bg:4')
+  })
+
+  it('keeps the current background when the config has none or the read fails', async () => {
+    const store = userConfigStore()
+    store.updateBackgroundMode('image')
+    store.updateBackgroundImage('system-bg:5')
+    mockGetConfig.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('read failed'))
+    mountManager()
+
+    await reload()
+    await reload()
+    await flushPromises()
+
+    expect(mockGetConfig).toHaveBeenCalledTimes(2)
+    expect(store.getUserConfig.background.image).toBe('system-bg:5')
+  })
+
+  it('removes the event listener on unmount', () => {
+    const wrapper = mountManager()
+    const handler = handlers.get('userDatabaseInitialized')
+
+    wrapper.unmount()
+
+    expect(mockOff).toHaveBeenCalledWith('userDatabaseInitialized', handler)
   })
 })

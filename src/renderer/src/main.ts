@@ -96,12 +96,23 @@ const initializeEditorConfig = async () => {
   }
 }
 
-mark('chaterm/renderer/willMountApp')
-app.mount('#app')
-mark('chaterm/renderer/didMountApp')
+// Mount only after the initial navigation has finished. The route guard initializes
+// the user database during that navigation; mounting earlier lets components read
+// and write KV config while the main process still falls back to the guest database.
+const mountApp = () => {
+  mark('chaterm/renderer/willMountApp')
+  app.mount('#app')
+  mark('chaterm/renderer/didMountApp')
 
-// Initialize editor config after app is mounted
-initializeEditorConfig()
+  // Initialize editor config after app is mounted
+  initializeEditorConfig()
+}
+
+// A failed initial navigation is already logged by router.onError; mount regardless.
+router
+  .isReady()
+  .catch(() => undefined)
+  .then(mountApp)
 
 if (import.meta.hot) {
   import.meta.hot.on('vite:afterUpdate', () => {
