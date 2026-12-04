@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { hasUsableAssistantContent, parseAssistantMessageV2 } from './parse-assistant-message'
 import { DSML_PARAM_PREFIX } from './dsml-output-parser'
 import type { AssistantMessageContent, ToolUse } from '.'
+import { encodeNativeParam } from '../../shared/native-tools'
 
 const issueMessage = `The service list was offloaded. Let me read it to understand the topology.
 <｜｜DSML｜｜ calls>
@@ -291,6 +292,58 @@ describe('parseAssistantMessageV2 DSML compatibility', () => {
     const message = `<｜DSML｜ invoke name="write_to_file"><｜DSML｜ parameter name="path">a.txt</path><｜DSML｜ parameter name="content"><content>x</content></｜DSML｜ parameter></｜DSML｜ invoke>`
     expect(parseAssistantMessageV2(message)).toEqual([
       { type: 'tool_use', name: 'write_to_file', params: { path: 'a.txt', content: '<content>x</content>' }, partial: false }
+    ])
+  })
+
+  it('decodes base64 parameter values produced by native tool calls', () => {
+    const command = `printf "<&>" && echo 'done'`
+    const message = `<execute_command><command>${encodeNativeParam(command)}</command><interactive>${encodeNativeParam('false')}</interactive></execute_command>`
+    expect(parseAssistantMessageV2(message, { nativeToolCall: true })).toEqual([
+      {
+        type: 'tool_use',
+        name: 'execute_command',
+        params: { command, interactive: 'false' },
+        partial: false
+      }
+    ])
+  })
+
+  it('keeps ordinary XML values that look like the native encoding', () => {
+    const literal = '__chaterm_native_b64__SGVsbG8='
+    const message = `<execute_command><command>${literal}</command></execute_command>`
+    expect(parseAssistantMessageV2(message)).toEqual([
+      {
+        type: 'tool_use',
+        name: 'execute_command',
+        params: { command: literal },
+        partial: false
+      }
+    ])
+  })
+
+  it('keeps literal bridge-like markers inside XML parameter values', () => {
+    const content = '<!--chaterm-native-tool-->\n__chaterm_native_b64__SGVsbG8='
+    const message = `<write_to_file><path>notes.md</path><content>${content}</content></write_to_file>`
+    expect(parseAssistantMessageV2(message)).toEqual([
+      {
+        type: 'tool_use',
+        name: 'write_to_file',
+        params: { path: 'notes.md', content },
+        partial: false
+      }
+    ])
+  })
+
+  it('preserves literal markers and prefix-like values carried through the native bridge', () => {
+    const content = '<!--chaterm-native-tool-->__chaterm_native_b64__SGVsbG8='
+    const message = `<write_to_file><path>${encodeNativeParam('notes.md')}</path><content>${encodeNativeParam(content)}</content></write_to_file>`
+    expect(parseAssistantMessageV2(message, { nativeToolCall: true })).toEqual([
+      {
+        type: 'tool_use',
+        name: 'write_to_file',
+        params: { path: 'notes.md', content },
+        partial: false
+      }
     ])
   })
 })
