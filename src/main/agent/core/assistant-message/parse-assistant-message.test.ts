@@ -560,3 +560,48 @@ describe('parseAssistantMessageV2 stray closing tags', () => {
     expect(hasUsableAssistantContent(parseAssistantMessageV2('</parameter>\n</invoke>'))).toBe(false)
   })
 })
+
+describe('parseAssistantMessageV2 inline reasoning blocks', () => {
+  const command = '<execute_command>\n<ip>10.0.0.1</ip>\n<command>df -h</command>\n<requires_approval>false</requires_approval>\n</execute_command>'
+  const expectedCommand = {
+    type: 'tool_use',
+    name: 'execute_command',
+    params: { ip: '10.0.0.1', command: 'df -h', requires_approval: 'false' },
+    partial: false
+  }
+
+  it('keeps a leading think block as text before the tool call', () => {
+    expect(parseAssistantMessageV2(`<think>\nCheck disk usage first.\n</think>\n\n${command}`)).toEqual([
+      { type: 'text', content: '<think>\nCheck disk usage first.\n</think>', partial: false },
+      expectedCommand
+    ])
+  })
+
+  it('does not parse tool tags mentioned while thinking', () => {
+    const message = `<think>\nI should call <execute_command> with df -h, then <attempt_completion>.\n</think>\n${command}`
+    expect(parseAssistantMessageV2(message)).toEqual([
+      { type: 'text', content: '<think>\nI should call <execute_command> with df -h, then <attempt_completion>.\n</think>', partial: false },
+      expectedCommand
+    ])
+  })
+
+  it('keeps an unclosed think block as partial text', () => {
+    expect(parseAssistantMessageV2('<think>\nNext I will run <execute_command>')).toEqual([
+      { type: 'text', content: '<think>\nNext I will run <execute_command>', partial: true }
+    ])
+  })
+
+  it('treats a turn that only thinks as unusable', () => {
+    expect(hasUsableAssistantContent(parseAssistantMessageV2('<think>\nNext I need to check the logs.\n</think>'))).toBe(false)
+    expect(hasUsableAssistantContent(parseAssistantMessageV2('  <thinking>\nStill reasoning'))).toBe(false)
+  })
+
+  it('treats a think block followed by an answer or a tool call as usable', () => {
+    expect(hasUsableAssistantContent(parseAssistantMessageV2('<think>\nDisk is fine.\n</think>\nAll disks are below 50%.'))).toBe(true)
+    expect(hasUsableAssistantContent(parseAssistantMessageV2(`<think>\nCheck disk.\n</think>\n${command}`))).toBe(true)
+  })
+
+  it('only treats a think block at the start of the message as reasoning', () => {
+    expect(hasUsableAssistantContent(parseAssistantMessageV2('Use the <think> tag for reasoning.'))).toBe(true)
+  })
+})
