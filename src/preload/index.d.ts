@@ -495,6 +495,10 @@ interface ApiType {
   sftpConnList: () => Promise<{ id: string; isSuccess: boolean; error?: string; rootPath?: string }[]>
   sshConnExec: (args: { id: string; cmd: string }) => Promise<any>
   writeRemoteFile: (opts: { id: string; remotePath: string; content: string }) => Promise<{ status: string; message?: string; remotePath?: string }>
+  readRemoteFile: (opts: {
+    id: string
+    remotePath: string
+  }) => Promise<{ status: 'success'; base64: string; size: number } | { status: 'error'; message: string; code?: 'too_large' }>
   downloadFile: (opts: SftpDownloadFileArgs) => Promise<{ status: string; message?: string; remotePath?: string }>
   onFileEditorReplace: (callback: () => void) => () => void
   sendToMain: (message: WebviewMessage) => Promise<void | null>
