@@ -15,6 +15,7 @@ import { mount, VueWrapper, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import PrivacyComponent from '../privacy.vue'
+import { useQuickCommandPrivacyStore } from '@/store/quickCommandPrivacyStore'
 import { notification } from 'ant-design-vue'
 import { userConfigStore } from '@/services/userConfigStoreService'
 import { dataSyncService } from '@/services/dataSyncService'
@@ -321,6 +322,23 @@ describe('Privacy Component', () => {
     wrapper?.unmount()
     vi.clearAllMocks()
     vi.restoreAllMocks()
+  })
+
+  it('controls the shared snippet visibility preference', async () => {
+    wrapper = createWrapper()
+    await waitForUpdates(1)
+    const store = useQuickCommandPrivacyStore(pinia)
+    const toggle = wrapper
+      .findAllComponents('.a-radio-group')
+      .find((group) => group.attributes('aria-label') === 'quickCommand.hideCommandContent') as VueWrapper
+    expect(toggle.exists()).toBe(true)
+    expect(store.enabled).toBe(false)
+    toggle.vm.$emit('update:value', true)
+    await nextTick()
+    expect(store.enabled).toBe(true)
+    toggle.vm.$emit('update:value', false)
+    await nextTick()
+    expect(store.enabled).toBe(false)
   })
 
   describe('Component Mounting', () => {

@@ -72,7 +72,12 @@
               </template>
               <span class="quick-jump-title">{{ row.item.title }}</span>
               <span
-                v-if="row.item.subtitle"
+                v-if="quickCommandPrivacy.enabled && row.group === 'snippets'"
+                class="quick-jump-subtitle"
+                >{{ QUICK_COMMAND_MASK }}</span
+              >
+              <span
+                v-else-if="row.item.subtitle"
                 class="quick-jump-subtitle"
                 >{{ row.item.subtitle }}</span
               >
@@ -98,6 +103,7 @@ import {
   RightOutlined
 } from '@ant-design/icons-vue'
 import eventBus from '@/utils/eventBus'
+import { QUICK_COMMAND_MASK, useQuickCommandPrivacyStore } from '@/store/quickCommandPrivacyStore'
 import { executeScript } from '@views/components/Ssh/utils/commandScript'
 import {
   buildQuickJumpRows,
@@ -130,6 +136,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const quickCommandPrivacy = useQuickCommandPrivacyStore()
 const api = window.api
 
 const knowledgeEnabled =

@@ -1705,6 +1705,10 @@ export default {
     tunnelConfigSaved: 'トンネル設定が保存されました'
   },
   quickCommand: {
+    hideCommandContent: 'スニペットの内容を非表示',
+    hideCommandContentDescription:
+      'サイドバーとクイックジャンプですべてのスニペットの内容を非表示にし、名前は表示します。編集中に個別のコマンドを表示できます。表示のみを制御するため、実行または貼り付け後はターミナルに表示される場合があります。',
+    revealCommand: 'コマンドを表示',
     scriptName: 'スクリプト名',
     scriptContent: 'スクリプト内容を入力してください...',
     scriptSyntaxHelp: 'スクリプト構文ヘルプ',

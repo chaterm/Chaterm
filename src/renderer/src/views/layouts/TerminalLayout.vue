@@ -201,6 +201,7 @@
                 />
                 <Snippets
                   v-else-if="currentMenu == 'snippets'"
+                  :panel-visible="props.currentMode === 'terminal' && leftPaneSize > 0"
                   :get-active-dock-terminal-tab-id="getActiveDockTerminalTabId"
                 />
                 <KnowledgeCenter v-else-if="currentMenu == 'knowledgecenter'" />
@@ -376,6 +377,7 @@ import { userInfoStore } from '@/store'
 import { aliasConfigStore } from '@/store/aliasConfigStore'
 import { useDatabaseWorkspaceStore } from '@/store/databaseWorkspaceStore'
 import { useOnboardingStore } from '@/store/onboardingStore'
+import { useQuickCommandPrivacyStore } from '@/store/quickCommandPrivacyStore'
 import eventBus from '@/utils/eventBus'
 import { getActualTheme, initializeThemeFromDatabase } from '@/utils/themeUtils'
 import { componentInstances, inputManager, isGlobalInput, isShowCommandBar } from '@renderer/views/components/Ssh/utils/termInputManager'
@@ -419,6 +421,7 @@ const getLayoutStyle = (
 const aliasConfig = aliasConfigStore()
 const databaseWorkspaceStore = useDatabaseWorkspaceStore()
 const onboardingStore = useOnboardingStore()
+const quickCommandPrivacy = useQuickCommandPrivacyStore()
 const configStore = piniaUserConfigStore()
 const hideTabCloseButton = ref(false)
 const isTransparent = computed(() => !!configStore.getUserConfig.background.image)
@@ -951,6 +954,7 @@ const switchToSpecificTab = (tabNumber: number) => {
 const configLoaded = ref(false)
 
 onMounted(async () => {
+  window.addEventListener('storage', quickCommandPrivacy.syncFromStorage)
   mark('chaterm/renderer/willInitTerminalLayout')
   removeNotificationClickListener = window.api?.onMainMessage?.((message: { type?: string; taskId?: string }) => {
     if (message?.type !== 'notificationClicked' || !message.taskId) return
@@ -2170,6 +2174,7 @@ const handleKbFileRenamed = (payload: { oldRelPath: string; newRelPath: string; 
 }
 
 onUnmounted(() => {
+  window.removeEventListener('storage', quickCommandPrivacy.syncFromStorage)
   removeNotificationClickListener?.()
   removeNotificationClickListener = undefined
   if (removeXshellWakeupListener) {
