@@ -50,6 +50,26 @@
           </div>
         </a-form-item>
         <a-form-item
+          :label="$t('quickCommand.hideCommandContent')"
+          class="user_my-ant-form-item"
+        >
+          <a-radio-group
+            v-model:value="quickCommandPrivacy.enabled"
+            class="custom-radio-group"
+            :aria-label="$t('quickCommand.hideCommandContent')"
+          >
+            <a-radio :value="true">{{ $t('user.secretRedactionEnabled') }}</a-radio>
+            <a-radio :value="false">{{ $t('user.secretRedactionDisabled') }}</a-radio>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item
+          class="description-item"
+          :label-col="{ span: 0 }"
+          :wrapper-col="{ span: 24 }"
+        >
+          <div class="description">{{ $t('quickCommand.hideCommandContentDescription') }}</div>
+        </a-form-item>
+        <a-form-item
           :label="$t('user.secretRedaction')"
           class="user_my-ant-form-item"
         >
@@ -187,11 +207,13 @@ import { deactivateAccount } from '@/api/user/user'
 import { useRouter } from 'vue-router'
 import { userInfoStore } from '@/store'
 import { pinia } from '@/main'
+import { useQuickCommandPrivacyStore } from '@/store/quickCommandPrivacyStore'
 
 const logger = createRendererLogger('settings.privacy')
 const { t } = useI18n()
 const router = useRouter()
 const userStore = userInfoStore(pinia)
+const quickCommandPrivacy = useQuickCommandPrivacyStore()
 
 const privacyUrl = getPrivacyPolicyUrl()
 const deactivateModalOpen = ref(false)
