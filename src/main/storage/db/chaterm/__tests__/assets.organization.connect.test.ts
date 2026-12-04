@@ -134,4 +134,45 @@ describe('connectAssetInfoLogic', () => {
     expect(result.password).toBe('')
     expect(result.key_chain_id).toBe(0)
   })
+
+  it('exposes the bastion jump host for organization assets, including the stale-uuid fallback', async () => {
+    const { connectAssetInfoLogic } = await import('../assets.organization')
+
+    const orgRow = {
+      uuid: 'org-asset-1',
+      host: '172.16.0.5',
+      asset_ip: '10.1.1.1',
+      organization_uuid: 'bastion-uuid',
+      asset_type: 'organization',
+      auth_type: 'password',
+      port: 22,
+      username: 'ops',
+      password: 'secret',
+      need_proxy: 0,
+      proxy_name: '',
+      jump_host_uuid: 'jump-uuid'
+    }
+    const createDb = (matchBy: string) => ({
+      prepare(sql: string): Statement {
+        // Organization lookups must read the jump host from the parent bastion asset.
+        const isOrgQuery = sql.includes('FROM t_organization_assets oa') && sql.includes('a.jump_host_uuid')
+        return {
+          get: () => (isOrgQuery && sql.includes(matchBy) ? { ...orgRow } : undefined),
+          run: noopRun,
+          all: noopAll
+        }
+      }
+    })
+
+    const direct = connectAssetInfoLogic(createDb('WHERE oa.uuid = ?') as any, 'org-asset-1')
+    expect(direct.jumpHostUuid).toBe('jump-uuid')
+    expect(direct.sshType).toBe('jumpserver')
+
+    const fallback = connectAssetInfoLogic(createDb('WHERE oa.organization_uuid = ? AND oa.host = ?') as any, 'stale-uuid', {
+      organizationUuid: 'bastion-uuid',
+      ip: '172.16.0.5'
+    })
+    expect(fallback.jumpHostUuid).toBe('jump-uuid')
+    expect(fallback.assetUuid).toBe('bastion-uuid')
+  })
 })

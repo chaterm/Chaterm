@@ -1098,6 +1098,7 @@ export class RemoteTerminalManager {
           targetIp: this.connectionInfo.host!,
           needProxy: this.connectionInfo.needProxy || false,
           proxyName: this.connectionInfo.proxyName || '',
+          jumpHostUuid: this.connectionInfo.jumpHostUuid,
           ident: this.connectionInfo.ident,
           assetUuid
         }

@@ -56,6 +56,8 @@ export interface JumpServerConnectionInfo {
   needProxy: boolean
   connIdentToken: string
   proxyConfig?: ProxyConfig
+  // UUID of a personal asset used as SSH jump host (ProxyJump) to reach the bastion.
+  jumpHostUuid?: string
 }
 
 export const JUMPSERVER_CONSTANTS = {

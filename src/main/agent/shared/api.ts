@@ -50,6 +50,8 @@ export interface ApiHandlerOptions {
   openAiApiKey?: string
   openAiModelId?: string
   openAiModelInfo?: Partial<OpenAiCompatibleModelInfo>
+  // Endpoints bound to individual OpenAI Compatible models, keyed by model name.
+  openAiModelConfigs?: Record<string, OpenAiModelConfig>
   ollamaBaseUrl?: string
   ollamaModelId?: string
   ollamaApiOptionsCtxNum?: string
@@ -61,6 +63,25 @@ export interface ApiHandlerOptions {
 export type ApiConfiguration = ApiHandlerOptions & {
   apiProvider?: ApiProvider
   favoritedModelIds?: string[]
+}
+
+export interface OpenAiModelConfig {
+  baseUrl: string
+  apiKey: string
+  apiFormat?: OpenAiApiFormat
+}
+
+// Use the endpoint bound to the given OpenAI Compatible model, falling back to
+// the shared endpoint for models that have none.
+export function applyOpenAiModelConfig<T extends ApiHandlerOptions>(options: T, modelId: string | undefined = options.openAiModelId): T {
+  const modelConfig = modelId ? options.openAiModelConfigs?.[modelId] : undefined
+  if (!modelConfig) return options
+  return {
+    ...options,
+    openAiBaseUrl: modelConfig.baseUrl,
+    openAiApiKey: modelConfig.apiKey,
+    openAiModelInfo: modelConfig.apiFormat ? { ...options.openAiModelInfo, apiFormat: modelConfig.apiFormat } : options.openAiModelInfo
+  }
 }
 
 // Map API provider to corresponding model ID configuration key
