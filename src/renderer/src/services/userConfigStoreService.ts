@@ -10,6 +10,7 @@ import { THEME_PRESETS } from '../../../shared/themes/presets'
 import { resolveThemePreset } from '../../../shared/themes/resolve'
 import type { ThemeId } from '../../../shared/themes/types'
 import { applyThemeToDocument } from '@/themes/applyTheme'
+import { getSystemBackgroundIndex } from '@/utils/systemBackground'
 import {
   TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT,
   diffTerminalRuntimeConfig,
@@ -20,7 +21,7 @@ import {
 const logger = createRendererLogger('service.userConfig')
 
 function isSystemBackgroundImage(image: string): boolean {
-  return /(?:^|\/)wall-\d+\.jpg(?:\?.*)?$/i.test(image) || image.includes('assets/backgroup/wall-')
+  return getSystemBackgroundIndex(image) !== null
 }
 
 export interface ShortcutConfig {
@@ -203,32 +204,17 @@ export function buildDefaultUserConfig(now: number = Date.now()): UserConfig {
 }
 
 export class UserConfigStoreService {
-  constructor() {
-    this.initDB()
-  }
-
-  async initDB(): Promise<void> {
-    try {
-      // Ensure default config exists
-      const config = await window.api.kvGet({ key: 'userConfig' })
-      if (!config) {
-        // Create default config if it doesn't exist
-        await window.api.kvMutate({
-          action: 'set',
-          key: 'userConfig',
-          value: JSON.stringify(this.getDefaultConfig())
-        })
-      }
-    } catch (error) {
-      logger.error('Error initializing userConfig in SQLite', { error: error })
-    }
-  }
-
   private getDefaultConfig(): UserConfig {
     return buildDefaultUserConfig()
   }
 
-  async getConfig(): Promise<UserConfig> {
+  /**
+   * Read the stored config merged with defaults.
+   * By default a failed read falls back to defaults, which is only safe for display.
+   * Write paths must pass `strict` so a failed read aborts the write instead of
+   * persisting defaults over the stored config.
+   */
+  async getConfig(options: { strict?: boolean } = {}): Promise<UserConfig> {
     try {
       const result = await window.api.kvGet({ key: 'userConfig' })
       let savedConfig: any = {}
@@ -300,13 +286,16 @@ export class UserConfigStoreService {
       }
     } catch (error) {
       logger.error('Error getting config from SQLite', { error: error })
+      if (options.strict) {
+        throw error
+      }
       return this.getDefaultConfig()
     }
   }
 
   async saveConfig(config: Partial<UserConfig>): Promise<void> {
     try {
-      const currentConfig = await this.getConfig()
+      const currentConfig = await this.getConfig({ strict: true })
 
       const sanitizedConfig: UserConfig = {
         ...currentConfig,
@@ -639,7 +628,7 @@ export async function applyRemoteConfig(
 ): Promise<void> {
   await remoteApplyGuard.run(async () => {
     // 1. Read current local config
-    const currentConfig = await userConfigStore.getConfig()
+    const currentConfig = await userConfigStore.getConfig({ strict: true })
 
     // 2. Identify actually changed fields (deep comparison for object-type fields)
     const changedFields: Partial<SyncableUserConfig> = {}

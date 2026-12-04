@@ -56,8 +56,9 @@ export class IndexDBMigrator {
       } catch (error: any) {
         logger.error(`[Migration] [ERROR] Attempt ${attempt} failed`, { error: error })
 
-        // Clear all status markers on failure
-        this.db.prepare('DELETE FROM indexdb_migration_status').run()
+        // The failed source is already marked as not migrated. Keep the status of
+        // completed sources: re-running them would overwrite newer SQLite data
+        // (e.g. userConfig) with the stale IndexedDB snapshot.
 
         if (attempt < maxRetries) {
           logger.info('[Migration] Waiting 1 second before retry...')
@@ -104,11 +105,13 @@ export class IndexDBMigrator {
 
       logger.info(`[Migration] Read ${data.length} aliases from IndexedDB`)
 
-      // Transaction ensures atomicity
+      // Transaction ensures atomicity. ON CONFLICT DO NOTHING keeps existing rows on
+      // key conflicts only; unlike OR IGNORE, a NOT NULL violation still aborts.
       this.db.transaction(() => {
         const stmt = this.db.prepare(`
- INSERT OR REPLACE INTO t_aliases (id, alias, command, created_at)
+ INSERT INTO t_aliases (id, alias, command, created_at)
  VALUES (?, ?, ?, ?)
+ ON CONFLICT DO NOTHING
  `)
         data.forEach((item: any) => {
           stmt.run(item.id, item.alias, item.command, item.createdAt || Date.now())
@@ -156,7 +159,7 @@ export class IndexDBMigrator {
       this.db
         .prepare(
           `
- INSERT OR REPLACE INTO key_value_store (key, value, updated_at)
+ INSERT OR IGNORE INTO key_value_store (key, value, updated_at)
  VALUES (?, ?, ?)
  `
         )
@@ -210,7 +213,7 @@ export class IndexDBMigrator {
       // Transaction ensures atomicity
       this.db.transaction(() => {
         const stmt = this.db.prepare(`
- INSERT OR REPLACE INTO key_value_store (key, value, updated_at)
+ INSERT OR IGNORE INTO key_value_store (key, value, updated_at)
  VALUES (?, ?, ?)
  `)
         serializedData.forEach((item) => {
@@ -353,27 +356,14 @@ export class IndexDBMigrator {
   }
 
   /**
-   * Check if all migrations are complete (enhanced version)
+   * Check if all migrations are complete.
+   * Data is validated once, right after each source is migrated. It is not
+   * re-validated here: the user changes the migrated data afterwards (e.g. deletes
+   * every alias), and treating that as a failed migration would import the stale
+   * IndexedDB snapshot again.
    */
   private checkAllMigrationsComplete(): boolean {
     const sources = ['aliases', 'userConfig', 'keyValueStore']
-
-    for (const source of sources) {
-      const status = this.getMigrationStatus(source)
-      if (!status || status.migrated !== 1) {
-        return false
-      }
-
-      // Add data integrity validation
-      const expectedCount = status.record_count || 0
-      if (!this.validateMigration(source, expectedCount)) {
-        // Validation failed, clear status marker for next retry
-        logger.warn(`[Migration] Clearing invalid migration status for ${source}`)
-        this.db.prepare('DELETE FROM indexdb_migration_status WHERE data_source = ?').run(source)
-        return false
-      }
-    }
-
-    return true
+    return sources.every((source) => this.getMigrationStatus(source)?.migrated === 1)
   }
 }

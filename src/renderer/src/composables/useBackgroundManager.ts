@@ -1,10 +1,12 @@
 import { computed, watch, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { userConfigStore } from '@/store/userConfigStore'
 import { userConfigStore as userConfigService } from '@/services/userConfigStoreService'
 import { applyThemeToDocument } from '@/themes/applyTheme'
 import { resolveThemePreset } from '../../../shared/themes/resolve'
 import { getSystemTheme } from '@/utils/themeUtils'
 import { convertFileLocalResourceSrc } from '@/utils/convertFileLocalResourceSrc'
+import { getSystemBackgroundIndex } from '@/utils/systemBackground'
 import eventBus from '@/utils/eventBus'
 import type { ThemeId } from '../../../shared/themes/types'
 
@@ -14,7 +16,6 @@ import type { ThemeId } from '../../../shared/themes/types'
  */
 export function useBackgroundManager() {
   const configStore = userConfigStore()
-  const SYSTEM_BG_KEY_PREFIX = 'system-bg:'
   let loadRequestId = 0
 
   const resolveBackgroundImage = (imagePath: string): string => {
@@ -22,18 +23,7 @@ export function useBackgroundManager() {
       return imagePath
     }
 
-    let index: number | null = null
-    if (imagePath.startsWith(SYSTEM_BG_KEY_PREFIX)) {
-      const parsed = Number(imagePath.slice(SYSTEM_BG_KEY_PREFIX.length))
-      index = Number.isNaN(parsed) ? null : parsed
-    } else {
-      const match = imagePath.match(/wall-(\d+)\.jpg/)
-      if (match) {
-        const parsed = Number(match[1])
-        index = Number.isNaN(parsed) ? null : parsed
-      }
-    }
-
+    const index = getSystemBackgroundIndex(imagePath)
     if (index !== null) {
       return new URL(`../assets/backgroup/wall-${index}.jpg`, import.meta.url).href
     }
@@ -41,21 +31,25 @@ export function useBackgroundManager() {
     return convertFileLocalResourceSrc(imagePath)
   }
 
-  // Read the config again after the router has initialized the active user's
-  // database. The first read can happen before that switch and use the guest DB.
+  // Load background config from SQLite into Pinia Store so the background displays
+  // correctly even if the settings page is never opened.
+  // Only an initialized user database holds the user's config; before that, KV reads
+  // are served from the guest database. The router guard emits userDatabaseInitialized
+  // after each successful init, which also covers login and account switch.
   const loadBackgroundConfig = async (): Promise<void> => {
     const requestId = ++loadRequestId
     try {
       const savedConfig = await userConfigService.getConfig()
       if (requestId !== loadRequestId || !savedConfig?.background) return
 
+      const bg = savedConfig.background
       if (savedConfig.theme) {
         configStore.updateTheme(savedConfig.theme)
       }
-      configStore.updateBackgroundMode(savedConfig.background.mode)
-      configStore.updateBackgroundImage(savedConfig.background.image)
-      configStore.updateBackgroundOpacity(savedConfig.background.opacity)
-      configStore.updateBackgroundBrightness(savedConfig.background.brightness)
+      configStore.updateBackgroundMode(bg.mode)
+      configStore.updateBackgroundImage(bg.mode === 'image' ? bg.image : '')
+      configStore.updateBackgroundOpacity(bg.opacity)
+      configStore.updateBackgroundBrightness(bg.brightness)
     } catch {
       // Silently ignore - will use default empty background
     }
@@ -63,7 +57,13 @@ export function useBackgroundManager() {
 
   const reloadBackgroundConfig = () => loadBackgroundConfig()
   eventBus.on('userDatabaseInitialized', reloadBackgroundConfig)
-  void loadBackgroundConfig()
+
+  // The app mounts after the initial navigation, so the event for it has already
+  // fired. Load for the current route if it is authenticated.
+  const router = useRouter()
+  if (router.currentRoute.value.meta.requiresAuth) {
+    void loadBackgroundConfig()
+  }
 
   // Calculate background style
   const backgroundStyle = computed(() => {

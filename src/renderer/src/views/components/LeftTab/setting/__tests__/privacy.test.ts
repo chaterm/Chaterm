@@ -182,7 +182,8 @@ vi.mock('vue-router', () => ({
     push: vi.fn(),
     onError: vi.fn(),
     beforeEach: vi.fn(),
-    afterEach: vi.fn()
+    afterEach: vi.fn(),
+    isReady: vi.fn(() => Promise.resolve())
   })),
   createWebHashHistory: vi.fn()
 }))
@@ -379,6 +380,34 @@ describe('Privacy Component', () => {
         message: mockTranslations['user.loadConfigFailed'],
         description: mockTranslations['user.loadConfigFailedDescription']
       })
+    })
+
+    it('should not save defaults after a failed config load', async () => {
+      mockUserConfigGetConfig.mockRejectedValue(new Error('Load failed'))
+
+      wrapper = createWrapper()
+      await waitForUpdates()
+      vi.mocked(userConfigStore.saveConfig).mockClear()
+
+      await (wrapper.vm as any).changeSecretRedaction()
+
+      expect(userConfigStore.saveConfig).not.toHaveBeenCalled()
+    })
+
+    it('should not change data sync after a failed config load', async () => {
+      mockUserConfigGetConfig.mockRejectedValue(new Error('Load failed'))
+
+      wrapper = createWrapper()
+      await waitForUpdates()
+      const vm = wrapper.vm as any
+      vm.userConfig.dataSync = 'disabled'
+      await nextTick()
+
+      await vm.changeDataSync()
+
+      expect(vm.userConfig.dataSync).toBe('enabled')
+      expect(dataSyncService.disableDataSync).not.toHaveBeenCalled()
+      expect(notification.success).not.toHaveBeenCalled()
     })
 
     it('should merge saved config with defaults', async () => {
@@ -611,6 +640,20 @@ describe('Privacy Component', () => {
         message: mockTranslations['user.dataSyncUpdateSuccess'],
         description: mockTranslations['user.dataSyncDisabledSuccess']
       })
+    })
+
+    it('should restore the data sync choice when the save fails', async () => {
+      ;(userConfigStore.saveConfig as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('Save failed'))
+
+      const vm = wrapper.vm as any
+      vm.userConfig.dataSync = 'enabled'
+      await nextTick()
+
+      await vm.changeDataSync()
+
+      expect(vm.userConfig.dataSync).toBe('disabled')
+      expect(dataSyncService.enableDataSync).not.toHaveBeenCalled()
+      expect(notification.success).not.toHaveBeenCalled()
     })
 
     it('should show error notification when data sync enable fails', async () => {

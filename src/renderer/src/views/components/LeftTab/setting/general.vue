@@ -83,7 +83,7 @@
                 v-for="i in 5"
                 :key="i"
                 class="bg-grid-item system-item"
-                :class="{ active: userConfig.background.mode === 'image' && userConfig.background.image.includes(`wall-${i}.jpg`) }"
+                :class="{ active: userConfig.background.mode === 'image' && getSystemBackgroundIndex(userConfig.background.image) === i }"
                 :data-onboarding-id="i === 1 ? 'settings-background-preset' : undefined"
                 @click="selectSystemBackground(i)"
               >
@@ -334,7 +334,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch, onBeforeUnmount, computed } from 'vue'
+import { ref, onMounted, watch, onBeforeUnmount, computed, nextTick } from 'vue'
 import { notification } from 'ant-design-vue'
 import { DeleteOutlined, UploadOutlined, DesktopOutlined } from '@ant-design/icons-vue'
 import { userConfigStore, remoteApplyGuard } from '@/services/userConfigStoreService'
@@ -348,6 +348,7 @@ import { applyThemeToDocument } from '@/themes/applyTheme'
 import type { ThemeId } from '../../../../../../shared/themes/types'
 import { useI18n } from 'vue-i18n'
 import { convertFileLocalResourceSrc } from '@/utils/convertFileLocalResourceSrc'
+import { getSystemBackgroundIndex, getSystemBackgroundKey } from '@/utils/systemBackground'
 import { resolveAppliedLanguage } from '@/utils/languageUtils'
 
 const logger = createRendererLogger('settings.general')
@@ -370,7 +371,6 @@ const userConfig = ref({
 })
 
 const customBackgroundImage = ref('')
-const SYSTEM_BG_KEY_PREFIX = 'system-bg:'
 
 interface ThemeOptionPreview {
   value: ThemeId
@@ -477,9 +477,17 @@ const editorConfig = ref<EditorConfig>({
   lineHeight: 0
 })
 
+// True while loadSavedConfig assigns the loaded values, so the deep watcher below
+// does not write them straight back to storage.
+let isLoadingConfig = false
+// False until the stored config has been read once. Saving before that would write
+// the form defaults over the stored config.
+let hasLoadedConfig = false
+
 const loadSavedConfig = async () => {
+  isLoadingConfig = true
   try {
-    const savedConfig = await userConfigStore.getConfig()
+    const savedConfig = await userConfigStore.getConfig({ strict: true })
     if (savedConfig) {
       userConfig.value = {
         ...userConfig.value,
@@ -516,10 +524,7 @@ const loadSavedConfig = async () => {
       })
       api.updateTheme(userConfig.value.theme)
     }
-
-    // Load editor config from store
-    await editorConfigStore.loadConfig()
-    editorConfig.value = editorConfigStore.getConfigSnapshot()
+    hasLoadedConfig = true
   } catch (error) {
     logger.error('Failed to load config', { error: error })
     notification.error({
@@ -529,10 +534,20 @@ const loadSavedConfig = async () => {
     const fallbackPreset = resolveThemePreset('dark' as ThemeId, getSystemTheme() as 'dark' | 'light')
     applyThemeToDocument(fallbackPreset)
     userConfig.value.theme = 'dark'
+  } finally {
+    await nextTick()
+    isLoadingConfig = false
   }
+
+  // Editor settings are stored separately, so load them even if the user config
+  // read failed. This runs after isLoadingConfig is cleared, so edits made
+  // meanwhile are saved.
+  await editorConfigStore.loadConfig()
+  editorConfig.value = editorConfigStore.getConfigSnapshot()
 }
 
 const saveConfig = async () => {
+  if (!hasLoadedConfig) return
   try {
     const configToStore = {
       language: userConfig.value.language,
@@ -562,7 +577,7 @@ const saveConfig = async () => {
 watch(
   () => userConfig.value,
   async () => {
-    if (remoteApplyGuard.isApplying) return
+    if (remoteApplyGuard.isApplying || isLoadingConfig) return
     await saveConfig()
   },
   { deep: true }
@@ -705,47 +720,27 @@ const selectDefaultBackground = async () => {
   await saveConfig()
 }
 
-// Helper to get system background URL
-// Using a relative path that works in development and production (if assets are handled correctly)
-// In Electron renderer, we can often use relative paths or require/import
-const getSystemBgStorageKey = (index: number): string => `${SYSTEM_BG_KEY_PREFIX}${index}`
-
-const getSystemBgIndex = (imagePath: string): number | null => {
-  if (!imagePath) {
-    return null
-  }
-
-  if (imagePath.startsWith(SYSTEM_BG_KEY_PREFIX)) {
-    const index = Number(imagePath.slice(SYSTEM_BG_KEY_PREFIX.length))
-    return Number.isNaN(index) ? null : index
-  }
-
-  const match = imagePath.match(/wall-(\d+)\.jpg/)
-  if (!match) {
-    return null
-  }
-
-  const index = Number(match[1])
-  return Number.isNaN(index) ? null : index
-}
-
 const normalizeSystemBackgroundImage = (imagePath: string): string => {
-  const index = getSystemBgIndex(imagePath)
+  const index = getSystemBackgroundIndex(imagePath)
   if (index === null) {
     return imagePath
   }
-  return getSystemBgStorageKey(index)
+  return getSystemBackgroundKey(index)
 }
 
-const isSystemBackgroundImage = (imagePath: string): boolean => getSystemBgIndex(imagePath) !== null
+const isSystemBackgroundImage = (imagePath: string): boolean => getSystemBackgroundIndex(imagePath) !== null
 
+// Helper to get system background URL
+// Using a relative path that works in development and production (if assets are handled correctly)
+// In Electron renderer, we can often use relative paths or require/import
 const getSystemBgUrl = (index: number): string => {
   return new URL(`../../../../assets/backgroup/wall-${index}.jpg`, import.meta.url).href
 }
 
 const selectSystemBackground = async (index: number) => {
   userConfig.value.background.mode = 'image'
-  userConfig.value.background.image = getSystemBgUrl(index)
+  // Store the stable key, not the asset URL: the URL depends on the install path and build hash.
+  userConfig.value.background.image = getSystemBackgroundKey(index)
   configStore().updateBackgroundMode('image')
   configStore().updateBackgroundImage(userConfig.value.background.image)
   await saveConfig()
