@@ -1695,6 +1695,10 @@ export default {
     tunnelConfigSaved: '터널 설정이 저장되었습니다'
   },
   quickCommand: {
+    hideCommandContent: '스니펫 내용 숨기기',
+    hideCommandContentDescription:
+      '사이드바와 빠른 이동에서 모든 스니펫의 내용을 숨기고 이름은 표시합니다. 편집 시 개별 명령을 표시할 수 있습니다. 내용 표시만 제어하며, 실행하거나 붙여넣으면 터미널에 표시될 수 있습니다.',
+    revealCommand: '명령 표시',
     scriptName: '스크립트 이름',
     scriptContent: '스크립트 내용을 입력해주세요...',
     scriptSyntaxHelp: '스크립트 문법 도움말',

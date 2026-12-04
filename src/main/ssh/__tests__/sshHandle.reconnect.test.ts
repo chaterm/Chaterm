@@ -270,4 +270,15 @@ describe('sshHandle reconnect close classification', () => {
       errorMessage: 'socket hang up while reading from channel'
     })
   })
+
+  it('keeps the jump host when caching connection info for SFTP reconnects', async () => {
+    await setupHandlers()
+    const { pickReconnectConnectionInfo } = await import('../sshHandle')
+
+    expect(pickReconnectConnectionInfo({ id: 'session-jump', sshType: 'jumpserver', jumpHostUuid: 'jump-uuid' })).toMatchObject({
+      id: 'session-jump',
+      jumpHostUuid: 'jump-uuid'
+    })
+    expect(pickReconnectConnectionInfo({})).toBeNull()
+  })
 })

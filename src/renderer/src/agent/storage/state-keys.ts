@@ -6,6 +6,7 @@ export type SecretKey =
   | 'awsSecretKey'
   | 'awsSessionToken'
   | 'openAiApiKey'
+  | 'openAiModelConfigs'
   | 'geminiApiKey'
   | 'openAiNativeApiKey'
   | 'deepSeekApiKey'

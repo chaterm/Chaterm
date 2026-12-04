@@ -44,6 +44,23 @@ function buildConfig(input: ResolvedDbCredential): Record<string, unknown> {
   return config
 }
 
+// Keep connection settings private; PostgreSQL cannot switch databases on a live connection.
+const connectionConfigs = new WeakMap<PgClient, Record<string, unknown>>()
+
+async function withDatabase<T>(handle: unknown, databaseName: string, run: (client: PgClient) => Promise<T>): Promise<T> {
+  const client = handle as PgClient
+  const config = connectionConfigs.get(client)
+  if (!config || !databaseName || config.database === databaseName) return run(client)
+  const driver = await loadDriver()
+  const scoped = new driver.Client({ ...config, database: databaseName })
+  try {
+    await scoped.connect()
+    return await run(scoped)
+  } finally {
+    await scoped.end()
+  }
+}
+
 function describeConfigForLog(config: Record<string, unknown>): Record<string, unknown> {
   return {
     host: config.host,
@@ -104,6 +121,7 @@ export class PostgresDriverAdapter implements DatabaseDriverAdapter {
     })
     const client = new driver.Client(config)
     await client.connect()
+    connectionConfigs.set(client, config)
     return client
   }
 
@@ -138,65 +156,65 @@ export class PostgresDriverAdapter implements DatabaseDriverAdapter {
   }
 
   async listTables(handle: unknown, databaseName: string, schemaName?: string): Promise<string[]> {
-    const client = handle as PgClient
-    void databaseName
-    const schema = schemaName ?? 'public'
-    try {
-      const res = await client.query<{ table_name: string }>(
-        "SELECT table_name FROM information_schema.tables WHERE table_schema = $1 AND table_type = 'BASE TABLE' ORDER BY table_name",
-        [schema]
-      )
-      const names = res.rows.map((r) => r.table_name)
-      logger.info('postgres listTables ok', {
-        event: 'db.postgres.listTables.ok',
-        databaseName,
-        schemaName: schema,
-        rowCount: names.length,
-        sample: names.slice(0, 5)
-      })
-      return names
-    } catch (error) {
-      logger.error('postgres listTables failed', {
-        event: 'db.postgres.listTables.fail',
-        databaseName,
-        schemaName: schema,
-        error
-      })
-      throw error
-    }
+    return withDatabase(handle, databaseName, async (client) => {
+      const schema = schemaName ?? 'public'
+      try {
+        const res = await client.query<{ table_name: string }>(
+          "SELECT table_name FROM information_schema.tables WHERE table_schema = $1 AND table_type = 'BASE TABLE' ORDER BY table_name",
+          [schema]
+        )
+        const names = res.rows.map((r) => r.table_name)
+        logger.info('postgres listTables ok', {
+          event: 'db.postgres.listTables.ok',
+          databaseName,
+          schemaName: schema,
+          rowCount: names.length,
+          sample: names.slice(0, 5)
+        })
+        return names
+      } catch (error) {
+        logger.error('postgres listTables failed', {
+          event: 'db.postgres.listTables.fail',
+          databaseName,
+          schemaName: schema,
+          error
+        })
+        throw error
+      }
+    })
   }
 
   /**
-   * Enumerate schemas visible on the current connection. Filters out
+   * Enumerate schemas visible in the requested database. Filters out
    * pg_toast and any temporary schemas (pg_toast_temp_*, pg_temp_*),
    * which are implementation details users never interact with. Returns
    * schemas sorted alphabetically with an isSystem flag so the renderer
    * can style or group them.
    */
   async listSchemas(handle: unknown, databaseName: string): Promise<DbSchemaInfo[]> {
-    const client = handle as PgClient
-    void databaseName
-    try {
-      const res = await client.query<{ schema_name: string }>(
-        'SELECT schema_name FROM information_schema.schemata ' +
-          "WHERE schema_name NOT LIKE 'pg_toast%' AND schema_name NOT LIKE 'pg_temp_%' " +
-          'ORDER BY schema_name'
-      )
-      const schemas: DbSchemaInfo[] = res.rows.map((r) => ({
-        name: r.schema_name,
-        isSystem: r.schema_name === 'pg_catalog' || r.schema_name === 'information_schema' || r.schema_name.startsWith('pg_')
-      }))
-      logger.info('postgres listSchemas ok', {
-        event: 'db.postgres.listSchemas.ok',
-        databaseName,
-        rowCount: schemas.length,
-        sample: schemas.slice(0, 5).map((s) => s.name)
-      })
-      return schemas
-    } catch (error) {
-      logger.error('postgres listSchemas failed', { event: 'db.postgres.listSchemas.fail', databaseName, error })
-      throw error
-    }
+    return withDatabase(handle, databaseName, async (client) => {
+      try {
+        const res = await client.query<{ schema_name: string }>(
+          'SELECT schema_name FROM information_schema.schemata ' +
+            "WHERE schema_name NOT LIKE 'pg_toast%' AND schema_name NOT LIKE 'pg_temp_%' " +
+            'ORDER BY schema_name'
+        )
+        const schemas: DbSchemaInfo[] = res.rows.map((r) => ({
+          name: r.schema_name,
+          isSystem: r.schema_name === 'pg_catalog' || r.schema_name === 'information_schema' || r.schema_name.startsWith('pg_')
+        }))
+        logger.info('postgres listSchemas ok', {
+          event: 'db.postgres.listSchemas.ok',
+          databaseName,
+          rowCount: schemas.length,
+          sample: schemas.slice(0, 5).map((s) => s.name)
+        })
+        return schemas
+      } catch (error) {
+        logger.error('postgres listSchemas failed', { event: 'db.postgres.listSchemas.fail', databaseName, error })
+        throw error
+      }
+    })
   }
 
   /**
@@ -206,86 +224,86 @@ export class PostgresDriverAdapter implements DatabaseDriverAdapter {
    * 'w' window). Aggregates and window functions are excluded.
    */
   async listObjects(handle: unknown, databaseName: string, schemaName: string, kind: DbObjectKind): Promise<string[]> {
-    const client = handle as PgClient
-    void databaseName
-    try {
-      let sql: string
-      let params: unknown[]
-      switch (kind) {
-        case 'tables':
-          sql = "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = $1 AND table_type = 'BASE TABLE' ORDER BY table_name"
-          params = [schemaName]
-          break
-        case 'views':
-          sql = 'SELECT table_name AS name FROM information_schema.views WHERE table_schema = $1 ORDER BY table_name'
-          params = [schemaName]
-          break
-        case 'functions':
-          sql =
-            'SELECT p.proname AS name FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace ' +
-            "WHERE n.nspname = $1 AND p.prokind = 'f' ORDER BY p.proname"
-          params = [schemaName]
-          break
-        case 'procedures':
-          sql =
-            'SELECT p.proname AS name FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace ' +
-            "WHERE n.nspname = $1 AND p.prokind = 'p' ORDER BY p.proname"
-          params = [schemaName]
-          break
-        default:
-          return []
+    return withDatabase(handle, databaseName, async (client) => {
+      try {
+        let sql: string
+        let params: unknown[]
+        switch (kind) {
+          case 'tables':
+            sql = "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = $1 AND table_type = 'BASE TABLE' ORDER BY table_name"
+            params = [schemaName]
+            break
+          case 'views':
+            sql = 'SELECT table_name AS name FROM information_schema.views WHERE table_schema = $1 ORDER BY table_name'
+            params = [schemaName]
+            break
+          case 'functions':
+            sql =
+              'SELECT p.proname AS name FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace ' +
+              "WHERE n.nspname = $1 AND p.prokind = 'f' ORDER BY p.proname"
+            params = [schemaName]
+            break
+          case 'procedures':
+            sql =
+              'SELECT p.proname AS name FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace ' +
+              "WHERE n.nspname = $1 AND p.prokind = 'p' ORDER BY p.proname"
+            params = [schemaName]
+            break
+          default:
+            return []
+        }
+        const res = await client.query<{ name: string }>(sql, params)
+        const names = res.rows.map((r) => r.name).filter(Boolean)
+        logger.info('postgres listObjects ok', {
+          event: 'db.postgres.listObjects.ok',
+          databaseName,
+          schemaName,
+          kind,
+          rowCount: names.length,
+          sample: names.slice(0, 5)
+        })
+        return names
+      } catch (error) {
+        logger.error('postgres listObjects failed', {
+          event: 'db.postgres.listObjects.fail',
+          databaseName,
+          schemaName,
+          kind,
+          error
+        })
+        throw error
       }
-      const res = await client.query<{ name: string }>(sql, params)
-      const names = res.rows.map((r) => r.name).filter(Boolean)
-      logger.info('postgres listObjects ok', {
-        event: 'db.postgres.listObjects.ok',
-        databaseName,
-        schemaName,
-        kind,
-        rowCount: names.length,
-        sample: names.slice(0, 5)
-      })
-      return names
-    } catch (error) {
-      logger.error('postgres listObjects failed', {
-        event: 'db.postgres.listObjects.fail',
-        databaseName,
-        schemaName,
-        kind,
-        error
-      })
-      throw error
-    }
+    })
   }
 
   async listColumns(handle: unknown, databaseName: string, tableName: string, schemaName?: string): Promise<string[]> {
-    const client = handle as PgClient
-    void databaseName
-    const schema = schemaName ?? 'public'
-    try {
-      const res = await client.query<{ column_name: string }>(
-        'SELECT column_name FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2 ORDER BY ordinal_position',
-        [schema, tableName]
-      )
-      const names = res.rows.map((r) => r.column_name)
-      logger.info('postgres listColumns ok', {
-        event: 'db.postgres.listColumns.ok',
-        databaseName,
-        schemaName: schema,
-        tableName,
-        rowCount: names.length
-      })
-      return names
-    } catch (error) {
-      logger.error('postgres listColumns failed', {
-        event: 'db.postgres.listColumns.fail',
-        databaseName,
-        schemaName: schema,
-        tableName,
-        error
-      })
-      throw error
-    }
+    return withDatabase(handle, databaseName, async (client) => {
+      const schema = schemaName ?? 'public'
+      try {
+        const res = await client.query<{ column_name: string }>(
+          'SELECT column_name FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2 ORDER BY ordinal_position',
+          [schema, tableName]
+        )
+        const names = res.rows.map((r) => r.column_name)
+        logger.info('postgres listColumns ok', {
+          event: 'db.postgres.listColumns.ok',
+          databaseName,
+          schemaName: schema,
+          tableName,
+          rowCount: names.length
+        })
+        return names
+      } catch (error) {
+        logger.error('postgres listColumns failed', {
+          event: 'db.postgres.listColumns.fail',
+          databaseName,
+          schemaName: schema,
+          tableName,
+          error
+        })
+        throw error
+      }
+    })
   }
 
   /**
@@ -305,33 +323,32 @@ export class PostgresDriverAdapter implements DatabaseDriverAdapter {
 
   /**
    * Detect primary-key column names from pg_index/pg_attribute. The
-   * databaseName argument is unused because pg connections are scoped to
-   * one database; schemaName is used to build the regclass qualifier so
+   * databaseName selects the connection; schemaName builds the regclass qualifier so
    * non-public schemas are supported. If schemaName is omitted, the
    * server's search_path resolves the bare table name.
    */
   async detectPrimaryKey(handle: unknown, databaseName: string, tableName: string, schemaName?: string): Promise<string[] | null> {
-    void databaseName
-    const client = handle as PgClient
-    // Quote identifiers before concatenating into the regclass cast so that
-    // mixed-case or reserved-word schema/table names resolve correctly.
-    const qt = this.quoteIdentifier.bind(this)
-    const qualified = schemaName ? `${qt(schemaName)}.${qt(tableName)}` : qt(tableName)
-    const sql =
-      'SELECT a.attname AS column_name, a.attnum AS attnum ' +
-      'FROM pg_index i ' +
-      'JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey) ' +
-      'WHERE i.indrelid = $1::regclass AND i.indisprimary ' +
-      'ORDER BY array_position(i.indkey, a.attnum)'
-    try {
-      const res = await client.query<{ column_name: string; attnum: number }>(sql, [qualified])
-      const rows = res.rows ?? []
-      if (rows.length === 0) return null
-      return rows.map((r) => r.column_name).filter(Boolean)
-    } catch {
-      // regclass cast fails when the relation does not exist.
-      return null
-    }
+    return withDatabase(handle, databaseName, async (client) => {
+      // Quote identifiers before concatenating into the regclass cast so that
+      // mixed-case or reserved-word schema/table names resolve correctly.
+      const qt = this.quoteIdentifier.bind(this)
+      const qualified = schemaName ? `${qt(schemaName)}.${qt(tableName)}` : qt(tableName)
+      const sql =
+        'SELECT a.attname AS column_name, a.attnum AS attnum ' +
+        'FROM pg_index i ' +
+        'JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey) ' +
+        'WHERE i.indrelid = $1::regclass AND i.indisprimary ' +
+        'ORDER BY array_position(i.indkey, a.attnum)'
+      try {
+        const res = await client.query<{ column_name: string; attnum: number }>(sql, [qualified])
+        const rows = res.rows ?? []
+        if (rows.length === 0) return null
+        return rows.map((r) => r.column_name).filter(Boolean)
+      } catch {
+        // regclass cast fails when the relation does not exist.
+        return null
+      }
+    })
   }
 
   async beginTransaction(handle: unknown): Promise<void> {

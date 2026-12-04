@@ -71,6 +71,24 @@ export interface OpenAiCompatibleModelInfo {
   apiFormat?: OpenAiApiFormat
 }
 
+// Endpoint bound to a single OpenAI Compatible model, so models from different
+// providers can coexist. Stored as one JSON secret keyed by model name.
+export interface OpenAiModelConfig {
+  baseUrl: string
+  apiKey: string
+  apiFormat?: OpenAiApiFormat
+}
+
+export function parseOpenAiModelConfigs(raw?: string): Record<string, OpenAiModelConfig> {
+  if (!raw) return {}
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, OpenAiModelConfig>) : {}
+  } catch {
+    return {}
+  }
+}
+
 export interface ApiHandlerOptions {
   apiModelId?: string
   taskId?: string // Used to identify the task in API requests
@@ -102,6 +120,7 @@ export interface ApiHandlerOptions {
   openAiApiKey?: string
   openAiModelId?: string
   openAiModelInfo?: Partial<OpenAiCompatibleModelInfo>
+  openAiModelConfigs?: Record<string, OpenAiModelConfig>
   ollamaModelId?: string
   ollamaBaseUrl?: string
   ollamaApiOptionsCtxNum?: string

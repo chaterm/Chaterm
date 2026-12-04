@@ -666,6 +666,29 @@ describe('AssetForm Validation', () => {
       expect(jumpSelect!.attributes('data-options-count')).toBe('2')
       expect(jumpSelect!.attributes('data-option-values')).toBe('a,b')
     })
+
+    it('should offer the jump host selector for the built-in JumpServer bastion', async () => {
+      wrapper = createWrapper({
+        jumpHostOptions: [{ value: 'a', label: 'A' }],
+        initialData: { ...baseValidData, asset_type: 'organization', auth_type: 'keyBased', jumpHostUuid: 'a' }
+      })
+      await nextTick()
+
+      const jumpSelect = wrapper.findAll('select.a-select').find((s) => s.attributes('data-placeholder') === 'Select jump host')
+      expect(jumpSelect).toBeTruthy()
+      expect(jumpSelect!.attributes('data-option-values')).toBe('a')
+    })
+
+    it.each(['organization-qizhi', 'person-switch-cisco'])('should hide the jump host selector for asset type %s', async (assetType) => {
+      wrapper = createWrapper({
+        jumpHostOptions: [{ value: 'a', label: 'A' }],
+        initialData: { ...baseValidData, asset_type: assetType }
+      })
+      await nextTick()
+
+      const jumpSelect = wrapper.findAll('select.a-select').find((s) => s.attributes('data-placeholder') === 'Select jump host')
+      expect(jumpSelect).toBeUndefined()
+    })
   })
 
   describe('handlers and side effects', () => {
