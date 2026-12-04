@@ -341,4 +341,46 @@ describe('ConnectionManager - detectPrimaryKey / executeMutations', () => {
     expect(res.ok).toBe(false)
     expect(res.errorMessage).toMatch(/does not support mutations/)
   })
+
+  it('executeQuery runs on the handle the adapter resolves for the requested database', async () => {
+    const { mgr, adapter, executeQuery } = makeTxHarness()
+    const scoped = { scoped: true }
+    const handleForDatabase = vi.fn(async () => scoped)
+    adapter.handleForDatabase = handleForDatabase
+    await mgr.connect(makeAsset())
+
+    await mgr.executeQuery('asset-1', 'SELECT 1', [], 'other')
+    expect(handleForDatabase).toHaveBeenCalledWith({ fake: true }, 'other')
+    expect(executeQuery).toHaveBeenLastCalledWith(scoped, 'SELECT 1', [])
+
+    await mgr.executeQuery('asset-1', 'SELECT 2')
+    expect(handleForDatabase).toHaveBeenCalledTimes(1)
+    expect(executeQuery).toHaveBeenLastCalledWith({ fake: true }, 'SELECT 2', [])
+  })
+
+  it('executeMutations keeps the whole transaction on the handle of the requested database', async () => {
+    const { mgr, adapter, beginTransaction, commitTransaction, executeQuery } = makeTxHarness()
+    const scoped = { scoped: true }
+    adapter.handleForDatabase = vi.fn(async () => scoped)
+    await mgr.connect(makeAsset())
+
+    const res = await mgr.executeMutations('asset-1', [{ sql: 'UPDATE t SET v=1', params: [] }], 'other')
+    expect(res.ok).toBe(true)
+    expect(beginTransaction).toHaveBeenCalledWith(scoped)
+    expect(executeQuery).toHaveBeenCalledWith(scoped, 'UPDATE t SET v=1', [])
+    expect(commitTransaction).toHaveBeenCalledWith(scoped)
+  })
+
+  it('executeMutations returns ok=false when the database handle cannot be resolved', async () => {
+    const { mgr, adapter, beginTransaction } = makeTxHarness()
+    adapter.handleForDatabase = vi.fn(async () => {
+      throw new Error('database does not exist')
+    })
+    await mgr.connect(makeAsset())
+
+    const res = await mgr.executeMutations('asset-1', [{ sql: 'UPDATE t SET v=1', params: [] }], 'missing')
+    expect(res.ok).toBe(false)
+    expect(res.errorMessage).toContain('database does not exist')
+    expect(beginTransaction).not.toHaveBeenCalled()
+  })
 })

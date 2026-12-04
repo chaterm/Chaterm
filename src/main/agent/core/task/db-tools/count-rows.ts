@@ -112,7 +112,8 @@ export async function runCountRows(session: DbAiActiveSession, input: CountRowsI
         const r = await session.executeQuery(POSTGRES_APPROX_SQL, {
           maxRows: 1,
           timeoutMs: 5_000,
-          params: [pgSchema, table.value]
+          params: [pgSchema, table.value],
+          database: db.value
         })
         n = toNonNegativeInt(r.rows[0]?.n)
       }
@@ -138,7 +139,7 @@ export async function runCountRows(session: DbAiActiveSession, input: CountRowsI
       table: table.value
     })
     const sql = `SELECT COUNT(*) AS n FROM ${qualified}`
-    const result = await session.executeQuery(sql, { maxRows: 1, timeoutMs: 30_000 })
+    const result = await session.executeQuery(sql, { maxRows: 1, timeoutMs: 30_000, database: db.value })
     const n = toNonNegativeInt(result.rows[0]?.n)
     return {
       ok: true,
