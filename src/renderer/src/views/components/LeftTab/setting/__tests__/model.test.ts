@@ -79,6 +79,7 @@ const mockTranslations: Record<string, string> = {
   'user.checkFailMessage': 'Check failed',
   'user.checkFailDescriptionDefault': 'API configuration is invalid',
   'user.addModelExistError': 'Model already exists',
+  'user.addModelExistUseDisplayName': 'Model already exists, enter another display name',
   'user.addModelSuccess': 'Model added successfully',
   'user.saveBedrockConfigFailed': 'Failed to save Bedrock configuration',
   'user.saveLiteLlmConfigFailed': 'Failed to save LiteLLM configuration',
@@ -1238,6 +1239,21 @@ describe('Model Component', () => {
 
       expect(notification.error).toHaveBeenCalledWith({
         message: 'Error',
+        description: 'Model already exists, enter another display name',
+        duration: 3
+      })
+    })
+
+    it('does not suggest a display name for providers without per-model endpoints', async () => {
+      const vm = wrapper.vm as any
+      vm.modelOptions = [{ id: 'deepseek-chat', name: 'deepseek-chat', checked: true, type: 'custom', apiProvider: 'deepseek' }]
+      vm.deepSeekApiKey = 'test-key'
+      vm.deepSeekModelId = 'deepseek-chat'
+
+      await vm.handleSave('deepseek')
+
+      expect(notification.error).toHaveBeenCalledWith({
+        message: 'Error',
         description: 'Model already exists',
         duration: 3
       })
@@ -1595,7 +1611,7 @@ describe('Model Component', () => {
     })
   })
 
-  describe('OpenAI per-model endpoints', () => {
+  describe('Per-model endpoints', () => {
     let secrets: Map<string, string>
     let globals: Record<string, unknown>
 
@@ -1910,6 +1926,217 @@ describe('Model Component', () => {
       expect(mockWindowApi.validateApiKey).toHaveBeenCalledWith(
         expect.objectContaining({ openAiBaseUrl: 'https://new.example.com/v1', openAiApiKey: 'new-key', openAiModelConfigs: {} })
       )
+    })
+
+    it('adds the same model ID once per endpoint under different display names', async () => {
+      const vm = await mountWithStorage()
+      vm.openAiBaseUrl = 'https://provider-a.example.com/v1'
+      vm.openAiApiKey = 'key-a'
+      vm.openAiModelId = 'shared-model'
+      await vm.handleSave('openai')
+
+      vm.openAiBaseUrl = 'https://provider-b.example.com/v1'
+      vm.openAiApiKey = 'key-b'
+      vm.openAiModelId = 'shared-model'
+      vm.openAiDisplayName = '  shared-model-b  '
+      await vm.handleSave('openai')
+
+      expect(storedConfigs()).toEqual({
+        'shared-model': { baseUrl: 'https://provider-a.example.com/v1', apiKey: 'key-a', apiFormat: 'chat-completions' },
+        'shared-model-b': { baseUrl: 'https://provider-b.example.com/v1', apiKey: 'key-b', apiFormat: 'chat-completions', modelId: 'shared-model' }
+      })
+      expect(vm.modelOptions.filter((m: any) => m.apiProvider === 'openai').map((m: any) => ({ id: m.id, name: m.name }))).toEqual([
+        { id: 'shared-model', name: 'shared-model' },
+        { id: 'shared-model-b', name: 'shared-model-b' }
+      ])
+      // The display name is cleared so the next model is not added under it by accident.
+      expect(vm.openAiDisplayName).toBe('')
+    })
+
+    it('binds LiteLLM models to their own endpoint and display name', async () => {
+      const vm = await mountWithStorage()
+      vm.liteLlmBaseUrl = 'http://127.0.0.1:8091/v1'
+      vm.liteLlmApiKey = 'key-a'
+      vm.liteLlmModelId = 'claude-opus-5-5'
+      await vm.handleSave('litellm')
+
+      vm.liteLlmBaseUrl = 'http://127.0.0.1:8092/v1'
+      vm.liteLlmApiKey = 'key-b'
+      vm.liteLlmModelId = 'claude-opus-5-5'
+      vm.liteLlmDisplayName = 'opus-b'
+      await vm.handleSave('litellm')
+
+      expect(JSON.parse(secrets.get('liteLlmModelConfigs') || '{}')).toEqual({
+        'claude-opus-5-5': { baseUrl: 'http://127.0.0.1:8091/v1', apiKey: 'key-a' },
+        'opus-b': { baseUrl: 'http://127.0.0.1:8092/v1', apiKey: 'key-b', modelId: 'claude-opus-5-5' }
+      })
+      expect(vm.modelOptions.some((m: any) => m.name === 'opus-b' && m.apiProvider === 'litellm')).toBe(true)
+      expect(vm.liteLlmDisplayName).toBe('')
+    })
+
+    it('binds Anthropic models to their own endpoint and display name', async () => {
+      const vm = await mountWithStorage()
+      vm.anthropicApiKey = 'key-a'
+      vm.anthropicModelId = 'claude-opus-5-5'
+      await vm.handleSave('anthropic')
+
+      vm.anthropicBaseUrl = 'https://gateway.example.com'
+      vm.anthropicApiKey = 'key-b'
+      vm.anthropicModelId = 'claude-opus-5-5'
+      vm.anthropicDisplayName = 'opus-gateway'
+      await vm.handleSave('anthropic')
+
+      expect(JSON.parse(secrets.get('anthropicModelConfigs') || '{}')).toEqual({
+        'claude-opus-5-5': { baseUrl: '', apiKey: 'key-a' },
+        'opus-gateway': { baseUrl: 'https://gateway.example.com', apiKey: 'key-b', modelId: 'claude-opus-5-5' }
+      })
+      expect(vm.anthropicDisplayName).toBe('')
+    })
+
+    it('pins the shared LiteLLM and Anthropic endpoints to models added before per-model endpoints existed', async () => {
+      globals = {
+        modelOptions: [
+          { id: 'lite-legacy', name: 'lite-legacy', checked: true, type: 'custom', apiProvider: 'litellm' },
+          { id: 'claude-legacy', name: 'claude-legacy', checked: true, type: 'custom', apiProvider: 'anthropic' }
+        ],
+        liteLlmBaseUrl: 'http://127.0.0.1:4000'
+      }
+      secrets.set('liteLlmApiKey', 'lite-key')
+      secrets.set('anthropicApiKey', 'claude-key')
+
+      await mountWithStorage()
+
+      expect(JSON.parse(secrets.get('liteLlmModelConfigs') || '{}')).toEqual({
+        'lite-legacy': { baseUrl: 'http://127.0.0.1:4000', apiKey: 'lite-key' }
+      })
+      // An empty Anthropic base URL means the official endpoint.
+      expect(JSON.parse(secrets.get('anthropicModelConfigs') || '{}')).toEqual({
+        'claude-legacy': { baseUrl: '', apiKey: 'claude-key' }
+      })
+    })
+
+    it('does not pin legacy models to an incomplete shared endpoint', async () => {
+      globals = {
+        modelOptions: [
+          { id: 'lite-legacy', name: 'lite-legacy', checked: true, type: 'custom', apiProvider: 'litellm' },
+          { id: 'claude-legacy', name: 'claude-legacy', checked: true, type: 'custom', apiProvider: 'anthropic' }
+        ],
+        anthropicBaseUrl: 'https://gateway.example.com'
+      }
+      secrets.set('liteLlmApiKey', 'lite-key')
+
+      await mountWithStorage()
+
+      expect(storeSecret).not.toHaveBeenCalledWith('liteLlmModelConfigs', expect.anything())
+      expect(storeSecret).not.toHaveBeenCalledWith('anthropicModelConfigs', expect.anything())
+    })
+
+    it('shows the bound model ID when the selected model is a display name', async () => {
+      globals = {
+        modelOptions: [],
+        openAiModelId: 'gpt-b',
+        liteLlmModelId: 'opus-b',
+        anthropicModelId: 'claude-plain'
+      }
+      secrets.set('openAiModelConfigs', JSON.stringify({ 'gpt-b': { baseUrl: 'https://b.example.com/v1', apiKey: 'k', modelId: 'gpt-real' } }))
+      secrets.set(
+        'liteLlmModelConfigs',
+        JSON.stringify({ 'opus-b': { baseUrl: 'http://127.0.0.1:8092/v1', apiKey: 'k', modelId: 'claude-opus-5-5' } })
+      )
+
+      const vm = await mountWithStorage()
+
+      expect(vm.openAiModelId).toBe('gpt-real')
+      expect(vm.liteLlmModelId).toBe('claude-opus-5-5')
+      expect(vm.anthropicModelId).toBe('claude-plain')
+    })
+
+    it('drops the bound LiteLLM endpoint when the model is removed', async () => {
+      globals = { modelOptions: [{ id: 'opus-b', name: 'opus-b', checked: true, type: 'custom', apiProvider: 'litellm' }] }
+      secrets.set(
+        'liteLlmModelConfigs',
+        JSON.stringify({ 'opus-b': { baseUrl: 'http://127.0.0.1:8092/v1', apiKey: 'k', modelId: 'claude-opus-5-5' } })
+      )
+      const vm = await mountWithStorage()
+
+      vm.removeModel(vm.modelOptions.find((m: any) => m.name === 'opus-b'))
+      await flushPromises()
+
+      expect(secrets.has('liteLlmModelConfigs')).toBe(false)
+    })
+
+    it('does not touch endpoint bindings when removing a model from another provider', async () => {
+      globals = { modelOptions: [{ id: 'deepseek-chat', name: 'deepseek-chat', checked: true, type: 'custom', apiProvider: 'deepseek' }] }
+      const vm = await mountWithStorage()
+      vi.mocked(getSecret).mockClear()
+
+      vm.removeModel(vm.modelOptions.find((m: any) => m.name === 'deepseek-chat'))
+      await flushPromises()
+
+      expect(vm.modelOptions.some((m: any) => m.name === 'deepseek-chat')).toBe(false)
+      expect(getSecret).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['litellm', 'liteLlmBaseUrl', 'Failed to save LiteLLM configuration'],
+      ['anthropic', 'anthropicBaseUrl', 'user.saveAnthropicConfigFailed']
+    ])('does not add a %s model when its shared endpoint cannot be saved', async (provider, baseUrlKey, description) => {
+      const vm = await mountWithStorage()
+      ;(updateGlobalState as ReturnType<typeof vi.fn>).mockImplementation(async (key: string) => {
+        if (key === baseUrlKey) throw new Error('storage unavailable')
+      })
+      vi.mocked(notification.error).mockClear()
+      if (provider === 'litellm') {
+        vm.liteLlmBaseUrl = 'http://127.0.0.1:8091/v1'
+        vm.liteLlmApiKey = 'key-a'
+        vm.liteLlmModelId = 'model-a'
+      } else {
+        vm.anthropicApiKey = 'key-a'
+        vm.anthropicModelId = 'model-a'
+      }
+
+      await vm.handleSave(provider)
+
+      expect(notification.error).toHaveBeenCalledWith({ message: 'Error', description })
+      expect(vm.modelOptions.some((m: any) => m.name === 'model-a')).toBe(false)
+      expect(notification.success).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['litellm', 'liteLlmModelConfigs'],
+      ['anthropic', 'anthropicModelConfigs']
+    ])('validates the %s endpoint in the form rather than one already bound to the model', async (provider, configsKey) => {
+      const vm = await mountWithStorage()
+      ;(getAllExtensionState as ReturnType<typeof vi.fn>).mockResolvedValue({
+        apiConfiguration: { [configsKey]: { 'model-a': { baseUrl: 'https://old.example.com', apiKey: 'old-key' } } }
+      })
+      vm.liteLlmBaseUrl = 'https://new.example.com'
+      vm.liteLlmApiKey = 'new-key'
+      vm.liteLlmModelId = 'model-a'
+      vm.anthropicApiKey = 'new-key'
+      vm.anthropicModelId = 'model-a'
+
+      await vm.handleCheck(provider)
+
+      expect(mockWindowApi.validateApiKey).toHaveBeenCalledWith(expect.objectContaining({ apiProvider: provider, [configsKey]: {} }))
+    })
+
+    it('updates the display name from each provider form', async () => {
+      const vm = await mountWithStorage()
+      vm.addModelSwitch = true
+      await nextTick()
+      const inputs = wrapper
+        .findAllComponents('.a-input')
+        .filter((input) => (input as VueWrapper<any>).props().placeholder === 'user.modelDisplayNamePh')
+      expect(inputs).toHaveLength(3)
+
+      await inputs[0].find('input').setValue('lite-name')
+      await inputs[1].find('input').setValue('openai-name')
+      await inputs[2].find('input').setValue('anthropic-name')
+
+      expect(vm.liteLlmDisplayName).toBe('lite-name')
+      expect(vm.openAiDisplayName).toBe('openai-name')
+      expect(vm.anthropicDisplayName).toBe('anthropic-name')
     })
   })
 })

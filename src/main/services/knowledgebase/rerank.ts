@@ -3,7 +3,13 @@ import axios from 'axios'
 import { buildApiHandler, type ApiHandler } from '../../agent/api'
 import { createProxyAgent } from '../../agent/api/providers/proxy'
 import { buildApiConfigurationForProviderModel, getAllExtensionState, getModelOptions, type ModelOption } from '../../agent/core/storage/state'
-import { applyOpenAiModelConfig, type ApiConfiguration, type ApiProvider } from '../../agent/shared/api'
+import {
+  applyAnthropicModelConfig,
+  applyLiteLlmModelConfig,
+  applyOpenAiModelConfig,
+  type ApiConfiguration,
+  type ApiProvider
+} from '../../agent/shared/api'
 import { getDefaultKbRerankConfig, type KbRerankConfig, type KbRerankEdition, type KbRerankModelSelection } from '../../agent/shared/kb-rerank'
 import { getEdition } from '../../config/edition'
 import type { KbRerankCandidate, KbReranker, KbRerankScore } from './search/types'
@@ -271,6 +277,7 @@ function resolveConfiguredModelType(selection: KbRerankModelSelection, modelOpti
 function getDedicatedProviderConfig(selection: KbRerankModelSelection, apiConfiguration: ApiConfiguration): DedicatedRerankerConfig | undefined {
   let baseUrl: string | undefined
   let apiKey: string | undefined
+  let modelId = selection.modelId
 
   switch (selection.provider) {
     case 'default':
@@ -281,16 +288,23 @@ function getDedicatedProviderConfig(selection: KbRerankModelSelection, apiConfig
       const openAiConfiguration = applyOpenAiModelConfig(apiConfiguration, selection.modelId)
       baseUrl = openAiConfiguration.openAiBaseUrl
       apiKey = openAiConfiguration.openAiApiKey
+      modelId = apiConfiguration.openAiModelConfigs?.[selection.modelId]?.modelId || modelId
       break
     }
-    case 'litellm':
-      baseUrl = apiConfiguration.liteLlmBaseUrl
-      apiKey = apiConfiguration.liteLlmApiKey
+    case 'litellm': {
+      const liteLlmConfiguration = applyLiteLlmModelConfig(apiConfiguration, selection.modelId)
+      baseUrl = liteLlmConfiguration.liteLlmBaseUrl
+      apiKey = liteLlmConfiguration.liteLlmApiKey
+      modelId = apiConfiguration.liteLlmModelConfigs?.[selection.modelId]?.modelId || modelId
       break
-    case 'anthropic':
-      baseUrl = apiConfiguration.anthropicBaseUrl
-      apiKey = apiConfiguration.anthropicApiKey
+    }
+    case 'anthropic': {
+      const anthropicConfiguration = applyAnthropicModelConfig(apiConfiguration, selection.modelId)
+      baseUrl = anthropicConfiguration.anthropicBaseUrl
+      apiKey = anthropicConfiguration.anthropicApiKey
+      modelId = apiConfiguration.anthropicModelConfigs?.[selection.modelId]?.modelId || modelId
       break
+    }
     case 'ollama':
       baseUrl = apiConfiguration.ollamaBaseUrl
       break
@@ -299,7 +313,7 @@ function getDedicatedProviderConfig(selection: KbRerankModelSelection, apiConfig
   if (!baseUrl?.trim()) return undefined
   return {
     baseUrl,
-    modelId: selection.modelId,
+    modelId,
     apiKey,
     requestTimeoutMs: apiConfiguration.requestTimeoutMs,
     needProxy: apiConfiguration.needProxy,

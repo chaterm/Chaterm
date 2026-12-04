@@ -31,6 +31,8 @@ export interface ApiHandlerOptions {
   liteLlmBaseUrl?: string
   liteLlmModelId?: string
   liteLlmApiKey?: string
+  // Endpoints bound to individual LiteLLM models, keyed by model name.
+  liteLlmModelConfigs?: Record<string, ModelEndpointConfig>
   defaultBaseUrl?: string
   defaultModelId?: string
   defaultApiKey?: string
@@ -44,6 +46,8 @@ export interface ApiHandlerOptions {
   anthropicBaseUrl?: string
   anthropicModelId?: string
   anthropicModelInfo?: Partial<ModelInfo>
+  // Endpoints bound to individual Anthropic models, keyed by model name.
+  anthropicModelConfigs?: Record<string, ModelEndpointConfig>
   needProxy?: boolean
   proxyConfig?: ProxyConfig
   openAiBaseUrl?: string
@@ -65,9 +69,15 @@ export type ApiConfiguration = ApiHandlerOptions & {
   favoritedModelIds?: string[]
 }
 
-export interface OpenAiModelConfig {
+// Endpoint bound to a single model name. modelId is the ID sent to the API when
+// it differs from the name, so one model can be added under several names.
+export interface ModelEndpointConfig {
   baseUrl: string
   apiKey: string
+  modelId?: string
+}
+
+export interface OpenAiModelConfig extends ModelEndpointConfig {
   apiFormat?: OpenAiApiFormat
 }
 
@@ -80,7 +90,32 @@ export function applyOpenAiModelConfig<T extends ApiHandlerOptions>(options: T, 
     ...options,
     openAiBaseUrl: modelConfig.baseUrl,
     openAiApiKey: modelConfig.apiKey,
+    openAiModelId: modelConfig.modelId || modelId,
     openAiModelInfo: modelConfig.apiFormat ? { ...options.openAiModelInfo, apiFormat: modelConfig.apiFormat } : options.openAiModelInfo
+  }
+}
+
+// Use the endpoint bound to the given LiteLLM model, falling back to the shared endpoint.
+export function applyLiteLlmModelConfig<T extends ApiHandlerOptions>(options: T, modelId: string | undefined = options.liteLlmModelId): T {
+  const modelConfig = modelId ? options.liteLlmModelConfigs?.[modelId] : undefined
+  if (!modelConfig) return options
+  return {
+    ...options,
+    liteLlmBaseUrl: modelConfig.baseUrl,
+    liteLlmApiKey: modelConfig.apiKey,
+    liteLlmModelId: modelConfig.modelId || modelId
+  }
+}
+
+// Use the endpoint bound to the given Anthropic model, falling back to the shared endpoint.
+export function applyAnthropicModelConfig<T extends ApiHandlerOptions>(options: T, modelId: string | undefined = options.anthropicModelId): T {
+  const modelConfig = modelId ? options.anthropicModelConfigs?.[modelId] : undefined
+  if (!modelConfig) return options
+  return {
+    ...options,
+    anthropicBaseUrl: modelConfig.baseUrl,
+    anthropicApiKey: modelConfig.apiKey,
+    anthropicModelId: modelConfig.modelId || modelId
   }
 }
 

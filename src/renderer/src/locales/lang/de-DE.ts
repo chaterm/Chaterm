@@ -526,6 +526,11 @@ export default {
     aiPreferences: 'AI-Einstellungen',
     addModel: 'Modell hinzufügen',
     addModelExistError: 'Ein Modell mit diesem Namen existiert bereits',
+    addModelExistUseDisplayName: 'Ein Modell mit diesem Namen existiert bereits. Geben Sie einen anderen Anzeigenamen ein.',
+    modelDisplayName: 'Anzeigename',
+    modelDisplayNamePh: 'Optional, standardmäßig der Modellname',
+    modelDisplayNameDescribe:
+      'Um dasselbe Modell mit einer anderen URL oder einem anderen API-Schlüssel hinzuzufügen, geben Sie einen anderen Anzeigenamen ein.',
     addModelSuccess: 'Modell erfolgreich hinzugefügt',
     billing: 'Abrechnungsnutzung',
     subscription: 'Abonnement-Typ',
