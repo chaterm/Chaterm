@@ -182,6 +182,7 @@
       :draft="store.connectionDraft"
       :groups="store.groups"
       :last-test-result="store.lastTestResult"
+      :save-error="store.connectionSaveError"
       :mode="store.connectionModalMode"
       @update="store.updateConnectionDraft"
       @cancel="store.closeConnectionModal"
