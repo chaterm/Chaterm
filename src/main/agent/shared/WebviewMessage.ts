@@ -139,13 +139,13 @@ export const WebviewMessageSchema = z
         isError: z.boolean().optional()
       })
       .optional(),
-    apiConfiguration: z.record(z.unknown()).optional(),
+    apiConfiguration: z.record(z.string(), z.unknown()).optional(),
     // DB-AI workspace fields (Stage 2 of #18). Declared explicitly for TS
     // inference even though `.passthrough()` below already allows extra
     // keys at runtime. Validation stays loose — `Controller.initTask`
     // re-normalises via `normaliseWorkspace` / `hasValidDbContext`.
     workspace: z.enum(['server', 'database']).optional(),
-    dbContext: z.record(z.unknown()).optional()
+    dbContext: z.record(z.string(), z.unknown()).optional()
   })
   .passthrough()
 
