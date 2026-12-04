@@ -5,7 +5,7 @@
 // Licensed under the Apache License, Version 2.0
 
 import { AssistantMessageContent, TextContent, ToolUse, ToolParamName, toolParamNames, toolUseNames, ToolUseName } from '.' // Assuming types are defined in index.ts or a similar file
-import { convertDsmlToolCalls, decodeDsmlParam, DSML_MESSAGE_MARKER } from './dsml-output-parser'
+import { convertDsmlToolCalls, decodeDsmlParam } from './dsml-output-parser'
 
 const DSML_PREFIX = '(?:[｜|‖]\\s*)+DSML\\s*(?:[｜|‖]\\s*)+'
 const DSML_MARKUP_TAG = new RegExp(`<\\s*/?\\s*${DSML_PREFIX}\\s*(?:calls|tool_calls|function_calls|invoke|parameter)\\b[^<>]*>?`, 'gi')
@@ -292,11 +292,9 @@ export function parseAssistantMessageV2(assistantMessage: string): AssistantMess
 
   // Normalize standard DeepSeek DSML tool-call blocks with the text-mode port
   // of the official state machine before the generic XML parser runs.
-  assistantMessage = convertDsmlToolCalls(assistantMessage, toolUseNames, toolParamNames).text
-  const dsmlBridge = assistantMessage.includes(DSML_MESSAGE_MARKER)
-  if (dsmlBridge) {
-    assistantMessage = assistantMessage.split(DSML_MESSAGE_MARKER).join('')
-  }
+  const dsmlConversion = convertDsmlToolCalls(assistantMessage, toolUseNames, toolParamNames)
+  assistantMessage = dsmlConversion.text
+  const dsmlBridge = dsmlConversion.converted
 
   // DeepSeek-compatible endpoints can leak DSML tool calls into the text stream.
   // Recognize them here so they use the same registry, approval and dispatch path
@@ -609,7 +607,7 @@ export function parseAssistantMessageV2(assistantMessage: string): AssistantMess
       if (block.type !== 'tool_use') continue
       for (const key of Object.keys(block.params) as ToolParamName[]) {
         const value = block.params[key]
-        if (value !== undefined) block.params[key] = decodeDsmlParam(value)
+        if (value !== undefined) block.params[key] = decodeDsmlParam(value).trim()
       }
     }
   }

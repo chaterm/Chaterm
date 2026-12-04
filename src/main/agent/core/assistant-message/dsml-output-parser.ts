@@ -1,7 +1,6 @@
 //  Copyright (c) 2025-present, chaterm.ai  All rights reserved.
 //  This source code is licensed under the GPL-3.0
 
-export const DSML_MESSAGE_MARKER = '<!--chaterm-dsml-tool-->'
 export const DSML_PARAM_PREFIX = '__chaterm_dsml_b64__'
 
 export function encodeDsmlParam(value: string): string {
@@ -128,14 +127,20 @@ function parseBlock(message: string, start: number): BlockResult | null {
 
 /**
  * Return whether a registered XML tool call is still open at the end of `text`.
- * Only the matching closer ends an open tool, so tags inside its parameter
- * values do not change the state.
+ * Like the assistant-message parser, an open parameter ends only at its own
+ * closer and a tool only at its closer outside parameters, so tags inside
+ * parameter values do not change the state.
  */
-function endsInsideXmlTool(text: string, toolNames: readonly string[]): boolean {
+function endsInsideXmlTool(text: string, toolNames: readonly string[], paramNames: readonly string[]): boolean {
   let openTool: string | undefined
+  let openParam: string | undefined
   for (const [, slash, name] of text.matchAll(/<(\/?)(\w+)>/g)) {
     if (!openTool) {
       if (!slash && toolNames.includes(name)) openTool = name
+    } else if (openParam) {
+      if (slash && name === openParam) openParam = undefined
+    } else if (!slash && paramNames.includes(name)) {
+      openParam = name
     } else if (slash && name === openTool) {
       openTool = undefined
     }
@@ -148,7 +153,7 @@ function toolToXml(tool: ParsedTool, paramNames: readonly string[]): string {
     .filter((param) => paramNames.includes(param.name))
     .map((param) => `<${param.name}>${encodeDsmlParam(param.value)}</${param.name}>`)
     .join('')
-  return `${DSML_MESSAGE_MARKER}<${tool.name}>${params}</${tool.name}>`
+  return `<${tool.name}>${params}</${tool.name}>`
 }
 
 export function convertDsmlToolCalls(message: string, toolNames: readonly string[], paramNames: readonly string[]): DsmlConversionResult {
@@ -167,7 +172,7 @@ export function convertDsmlToolCalls(message: string, toolNames: readonly string
     }
 
     const blockStart = cursor + openMatch.index
-    if (endsInsideXmlTool(message.slice(cursor, blockStart), toolNames)) {
+    if (endsInsideXmlTool(message.slice(cursor, blockStart), toolNames, paramNames)) {
       // The block sits inside an XML tool call (for example a DSML example in
       // write_to_file content). It is data, not protocol, so leave the whole
       // message to the existing parser.

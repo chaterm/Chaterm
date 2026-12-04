@@ -452,6 +452,44 @@ ${example}
       { type: 'tool_use', name: 'write_to_file', params: { path: 'doc.md', content: `Example:\n${example}` }, partial: false }
     ])
   })
+
+  it('does not convert a DSML example after a literal tool closer inside XML content', () => {
+    const example = dsmlBlock(`<${D}parameter name="command" string="true">ls</${D}parameter>`)
+    const content = `Use </write_to_file> to close. Example:\n${example}`
+    const message = `<write_to_file>
+<path>doc.md</path>
+<content>${content}</content>
+</write_to_file>`
+    for (const blocks of parsePrefixes(message)) {
+      expectNoBridgeLeak(blocks)
+      for (const tool of toolUses(blocks)) expect(tool.name).toBe('write_to_file')
+    }
+    expect(parseAssistantMessageV2(message)).toEqual([
+      { type: 'tool_use', name: 'write_to_file', params: { path: 'doc.md', content }, partial: false }
+    ])
+  })
+
+  it('preserves a literal bridge marker inside XML parameter values', () => {
+    const content = 'A<!--chaterm-dsml-tool-->B'
+    const xml = `<write_to_file><path>a.txt</path><content>${content}</content></write_to_file>`
+    expect(parseAssistantMessageV2(xml)).toEqual([{ type: 'tool_use', name: 'write_to_file', params: { path: 'a.txt', content }, partial: false }])
+    const mixed = `${xml}\n${dsmlBlock(`<${D}parameter name="command" string="true">ls</${D}parameter>`)}`
+    expect(toolUses(parseAssistantMessageV2(mixed))).toEqual([
+      { type: 'tool_use', name: 'write_to_file', params: { path: 'a.txt', content }, partial: false },
+      { type: 'tool_use', name: 'execute_command', params: { command: 'ls' }, partial: false }
+    ])
+  })
+
+  it('trims newlines around standard DSML parameter values', () => {
+    const message = `<${D}tool_calls>
+<${D}invoke name="read_file">
+<${D}parameter name="path" string="true">
+a.txt
+</${D}parameter>
+</${D}invoke>
+</${D}tool_calls>`
+    expect(parseAssistantMessageV2(message)).toEqual([{ type: 'tool_use', name: 'read_file', params: { path: 'a.txt' }, partial: false }])
+  })
 })
 
 describe('parseAssistantMessageV2 stray closing tags', () => {
