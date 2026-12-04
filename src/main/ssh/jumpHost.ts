@@ -26,6 +26,21 @@ export interface JumpHostTunnel {
   jumpClient: Client
 }
 
+// Build the jump host auth payload from a resolved asset record (as returned by
+// connectAssetInfo, with keychain / credential references already expanded).
+export function buildJumpHostAuth(jumpAsset: Record<string, any>): JumpHostAuth {
+  const isKeyBased = jumpAsset.auth_type === 'keyBased'
+  return {
+    host: jumpAsset.asset_ip || jumpAsset.host,
+    port: jumpAsset.port || 22,
+    username: jumpAsset.username,
+    asset_type: jumpAsset.asset_type,
+    password: isKeyBased ? undefined : jumpAsset.password,
+    privateKey: isKeyBased ? jumpAsset.privateKey : undefined,
+    passphrase: isKeyBased ? jumpAsset.passphrase : undefined
+  }
+}
+
 // Default 30 s — same readyTimeout as sshHandle's KeyboardInteractiveTimeout.
 const DEFAULT_READY_TIMEOUT = 30 * 1000
 

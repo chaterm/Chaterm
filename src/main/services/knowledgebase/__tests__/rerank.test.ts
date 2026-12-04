@@ -237,6 +237,23 @@ describe('createKbRerankRuntime', () => {
     expect(runtime.reranker?.type).toBe('dedicated')
   })
 
+  it('uses the endpoint bound to an OpenAI Compatible rerank model', () => {
+    const openAiRerankModel = { id: 'openai-reranker', name: 'openai-reranker', checked: true, type: 'rerank', apiProvider: 'openai' }
+    const selection = { version: 2 as const, model: { provider: 'openai' as const, modelId: 'openai-reranker', modelType: 'rerank' } }
+
+    // Without a shared OpenAI endpoint the dedicated reranker can only come from the bound one.
+    expect(createKbRerankRuntime(selection, { apiProvider: 'openai' }, [openAiRerankModel]).reranker).toBeUndefined()
+    const runtime = createKbRerankRuntime(
+      selection,
+      {
+        apiProvider: 'openai',
+        openAiModelConfigs: { 'openai-reranker': { baseUrl: 'http://127.0.0.1:8000/v1', apiKey: 'rerank-secret' } }
+      },
+      [openAiRerankModel]
+    )
+    expect(runtime.reranker?.type).toBe('dedicated')
+  })
+
   it('migrates legacy LLM and auto configs to a single LLM reranker', () => {
     const runtime = createKbRerankRuntime(
       {

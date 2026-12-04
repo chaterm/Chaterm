@@ -6,6 +6,8 @@ import { Asset, parseJumpserverOutput } from './parser'
 import { getPackageInfo } from './connectionManager'
 import { jumpserverConnections } from './state'
 import { LEGACY_ALGORITHMS } from '../algorithms'
+import { createJumpHostTunnel } from '../jumpHost'
+import type { JumpHostAuth, JumpHostTunnel } from '../jumpHost'
 const logger = createLogger('jumpserver')
 
 // interface ServerInfo {
@@ -22,6 +24,8 @@ interface JumpServerConfig {
   passphrase?: string
   connIdentToken?: string
   jumpserverUuid?: string
+  // Resolved auth of the jump host (ProxyJump) used to reach the bastion.
+  jumpHostAuth?: JumpHostAuth
 }
 
 interface KeyboardInteractiveHandler {
@@ -123,6 +127,14 @@ class JumpServerClient {
       }
     }
 
+    let jumpTunnel: JumpHostTunnel | undefined
+    if (this.config.jumpHostAuth) {
+      jumpTunnel = await createJumpHostTunnel(this.config.jumpHostAuth, this.config.host, this.config.port || 22)
+    }
+    const tearDownJump = () => {
+      jumpTunnel?.jumpClient.end()
+    }
+
     return new Promise((resolve, reject) => {
       const connectConfig: ConnectConfig = {
         host: this.config.host,
@@ -147,10 +159,18 @@ class JumpServerClient {
       } else if (this.config.password) {
         connectConfig.password = this.config.password
       } else {
+        tearDownJump()
         return reject(new Error('Missing authentication info: private key or password required'))
       }
 
+      if (jumpTunnel) {
+        connectConfig.sock = jumpTunnel.sock
+      }
+
       this.conn = new Client()
+      // Tear down the jump connection together with the bastion connection.
+      this.conn.once('close', tearDownJump)
+      this.conn.once('error', tearDownJump)
 
       // Handle keyboard-interactive authentication for 2FA
       this.conn.on('keyboard-interactive', (_name, _instructions, _instructionsLang, prompts, finish) => {
@@ -246,7 +266,13 @@ class JumpServerClient {
         reject(err)
       })
 
-      this.conn.connect(connectConfig)
+      try {
+        this.conn.connect(connectConfig)
+      } catch (err) {
+        // ssh2 can throw synchronously (e.g. key parsing) before it emits any event.
+        tearDownJump()
+        reject(err)
+      }
     })
   }
 

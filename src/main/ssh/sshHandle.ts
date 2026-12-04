@@ -2779,6 +2779,7 @@ export const pickReconnectConnectionInfo = (connectionInfo: any) => {
     needProxy: connectionInfo.needProxy,
     proxyConfig: connectionInfo.proxyConfig,
     proxyCommand: connectionInfo.proxyCommand,
+    jumpHostUuid: connectionInfo.jumpHostUuid,
     connIdentToken: connectionInfo.connIdentToken,
     asset_type: connectionInfo.asset_type,
     assetUuid: connectionInfo.assetUuid,
