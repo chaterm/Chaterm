@@ -158,6 +158,22 @@
 
           <div class="setting-item">
             <a-form-item
+              :label="$t('user.modelDisplayName')"
+              :label-col="{ span: 24 }"
+              :wrapper-col="{ span: 24 }"
+            >
+              <a-input
+                v-model:value="liteLlmDisplayName"
+                :placeholder="$t('user.modelDisplayNamePh')"
+              />
+              <p class="setting-description-no-padding">
+                {{ $t('user.modelDisplayNameDescribe') }}
+              </p>
+            </a-form-item>
+          </div>
+
+          <div class="setting-item">
+            <a-form-item
               :label="$t('user.model')"
               :label-col="{ span: 24 }"
               :wrapper-col="{ span: 24 }"
@@ -260,6 +276,22 @@
               />
               <p class="setting-description-no-padding">
                 {{ $t('user.openAiApiKeyDescribe') }}
+              </p>
+            </a-form-item>
+          </div>
+
+          <div class="setting-item">
+            <a-form-item
+              :label="$t('user.modelDisplayName')"
+              :label-col="{ span: 24 }"
+              :wrapper-col="{ span: 24 }"
+            >
+              <a-input
+                v-model:value="openAiDisplayName"
+                :placeholder="$t('user.modelDisplayNamePh')"
+              />
+              <p class="setting-description-no-padding">
+                {{ $t('user.modelDisplayNameDescribe') }}
               </p>
             </a-form-item>
           </div>
@@ -558,6 +590,22 @@
 
           <div class="setting-item">
             <a-form-item
+              :label="$t('user.modelDisplayName')"
+              :label-col="{ span: 24 }"
+              :wrapper-col="{ span: 24 }"
+            >
+              <a-input
+                v-model:value="anthropicDisplayName"
+                :placeholder="$t('user.modelDisplayNamePh')"
+              />
+              <p class="setting-description-no-padding">
+                {{ $t('user.modelDisplayNameDescribe') }}
+              </p>
+            </a-form-item>
+          </div>
+
+          <div class="setting-item">
+            <a-form-item
               :label="$t('user.model')"
               :label-col="{ span: 24 }"
               :wrapper-col="{ span: 24 }"
@@ -676,11 +724,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import { notification } from 'ant-design-vue'
 import { LockOutlined, SettingOutlined } from '@ant-design/icons-vue'
 import { updateGlobalState, getGlobalState, getSecret, storeSecret, getAllExtensionState } from '@renderer/agent/storage/state'
-import { parseOpenAiModelConfigs, type OpenAiApiFormat, type OpenAiModelConfig } from '@renderer/agent/storage/shared'
+import { parseModelEndpointConfigs, type OpenAiApiFormat, type OpenAiModelConfig } from '@renderer/agent/storage/shared'
+import type { SecretKey } from '@renderer/agent/storage/state-keys'
 import eventBus from '@/utils/eventBus'
 import i18n from '@/locales'
 import { getUser } from '@api/user/user'
@@ -708,6 +757,23 @@ const lockedModelNames = ref<Set<string>>(new Set())
 const enterpriseConfigLocked = ref(false)
 
 const ENTERPRISE_MODEL_ID_PREFIX = 'enterprise:'
+
+// Providers whose models can each be bound to their own endpoint and display name.
+type EndpointProvider = 'openai' | 'litellm' | 'anthropic'
+
+const MODEL_ENDPOINT_SECRET_KEYS: Record<EndpointProvider, SecretKey> = {
+  openai: 'openAiModelConfigs',
+  litellm: 'liteLlmModelConfigs',
+  anthropic: 'anthropicModelConfigs'
+}
+
+const SAVE_ENDPOINT_FAILED_KEYS: Record<EndpointProvider, string> = {
+  openai: 'user.saveOpenAiConfigFailed',
+  litellm: 'user.saveLiteLlmConfigFailed',
+  anthropic: 'user.saveAnthropicConfigFailed'
+}
+
+const isEndpointProvider = (provider: string | undefined): provider is EndpointProvider => Boolean(provider && provider in MODEL_ENDPOINT_SECRET_KEYS)
 
 const isLockedModel = (name: string): boolean => lockedModelNames.value.has(name)
 const isEnterpriseModelOption = (option: Pick<ModelOption, 'id'> | undefined): boolean => Boolean(option?.id?.startsWith(ENTERPRISE_MODEL_ID_PREFIX))
@@ -746,13 +812,22 @@ const awsBedrockEndpoint = ref('')
 const liteLlmBaseUrl = ref('')
 const liteLlmApiKey = ref('')
 const liteLlmModelId = ref('')
+const liteLlmDisplayName = ref('')
 const deepSeekApiKey = ref('')
 const anthropicBaseUrl = ref('')
 const anthropicApiKey = ref('')
 const anthropicModelId = ref('')
+const anthropicDisplayName = ref('')
 const openAiBaseUrl = ref('https://api.openai.com/v1')
 const openAiApiKey = ref('')
 const openAiModelId = ref('')
+const openAiDisplayName = ref('')
+// Optional name a model is listed under, so one model ID can be added once per endpoint.
+const displayNames: Record<EndpointProvider, Ref<string>> = {
+  openai: openAiDisplayName,
+  litellm: liteLlmDisplayName,
+  anthropic: anthropicDisplayName
+}
 const openAiApiFormat = ref<'chat-completions' | 'responses'>('chat-completions')
 const ollamaBaseUrl = ref('http://localhost:11434')
 const ollamaModelId = ref('')
@@ -875,7 +950,13 @@ const loadSavedConfig = async () => {
     if (enterpriseConfigLocked.value) {
       addModelSwitch.value = false
     }
-    await bindLegacyOpenAiModels()
+    await bindLegacyModels('openai')
+    await bindLegacyModels('litellm')
+    await bindLegacyModels('anthropic')
+    // The selected model may be a display name; show the model ID it is bound to.
+    openAiModelId.value = await resolveBoundModelId('openai', openAiModelId.value)
+    liteLlmModelId.value = await resolveBoundModelId('litellm', liteLlmModelId.value)
+    anthropicModelId.value = await resolveBoundModelId('anthropic', anthropicModelId.value)
   } catch (error) {
     logger.error('Failed to load config', { error: error })
     notification.error({
@@ -904,16 +985,22 @@ const saveBedrockConfig = async () => {
   }
 }
 
-const saveLiteLlmConfig = async () => {
+const saveLiteLlmConfig = async (): Promise<boolean> => {
+  // Read the form once so edits made while saving cannot mix into this write.
+  const form = readEndpointForm('litellm')
   try {
-    await updateGlobalState('liteLlmBaseUrl', liteLlmBaseUrl.value)
-    await storeSecret('liteLlmApiKey', liteLlmApiKey.value)
+    // Legacy models still depend on the shared endpoint; pin it to them before it is replaced.
+    await bindLegacyModels('litellm')
+    await updateGlobalState('liteLlmBaseUrl', form.baseUrl)
+    await storeSecret('liteLlmApiKey', form.apiKey)
+    return true
   } catch (error) {
     logger.error('Failed to save LiteLLM config', { error: error })
     notification.error({
       message: t('user.error'),
       description: t('user.saveLiteLlmConfigFailed')
     })
+    return false
   }
 }
 
@@ -929,16 +1016,22 @@ const saveDeepSeekConfig = async () => {
   }
 }
 
-const saveAnthropicConfig = async () => {
+const saveAnthropicConfig = async (): Promise<boolean> => {
+  // Read the form once so edits made while saving cannot mix into this write.
+  const form = readEndpointForm('anthropic')
   try {
-    await updateGlobalState('anthropicBaseUrl', anthropicBaseUrl.value)
-    await storeSecret('anthropicApiKey', anthropicApiKey.value)
+    // Legacy models still depend on the shared endpoint; pin it to them before it is replaced.
+    await bindLegacyModels('anthropic')
+    await updateGlobalState('anthropicBaseUrl', form.baseUrl)
+    await storeSecret('anthropicApiKey', form.apiKey)
+    return true
   } catch (error) {
     logger.error('Failed to save Anthropic config', { error: error })
     notification.error({
       message: t('user.error'),
       description: t('user.saveAnthropicConfigFailed')
     })
+    return false
   }
 }
 
@@ -948,13 +1041,24 @@ const readOpenAiForm = (): OpenAiModelConfig => ({
   apiFormat: openAiApiFormat.value
 })
 
+const readEndpointForm = (provider: EndpointProvider): OpenAiModelConfig => {
+  switch (provider) {
+    case 'openai':
+      return readOpenAiForm()
+    case 'litellm':
+      return { baseUrl: liteLlmBaseUrl.value, apiKey: liteLlmApiKey.value }
+    case 'anthropic':
+      return { baseUrl: anthropicBaseUrl.value, apiKey: anthropicApiKey.value }
+  }
+}
+
 // Returns false when the shared settings were not saved.
 const saveOpenAiConfig = async (): Promise<boolean> => {
   // Read the form once so edits made while saving cannot mix into this write.
   const form = readOpenAiForm()
   try {
     // Legacy models still depend on the shared endpoint; pin it to them before it is replaced.
-    await bindLegacyOpenAiModels()
+    await bindLegacyModels('openai')
     await updateGlobalState('openAiBaseUrl', form.baseUrl)
     await storeSecret('openAiApiKey', form.apiKey)
     await updateGlobalState('openAiModelInfo', { apiFormat: form.apiFormat })
@@ -969,83 +1073,124 @@ const saveOpenAiConfig = async (): Promise<boolean> => {
   }
 }
 
-const loadOpenAiModelConfigs = async (): Promise<Record<string, OpenAiModelConfig>> => {
-  return parseOpenAiModelConfigs(await getSecret('openAiModelConfigs'))
+// Returns false when the shared settings were not saved.
+const saveSharedEndpoint = (provider: EndpointProvider): Promise<boolean> => {
+  switch (provider) {
+    case 'openai':
+      return saveOpenAiConfig()
+    case 'litellm':
+      return saveLiteLlmConfig()
+    case 'anthropic':
+      return saveAnthropicConfig()
+  }
 }
 
-const saveOpenAiModelConfigs = async (configs: Record<string, OpenAiModelConfig>) => {
-  await storeSecret('openAiModelConfigs', Object.keys(configs).length > 0 ? JSON.stringify(configs) : undefined)
+const loadModelEndpointConfigs = async (provider: EndpointProvider): Promise<Record<string, OpenAiModelConfig>> => {
+  return parseModelEndpointConfigs(await getSecret(MODEL_ENDPOINT_SECRET_KEYS[provider]))
 }
 
-let openAiModelConfigsQueue: Promise<void> = Promise.resolve()
+const saveModelEndpointConfigs = async (provider: EndpointProvider, configs: Record<string, OpenAiModelConfig>) => {
+  await storeSecret(MODEL_ENDPOINT_SECRET_KEYS[provider], Object.keys(configs).length > 0 ? JSON.stringify(configs) : undefined)
+}
+
+let modelEndpointConfigsQueue: Promise<void> = Promise.resolve()
 
 // Serialize each read-modify-write of the bindings so overlapping updates cannot
 // overwrite each other. `update` returns whether it changed the map.
-const updateOpenAiModelConfigs = (update: (configs: Record<string, OpenAiModelConfig>) => boolean): Promise<void> => {
-  const run = openAiModelConfigsQueue.then(async () => {
-    const configs = await loadOpenAiModelConfigs()
+const updateModelEndpointConfigs = (provider: EndpointProvider, update: (configs: Record<string, OpenAiModelConfig>) => boolean): Promise<void> => {
+  const run = modelEndpointConfigsQueue.then(async () => {
+    const configs = await loadModelEndpointConfigs(provider)
     if (!update(configs)) return
-    await saveOpenAiModelConfigs(configs)
+    await saveModelEndpointConfigs(provider, configs)
   })
-  openAiModelConfigsQueue = run.catch(() => undefined)
+  modelEndpointConfigsQueue = run.catch(() => undefined)
   return run
+}
+
+// The shared endpoint saved for a provider, or undefined when it is incomplete.
+const loadSharedEndpoint = async (provider: EndpointProvider): Promise<OpenAiModelConfig | undefined> => {
+  switch (provider) {
+    case 'openai': {
+      const baseUrl = (await getGlobalState('openAiBaseUrl')) as string | undefined
+      const apiKey = await getSecret('openAiApiKey')
+      if (!baseUrl || !apiKey) return undefined
+      const modelInfo = (await getGlobalState('openAiModelInfo')) as { apiFormat?: OpenAiApiFormat } | undefined
+      // Without a saved format these models used Chat Completions; keep that explicit.
+      return { baseUrl, apiKey, apiFormat: modelInfo?.apiFormat ?? 'chat-completions' }
+    }
+    case 'litellm': {
+      const baseUrl = (await getGlobalState('liteLlmBaseUrl')) as string | undefined
+      const apiKey = await getSecret('liteLlmApiKey')
+      return baseUrl && apiKey ? { baseUrl, apiKey } : undefined
+    }
+    case 'anthropic': {
+      const apiKey = await getSecret('anthropicApiKey')
+      if (!apiKey) return undefined
+      // The base URL is optional; an empty one means the official endpoint.
+      const baseUrl = ((await getGlobalState('anthropicBaseUrl')) as string | undefined) || ''
+      return { baseUrl, apiKey }
+    }
+  }
 }
 
 // Models added before per-model endpoints existed all use the shared endpoint.
 // Pin it to them so saving a different endpoint later does not break them.
-const bindLegacyOpenAiModels = async () => {
-  const baseUrl = (await getGlobalState('openAiBaseUrl')) as string | undefined
-  const apiKey = await getSecret('openAiApiKey')
-  if (!baseUrl || !apiKey) return
+const bindLegacyModels = async (provider: EndpointProvider) => {
+  const sharedEndpoint = await loadSharedEndpoint(provider)
+  if (!sharedEndpoint) return
 
-  const modelInfo = (await getGlobalState('openAiModelInfo')) as { apiFormat?: OpenAiApiFormat } | undefined
-  // Without a saved format these models used Chat Completions; keep that explicit.
-  const apiFormat = modelInfo?.apiFormat ?? 'chat-completions'
-  await updateOpenAiModelConfigs((configs) => {
-    const legacyModels = modelOptions.value.filter((model) => model.apiProvider === 'openai' && model.type === 'custom' && !configs[model.name])
+  await updateModelEndpointConfigs(provider, (configs) => {
+    const legacyModels = modelOptions.value.filter((model) => model.apiProvider === provider && model.type === 'custom' && !configs[model.name])
     if (legacyModels.length === 0) return false
     for (const model of legacyModels) {
-      configs[model.name] = { baseUrl, apiKey, apiFormat }
+      configs[model.name] = { ...sharedEndpoint }
     }
     return true
   })
 }
 
-// Bind the endpoint captured from the form to the model being added.
+// Bind the endpoint captured from the form to the model being added. modelId is
+// stored only when the model was added under a different display name.
 // Returns false when the binding could not be saved.
-const bindOpenAiModelConfig = async (modelName: string, form: OpenAiModelConfig): Promise<boolean> => {
+const bindModelEndpoint = async (provider: EndpointProvider, modelName: string, modelId: string, form: OpenAiModelConfig): Promise<boolean> => {
   try {
-    await updateOpenAiModelConfigs((configs) => {
+    await updateModelEndpointConfigs(provider, (configs) => {
       // A re-entered key for an already used endpoint is a key rotation for that provider.
       for (const config of Object.values(configs)) {
         if (config.baseUrl === form.baseUrl) {
           config.apiKey = form.apiKey
         }
       }
-      configs[modelName] = { ...form }
+      configs[modelName] = modelId === modelName ? { ...form } : { ...form, modelId }
       return true
     })
     return true
   } catch (error) {
-    logger.error('Failed to save OpenAI model config', { error: error })
+    logger.error('Failed to save model endpoint', { error: error, provider })
     notification.error({
       message: t('user.error'),
-      description: t('user.saveOpenAiConfigFailed')
+      description: t(SAVE_ENDPOINT_FAILED_KEYS[provider])
     })
     return false
   }
 }
 
-const removeOpenAiModelConfig = async (modelName: string) => {
+const removeModelEndpoint = async (provider: EndpointProvider, modelName: string) => {
   try {
-    await updateOpenAiModelConfigs((configs) => {
+    await updateModelEndpointConfigs(provider, (configs) => {
       if (!configs[modelName]) return false
       delete configs[modelName]
       return true
     })
   } catch (error) {
-    logger.error('Failed to remove OpenAI model config', { error: error })
+    logger.error('Failed to remove model endpoint', { error: error, provider })
   }
+}
+
+// The saved model may be a display name; return the model ID it is bound to.
+const resolveBoundModelId = async (provider: EndpointProvider, modelName: string): Promise<string> => {
+  if (!modelName) return modelName
+  return (await loadModelEndpointConfigs(provider))[modelName]?.modelId || modelName
 }
 
 const saveOllamaConfig = async () => {
@@ -1145,7 +1290,9 @@ const handleCheck = async (provider: string): Promise<void> => {
         apiProvider: provider,
         liteLlmBaseUrl: liteLlmBaseUrl.value,
         liteLlmApiKey: liteLlmApiKey.value,
-        liteLlmModelId: liteLlmModelId.value
+        liteLlmModelId: liteLlmModelId.value,
+        // Validate the endpoint in the form, not one already bound to this model name.
+        liteLlmModelConfigs: {}
       }
       break
     case 'deepseek':
@@ -1162,7 +1309,9 @@ const handleCheck = async (provider: string): Promise<void> => {
         apiProvider: provider,
         anthropicApiKey: anthropicApiKey.value,
         anthropicBaseUrl: anthropicBaseUrl.value,
-        anthropicModelId: anthropicModelId.value
+        anthropicModelId: anthropicModelId.value,
+        // Validate the endpoint in the form, not one already bound to this model name.
+        anthropicModelConfigs: {}
       }
       break
     case 'openai':
@@ -1403,8 +1552,8 @@ const removeModel = async (model) => {
         modelOptions.value.splice(index, 0, model)
         return
       }
-      if (model.apiProvider === 'openai') {
-        void removeOpenAiModelConfig(model.name)
+      if (isEndpointProvider(model.apiProvider)) {
+        void removeModelEndpoint(model.apiProvider, model.name)
       }
     }
   }
@@ -1645,7 +1794,7 @@ const handleSave = async (provider) => {
       break
     case 'litellm':
       modelId = liteLlmModelId.value
-      modelName = liteLlmModelId.value
+      modelName = liteLlmDisplayName.value.trim() || liteLlmModelId.value
       break
     case 'deepseek':
       modelId = deepSeekModelId.value
@@ -1653,11 +1802,11 @@ const handleSave = async (provider) => {
       break
     case 'anthropic':
       modelId = anthropicModelId.value
-      modelName = anthropicModelId.value
+      modelName = anthropicDisplayName.value.trim() || anthropicModelId.value
       break
     case 'openai':
       modelId = openAiModelId.value
-      modelName = openAiModelId.value
+      modelName = openAiDisplayName.value.trim() || openAiModelId.value
       break
     case 'ollama':
       modelId = ollamaModelId.value
@@ -1679,7 +1828,8 @@ const handleSave = async (provider) => {
   if (existingModel) {
     notification.error({
       message: 'Error',
-      description: t('user.addModelExistError'),
+      // Providers with per-model endpoints can add the same model again under another display name.
+      description: t(isEndpointProvider(provider) ? 'user.addModelExistUseDisplayName' : 'user.addModelExistError'),
       duration: 3
     })
     return
@@ -1690,21 +1840,18 @@ const handleSave = async (provider) => {
     case 'bedrock':
       await saveBedrockConfig()
       break
-    case 'litellm':
-      await saveLiteLlmConfig()
-      break
     case 'deepseek':
       await saveDeepSeekConfig()
       break
+    case 'litellm':
     case 'anthropic':
-      await saveAnthropicConfig()
-      break
     case 'openai': {
-      // Snapshot the form before the first await; saveOpenAiConfig reads the same values synchronously.
-      const openAiForm = readOpenAiForm()
+      // Snapshot the form before the first await; the shared save reads the same values synchronously.
+      const form = readEndpointForm(provider)
       // Do not add a model while legacy models are unpinned or its endpoint binding was not saved.
-      if (!(await saveOpenAiConfig())) return
-      if (!(await bindOpenAiModelConfig(modelName, openAiForm))) return
+      if (!(await saveSharedEndpoint(provider))) return
+      if (!(await bindModelEndpoint(provider, modelName, modelId, form))) return
+      displayNames[provider].value = ''
       break
     }
     case 'ollama':
@@ -1712,9 +1859,9 @@ const handleSave = async (provider) => {
       break
   }
 
-  // Add new model
+  // Add new model. The name is the unique key; the model ID may repeat under different names.
   const newModel = {
-    id: modelId,
+    id: modelName,
     name: modelName,
     checked: true,
     type: 'custom',
