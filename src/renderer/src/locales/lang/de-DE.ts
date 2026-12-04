@@ -687,6 +687,11 @@ export default {
     noModelsConfigured: 'Keine Modelle konfiguriert. Bitte konfigurieren Sie Modelle in den Einstellungen',
     selectModel: 'Modell auswählen'
   },
+  quickJump: {
+    placeholder: 'Hosts, Tabs, Snippets, Wissensdatenbank durchsuchen',
+    hosts: 'Hosts',
+    tabs: 'Tabs'
+  },
   shortcuts: {
     actions: {
       openSettings: 'Einstellungen öffnen',
@@ -700,7 +705,7 @@ export default {
       searchHost: 'Host suchen',
       newTab: 'Neuer Tab',
       openFileManager: 'Dateimanager öffnen',
-      clearTerminal: 'Terminal leeren',
+      quickJump: 'Schnellsprung',
       fontSizeIncrease: 'Schriftgröße erhöhen',
       fontSizeDecrease: 'Schriftgröße verringern',
       toggleLayout: 'Layout umschalten (Terminal/Agents)',
@@ -711,10 +716,10 @@ export default {
     hints: {
       sendOrToggleAi: 'Mit AI chatten',
       toggleLeftSidebar: 'Asset List',
+      quickJump: 'Schnellsprung',
       openSettings: 'Einstellungen öffnen',
       openCommandDialog: 'Inline-Befehl-Generator öffnen',
       openFileManager: 'Dateimanager öffnen',
-      clearTerminal: 'Terminal leeren',
       toggleLayout: 'Layout umschalten (Terminal/Agents)'
     }
   },
@@ -770,7 +775,7 @@ export default {
         },
         aiToggle: {
           title: 'Rechter AI-Chat-Einstieg',
-          description: 'Klicken Sie hier oder verwenden Sie Command/Ctrl + L, um die AI-Chat-Leiste rechts vom Terminal zu öffnen.'
+          description: 'Klicken Sie hier oder verwenden Sie Command/Alt + L, um die AI-Chat-Leiste rechts vom Terminal zu öffnen.'
         },
         aiSidebar: {
           title: 'Rechte AI-Seitenleiste',
@@ -852,7 +857,7 @@ export default {
       aiChat: {
         sidebar: {
           title: 'Rechte AI-Leiste öffnen',
-          description: 'Klicken Sie oben rechts oder verwenden Sie Command/Ctrl + L; auch das AI-Symbol in der linken Modulleiste öffnet sie.'
+          description: 'Klicken Sie oben rechts oder verwenden Sie Command/Alt + L; auch das AI-Symbol in der linken Modulleiste öffnet sie.'
         },
         sidebarOverview: {
           title: 'Rechte AI-Seitenleiste',
@@ -909,6 +914,8 @@ export default {
     name: 'Name',
     password: 'Passwort',
     copyPassword: 'Passwort kopieren',
+    copyIp: 'IP kopieren',
+    copyHostname: 'Hostname kopieren',
     copyPasswordSuccess: 'Passwort kopiert',
     copySuccess: 'Kopiert',
     copyFailed: 'Kopieren fehlgeschlagen',
@@ -1158,11 +1165,23 @@ export default {
     closeAiSidebar: 'AI-Seitenleiste schließen',
     addHost: 'Host hinzufügen',
     processing: 'Verarbeitung...',
+    queuedMessages: 'In Warteschlange · {count}',
+    queueSendNow: 'Jetzt senden',
+    queueRemove: 'Nachricht aus der Warteschlange entfernen',
+    queueMore: 'Weitere Aktionen',
+    queueEdit: 'Bearbeiten',
+    queueDragHandle: 'Zum Sortieren ziehen',
     searchHistoryPH: 'Bitte eingeben',
     loading: 'Laden...',
     loadMore: 'Mehr laden',
     historyLoadHint: 'Es gibt ältere Nachrichten. Scrollen Sie nach oben, um sie zu laden.',
     copyToClipboard: 'In die Zwischenablage kopieren',
+    copyCompletion: 'Abschluss kopieren',
+    copyCompletionSuccess: 'Abschluss kopiert',
+    copyCompletionFailed: 'Abschluss konnte nicht kopiert werden',
+    forkConversation: 'Unterhaltung ab hier verzweigen',
+    forkConversationSuccess: 'Verzweigte Unterhaltung erstellt',
+    forkConversationFailed: 'Verzweigte Unterhaltung konnte nicht erstellt werden',
     retry: 'Wiederholen',
     taskCompleted: 'Aufgabe erfolgreich abgeschlossen',
     kbSearchProgressRunning: 'Wissensdatenbank wird durchsucht · {seconds} s',
@@ -1204,6 +1223,7 @@ export default {
     explainCommandLoading: 'Wird erklärt…',
     enterCustomOption: 'Bitte geben Sie Ihre Antwort ein...',
     submit: 'Absenden',
+    skip: 'Überspringen',
     startVoiceInput: 'Sprachinput starten',
     stopRecording: 'Sprachaufzeichnung stoppen',
     startRecording: 'Sprachaufzeichnung starten',
@@ -1421,7 +1441,10 @@ export default {
     downloading: 'Update herunterladen',
     complete: 'Update heruntergeladen, jetzt installieren?',
     install: 'Installieren',
-    clickUpdate: 'Klicken Sie auf Neustart, um das Update zu installieren'
+    clickUpdate: 'Klicken Sie auf Neustart, um das Update zu installieren',
+    cardTitle: 'Update verfügbar',
+    cardReady: 'Chaterm v{version} ist bereit.',
+    releaseNotes: 'Versionshinweise'
   },
   versionPrompt: {
     highlights: 'Was ist neu',
@@ -1894,7 +1917,7 @@ export default {
     switchToTerminal: 'Zum Terminal wechseln',
     tuiDetected: 'Vollbildprogramm erkannt; Ctrl+C wurde zum Beenden gesendet. Bei Bedarf den Befehl erneut ausführen.',
     pagerMode: 'Seitenmodus',
-    longSilence: 'Befehl antwortet lange nicht. Bei Bedarf hier eingeben',
+    inputCommand: 'Eingabe senden',
     serviceUnavailable: 'Erkennungsdienst nicht verfügbar. Bei Bedarf manuell eingeben',
     mayNeedInput: 'Befehl wartet möglicherweise auf Eingabe',
     sending: 'Senden...',

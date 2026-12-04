@@ -18,16 +18,16 @@
           <CaretRightOutlined v-else />
         </a-button>
         <span class="output-title">OUTPUT</span>
+        <HostTag
+          :host-id="props.hostId"
+          :host-name="props.hostName"
+          :color-tag="props.colorTag"
+        />
         <span
-          v-if="props.hostName || props.hostId"
-          class="host-tag"
+          v-if="durationText"
+          class="output-duration"
+          >{{ durationText }}</span
         >
-          <span
-            class="host-color-dot"
-            :style="{ backgroundColor: props.colorTag || '#888' }"
-          ></span>
-          <span class="host-name">{{ props.hostName || props.hostId }}</span>
-        </span>
       </div>
       <div class="output-controls">
         <span class="output-lines">{{ outputLines }} {{ outputLines === 1 ? 'line' : 'lines' }}</span>
@@ -61,8 +61,11 @@ import copySvg from '@/assets/icons/copy.svg'
 import { message } from 'ant-design-vue'
 import i18n from '@/locales'
 import { extractFinalOutput } from '@/utils/terminalOutputExtractor'
+import { useCommandDuration } from '../../composables/useCommandDuration'
+import HostTag from './HostTag.vue'
 import { getResolvedTerminalTheme } from '@/themes/terminalTheme'
 import { userConfigStore } from '@/store/userConfigStore'
+import { registerTerminalOutput, unregisterTerminalOutput } from '../../composables/terminalOutputRegistry'
 import type { ThemeId } from '../../../../../../../shared/themes/types'
 import '@xterm/xterm/css/xterm.css'
 
@@ -75,12 +78,24 @@ const props = defineProps<{
   hostId?: string
   hostName?: string
   colorTag?: string
+  // Command run time: final duration once finished, otherwise counted from startedAt while running
+  startedAt?: number
+  durationMs?: number
+  running?: boolean
 }>()
+
+const durationText = useCommandDuration(() => ({ startedAt: props.startedAt, durationMs: props.durationMs, running: props.running }))
 
 const terminalContainer = ref<HTMLElement | null>(null)
 const isExpanded = ref(true) // Terminal output expanded by default
 const outputLines = ref(0)
 const isCollapsible = computed(() => outputLines.value > 10)
+
+// xterm's horizontal scrollbar is part of the viewport and consumes vertical
+// space when output is wider than the card. Keep this in one place so every
+// height calculation leaves the same amount of room for it.
+const TERMINAL_HORIZONTAL_SCROLLBAR_HEIGHT = 8
+const TERMINAL_BOTTOM_BUFFER = 14 + TERMINAL_HORIZONTAL_SCROLLBAR_HEIGHT
 
 let terminal: Terminal | null = null
 let lastContent: string = ''
@@ -813,7 +828,7 @@ const adjustTerminalHeight = () => {
     const styles = window.getComputedStyle(terminalContainer.value)
     const paddingTop = parseFloat(styles.paddingTop) || 0
     const paddingBottom = parseFloat(styles.paddingBottom) || 0
-    const newHeight = rowsToShow * rowHeight + paddingTop + paddingBottom + 14
+    const newHeight = rowsToShow * rowHeight + paddingTop + paddingBottom + TERMINAL_BOTTOM_BUFFER
     terminalContainer.value.style.height = `${newHeight}px`
   }
 }
@@ -844,6 +859,7 @@ const initTerminal = async () => {
   })
 
   terminal.open(terminalContainer.value)
+  registerTerminalOutput(terminalContainer.value, terminal)
 
   terminal.options.cursorBlink = false
   terminal.options.cursorStyle = 'block'
@@ -3296,7 +3312,7 @@ const writeToTerminal = (content: string) => {
         const paddingBottom = parseFloat(styles.paddingBottom) || 0
 
         // Directly calculate height based on line count to ensure all content can be displayed
-        const newHeight = rowsToShow * rowHeight + paddingTop + paddingBottom + 20
+        const newHeight = rowsToShow * rowHeight + paddingTop + paddingBottom + TERMINAL_BOTTOM_BUFFER
         terminalContainer.value.style.height = `${newHeight}px`
       })
     }
@@ -3408,6 +3424,8 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', handleCopyKeydown, true)
   if (terminal) {
+    // The terminal only exists once it was opened on this element.
+    unregisterTerminalOutput(terminalContainer.value!)
     terminal.dispose()
   }
   window.removeEventListener('resize', handleResize)
@@ -3481,32 +3499,6 @@ const highlightSimpleLsColumnsPreserveSpacing = (line: string): string => {
   color: #7e8ba3;
 }
 
-.host-tag {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: 8px;
-  padding: 1px 6px;
-  background: rgba(0, 0, 0, 0.1);
-  border-radius: 3px;
-}
-
-.host-color-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.host-name {
-  font-size: 10px;
-  color: #7e8ba3;
-  max-width: 150px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .output-controls {
   display: flex;
   align-items: center;
@@ -3516,6 +3508,13 @@ const highlightSimpleLsColumnsPreserveSpacing = (line: string): string => {
 .output-lines {
   font-size: 10px;
   color: #7e8ba3;
+}
+
+.output-duration {
+  margin-left: 4px;
+  font-size: 10px;
+  color: #7e8ba3;
+  font-variant-numeric: tabular-nums;
 }
 
 .copy-button-header {

@@ -683,6 +683,11 @@ export default {
     noModelsConfigured: 'Nenhum modelo configurado. Por favor, configure modelos em configurações',
     selectModel: 'Selecionar Modelo'
   },
+  quickJump: {
+    placeholder: 'Pesquisar hosts, abas, snippets, base de conhecimento',
+    hosts: 'Hosts',
+    tabs: 'Abas'
+  },
   shortcuts: {
     actions: {
       openSettings: 'Abrir Configurações',
@@ -696,7 +701,7 @@ export default {
       searchHost: 'Pesquisar host',
       newTab: 'Nova aba',
       openFileManager: 'Abrir gerenciador de arquivos',
-      clearTerminal: 'Limpar terminal',
+      quickJump: 'Salto rápido',
       fontSizeIncrease: 'Aumentar tamanho da fonte',
       fontSizeDecrease: 'Diminuir tamanho da fonte',
       toggleLayout: 'Alternar layout (terminal/agents)',
@@ -707,10 +712,10 @@ export default {
     hints: {
       sendOrToggleAi: 'Chat com IA',
       toggleLeftSidebar: 'Lista de ativos',
+      quickJump: 'Salto rápido',
       openSettings: 'Abrir configurações',
       openCommandDialog: 'Gerador de comando inline',
       openFileManager: 'Abrir gerenciador de arquivos',
-      clearTerminal: 'Limpar terminal',
       toggleLayout: 'Alternar layout (terminal/agents)'
     }
   },
@@ -767,7 +772,7 @@ export default {
         },
         aiToggle: {
           title: 'Entrada da conversa IA à direita',
-          description: 'Clique aqui ou use Command/Ctrl + L para abrir a barra de conversa IA à direita do terminal.'
+          description: 'Clique aqui ou use Command/Alt + L para abrir a barra de conversa IA à direita do terminal.'
         },
         aiSidebar: {
           title: 'Barra lateral IA direita',
@@ -848,7 +853,7 @@ export default {
       aiChat: {
         sidebar: {
           title: 'Abrir barra IA direita',
-          description: 'Clique na entrada no canto superior direito ou use Command/Ctrl + L; o ícone IA na barra de módulos esquerda também a abre.'
+          description: 'Clique na entrada no canto superior direito ou use Command/Alt + L; o ícone IA na barra de módulos esquerda também a abre.'
         },
         sidebarOverview: {
           title: 'Barra lateral IA direita',
@@ -904,6 +909,8 @@ export default {
     name: 'Nome',
     password: 'Senha',
     copyPassword: 'Copiar palavra-passe',
+    copyIp: 'Copiar IP',
+    copyHostname: 'Copiar nome do host',
     copyPasswordSuccess: 'Palavra-passe copiada',
     copySuccess: 'Copiado',
     copyFailed: 'Falha ao copiar',
@@ -1152,11 +1159,23 @@ export default {
     closeAiSidebar: 'Fechar barra lateral AI',
     addHost: 'Adicionar Host',
     processing: 'processando...',
+    queuedMessages: 'Na fila · {count}',
+    queueSendNow: 'Enviar agora',
+    queueRemove: 'Remover mensagem da fila',
+    queueMore: 'Mais ações',
+    queueEdit: 'Editar',
+    queueDragHandle: 'Arraste para reordenar',
     searchHistoryPH: 'Por favor, insira',
     loading: 'carregando...',
     loadMore: 'carregar mais',
     historyLoadHint: 'Existem mensagens mais antigas. Desloque para cima para as carregar.',
     copyToClipboard: 'Copiar para clipboard',
+    copyCompletion: 'Copiar conclusão',
+    copyCompletionSuccess: 'Conclusão copiada',
+    copyCompletionFailed: 'Falha ao copiar a conclusão',
+    forkConversation: 'Ramificar a conversa a partir daqui',
+    forkConversationSuccess: 'Conversa ramificada criada',
+    forkConversationFailed: 'Falha ao criar a conversa ramificada',
     retry: 'Tentar novamente',
     taskCompleted: 'Tarefa Concluída',
     kbSearchProgressRunning: 'A pesquisar na base de conhecimento · {seconds}s',
@@ -1198,6 +1217,7 @@ export default {
     explainCommandLoading: 'A explicar…',
     enterCustomOption: 'Digite sua resposta...',
     submit: 'Enviar',
+    skip: 'Saltar',
     startVoiceInput: 'Iniciar entrada de voz',
     stopRecording: 'Parar gravação de voz',
     startRecording: 'Iniciar gravação de voz',
@@ -1415,7 +1435,10 @@ export default {
     downloading: 'A transferir atualização',
     complete: 'Download completo, instalar agora?',
     install: 'Instalar',
-    clickUpdate: 'Clique em Restart para atualizar'
+    clickUpdate: 'Clique em Restart para atualizar',
+    cardTitle: 'Atualização disponível',
+    cardReady: 'O Chaterm v{version} está pronto.',
+    releaseNotes: 'Notas de versão'
   },
   versionPrompt: {
     highlights: 'O que há de novo',
@@ -1906,7 +1929,7 @@ export default {
     manual: 'Entrada manual',
     switchToTerminal: 'Mudar para terminal',
     pagerMode: 'Modo de paginação',
-    longSilence: 'Comando sem resposta há muito tempo. Introduza aqui se necessário',
+    inputCommand: 'Enviar entrada',
     serviceUnavailable: 'Serviço de deteção indisponível. Introduza manualmente se necessário',
     mayNeedInput: 'O comando pode estar à espera de entrada',
     sending: 'A enviar...',

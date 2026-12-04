@@ -675,6 +675,11 @@ export default {
     noModelsConfigured: 'لا يوجد نماذج مكونة. الرجاء تكوين النماذج في الإعدادات',
     selectModel: 'اختر النموذج'
   },
+  quickJump: {
+    placeholder: 'ابحث في المضيفات والتبويبات والأوامر السريعة وقاعدة المعرفة',
+    hosts: 'المضيفات',
+    tabs: 'التبويبات'
+  },
   shortcuts: {
     actions: {
       openSettings: 'فتح الإعدادات',
@@ -688,7 +693,7 @@ export default {
       searchHost: 'بحث المضيف',
       newTab: 'التبويب الجديد',
       openFileManager: 'فتح مدير الملفات',
-      clearTerminal: 'مسح التبويب',
+      quickJump: 'القفز السريع',
       fontSizeIncrease: 'زيادة الحجم الخط',
       fontSizeDecrease: 'تقليل الحجم الخط',
       toggleLayout: 'تبديل التخطيط (التبويب/الأجهزة)',
@@ -699,10 +704,10 @@ export default {
     hints: {
       sendOrToggleAi: 'الدردشة مع الذكاء الاصطناعي',
       toggleLeftSidebar: 'قائمة الأصول',
+      quickJump: 'القفز السريع',
       openSettings: 'فتح الإعدادات',
       openCommandDialog: 'مولد الأوامر المضمن',
       openFileManager: 'فتح مدير الملفات',
-      clearTerminal: 'مسح التبويب',
       toggleLayout: 'تبديل التخطيط (التبويب/الأجهزة)'
     }
   },
@@ -758,7 +763,7 @@ export default {
         },
         aiToggle: {
           title: 'مدخل محادثة AI الأيمن',
-          description: 'انقر هنا أو استخدم Command/Ctrl + L لفتح شريط محادثة AI يمين الطرفية.'
+          description: 'انقر هنا أو استخدم Command/Alt + L لفتح شريط محادثة AI يمين الطرفية.'
         },
         aiSidebar: {
           title: 'الشريط الجانبي AI الأيمن',
@@ -836,7 +841,7 @@ export default {
       aiChat: {
         sidebar: {
           title: 'فتح شريط AI الأيمن',
-          description: 'انقر المدخل أعلى اليمين أو استخدم Command/Ctrl + L؛ كما يمكن لأيقونة AI في شريط الوحدات الأيسر فتحه.'
+          description: 'انقر المدخل أعلى اليمين أو استخدم Command/Alt + L؛ كما يمكن لأيقونة AI في شريط الوحدات الأيسر فتحه.'
         },
         sidebarOverview: {
           title: 'الشريط الجانبي AI الأيمن',
@@ -891,6 +896,8 @@ export default {
     name: 'الاسم',
     password: 'كلمة المرور',
     copyPassword: 'نسخ كلمة المرور',
+    copyIp: 'نسخ عنوان IP',
+    copyHostname: 'نسخ اسم المضيف',
     copyPasswordSuccess: 'تم نسخ كلمة المرور',
     copySuccess: 'تم النسخ',
     copyFailed: 'فشل النسخ',
@@ -1139,11 +1146,23 @@ export default {
     closeAiSidebar: 'إغلاق الشريط الجانبي للذكاء الاصطناعي',
     addHost: 'إضافة المضيف',
     processing: 'جاري التحميل...',
+    queuedMessages: 'في قائمة الانتظار · {count}',
+    queueSendNow: 'إرسال الآن',
+    queueRemove: 'إزالة الرسالة من قائمة الانتظار',
+    queueMore: 'المزيد من الإجراءات',
+    queueEdit: 'تعديل',
+    queueDragHandle: 'اسحب لإعادة الترتيب',
     searchHistoryPH: 'الرجاء إدخال',
     loading: 'جاري التحميل...',
     loadMore: 'تحميل المزيد',
     historyLoadHint: 'توجد رسائل أقدم. مرر للأعلى لمتابعة تحميلها.',
     copyToClipboard: 'نسخ إلى الحافظة',
+    copyCompletion: 'نسخ المحتوى المكتمل',
+    copyCompletionSuccess: 'تم نسخ المحتوى المكتمل',
+    copyCompletionFailed: 'فشل نسخ المحتوى المكتمل',
+    forkConversation: 'تفريع المحادثة من هنا',
+    forkConversationSuccess: 'تم إنشاء محادثة متفرعة',
+    forkConversationFailed: 'فشل إنشاء المحادثة المتفرعة',
     retry: 'إعادة المحاولة',
     taskCompleted: 'تم إنجاز المهمة',
     kbSearchProgressRunning: 'جارٍ البحث في قاعدة المعرفة · {seconds} ث',
@@ -1185,6 +1204,7 @@ export default {
     explainCommandLoading: 'يتم التفسير...',
     enterCustomOption: 'أدخل إجابتك...',
     submit: 'إرسال',
+    skip: 'تخطي',
     startVoiceInput: 'بدء الإدخال الصوتي',
     stopRecording: 'إيقاف التسجيل الصوتي',
     startRecording: 'بدء التسجيل الصوتي',
@@ -1402,7 +1422,10 @@ export default {
     downloading: 'جاري التحميل',
     complete: 'تم التحميل بنجاح, هل تريد التثبيت الآن؟',
     install: 'تثبيت',
-    clickUpdate: 'اضغط على إعادة التشغيل للتحديث'
+    clickUpdate: 'اضغط على إعادة التشغيل للتحديث',
+    cardTitle: 'تحديث متاح',
+    cardReady: 'Chaterm v{version} جاهز.',
+    releaseNotes: 'ملاحظات الإصدار'
   },
   versionPrompt: {
     highlights: 'ما الجديد',
@@ -1873,7 +1896,7 @@ export default {
     switchToTerminal: 'تبديل إلى الترمينال',
     tuiDetected: 'تم الكشف عن برنامج كامل الشاشة; Ctrl+C تم إرساله لإيقافه. أعد تشغيل الأمر إذا كان ذلك ضروري.',
     pagerMode: 'وضع التنقل',
-    longSilence: 'الأمر ساكت لفترة طويلة, أدخل الإدخال هنا إذا كان ذلك ضروري',
+    inputCommand: 'إرسال الإدخال',
     serviceUnavailable: 'خدمة الكشف غير متاحة, أدخل الإدخال يدويا إذا كان ذلك ضروري',
     mayNeedInput: 'الأمر قد ينتظر الإدخال',
     sending: 'جاري الإرسال...',

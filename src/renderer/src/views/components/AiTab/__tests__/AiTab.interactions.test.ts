@@ -1,9 +1,10 @@
-import { computed, defineComponent, h, mergeProps, ref, nextTick } from 'vue'
+import { computed, defineComponent, h, mergeProps, reactive, ref, nextTick } from 'vue'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { notification } from 'ant-design-vue'
 import AiTab from '../index.vue'
 import type { ChatTab } from '../composables/useSessionState'
-import type { HistoryItem } from '../types'
+import type { ChatMessage, HistoryItem } from '../types'
 
 const mocks = vi.hoisted(() => ({
   state: {} as ReturnType<typeof createMockState>,
@@ -44,7 +45,21 @@ vi.mock('../components/format/markdownRenderer.vue', () => ({ default: defineCom
 vi.mock('../components/DbQueryResultCard.vue', () => ({ default: defineComponent({ setup: () => () => h('div') }) }))
 vi.mock('../components/todo/TodoInlineDisplay.vue', () => ({ default: defineComponent({ setup: () => () => h('div') }) }))
 vi.mock('../components/message/UserMessage.vue', () => ({ default: defineComponent({ setup: () => () => h('div') }) }))
-vi.mock('@/components/agent/CommandInteractionInput.vue', () => ({ default: defineComponent({ setup: () => () => h('div') }) }))
+vi.mock('@/components/agent/CommandInteractionInput.vue', () => ({
+  default: defineComponent({
+    name: 'CommandInteractionInput',
+    props: { visible: Boolean },
+    setup: () => () => h('div')
+  })
+}))
+vi.mock('@/components/agent/CommandInputBar.vue', () => ({
+  default: defineComponent({
+    name: 'CommandInputBar',
+    props: { commandId: String, startedAt: Number, lastOutputAt: Number, forceVisible: Boolean, submitInput: Function },
+    emits: ['cancel'],
+    setup: () => () => h('div', { class: 'command-input-bar-stub' })
+  })
+}))
 vi.mock('@views/components/Database/components/ConnectionPicker.vue', () => ({ default: defineComponent({ setup: () => () => h('div') }) }))
 vi.mock('@views/components/Database/components/DatabasePicker.vue', () => ({ default: defineComponent({ setup: () => () => h('div') }) }))
 vi.mock('@views/components/Database/components/SchemaPicker.vue', () => ({ default: defineComponent({ setup: () => () => h('div') }) }))
@@ -52,6 +67,7 @@ vi.mock('@ant-design/icons-vue', () => {
   const Icon = defineComponent({ setup: () => () => h('span') })
   return {
     BookOutlined: Icon,
+    BranchesOutlined: Icon,
     CheckCircleFilled: Icon,
     CheckCircleOutlined: Icon,
     CheckOutlined: Icon,
@@ -122,6 +138,24 @@ const inputStub = defineComponent({
       ])
   }
 })
+const textareaStub = defineComponent({
+  inheritAttrs: false,
+  props: ['value', 'placeholder', 'disabled'],
+  emits: ['input', 'keydown'],
+  setup(props, { attrs, emit }) {
+    return () =>
+      h(
+        'textarea',
+        mergeProps(attrs, {
+          value: props.value,
+          placeholder: props.placeholder,
+          disabled: props.disabled,
+          onInput: (event: Event) => emit('input', event),
+          onKeydown: (event: KeyboardEvent) => emit('keydown', event)
+        })
+      )
+  }
+})
 const buttonStub = defineComponent({
   inheritAttrs: false,
   setup(_, { attrs, slots }) {
@@ -162,7 +196,8 @@ const createSession = (): ChatTab['session'] => ({
   lastPartialMessage: null,
   lastStateChatermMessages: null,
   shouldStickToBottom: true,
-  isCancelled: false
+  isCancelled: false,
+  messageQueue: []
 })
 
 const createMockState = () => {
@@ -190,7 +225,7 @@ const createMockState = () => {
     messageFeedbacks: ref({}),
     buttonsDisabled: ref(false),
     shouldStickToBottom: ref(true),
-    getTabUserAssistantPairs: vi.fn(() => []),
+    getTabUserAssistantPairs: vi.fn((): unknown[] => []),
     getTabHasOlderHistory: vi.fn(() => false),
     getTabChatTypeValue: vi.fn(() => 'agent'),
     getTabLastChatMessageId: vi.fn(() => ''),
@@ -212,6 +247,7 @@ const createMockState = () => {
     searchTerm: ref(''),
     matchCount: ref(0),
     currentMatchIndex: ref(0),
+    searchFocusToken: ref(0),
     openSearch: vi.fn(),
     closeSearch: vi.fn(),
     findNext: vi.fn(),
@@ -274,6 +310,7 @@ const createMockState = () => {
     markdownRendererRefs: ref({}),
     sendMessage: vi.fn(),
     sendMessageWithContent: vi.fn(),
+    messageQueue: { sendNow: vi.fn(), remove: vi.fn(), edit: vi.fn(), move: vi.fn() },
     setMarkdownRendererRef: vi.fn(),
     formatParamValue: vi.fn((value: unknown) => value),
     handleFeedback: vi.fn(),
@@ -293,13 +330,17 @@ const createMockState = () => {
     handleRetry: vi.fn()
   }
   const hostState = { updateHosts: vi.fn(), updateHostsForCommandMode: vi.fn(), getCurentTabAssetInfo: vi.fn() }
+  const customInput = ref('')
   const messageOptions = {
-    handleOptionSelect: vi.fn(),
-    getSelectedOption: vi.fn(),
+    customInput,
     handleCustomInputChange: vi.fn(),
-    getCustomInput: vi.fn(),
-    canSubmitOption: vi.fn(),
-    handleOptionSubmit: vi.fn()
+    getCustomInput: vi.fn(() => customInput.value),
+    hasCustomInput: vi.fn(() => customInput.value.trim().length > 0),
+    isOptionAnswered: vi.fn((message: ChatMessage) => !!message.selectedOption || !!message.skipped),
+    handleOptionChoose: vi.fn(),
+    handleOptionSubmit: vi.fn(),
+    handleOptionSkip: vi.fn(),
+    handleCustomInputKeydown: vi.fn()
   }
   const modelConfiguration = {
     hasAvailableModels: ref(true),
@@ -328,8 +369,15 @@ const createMockState = () => {
     markLatestMessageWithTodoUpdate: vi.fn(),
     clearTodoState: vi.fn()
   }
+  const runningCommands = ref(
+    new Map<string, { commandId: string; taskId: string; startedAt: number; lastOutputAt: number | null; running: boolean }>()
+  )
+  const interactionStates = ref(new Map<string, { visible: boolean; commandId: string; interactionType: string }>())
   const interactiveInput = {
-    getInteractionStateForTab: vi.fn(),
+    runningCommands,
+    interactionStates,
+    getInteractionStateForTab: vi.fn((tabId: string) => interactionStates.value.get(tabId)),
+    getRunningCommandForTab: vi.fn((tabId: string) => runningCommands.value.get(tabId)),
     submitInteraction: vi.fn(),
     cancelInteraction: vi.fn(),
     dismissInteraction: vi.fn(),
@@ -361,6 +409,7 @@ const globalStubs = {
   'a-tabs': tabsStub,
   'a-tab-pane': tabPaneStub,
   'a-input': inputStub,
+  'a-textarea': textareaStub,
   'a-button': buttonStub,
   'a-dropdown': dropdownStub,
   'a-menu': menuStub,
@@ -377,8 +426,7 @@ const globalStubs = {
   MarkdownRenderer: childStub,
   DbQueryResultCard: childStub,
   TodoInlineDisplay: childStub,
-  UserMessage: childStub,
-  CommandInteractionInput: childStub
+  UserMessage: childStub
 }
 
 describe('AiTab changed interactions', () => {
@@ -405,6 +453,272 @@ describe('AiTab changed interactions', () => {
   afterEach(() => {
     wrapper.unmount()
     document.body.replaceChildren()
+  })
+
+  describe('follow-up question card', () => {
+    const mountFollowup = async (content: Record<string, unknown>, overrides: Partial<ChatMessage> = {}, isLast = true) => {
+      const message = reactive({
+        id: 'followup-1',
+        role: 'assistant',
+        ask: 'followup',
+        content,
+        ...overrides
+      }) as ChatMessage
+      const later = { id: 'later', role: 'assistant', content: 'moved on', ask: '', say: 'text' } as ChatMessage
+      mocks.state.session.chatTabs.value[0].session.chatHistory = isLast ? [message] : [message, later]
+      mocks.state.session.getTabUserAssistantPairs.mockReturnValue([
+        { user: { message: { id: 'user-1', role: 'user', content: 'hi', ts: 1 } }, assistants: [{ message, historyIndex: 0 }] }
+      ] as never)
+      mocks.state.session.isEmptyTab.mockReturnValue(false)
+      wrapper.unmount()
+      wrapper = mount(AiTab, {
+        attachTo: document.body,
+        props: { toggleSidebar: vi.fn() },
+        global: { stubs: globalStubs, mocks: { $t: (key: string) => key } }
+      })
+      await flushPromises()
+      await nextTick()
+      return message
+    }
+
+    it('docks the card above the input box, below the question', async () => {
+      await mountFollowup({ title: 'Next step', question: 'How to proceed?', options: ['Read only'] })
+
+      expect(wrapper.find('.message-actions .followup-options').exists()).toBe(false)
+      expect(wrapper.find('.bottom-container .followup-options').exists()).toBe(true)
+    })
+
+    it('renders the title, numbered options and a skip button', async () => {
+      await mountFollowup({ title: 'Next step', question: 'How to proceed?', options: ['Read only', 'Plan A'] })
+
+      expect(wrapper.get('.followup-title').text()).toBe('Next step')
+      const options = wrapper.findAll('.followup-option')
+      expect(options.map((o) => o.get('.followup-option-index').text())).toEqual(['1', '2'])
+      expect(options.map((o) => o.get('.followup-option-label').text())).toEqual(['Read only', 'Plan A'])
+      expect(wrapper.get('.followup-skip-btn').text()).toBe('ai.skip')
+      expect(wrapper.find('.followup-custom button:not(.followup-skip-btn)').exists()).toBe(false)
+    })
+
+    it('answers immediately when an option is clicked', async () => {
+      const message = await mountFollowup({ question: 'How to proceed?', options: ['Read only', 'Plan A'] })
+
+      await wrapper.findAll('.followup-option')[1].trigger('click')
+
+      expect(mocks.state.messageOptions.handleOptionChoose).toHaveBeenCalledExactlyOnceWith(message, 'Plan A')
+      expect(wrapper.find('.followup-title').exists()).toBe(false)
+    })
+
+    it('swaps skip for submit once a custom answer is typed', async () => {
+      const message = await mountFollowup({ question: 'How to proceed?', options: ['Read only', 'Plan A'] })
+      const { messageOptions } = mocks.state
+
+      await wrapper.get('.followup-skip-btn').trigger('click')
+      expect(messageOptions.handleOptionSkip).toHaveBeenCalledExactlyOnceWith(message)
+
+      messageOptions.customInput.value = 'my own plan'
+      await nextTick()
+      expect(wrapper.find('.followup-skip-btn').exists()).toBe(false)
+      const submit = wrapper.get('.followup-custom .followup-action-btn')
+      expect(submit.text()).toBe('ai.submit')
+
+      await submit.trigger('click')
+      expect(messageOptions.handleOptionSubmit).toHaveBeenCalledExactlyOnceWith(message)
+    })
+
+    it('forwards typing and key presses of the custom answer', async () => {
+      const message = await mountFollowup({ question: 'How to proceed?', options: ['Read only', 'Plan A'] })
+      const { messageOptions } = mocks.state
+      const textarea = wrapper.get('.followup-custom textarea')
+
+      await textarea.setValue('typed answer')
+      expect(messageOptions.handleCustomInputChange).toHaveBeenCalledWith(message, 'typed answer')
+
+      await textarea.trigger('keydown', { key: 'Enter' })
+      expect(messageOptions.handleCustomInputKeydown).toHaveBeenCalledWith(message, expect.objectContaining({ key: 'Enter' }))
+    })
+
+    it('replaces the card with the recorded answer once answered', async () => {
+      await mountFollowup({ question: 'How to proceed?', options: ['Read only', 'Plan A'] }, { selectedOption: 'Plan A' })
+
+      expect(wrapper.find('.followup-options').exists()).toBe(false)
+      const answer = wrapper.get('.followup-answer')
+      expect(answer.text()).toBe('Plan A')
+      expect(answer.classes('is-skipped')).toBe(false)
+    })
+
+    it('records a skipped question with the skip label', async () => {
+      await mountFollowup({ question: 'How to proceed?', options: ['Read only', 'Plan A'] }, { skipped: true })
+
+      expect(wrapper.find('.followup-options').exists()).toBe(false)
+      const answer = wrapper.get('.followup-answer')
+      expect(answer.text()).toBe('ai.skip')
+      expect(answer.classes('is-skipped')).toBe(true)
+    })
+
+    it('keeps the recorded answer after the question is no longer the last message', async () => {
+      await mountFollowup({ title: 'Next step', question: 'How to proceed?', options: ['Read only', 'Plan A'] }, { selectedOption: 'Plan A' }, false)
+
+      expect(wrapper.get('.followup-title').text()).toBe('Next step')
+      expect(wrapper.get('.followup-answer').text()).toBe('Plan A')
+    })
+
+    it('shows no answer record while the question is unanswered', async () => {
+      await mountFollowup({ question: 'How to proceed?', options: ['Read only', 'Plan A'] })
+
+      expect(wrapper.find('.followup-answer').exists()).toBe(false)
+    })
+
+    it('shows no answer record for other ask types', async () => {
+      await mountFollowup({ question: 'Run it?', options: ['Yes', 'No'] }, { ask: 'command', selectedOption: 'Yes' })
+
+      expect(wrapper.find('.followup-answer').exists()).toBe(false)
+    })
+
+    it('locks the card while the question is still streaming', async () => {
+      await mountFollowup({ question: 'How to proceed?', options: ['Read only'] }, { partial: true })
+
+      expect(wrapper.get('.followup-option').attributes('disabled')).toBeDefined()
+      expect(wrapper.get('.followup-skip-btn').attributes('disabled')).toBeDefined()
+    })
+
+    it('hides the options once the question is no longer the last message', async () => {
+      await mountFollowup({ title: 'Next step', question: 'How to proceed?', options: ['Read only'] }, {}, false)
+
+      expect(wrapper.find('.followup-options').exists()).toBe(false)
+      expect(wrapper.get('.followup-title').text()).toBe('Next step')
+    })
+
+    it('renders no card while the question content is still plain text', async () => {
+      await mountFollowup({ question: 'How to proceed?', options: ['Read only'] }, { content: 'raw text' as never })
+
+      expect(wrapper.find('.followup-options').exists()).toBe(false)
+    })
+
+    it('renders no card for a question without options', async () => {
+      await mountFollowup({ question: 'How to proceed?', options: [] })
+
+      expect(wrapper.find('.followup-options').exists()).toBe(false)
+    })
+  })
+
+  it('mounts the command input bar while a command runs and wires its actions', async () => {
+    const { interactiveInput } = mocks.state
+    expect(wrapper.find('.command-input-bar-stub').exists()).toBe(false)
+
+    interactiveInput.runningCommands.value.set('tab-1', { commandId: 'cmd-1', taskId: 'tab-1', startedAt: 1000, lastOutputAt: 2000, running: true })
+    await nextTick()
+
+    const bar = wrapper.getComponent({ name: 'CommandInputBar' })
+    const { submitInput, ...barProps } = bar.props() as Record<string, unknown> & { submitInput: (id: string, input: string) => Promise<unknown> }
+    expect(barProps).toEqual({ commandId: 'cmd-1', startedAt: 1000, lastOutputAt: 2000, forceVisible: false })
+    interactiveInput.submitInteraction.mockResolvedValueOnce({ success: true })
+    await expect(submitInput('cmd-1', 'yes')).resolves.toEqual({ success: true })
+    bar.vm.$emit('cancel', 'cmd-1')
+    expect(interactiveInput.submitInteraction).toHaveBeenCalledWith('cmd-1', 'yes', true, 'freeform')
+    expect(interactiveInput.cancelInteraction).toHaveBeenCalledWith('cmd-1')
+  })
+
+  describe('forking a conversation from a completion', () => {
+    const forkTask = vi.fn()
+    let notifySuccess: ReturnType<typeof vi.spyOn>
+    let notifyError: ReturnType<typeof vi.spyOn>
+
+    const renderCompletion = async () => {
+      mocks.state.session.isEmptyTab.mockReturnValue(false)
+      mocks.state.session.getTabUserAssistantPairs.mockReturnValue([
+        {
+          user: { message: { id: 'user-1', role: 'user', content: 'check disk', ts: 1000 }, historyIndex: 0 },
+          assistants: [{ message: { id: 'done-1', role: 'assistant', content: 'All good', say: 'completion_result', ts: 2000 }, historyIndex: 1 }]
+        }
+      ])
+      // The mocked state is not reactive, so mount again to render the configured messages
+      wrapper.unmount()
+      wrapper = mount(AiTab, {
+        attachTo: document.body,
+        props: { toggleSidebar: vi.fn() },
+        global: { stubs: globalStubs, mocks: { $t: (key: string) => key } }
+      })
+      await flushPromises()
+      await nextTick()
+    }
+
+    const clickFork = async () => {
+      const actions = wrapper.findAll('.completion-action-btn')
+      await actions[actions.length - 1].trigger('click')
+      await flushPromises()
+    }
+
+    beforeEach(() => {
+      forkTask.mockReset()
+      ;(window as unknown as { api: Record<string, unknown> }).api.forkTask = forkTask
+      notifySuccess = vi.spyOn(notification, 'success').mockImplementation(() => undefined)
+      notifyError = vi.spyOn(notification, 'error').mockImplementation(() => undefined)
+    })
+
+    afterEach(() => {
+      notifySuccess.mockRestore()
+      notifyError.mockRestore()
+    })
+
+    it('opens the forked tab and reports success only after it was restored', async () => {
+      forkTask.mockResolvedValue({ success: true, data: { taskId: 'fork-1', title: 'Chat 1 (Fork)' } })
+      mocks.state.tabManagement.restoreHistoryTab.mockResolvedValue(true)
+      await renderCompletion()
+
+      await clickFork()
+
+      expect(forkTask).toHaveBeenCalledExactlyOnceWith({ sourceTaskId: 'tab-1', cutoffTs: 2000 })
+      expect(mocks.state.tabManagement.restoreHistoryTab).toHaveBeenCalledExactlyOnceWith(
+        { id: 'fork-1', chatTitle: 'Chat 1 (Fork)', chatContent: [] },
+        { forceNewTab: true }
+      )
+      expect(notifySuccess).toHaveBeenCalledTimes(1)
+      expect(notifyError).not.toHaveBeenCalled()
+    })
+
+    it('reports a failure instead of success when the forked tab could not be opened', async () => {
+      forkTask.mockResolvedValue({ success: true, data: { taskId: 'fork-2', title: 'Chat 1 (Fork)' } })
+      mocks.state.tabManagement.restoreHistoryTab.mockResolvedValue(false)
+      await renderCompletion()
+
+      await clickFork()
+
+      expect(notifySuccess).not.toHaveBeenCalled()
+      expect(notifyError).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports the reason when the fork itself fails', async () => {
+      forkTask.mockResolvedValue({ success: false, error: { message: 'Fork boundary was not found' } })
+      await renderCompletion()
+
+      await clickFork()
+
+      expect(mocks.state.tabManagement.restoreHistoryTab).not.toHaveBeenCalled()
+      expect(notifySuccess).not.toHaveBeenCalled()
+      expect(notifyError).toHaveBeenCalledWith(expect.objectContaining({ description: 'Fork boundary was not found' }))
+    })
+  })
+
+  it('answers free-text prompts in the bar and typed prompts in the interaction panel', async () => {
+    const { interactiveInput } = mocks.state
+    const panel = () => wrapper.getComponent({ name: 'CommandInteractionInput' })
+
+    // A free-text prompt without a tracked command still gets the bar, shown at once
+    interactiveInput.interactionStates.value.set('tab-1', { visible: true, commandId: 'cmd-2', interactionType: 'freeform' })
+    await nextTick()
+    expect(wrapper.getComponent({ name: 'CommandInputBar' }).props()).toEqual({
+      commandId: 'cmd-2',
+      startedAt: 0,
+      lastOutputAt: null,
+      forceVisible: true,
+      submitInput: expect.any(Function)
+    })
+    expect(panel().props('visible')).toBe(false)
+
+    interactiveInput.interactionStates.value.set('tab-1', { visible: true, commandId: 'cmd-2', interactionType: 'password' })
+    await nextTick()
+    expect(wrapper.find('.command-input-bar-stub').exists()).toBe(false)
+    expect(panel().props('visible')).toBe(true)
   })
 
   it('warms history on mount and wires up the new-tab and refresh buttons', async () => {
@@ -516,6 +830,55 @@ describe('AiTab changed interactions', () => {
     expect(mocks.contextMenuHide).toHaveBeenCalledTimes(1)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     expect(mocks.contextMenuHide).toHaveBeenCalledTimes(2)
+  })
+
+  describe('find shortcut', () => {
+    const pressFind = (target: EventTarget = window) => {
+      const event = new KeyboardEvent('keydown', { key: 'f', metaKey: true, ctrlKey: true, bubbles: true, cancelable: true })
+      target.dispatchEvent(event)
+      return event
+    }
+
+    it('opens the chat search and keeps the event from reaching the focused element', () => {
+      const reachedTarget = vi.fn()
+      document.body.addEventListener('keydown', reachedTarget)
+
+      const event = pressFind(document.body)
+
+      expect(mocks.state.aiChatSearch.openSearch).toHaveBeenCalledTimes(1)
+      expect(event.defaultPrevented).toBe(true)
+      expect(reachedTarget).not.toHaveBeenCalled()
+      document.body.removeEventListener('keydown', reachedTarget)
+    })
+
+    it('hands the focus token to the search bar of a conversation with messages', async () => {
+      wrapper.unmount()
+      mocks.state.session.isEmptyTab.mockReturnValue(false)
+      mocks.state.aiChatSearch.isSearchOpen.value = true
+      mocks.state.aiChatSearch.searchFocusToken.value = 3
+      wrapper = mount(AiTab, {
+        attachTo: document.body,
+        props: { toggleSidebar: vi.fn() },
+        global: { stubs: globalStubs, mocks: { $t: (key: string) => key } }
+      })
+      await flushPromises()
+
+      expect(wrapper.find('[focus-token="3"]').exists()).toBe(true)
+    })
+
+    it('ignores other keys', () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', metaKey: true, ctrlKey: true }))
+
+      expect(mocks.state.aiChatSearch.openSearch).not.toHaveBeenCalled()
+    })
+
+    it('stops responding once unmounted', () => {
+      wrapper.unmount()
+
+      pressFind()
+
+      expect(mocks.state.aiChatSearch.openSearch).not.toHaveBeenCalled()
+    })
   })
 
   it('removes window listeners and unsubscribes when unmounted', () => {

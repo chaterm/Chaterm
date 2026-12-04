@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useChatMessages } from '../useChatMessages'
 import { useSessionState } from '../useSessionState'
 import type { ChatMessage, Host } from '../../types'
+import type { QueuedMessage } from '../useSessionState'
 import type { ExtensionMessage } from '@shared/ExtensionMessage'
 import type { Todo } from '@/types/todo'
 import eventBus from '@/utils/eventBus'
@@ -84,7 +85,8 @@ describe('useChatMessages', () => {
     lastPartialMessage: null,
     lastStateChatermMessages: null,
     shouldStickToBottom: true,
-    isCancelled: false
+    isCancelled: false,
+    messageQueue: [] as QueuedMessage[]
   })
 
   const createMockTab = (id: string, session = createMockSession()) => ({
@@ -356,6 +358,47 @@ describe('useChatMessages', () => {
   })
 
   describe('sendMessage', () => {
+    const createHook = () =>
+      useChatMessages(mockScrollToBottom, mockClearTodoState, mockMarkLatestMessageWithTodoUpdate, mockCurrentTodos, mockCheckModelConfig)
+
+    it('queues the message instead of sending it while the agent is running', async () => {
+      mockTab.session.responseLoading = true
+      const { sendMessage } = createHook()
+      const mockState = vi.mocked(useSessionState)()
+      mockState.chatInputParts.value = [{ type: 'text', text: 'next step' }]
+
+      await sendMessage('send')
+
+      expect(mockSendToMain).not.toHaveBeenCalled()
+      expect(mockState.chatInputParts.value).toEqual([])
+      expect(mockTab.session.messageQueue).toHaveLength(1)
+      expect(mockTab.session.messageQueue[0]).toMatchObject({ content: 'next step', injecting: false })
+      expect(mockTab.session.chatHistory).toHaveLength(0)
+    })
+
+    it('keeps the todo list while a message is only queued', async () => {
+      mockTab.session.responseLoading = true
+      mockCurrentTodos.value = [{ id: 't1' }]
+      const { sendMessage } = createHook()
+      vi.mocked(useSessionState)().chatInputParts.value = [{ type: 'text', text: 'next step' }]
+
+      await sendMessage('send')
+
+      expect(mockClearTodoState).not.toHaveBeenCalled()
+    })
+
+    it('does not queue command approvals while the agent is running', async () => {
+      mockTab.session.responseLoading = true
+      mockTab.session.chatHistory.push({ id: 'u1', role: 'user', content: 'hi' } as ChatMessage)
+      const { sendMessage } = createHook()
+      vi.mocked(useSessionState)().chatInputParts.value = [{ type: 'text', text: 'ls' }]
+
+      await sendMessage('commandSend')
+
+      expect(mockTab.session.messageQueue).toHaveLength(0)
+      expect(mockSendToMain).toHaveBeenCalled()
+    })
+
     it('should return error when model config check fails', async () => {
       const { notification } = await import('ant-design-vue')
       const eventBus = (await import('@/utils/eventBus')).default
@@ -569,6 +612,44 @@ describe('useChatMessages', () => {
       expect(session.chatHistory[0].role).toBe('user')
       expect(session.chatHistory[0].content).toBe('Test message')
       expect(session.responseLoading).toBe(true)
+    })
+
+    it('should stamp the user message with its send time', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date(1_700_000_000_000))
+      const { sendMessageWithContent } = useChatMessages(
+        mockScrollToBottom,
+        mockClearTodoState,
+        mockMarkLatestMessageWithTodoUpdate,
+        mockCurrentTodos,
+        mockCheckModelConfig
+      )
+
+      const mockState = vi.mocked(useSessionState)()
+      const session = mockState.currentSession.value!
+
+      await sendMessageWithContent('first', 'send')
+      vi.setSystemTime(new Date(1_700_000_005_000))
+      await sendMessageWithContent('second', 'send')
+
+      expect(session.chatHistory.map((m) => m.ts)).toEqual([1_700_000_000_000, 1_700_000_005_000])
+    })
+
+    it('should leave the command output message unstamped', async () => {
+      const { sendMessageWithContent } = useChatMessages(
+        mockScrollToBottom,
+        mockClearTodoState,
+        mockMarkLatestMessageWithTodoUpdate,
+        mockCurrentTodos,
+        mockCheckModelConfig
+      )
+
+      const mockState = vi.mocked(useSessionState)()
+      const session = mockState.currentSession.value!
+
+      await sendMessageWithContent('ls -la', 'commandSend')
+
+      expect(session.chatHistory[0].ts).toBe(0)
     })
 
     it('should mark message as assistant for commandSend type', async () => {
@@ -807,6 +888,28 @@ describe('useChatMessages', () => {
       consoleSpy.mockRestore()
     })
 
+    it('should replace the send time of a user message with the stored timestamp on state', async () => {
+      const { processMainMessage } = useChatMessages(
+        mockScrollToBottom,
+        mockClearTodoState,
+        mockMarkLatestMessageWithTodoUpdate,
+        mockCurrentTodos,
+        mockCheckModelConfig
+      )
+
+      const mockState = vi.mocked(useSessionState)()
+      const session = mockState.currentSession.value!
+      session.chatHistory.push({ id: 'user-1', role: 'user', content: 'hello', type: 'message', ask: '', say: '', ts: 1000 })
+
+      await processMainMessage({
+        type: 'state',
+        tabId: 'test-tab-1',
+        state: { chatermMessages: [{ ts: 1004, type: 'say', say: 'text', text: 'hello' }] }
+      } as any)
+
+      expect(session.chatHistory[0].ts).toBe(1004)
+    })
+
     it('should add partial message to chat history', async () => {
       const { processMainMessage } = useChatMessages(
         mockScrollToBottom,
@@ -941,6 +1044,104 @@ describe('useChatMessages', () => {
       await processMainMessage(message)
 
       expect(session.responseLoading).toBe(false)
+    })
+
+    describe('empty completion_result stop marker', () => {
+      const stopMarker: ExtensionMessage = {
+        type: 'partialMessage',
+        tabId: 'test-tab-1',
+        partialMessage: { text: '', type: 'ask', ask: 'completion_result', partial: false, ts: 200 }
+      }
+
+      const setup = () => {
+        const { processMainMessage } = useChatMessages(
+          mockScrollToBottom,
+          mockClearTodoState,
+          mockMarkLatestMessageWithTodoUpdate,
+          mockCurrentTodos,
+          mockCheckModelConfig
+        )
+        const session = vi.mocked(useSessionState)().currentSession.value!
+        return { processMainMessage, session }
+      }
+
+      it('promotes the preceding plain-text answer to the completion presentation', async () => {
+        const { processMainMessage, session } = setup()
+        session.chatHistory.push({ id: 'a1', role: 'assistant', content: 'All done', type: 'say', say: 'text', ts: 100 })
+
+        await processMainMessage(stopMarker)
+
+        expect(session.chatHistory).toHaveLength(1)
+        expect(session.chatHistory[0]).toMatchObject({ say: 'completion_result', type: 'say', ask: undefined })
+        expect(session.responseLoading).toBe(false)
+      })
+
+      it('keeps command output as terminal output instead of turning it into a completion', async () => {
+        const { processMainMessage, session } = setup()
+        session.chatHistory.push({ id: 'o1', role: 'assistant', content: 'total 0', type: 'say', say: 'command_output', ts: 100 })
+
+        await processMainMessage(stopMarker)
+
+        expect(session.chatHistory[0]).toMatchObject({ say: 'command_output', type: 'say' })
+        expect(session.responseLoading).toBe(false)
+      })
+    })
+
+    it('sends the next queued message when the turn completes', async () => {
+      mockTab.session.responseLoading = true
+      mockTab.session.chatHistory.push({ id: 'u1', role: 'user', content: 'first' } as ChatMessage)
+      mockTab.session.messageQueue.push({ id: 'q1', content: 'second', contentParts: [{ type: 'text', text: 'second' }], injecting: false })
+      const { processMainMessage } = useChatMessages(
+        mockScrollToBottom,
+        mockClearTodoState,
+        mockMarkLatestMessageWithTodoUpdate,
+        mockCurrentTodos,
+        mockCheckModelConfig
+      )
+
+      await processMainMessage({
+        type: 'partialMessage',
+        tabId: 'test-tab-1',
+        partialMessage: { text: 'done', type: 'ask', ask: 'completion_result', partial: false, ts: 100 }
+      } as ExtensionMessage)
+
+      expect(mockSendToMain).toHaveBeenCalledWith(expect.objectContaining({ type: 'askResponse', text: 'second', tabId: 'test-tab-1' }))
+      expect(mockTab.session.messageQueue).toHaveLength(0)
+      expect(mockTab.session.responseLoading).toBe(true)
+    })
+
+    it('adds a confirmed injected message to the chat history', async () => {
+      mockTab.session.responseLoading = true
+      mockTab.session.messageQueue.push({ id: 'q1', content: 'also check disk', contentParts: [], injecting: true })
+      const { processMainMessage } = useChatMessages(
+        mockScrollToBottom,
+        mockClearTodoState,
+        mockMarkLatestMessageWithTodoUpdate,
+        mockCurrentTodos,
+        mockCheckModelConfig
+      )
+
+      await processMainMessage({ type: 'userMessageInjected', tabId: 'test-tab-1', queuedMessageId: 'q1' } as ExtensionMessage)
+
+      expect(mockTab.session.messageQueue).toHaveLength(0)
+      expect(mockTab.session.chatHistory).toHaveLength(1)
+      expect(mockTab.session.chatHistory[0]).toMatchObject({ role: 'user', content: 'also check disk' })
+    })
+
+    it('ignores an injected confirmation without a queued message id', async () => {
+      mockTab.session.messageQueue.push({ id: 'q1', content: 'keep me', contentParts: [], injecting: true })
+      const { processMainMessage } = useChatMessages(
+        mockScrollToBottom,
+        mockClearTodoState,
+        mockMarkLatestMessageWithTodoUpdate,
+        mockCurrentTodos,
+        mockCheckModelConfig
+      )
+
+      await processMainMessage({ type: 'userMessageInjected', tabId: 'test-tab-1' } as ExtensionMessage)
+
+      expect(mockTab.session.messageQueue).toHaveLength(1)
+      expect(mockTab.session.chatHistory).toHaveLength(0)
     })
 
     it('should handle api_req_failed message', async () => {
