@@ -321,6 +321,7 @@ const props = defineProps<{
   draft: DatabaseConnectionDraft | null
   groups?: Array<{ id: string; name: string }>
   lastTestResult?: { ok: boolean; message: string } | null
+  saveError?: string | null
   mode?: 'create' | 'edit'
 }>()
 
@@ -390,6 +391,14 @@ watch(
     feedback.value = result.ok
       ? { kind: 'info', message: t('database.testConnectionPassed') + (result.message ? ` (${result.message})` : '') }
       : { kind: 'error', message: result.message || t('database.fixRequiredFields') }
+  }
+)
+
+watch(
+  () => props.saveError,
+  (message) => {
+    if (!message) return
+    feedback.value = { kind: 'error', message: `${t('database.saveFailed')}: ${message}` }
   }
 )
 
