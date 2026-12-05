@@ -516,8 +516,8 @@ onUnmounted(() => {
     }
 
     &.has-avatar img.user-avatar-icon {
-      width: 22px;
-      height: 22px;
+      width: 18px;
+      height: 18px;
       border-radius: 50%;
       object-fit: cover;
       opacity: 1;
@@ -530,17 +530,17 @@ onUnmounted(() => {
 
     .vip-flag {
       position: absolute;
-      bottom: 0;
+      bottom: 2px;
       left: 50%;
       transform: translateX(-50%);
       background: linear-gradient(135deg, #ffd700, #ff8f00);
       color: #000;
-      font-size: 8px;
+      font-size: 6px;
       font-weight: bold;
       line-height: 1;
-      padding: 1px 3px;
-      border-radius: 4px;
-      letter-spacing: 0.4px;
+      padding: 1px 2px;
+      border-radius: 3px;
+      letter-spacing: 0.2px;
       pointer-events: none;
       z-index: 1;
     }
