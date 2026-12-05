@@ -107,6 +107,18 @@ describe('useStateSnapshot', () => {
       expect(mockState.chatTabs.value[0].session.messageQueue).toHaveLength(1)
     })
 
+    it('should snapshot background commands as an independent copy', () => {
+      const mockState = vi.mocked(useSessionState)()
+      mockState.chatTabs.value[0].session.backgroundCommands = [{ id: 'bg1', command: 'tail -f app.log', host: 'web-1', startedAt: 100 }]
+
+      const { getCurrentState } = useStateSnapshot(mockEmit)
+      const state = getCurrentState()
+      state.chatTabs[0].session.backgroundCommands.push({ id: 'bg2', command: 'top', host: 'web-1', startedAt: 200 })
+
+      expect(state.chatTabs[0].session.backgroundCommands[0].id).toBe('bg1')
+      expect(mockState.chatTabs.value[0].session.backgroundCommands).toHaveLength(1)
+    })
+
     it('should clone arrays and objects', () => {
       const mockState = vi.mocked(useSessionState)()
       mockState.chatTabs.value[0].session.chatHistory = [{ id: 'msg-1', role: 'user', content: 'test', type: 'message', ask: '', say: '', ts: 100 }]
@@ -213,6 +225,24 @@ describe('useStateSnapshot', () => {
 
       expect(mockState.chatTabs.value[0].session.messageQueue).toEqual([queued])
       expect(mockState.chatTabs.value[1].session.messageQueue).toEqual([])
+    })
+
+    it('should restore background commands and default them to empty', () => {
+      const mockState = vi.mocked(useSessionState)()
+      const baseTab = { title: 'Tab', hosts: [], chatType: 'agent', autoUpdateHost: true, inputValue: '' }
+      const running = { id: 'bg1', command: 'tail -f app.log', host: 'web-1', startedAt: 100 }
+
+      const { restoreState } = useStateSnapshot(mockEmit)
+      restoreState({
+        currentChatId: 'with-bg',
+        chatTabs: [
+          { ...baseTab, id: 'with-bg', session: { chatHistory: [], backgroundCommands: [running] } },
+          { ...baseTab, id: 'without-bg', session: { chatHistory: [] } }
+        ]
+      })
+
+      expect(mockState.chatTabs.value[0].session.backgroundCommands).toEqual([running])
+      expect(mockState.chatTabs.value[1].session.backgroundCommands).toEqual([])
     })
 
     it('should handle null state', () => {
