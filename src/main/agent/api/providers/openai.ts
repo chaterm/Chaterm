@@ -7,7 +7,7 @@
 import { Anthropic } from '@anthropic-ai/sdk'
 import OpenAI, { AzureOpenAI, type ClientOptions } from 'openai'
 import { fetch as undiciFetch } from 'undici'
-import { withRetry } from '../retry'
+import { isContextWindowExceededError, withRetry } from '../retry'
 import {
   ApiHandlerOptions,
   azureOpenAiDefaultApiVersion,
@@ -19,8 +19,15 @@ import {
 import { ApiHandler } from '../index'
 import { convertToOpenAiMessages } from '../transform/openai-format'
 import { convertToResponsesInput } from '../transform/responses-format'
-import type { ApiStream } from '../transform/stream'
+import { yieldFinishReason, type ApiStream } from '../transform/stream'
 import { convertToR1Format } from '../transform/r1-format'
+import {
+  NATIVE_TOOL_INSTRUCTION,
+  accumulateNativeToolCalls,
+  buildNativeToolXml,
+  buildNativeTools,
+  type NativeToolCall
+} from '../transform/native-tools'
 import type { ChatCompletionReasoningEffort } from 'openai/resources/chat/completions'
 import { checkProxyConnectivity, getSharedDispatcher, shouldUseProxy } from './proxy/index'
 const logger = createLogger('agent')
@@ -93,9 +100,14 @@ function requiresMaxCompletionTokens(modelId: string): boolean {
   return modelId.includes('o1') || modelId.includes('o3') || modelId.includes('o4') || modelId.startsWith('gpt-5') || modelId.startsWith('gpt-6')
 }
 
+// Statuses an endpoint answers with when it does not accept the `tools` parameter.
+const TOOLS_REJECTED_STATUSES = new Set([400, 404, 422])
+
 export class OpenAiHandler implements ApiHandler {
   private options: ApiHandlerOptions
   private client: OpenAI
+  // Set once the endpoint rejected a request with tools and accepted the same request without them.
+  private nativeToolsRejected = false
 
   constructor(options: ApiHandlerOptions) {
     this.options = options
@@ -152,7 +164,14 @@ export class OpenAiHandler implements ApiHandler {
     const isGpt5OrAbove = modelId.startsWith('gpt-5') || modelId.startsWith('gpt-6')
     const supportsTemperature = !isReasoningModelFamily && !isGpt5OrAbove
 
-    let openAiMessages: OpenAI.Chat.ChatCompletionMessageParam[] = [{ role: 'system', content: systemPrompt }, ...convertToOpenAiMessages(messages)]
+    // The R1 format has no system role and its models do not take tools, so it keeps the XML path.
+    const nativeTools = this.options.useNativeTools === true && !this.nativeToolsRejected && !isDeepseekReasoner && !isR1FormatRequired
+    const buildMessages = (prompt: string): OpenAI.Chat.ChatCompletionMessageParam[] => {
+      if (isDeepseekReasoner || isR1FormatRequired) {
+        return convertToR1Format([{ role: 'user', content: prompt }, ...messages])
+      }
+      return [{ role: isReasoningModelFamily ? 'developer' : 'system', content: prompt }, ...convertToOpenAiMessages(messages)]
+    }
     let temperature: number | undefined = this.options.openAiModelInfo?.temperature ?? openAiModelInfoSaneDefaults.temperature
     let reasoningEffort: ChatCompletionReasoningEffort | undefined = undefined
     let maxTokens: number | undefined
@@ -163,12 +182,7 @@ export class OpenAiHandler implements ApiHandler {
       maxTokens = undefined
     }
 
-    if (isDeepseekReasoner || isR1FormatRequired) {
-      openAiMessages = convertToR1Format([{ role: 'user', content: systemPrompt }, ...messages])
-    }
-
     if (isReasoningModelFamily) {
-      openAiMessages = [{ role: 'developer', content: systemPrompt }, ...convertToOpenAiMessages(messages)]
       // Prefer the effort the user picked in settings; ignore values this API does not accept.
       const configuredEffort = this.options.reasoningEffort
       reasoningEffort =
@@ -180,18 +194,44 @@ export class OpenAiHandler implements ApiHandler {
     // The effort picked in the chat model selector applies to any model and wins over the settings value.
     reasoningEffort = resolveChatReasoningEffort(this.options.chatReasoningEffort) ?? reasoningEffort
 
-    const stream = await this.client.chat.completions.create({
-      model: modelId,
-      messages: openAiMessages,
-      ...(supportsTemperature && { temperature }),
-      ...(requiresMaxCompletionTokens(modelId) ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }),
-      reasoning_effort: reasoningEffort,
-      ...openAiCompatibleFastModeParams(modelId, this.options.chatFastMode),
-      stream: true,
-      stream_options: { include_usage: true }
-    })
+    const createStream = (withTools: boolean) =>
+      this.client.chat.completions.create({
+        model: modelId,
+        messages: buildMessages(withTools ? `${systemPrompt}\n\n${NATIVE_TOOL_INSTRUCTION}` : systemPrompt),
+        ...(supportsTemperature && { temperature }),
+        ...(requiresMaxCompletionTokens(modelId) ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }),
+        reasoning_effort: reasoningEffort,
+        ...openAiCompatibleFastModeParams(modelId, this.options.chatFastMode),
+        // `tool_choice` is left at its default: compatible endpoints do not all accept "required",
+        // and a model that answers in text or XML instead is still understood.
+        ...(withTools && { tools: buildNativeTools(this.options.workspace ?? 'server') }),
+        stream: true,
+        stream_options: { include_usage: true }
+      })
+
+    let stream: Awaited<ReturnType<typeof createStream>>
+    try {
+      stream = await createStream(nativeTools)
+    } catch (error) {
+      const status = (error as { status?: number })?.status
+      if (!nativeTools || !TOOLS_REJECTED_STATUSES.has(status ?? 0) || isContextWindowExceededError(error)) {
+        throw error
+      }
+      // Many compatible endpoints and local models do not accept tools. Send the request the way
+      // it was sent before; if that fails too, the error had nothing to do with the tools.
+      stream = await createStream(false)
+      this.nativeToolsRejected = true
+      logger.warn('Endpoint rejected native tools, using XML tool calls for this model', { event: 'openai.native_tools.rejected', status })
+    }
+
+    const pendingToolCalls = new Map<number, NativeToolCall>()
+
     for await (const chunk of stream) {
       const delta = chunk.choices[0]?.delta
+      if (delta?.tool_calls) {
+        accumulateNativeToolCalls(pendingToolCalls, delta.tool_calls)
+      }
+
       if (delta?.content) {
         yield {
           type: 'text',
@@ -206,6 +246,8 @@ export class OpenAiHandler implements ApiHandler {
         }
       }
 
+      yield* yieldFinishReason(chunk.choices[0]?.finish_reason)
+
       if (chunk.usage) {
         yield {
           type: 'usage',
@@ -213,6 +255,12 @@ export class OpenAiHandler implements ApiHandler {
           outputTokens: chunk.usage.completion_tokens || 0
         }
       }
+    }
+
+    // One tool runs per turn, so only the first call is bridged into the XML the agent loop reads.
+    const toolXml = buildNativeToolXml([...pendingToolCalls.values()][0])
+    if (toolXml) {
+      yield { type: 'text', text: toolXml, nativeToolCall: true }
     }
   }
 
@@ -251,6 +299,10 @@ export class OpenAiHandler implements ApiHandler {
 
       if (event.type === 'response.reasoning_text.delta') {
         yield { type: 'reasoning', reasoning: event.delta }
+      }
+
+      if (event.type === 'response.incomplete') {
+        yield* yieldFinishReason(event.response.incomplete_details?.reason)
       }
 
       if (event.type === 'response.completed') {

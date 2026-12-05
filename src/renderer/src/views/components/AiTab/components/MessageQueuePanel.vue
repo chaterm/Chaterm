@@ -15,7 +15,8 @@
       @keydown.space.prevent="collapsed = !collapsed"
     >
       <span class="queue-title">{{ $t('ai.queuedMessages', { count: items.length }) }}</span>
-      <DownOutlined
+      <ChatIcon
+        name="chevronDown"
         class="queue-chevron"
         :class="{ collapsed }"
       />
@@ -37,7 +38,8 @@
         @drop.prevent="handleDrop(item.id)"
         @dragend="resetDrag"
       >
-        <HolderOutlined
+        <ChatIcon
+          name="grip"
           class="queue-drag-handle"
           :aria-label="$t('ai.queueDragHandle')"
         />
@@ -54,7 +56,10 @@
             :disabled="item.injecting"
             @click="emit('send-now', item.id)"
           >
-            <EnterOutlined class="send-now-icon" />
+            <ChatIcon
+              name="enter"
+              class="send-now-icon"
+            />
             <span>{{ $t('ai.queueSendNow') }}</span>
           </button>
           <button
@@ -65,7 +70,7 @@
             :disabled="item.injecting"
             @click="emit('remove', item.id)"
           >
-            <DeleteOutlined />
+            <ChatIcon name="trash" />
           </button>
           <a-dropdown
             :trigger="['click']"
@@ -78,7 +83,7 @@
               :aria-label="$t('ai.queueMore')"
               :disabled="item.injecting"
             >
-              <EllipsisOutlined />
+              <ChatIcon name="more" />
             </button>
             <template #overlay>
               <a-menu>
@@ -100,7 +105,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { DeleteOutlined, DownOutlined, EllipsisOutlined, EnterOutlined, HolderOutlined } from '@ant-design/icons-vue'
+import ChatIcon from './ChatIcon.vue'
 import type { QueuedMessage } from '../composables/useSessionState'
 
 defineProps<{

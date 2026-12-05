@@ -46,6 +46,7 @@ import {
   saveTaskTitleLogic,
   saveTaskFavoriteLogic,
   getTaskListLogic,
+  searchTaskMessagesLogic,
   ensureTaskMetadataExistsLogic,
   touchTaskUpdatedAtLogic,
   getContextHistoryLogic,
@@ -362,6 +363,10 @@ export class ChatermDatabaseService {
 
   async getTaskList(workspace?: 'server' | 'database'): Promise<TaskListItem[]> {
     return getTaskListLogic(this.db, workspace)
+  }
+
+  searchTaskMessages(query: string): Array<{ taskId: string; snippet: string }> {
+    return searchTaskMessagesLogic(this.db, query)
   }
 
   async ensureTaskMetadataExists(taskId: string, initialTitle?: string): Promise<void> {

@@ -32,7 +32,10 @@
         data-testid="fast-mode-toggle"
         @click="toggleFastMode"
       >
-        <ThunderboltOutlined class="model-run-option-icon" />
+        <ChatIcon
+          name="bolt"
+          class="model-run-option-icon"
+        />
         {{ t('ai.fastMode') }}
       </button>
     </div>
@@ -41,7 +44,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { ThunderboltOutlined } from '@ant-design/icons-vue'
+import ChatIcon from './ChatIcon.vue'
 import { EFFORT_LEVELS, useModelRunOptions } from '../composables/useModelRunOptions'
 
 defineProps<{

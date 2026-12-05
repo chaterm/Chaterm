@@ -142,7 +142,7 @@ describe('InputSendContainer model selector', () => {
     const wrapper = await setup('my-custom-model')
 
     expect(selected(wrapper).find('img.model-logo').exists()).toBe(false)
-    expect(selected(wrapper).find('.anticon.model-logo').exists()).toBe(true)
+    expect(selected(wrapper).find('svg.model-logo[data-icon="robot"]').exists()).toBe(true)
     wrapper.unmount()
   })
 

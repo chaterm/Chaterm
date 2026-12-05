@@ -219,6 +219,43 @@ describe('useUserInteractions', () => {
     })
   })
 
+  describe('handleDroppedFiles', () => {
+    const setup = () => {
+      const insertImagePart = vi.fn()
+      const getPathForFile = vi.fn((file: File) => `/Users/demo/${file.name}`)
+      ;(window as unknown as { api: Record<string, unknown> }).api.getPathForFile = getPathForFile
+      const interactions = useUserInteractions({
+        sendMessage: mockSendMessage,
+        insertChipAtCursor: mockInsertChipAtCursor,
+        insertImagePart,
+        getTaskId: () => 'task-1'
+      })
+      return { ...interactions, insertImagePart }
+    }
+
+    it('attaches images as image parts and other files as doc chips', async () => {
+      const { handleDroppedFiles, insertImagePart } = setup()
+      mockStageChatAttachment.mockImplementation(async ({ srcAbsPath }: { srcAbsPath: string }) => ({ mode: 'as_is', refPath: srcAbsPath }))
+
+      await handleDroppedFiles([new File(['png'], 'shot.png', { type: 'image/png' }), new File(['log'], 'app.log', { type: 'text/plain' })])
+
+      expect(insertImagePart).toHaveBeenCalledWith({ type: 'image', mediaType: 'image/png', data: btoa('png') })
+      expect(mockStageChatAttachment).toHaveBeenCalledTimes(1)
+      expect(mockInsertChipAtCursor).toHaveBeenCalledWith('doc', { absPath: '/Users/demo/app.log', name: 'app.log', type: 'file' }, 'app.log')
+    })
+
+    it('rejects an image format the models do not accept', async () => {
+      const { notification } = await import('ant-design-vue')
+      const { handleDroppedFiles, insertImagePart } = setup()
+
+      await handleDroppedFiles([new File(['bmp'], 'old.bmp', { type: 'image/bmp' })])
+
+      expect(insertImagePart).not.toHaveBeenCalled()
+      expect(mockStageChatAttachment).not.toHaveBeenCalled()
+      expect(notification.warning).toHaveBeenCalledWith(expect.objectContaining({ description: 'ai.unsupportedImageType' }))
+    })
+  })
+
   describe('handleKeyDown', () => {
     it('should send message on Enter key', async () => {
       const { handleKeyDown } = useUserInteractions({ sendMessage: mockSendMessage })

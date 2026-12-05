@@ -1156,12 +1156,22 @@ export default {
     addHost: 'إضافة المضيف',
     processing: 'جاري التحميل...',
     queuedMessages: 'في قائمة الانتظار · {count}',
+    backgroundCommands: 'أوامر الخلفية · {count}',
+    backgroundCommandStop: 'إيقاف',
     queueSendNow: 'إرسال الآن',
     queueRemove: 'إزالة الرسالة من قائمة الانتظار',
     queueMore: 'المزيد من الإجراءات',
     queueEdit: 'تعديل',
     queueDragHandle: 'اسحب لإعادة الترتيب',
-    searchHistoryPH: 'الرجاء إدخال',
+    searchHistoryPH: 'ابحث في العناوين والرسائل',
+    historySource: {
+      all: 'الكل',
+      manual: 'يدوي',
+      scheduled: 'مجدول'
+    },
+    historyRunCount: '{count} مرات تشغيل',
+    toolResultImage: 'صورة أعادتها الأداة',
+    modelNoImageSupport: 'قد لا يقبل النموذج المحدد الصور؛ قد يتم تجاهلها أو يفشل الطلب',
     loading: 'جاري التحميل...',
     loadMore: 'تحميل المزيد',
     historyLoadHint: 'توجد رسائل أقدم. مرر للأعلى لمتابعة تحميلها.',
@@ -1174,6 +1184,10 @@ export default {
     forkConversationFailed: 'فشل إنشاء المحادثة المتفرعة',
     retry: 'إعادة المحاولة',
     taskCompleted: 'تم إنجاز المهمة',
+    runSummary: 'المدة {duration} · استدعاءات الأدوات: {count}',
+    runDurationMinutes: '{minutes} د {seconds} ث',
+    runDurationSeconds: '{seconds} ث',
+    sessionCost: 'التكلفة الإجمالية: {cost}',
     kbSearchProgressRunning: 'جارٍ البحث في قاعدة المعرفة · {seconds} ث',
     kbSearchProgressCompleted: 'اكتمل البحث في قاعدة المعرفة · {seconds} ث',
     kbSearchProgressFailed: 'فشل البحث في قاعدة المعرفة · {seconds} ث',
@@ -1313,7 +1327,28 @@ export default {
     contextTruncated: 'تم ضغط معلومات السياق تلقائياً',
     fileChangeNew: 'جديد',
     fileChangeNoDiff: 'الفروقات غير متاحة',
-    fileChangesSummary: '{count} تغييرات في الملفات'
+    fileChangesSummary: '{count} تغييرات في الملفات',
+    fileChangeRevert: 'تراجع',
+    fileChangeRevertConfirm: 'هل تريد استعادة محتوى هذا الملف كما كان قبل الكتابة؟',
+    fileChangeReverted: 'تم التراجع',
+    fileChangeRevertError: {
+      conflict: 'تم تعديل الملف بعد الكتابة، لذلك لم تتم استعادته.',
+      failed: 'تعذرت استعادة الملف.',
+      busy: 'انتظر حتى ينتهي الوكيل ثم حاول مرة أخرى.',
+      unavailable: 'لم يعد من الممكن التراجع عن هذا التغيير.'
+    },
+    subagentsTitle: '{count} وكلاء فرعيين',
+    subagentStatus: {
+      running: 'قيد التشغيل',
+      success: 'اكتمل',
+      failed: 'فشل',
+      timeout: 'انتهت المهلة',
+      cancelled: 'تم الإيقاف'
+    },
+    subagentLoading: 'جارٍ التحميل...',
+    subagentNoSteps: 'لا يوجد ما يُعرض بعد',
+    subagentLoadFailed: 'تعذر تحميل الخطوات',
+    subagentOpenConversation: 'فتح المحادثة كاملة'
   },
   keyChain: {
     keyChain: 'مفتاح الكي',
@@ -1804,7 +1839,41 @@ export default {
     blockedCommands: 'تم رفض {count} أمر',
     runStarted: 'بدأ التشغيل',
     operationFailed: 'فشلت العملية',
+    templates: {
+      title: 'البدء من قالب',
+      systemHealth: {
+        name: 'فحص سلامة النظام',
+        prompt:
+          'افحص حمل المعالج واستخدام الذاكرة و swap واستخدام الأقراص ومدة التشغيل. قدّم ملخصًا قصيرًا وأشر إلى أي قيمة غير طبيعية، مثل حمل أعلى من عدد أنوية المعالج أو استخدام للذاكرة يتجاوز 90% أو استخدام للقرص يتجاوز 80%.'
+      },
+      diskUsage: {
+        name: 'فحص مساحة القرص',
+        prompt:
+          'افحص مساحة القرص واستخدام inode في كل نظام ملفات موصول. لكل نظام ملفات يتجاوز استخدامه 80%، اذكر أكبر المجلدات والملفات لتوضيح ما يشغل المساحة.'
+      },
+      serviceStatus: {
+        name: 'فحص حالة الخدمات',
+        prompt:
+          'اذكر وحدات systemd التي في حالة failed وتحقق من أن الخدمات الأساسية على هذا الخادم تعمل وأن منافذها تستمع. لكل خدمة متوقفة، أرفق آخر أسطر من سجلها.'
+      },
+      securityAudit: {
+        name: 'تدقيق أمان تسجيل الدخول',
+        prompt:
+          'راجع عمليات تسجيل الدخول خلال آخر 24 ساعة: محاولات تسجيل الدخول الفاشلة عبر SSH مجمّعة حسب عنوان IP المصدر، وعمليات الدخول الناجحة من عناوين غير معتادة، واستخدام sudo، وحسابات المستخدمين التي أُنشئت أو عُدّلت. أبلغ عن أي شيء مريب.'
+      },
+      logErrors: {
+        name: 'فحص سجلات النظام',
+        prompt:
+          'ابحث عن الأخطاء في سجلات النظام والنواة خلال آخر 24 ساعة: إنهاء العمليات بسبب نفاد الذاكرة (OOM)، وأخطاء القرص أو نظام الملفات، وتعطل الخدمات وإعادة تشغيلها. لخّص كل نوع من المشكلات مع عدد مرات حدوثه وسطر واحد كمثال.'
+      },
+      certExpiry: {
+        name: 'فحص انتهاء صلاحية الشهادات',
+        prompt:
+          'اعثر على شهادات TLS التي تستخدمها خدمات الويب على هذا الخادم وتحقق من تواريخ انتهاء صلاحيتها. اذكر كل شهادة تنتهي صلاحيتها خلال 30 يومًا، مع مسارها ونطاقها وعدد الأيام المتبقية.'
+      }
+    },
     kind: {
+      once: 'مرة واحدة',
       hourly: 'كل ساعة',
       daily: 'كل يوم',
       weekly: 'كل أسبوع',
@@ -2012,6 +2081,8 @@ export default {
     manualInput: 'يدوي',
     tuiNoticeNoAutoCancel: 'تم الكشف عن برنامج كامل الشاشة, الرجاء التفاعل مباشرة في الترمينال',
     cancelTip: 'إرسال Ctrl+C',
+    background: 'تشغيل في الخلفية',
+    backgroundTip: 'التوقف عن انتظار هذا الأمر. يستمر في العمل ويتابع الذكاء الاصطناعي',
     exitKeyTip: 'إرسال زر الخروج: {key}'
   },
   k8s: {

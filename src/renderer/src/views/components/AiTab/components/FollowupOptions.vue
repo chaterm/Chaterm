@@ -5,14 +5,24 @@
       :key="`option-${optionIndex}-${option}`"
       type="button"
       class="followup-option"
+      :class="{ 'is-selected': isOptionSelected(message, option) }"
       :disabled="message.partial"
-      @click="handleOptionChoose(message, option)"
+      @click="isMultiSelect(message) ? handleOptionToggle(message, option) : handleOptionChoose(message, option)"
     >
-      <span class="followup-option-index">{{ optionIndex + 1 }}</span>
+      <span class="followup-option-index">
+        <ChatIcon
+          v-if="isOptionSelected(message, option)"
+          name="check"
+        />
+        <template v-else>{{ optionIndex + 1 }}</template>
+      </span>
       <span class="followup-option-label">{{ option }}</span>
     </button>
     <div class="followup-custom">
-      <EditOutlined class="followup-custom-icon" />
+      <ChatIcon
+        name="edit"
+        class="followup-custom-icon"
+      />
       <a-textarea
         :value="getCustomInput(message)"
         :placeholder="$t('ai.enterCustomOption')"
@@ -23,7 +33,7 @@
         @keydown="(e: KeyboardEvent) => handleCustomInputKeydown(message, e)"
       />
       <a-button
-        v-if="hasCustomInput(message)"
+        v-if="hasAnswer(message)"
         type="primary"
         size="small"
         class="followup-action-btn"
@@ -48,7 +58,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { EditOutlined } from '@ant-design/icons-vue'
+import ChatIcon from './ChatIcon.vue'
 import type { ChatMessage, MessageContent } from '../types'
 import { useMessageOptions } from '../composables/useMessageOptions'
 
@@ -61,7 +71,10 @@ const options = computed(() => (props.message.content as MessageContent).options
 const {
   handleCustomInputChange,
   getCustomInput,
-  hasCustomInput,
+  isMultiSelect,
+  isOptionSelected,
+  handleOptionToggle,
+  hasAnswer,
   handleOptionChoose,
   handleOptionSubmit,
   handleOptionSkip,
@@ -115,6 +128,11 @@ const {
       color: var(--text-color-tertiary);
       font-size: 11px;
       text-align: center;
+    }
+
+    &.is-selected .followup-option-index {
+      background-color: var(--button-bg-color);
+      color: #fff;
     }
 
     .followup-option-label {

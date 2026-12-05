@@ -1142,12 +1142,22 @@ export default {
     addHost: '添加主機',
     processing: '處理中...',
     queuedMessages: '已排隊 · {count}',
+    backgroundCommands: '背景命令 · {count}',
+    backgroundCommandStop: '停止',
     queueSendNow: '立即傳送',
     queueRemove: '刪除排隊訊息',
     queueMore: '更多操作',
     queueEdit: '編輯',
     queueDragHandle: '拖曳排序',
-    searchHistoryPH: '請輸入',
+    searchHistoryPH: '搜尋標題或對話內容',
+    historySource: {
+      all: '全部',
+      manual: '手動',
+      scheduled: '排程任務'
+    },
+    historyRunCount: '{count} 次執行',
+    toolResultImage: '工具回傳的圖片',
+    modelNoImageSupport: '目前模型可能不支援圖片輸入，圖片可能被忽略或導致請求失敗',
     loading: '載入中...',
     loadMore: '載入更多',
     historyLoadHint: '還有更早的歷史訊息，向上捲動可繼續載入',
@@ -1160,6 +1170,10 @@ export default {
     forkConversationFailed: '建立分叉對話失敗',
     retry: '重試',
     taskCompleted: '任務已完成',
+    runSummary: '用時 {duration}，{count} 次工具呼叫',
+    runDurationMinutes: '{minutes} 分 {seconds} 秒',
+    runDurationSeconds: '{seconds} 秒',
+    sessionCost: '累計費用：{cost}',
     kbSearchProgressRunning: '正在檢索知識庫 · {seconds}秒',
     kbSearchProgressCompleted: '已完成知識庫檢索 · {seconds}秒',
     kbSearchProgressFailed: '知識庫檢索失敗 · {seconds}秒',
@@ -1299,7 +1313,28 @@ export default {
     contextTruncated: '上下文資訊已自動壓縮',
     fileChangeNew: '新建',
     fileChangeNoDiff: '無法顯示差異',
-    fileChangesSummary: '{count} 處檔案變更'
+    fileChangesSummary: '{count} 處檔案變更',
+    fileChangeRevert: '復原',
+    fileChangeRevertConfirm: '將該檔案還原為寫入前的內容？',
+    fileChangeReverted: '已復原',
+    fileChangeRevertError: {
+      conflict: '檔案在寫入後又被修改，未還原。',
+      failed: '檔案還原失敗。',
+      busy: '請等待 Agent 執行完成後再試。',
+      unavailable: '此變更已無法復原。'
+    },
+    subagentsTitle: '{count} 個子代理',
+    subagentStatus: {
+      running: '執行中',
+      success: '完成',
+      failed: '失敗',
+      timeout: '逾時',
+      cancelled: '已停止'
+    },
+    subagentLoading: '載入中...',
+    subagentNoSteps: '暫無內容',
+    subagentLoadFailed: '步驟載入失敗',
+    subagentOpenConversation: '開啟完整對話'
   },
   keyChain: {
     keyChain: '密鑰',
@@ -1787,7 +1822,38 @@ export default {
     blockedCommands: '拒絕了 {count} 條指令',
     runStarted: '已開始執行',
     operationFailed: '操作失敗',
+    templates: {
+      title: '從範本開始',
+      systemHealth: {
+        name: '系統健康巡檢',
+        prompt:
+          '檢查 CPU 負載、記憶體和 swap 使用率、磁碟使用率以及運行時間。給出簡要總結，並標出異常的指標，例如負載高於 CPU 核心數、記憶體使用率超過 90% 或磁碟使用率超過 80%。'
+      },
+      diskUsage: {
+        name: '磁碟空間巡檢',
+        prompt: '檢查每個已掛載檔案系統的磁碟空間和 inode 使用率。對使用率超過 80% 的檔案系統，列出佔用最大的目錄和檔案，說明空間被什麼佔用。'
+      },
+      serviceStatus: {
+        name: '服務狀態巡檢',
+        prompt: '列出處於 failed 狀態的 systemd 單元，並檢查本機的關鍵服務是否在運行、連接埠是否在監聽。對未正常運行的服務，附上它最近的幾行日誌。'
+      },
+      securityAudit: {
+        name: '登入安全稽核',
+        prompt:
+          '審查最近 24 小時的登入情況：按來源 IP 統計的 SSH 登入失敗次數、來自異常位址的成功登入、sudo 使用記錄，以及新建或被修改的使用者帳號。報告所有可疑之處。'
+      },
+      logErrors: {
+        name: '系統日誌巡檢',
+        prompt:
+          '掃描最近 24 小時的系統日誌和核心日誌中的錯誤：OOM 終止行程、磁碟或檔案系統錯誤、服務當機和重啟。按問題類型彙總，給出次數和一條範例日誌。'
+      },
+      certExpiry: {
+        name: '憑證到期檢查',
+        prompt: '找出本機 Web 服務使用的 TLS 憑證並檢查到期時間。列出 30 天內到期的憑證，包括路徑、網域和剩餘天數。'
+      }
+    },
     kind: {
+      once: '僅一次',
       hourly: '每小時',
       daily: '每天',
       weekly: '每週',
@@ -1995,6 +2061,8 @@ export default {
     manualInput: '手動',
     tuiNoticeNoAutoCancel: '檢測到全螢幕程式，請在終端中直接交互',
     cancelTip: '發送 Ctrl+C',
+    background: '轉背景',
+    backgroundTip: '不再等待該命令，命令繼續執行，AI 繼續後續步驟',
     exitKeyTip: '發送退出鍵: {key}'
   },
   k8s: {

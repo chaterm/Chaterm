@@ -11,6 +11,8 @@ export function describeSchedule(schedule: ScheduleSpec, t: Translate): string {
       return `${t('scheduledTask.kind.daily')} ${schedule.time}`
     case 'weekly':
       return `${t('scheduledTask.kind.weekly')} ${t(`scheduledTask.weekday.${schedule.weekday}`)} ${schedule.time}`
+    case 'once':
+      return `${t('scheduledTask.kind.once')} ${schedule.at}`
     default:
       return schedule.expression
   }

@@ -4,7 +4,7 @@ import { useChatMessages } from '../useChatMessages'
 import { useSessionState } from '../useSessionState'
 import type { ChatMessage, Host } from '../../types'
 import type { QueuedMessage } from '../useSessionState'
-import type { ExtensionMessage } from '@shared/ExtensionMessage'
+import type { BackgroundCommandInfo, ExtensionMessage } from '@shared/ExtensionMessage'
 import type { Todo } from '@/types/todo'
 import eventBus from '@/utils/eventBus'
 
@@ -86,7 +86,8 @@ describe('useChatMessages', () => {
     lastStateChatermMessages: null,
     shouldStickToBottom: true,
     isCancelled: false,
-    messageQueue: [] as QueuedMessage[]
+    messageQueue: [] as QueuedMessage[],
+    backgroundCommands: [] as BackgroundCommandInfo[]
   })
 
   const createMockTab = (id: string, session = createMockSession()) => ({
@@ -1126,6 +1127,129 @@ describe('useChatMessages', () => {
       expect(mockTab.session.messageQueue).toHaveLength(0)
       expect(mockTab.session.chatHistory).toHaveLength(1)
       expect(mockTab.session.chatHistory[0]).toMatchObject({ role: 'user', content: 'also check disk' })
+    })
+
+    describe('subagents update', () => {
+      const setup = () => {
+        mockTab.session.chatHistory.push({ id: 'm1', role: 'assistant', say: 'subagents', ts: 42, content: '[{"status":"running"}]' })
+        return useChatMessages(mockScrollToBottom, mockClearTodoState, mockMarkLatestMessageWithTodoUpdate, mockCurrentTodos, mockCheckModelConfig)
+      }
+
+      it('replaces the payload of the subagents message it names', async () => {
+        const { processMainMessage } = setup()
+        const text = '[{"status":"cancelled"}]'
+
+        await processMainMessage({ type: 'subagentsUpdated', tabId: 'test-tab-1', messageTs: 42, text } as ExtensionMessage)
+
+        expect(mockTab.session.chatHistory[0].content).toBe(text)
+      })
+
+      it.each([[{ messageTs: 7, text: '[]' }], [{ messageTs: 42 }]])('ignores %j', async (fields) => {
+        const { processMainMessage } = setup()
+
+        await processMainMessage({ type: 'subagentsUpdated', tabId: 'test-tab-1', ...fields } as ExtensionMessage)
+
+        expect(mockTab.session.chatHistory[0].content).toBe('[{"status":"running"}]')
+      })
+    })
+
+    describe('file change undo', () => {
+      const setup = () => {
+        mockTab.session.chatHistory.push({ id: 'm1', role: 'assistant', say: 'file_changed', ts: 42, content: '{"path":"a","isNew":false}' })
+        return useChatMessages(mockScrollToBottom, mockClearTodoState, mockMarkLatestMessageWithTodoUpdate, mockCurrentTodos, mockCheckModelConfig)
+      }
+
+      it('asks the main process to undo the change with the hosts of the tab', async () => {
+        const { revertFileChange } = setup()
+
+        await revertFileChange('test-tab-1', 42)
+
+        expect(mockSendToMain).toHaveBeenCalledWith({
+          type: 'revertFileChange',
+          tabId: 'test-tab-1',
+          taskId: 'test-tab-1',
+          messageTs: 42,
+          hosts: [{ host: '127.0.0.1', uuid: 'localhost', connection: 'localhost' }]
+        })
+      })
+
+      it('sends no hosts for a tab that is gone', async () => {
+        const { revertFileChange } = setup()
+
+        await revertFileChange('closed-tab', 42)
+
+        expect(mockSendToMain).toHaveBeenCalledWith(expect.objectContaining({ tabId: 'closed-tab', hosts: [] }))
+      })
+
+      it('keeps the asset type of a host', async () => {
+        mockTab.hosts = [{ host: '10.0.0.1', uuid: 'u1', connection: 'ssh', assetType: 'person-switch-huawei' }] as Host[]
+        const { revertFileChange } = setup()
+
+        await revertFileChange('test-tab-1', 42)
+
+        expect(mockSendToMain.mock.calls.at(-1)![0].hosts).toEqual([
+          { host: '10.0.0.1', uuid: 'u1', connection: 'ssh', assetType: 'person-switch-huawei' }
+        ])
+      })
+
+      it('updates the change once the main process confirms', async () => {
+        const { processMainMessage } = setup()
+        const text = '{"path":"a","isNew":false,"reverted":true}'
+
+        await processMainMessage({ type: 'fileChangeReverted', tabId: 'test-tab-1', messageTs: 42, text } as ExtensionMessage)
+
+        expect(mockTab.session.chatHistory[0].content).toBe(text)
+      })
+
+      it.each([
+        [{ error: 'conflict' }, 'ai.fileChangeRevertError.conflict'],
+        [{ messageTs: 42 }, 'ai.fileChangeRevertError.failed'],
+        [{ messageTs: 7, text: '{}' }, 'ai.fileChangeRevertError.failed']
+      ])('reports %j as an error and leaves the change alone', async (fields, key) => {
+        const { notification } = await import('ant-design-vue')
+        const { processMainMessage } = setup()
+
+        await processMainMessage({ type: 'fileChangeReverted', tabId: 'test-tab-1', messageTs: 42, ...fields } as ExtensionMessage)
+
+        expect(notification.error).toHaveBeenCalledWith(expect.objectContaining({ message: key }))
+        expect(mockTab.session.chatHistory[0].content).toBe('{"path":"a","isNew":false}')
+      })
+    })
+
+    it('keeps the background command list of the tab in step with the main process', async () => {
+      const { processMainMessage } = useChatMessages(
+        mockScrollToBottom,
+        mockClearTodoState,
+        mockMarkLatestMessageWithTodoUpdate,
+        mockCurrentTodos,
+        mockCheckModelConfig
+      )
+      const backgroundCommands = [{ id: 'bg-1', command: 'tail -f app.log', host: '10.0.0.1', startedAt: 1000 }]
+
+      await processMainMessage({ type: 'backgroundCommandsUpdated', tabId: 'test-tab-1', backgroundCommands } as ExtensionMessage)
+      expect(mockTab.session.backgroundCommands).toEqual(backgroundCommands)
+
+      await processMainMessage({ type: 'backgroundCommandsUpdated', tabId: 'test-tab-1' } as ExtensionMessage)
+      expect(mockTab.session.backgroundCommands).toEqual([])
+    })
+
+    it('asks the main process to stop one background command of the tab', async () => {
+      const { stopBackgroundCommand } = useChatMessages(
+        mockScrollToBottom,
+        mockClearTodoState,
+        mockMarkLatestMessageWithTodoUpdate,
+        mockCurrentTodos,
+        mockCheckModelConfig
+      )
+
+      await stopBackgroundCommand('test-tab-1', 'bg-1')
+
+      expect(window.api.sendToMain).toHaveBeenCalledWith({
+        type: 'stopBackgroundCommand',
+        tabId: 'test-tab-1',
+        taskId: 'test-tab-1',
+        backgroundCommandId: 'bg-1'
+      })
     })
 
     it('ignores an injected confirmation without a queued message id', async () => {

@@ -6,15 +6,16 @@
     class="model-logo"
     :class="{ 'model-logo-mono': logo.mono }"
   />
-  <RobotOutlined
+  <ChatIcon
     v-else
+    name="robot"
     class="model-logo"
   />
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RobotOutlined } from '@ant-design/icons-vue'
+import ChatIcon from './ChatIcon.vue'
 import { getModelLogo } from '../modelLogo'
 
 const props = defineProps<{

@@ -112,6 +112,35 @@ describe('DeepSeek native tool calls', () => {
     expect(serverTools).not.toContain('list_databases')
   })
 
+  it('accepts loosely typed arguments and rejects ones that were cut off', () => {
+    const decode = (xml: string) => parseAssistantMessageV2(xml, { nativeToolCall: true })[0]
+
+    // A number where a string is expected.
+    expect(decode(buildNativeToolXml({ id: '1', name: 'execute_command', arguments: '{"command":"ls","ip":10}' }))).toMatchObject({
+      params: { command: 'ls', ip: '10' }
+    })
+    // The whole object encoded twice.
+    expect(
+      decode(buildNativeToolXml({ id: '1', name: 'execute_command', arguments: JSON.stringify('{"command":"ls","ip":"10.0.0.1"}') }))
+    ).toMatchObject({ params: { command: 'ls', ip: '10.0.0.1' } })
+    // Cut off by the output limit: no call at all, instead of one with a guessed command.
+    expect(buildNativeToolXml({ id: '1', name: 'execute_command', arguments: '{"command":"rm -rf /tmp/bui' })).toBe('')
+  })
+
+  it('reports that the output limit ended the response', async () => {
+    createMock.mockReset()
+    createMock.mockResolvedValue(
+      (async function* () {
+        yield { choices: [{ delta: { content: 'partial' } }] }
+        yield { choices: [{ delta: {}, finish_reason: 'length' }] }
+      })()
+    )
+
+    const handler = new DeepSeekHandler({ apiModelId: 'deepseek-flash', deepSeekApiKey: 'test-key' })
+
+    expect(await collect(handler)).toContainEqual({ type: 'finish', reason: 'length' })
+  })
+
   it('drops arguments that are not registered for the tool', () => {
     const xml = buildNativeToolXml({
       id: 'call_2',

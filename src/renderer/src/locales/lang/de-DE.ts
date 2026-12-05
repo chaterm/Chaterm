@@ -1176,12 +1176,22 @@ export default {
     addHost: 'Host hinzufügen',
     processing: 'Verarbeitung...',
     queuedMessages: 'In Warteschlange · {count}',
+    backgroundCommands: 'Hintergrundbefehle · {count}',
+    backgroundCommandStop: 'Stoppen',
     queueSendNow: 'Jetzt senden',
     queueRemove: 'Nachricht aus der Warteschlange entfernen',
     queueMore: 'Weitere Aktionen',
     queueEdit: 'Bearbeiten',
     queueDragHandle: 'Zum Sortieren ziehen',
-    searchHistoryPH: 'Bitte eingeben',
+    searchHistoryPH: 'Titel und Nachrichten durchsuchen',
+    historySource: {
+      all: 'Alle',
+      manual: 'Manuell',
+      scheduled: 'Geplant'
+    },
+    historyRunCount: '{count} Ausführungen',
+    toolResultImage: 'Vom Tool zurückgegebenes Bild',
+    modelNoImageSupport: 'Das gewählte Modell akzeptiert möglicherweise keine Bilder; sie werden eventuell ignoriert oder die Anfrage schlägt fehl',
     loading: 'Laden...',
     loadMore: 'Mehr laden',
     historyLoadHint: 'Es gibt ältere Nachrichten. Scrollen Sie nach oben, um sie zu laden.',
@@ -1194,6 +1204,10 @@ export default {
     forkConversationFailed: 'Verzweigte Unterhaltung konnte nicht erstellt werden',
     retry: 'Wiederholen',
     taskCompleted: 'Aufgabe erfolgreich abgeschlossen',
+    runSummary: 'Dauer {duration} · {count} Tool-Aufrufe',
+    runDurationMinutes: '{minutes} Min. {seconds} Sek.',
+    runDurationSeconds: '{seconds} Sek.',
+    sessionCost: 'Gesamtkosten: {cost}',
     kbSearchProgressRunning: 'Wissensdatenbank wird durchsucht · {seconds} s',
     kbSearchProgressCompleted: 'Wissensdatenbanksuche abgeschlossen · {seconds} s',
     kbSearchProgressFailed: 'Wissensdatenbanksuche fehlgeschlagen · {seconds} s',
@@ -1333,7 +1347,28 @@ export default {
     contextTruncated: 'Kontextinformationen wurden automatisch komprimiert',
     fileChangeNew: 'neu',
     fileChangeNoDiff: 'Diff nicht verfügbar',
-    fileChangesSummary: '{count} Dateiänderung(en)'
+    fileChangesSummary: '{count} Dateiänderung(en)',
+    fileChangeRevert: 'Rückgängig',
+    fileChangeRevertConfirm: 'Diese Datei auf den Inhalt vor dem Schreiben zurücksetzen?',
+    fileChangeReverted: 'rückgängig gemacht',
+    fileChangeRevertError: {
+      conflict: 'Die Datei wurde nach dem Schreiben geändert und daher nicht wiederhergestellt.',
+      failed: 'Die Datei konnte nicht wiederhergestellt werden.',
+      busy: 'Warten Sie, bis der Agent fertig ist, und versuchen Sie es erneut.',
+      unavailable: 'Diese Änderung kann nicht mehr rückgängig gemacht werden.'
+    },
+    subagentsTitle: '{count} Subagenten',
+    subagentStatus: {
+      running: 'läuft',
+      success: 'fertig',
+      failed: 'fehlgeschlagen',
+      timeout: 'Zeitüberschreitung',
+      cancelled: 'gestoppt'
+    },
+    subagentLoading: 'Wird geladen...',
+    subagentNoSteps: 'Noch nichts anzuzeigen',
+    subagentLoadFailed: 'Schritte konnten nicht geladen werden',
+    subagentOpenConversation: 'Gesamte Unterhaltung öffnen'
   },
   keyChain: {
     keyChain: 'Schlüsselkette',
@@ -1826,7 +1861,41 @@ export default {
     blockedCommands: '{count} Befehl(e) abgelehnt',
     runStarted: 'Ausführung gestartet',
     operationFailed: 'Vorgang fehlgeschlagen',
+    templates: {
+      title: 'Mit einer Vorlage beginnen',
+      systemHealth: {
+        name: 'Systemzustand prüfen',
+        prompt:
+          'Prüfe CPU-Last, Arbeitsspeicher- und Swap-Auslastung, Festplattenbelegung und Betriebszeit. Fasse das Ergebnis kurz zusammen und markiere auffällige Werte, etwa eine Last über der Anzahl der CPU-Kerne, eine Speicherauslastung über 90 % oder eine Festplattenbelegung über 80 %.'
+      },
+      diskUsage: {
+        name: 'Speicherplatz prüfen',
+        prompt:
+          'Prüfe Speicherplatz und Inode-Belegung aller eingehängten Dateisysteme. Liste für jedes Dateisystem über 80 % die größten Verzeichnisse und Dateien auf, damit klar ist, was den Platz belegt.'
+      },
+      serviceStatus: {
+        name: 'Dienststatus prüfen',
+        prompt:
+          'Liste die systemd-Units im Zustand failed auf und prüfe, ob die wichtigen Dienste auf diesem Host laufen und ihre Ports erreichbar sind. Füge für jeden ausgefallenen Dienst die letzten Zeilen seines Logs hinzu.'
+      },
+      securityAudit: {
+        name: 'Anmeldungen prüfen',
+        prompt:
+          'Prüfe die Anmeldungen der letzten 24 Stunden: fehlgeschlagene SSH-Anmeldungen nach Quell-IP, erfolgreiche Anmeldungen von ungewöhnlichen Adressen, sudo-Nutzung sowie angelegte oder geänderte Benutzerkonten. Melde alles Verdächtige.'
+      },
+      logErrors: {
+        name: 'Systemprotokolle prüfen',
+        prompt:
+          'Durchsuche die System- und Kernel-Logs der letzten 24 Stunden nach Fehlern: vom OOM-Killer beendete Prozesse, Festplatten- oder Dateisystemfehler, Abstürze und Neustarts von Diensten. Fasse jede Problemart mit Anzahl und einer Beispielzeile zusammen.'
+      },
+      certExpiry: {
+        name: 'Zertifikatsablauf prüfen',
+        prompt:
+          'Finde die TLS-Zertifikate der Webdienste auf diesem Host und prüfe ihr Ablaufdatum. Liste jedes Zertifikat auf, das innerhalb von 30 Tagen abläuft, mit Pfad, Domain und verbleibenden Tagen.'
+      }
+    },
     kind: {
+      once: 'Einmalig',
       hourly: 'Stündlich',
       daily: 'Täglich',
       weekly: 'Wöchentlich',
@@ -2035,6 +2104,8 @@ export default {
     manualInput: 'Manuell',
     tuiNoticeNoAutoCancel: 'Vollbildprogramm erkannt, bitte direkt im Terminal interagieren',
     cancelTip: 'Ctrl+C senden',
+    background: 'Im Hintergrund ausführen',
+    backgroundTip: 'Nicht länger auf diesen Befehl warten. Er läuft weiter und die KI fährt fort',
     exitKeyTip: 'Beenden-Taste senden: {key}'
   },
   k8s: {

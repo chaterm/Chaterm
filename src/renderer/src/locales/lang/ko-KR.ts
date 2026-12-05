@@ -1151,12 +1151,22 @@ export default {
     addHost: '호스트 추가',
     processing: '처리 중...',
     queuedMessages: '대기 중 · {count}',
+    backgroundCommands: '백그라운드 명령 · {count}',
+    backgroundCommandStop: '중지',
     queueSendNow: '지금 보내기',
     queueRemove: '대기 중인 메시지 삭제',
     queueMore: '더 보기',
     queueEdit: '편집',
     queueDragHandle: '드래그하여 순서 변경',
-    searchHistoryPH: '입력해주세요',
+    searchHistoryPH: '제목 및 대화 내용 검색',
+    historySource: {
+      all: '전체',
+      manual: '수동',
+      scheduled: '예약 작업'
+    },
+    historyRunCount: '{count}회 실행',
+    toolResultImage: '도구가 반환한 이미지',
+    modelNoImageSupport: '선택한 모델이 이미지 입력을 지원하지 않을 수 있습니다. 이미지가 무시되거나 요청이 실패할 수 있습니다',
     loading: '로딩 중...',
     loadMore: '더 로드',
     historyLoadHint: '더 이전 메시지가 있습니다. 위로 스크롤하면 계속 불러올 수 있습니다.',
@@ -1169,6 +1179,10 @@ export default {
     forkConversationFailed: '분기된 대화 생성에 실패했습니다',
     retry: '다시 시도',
     taskCompleted: '작업 완료',
+    runSummary: '소요 시간 {duration}, 도구 호출 {count}회',
+    runDurationMinutes: '{minutes}분 {seconds}초',
+    runDurationSeconds: '{seconds}초',
+    sessionCost: '누적 비용: {cost}',
     kbSearchProgressRunning: '지식 베이스 검색 중 · {seconds}초',
     kbSearchProgressCompleted: '지식 베이스 검색 완료 · {seconds}초',
     kbSearchProgressFailed: '지식 베이스 검색 실패 · {seconds}초',
@@ -1308,7 +1322,28 @@ export default {
     contextTruncated: '컨텍스트 정보가 자동으로 압축되었습니다',
     fileChangeNew: '새 파일',
     fileChangeNoDiff: '변경 내용을 표시할 수 없습니다',
-    fileChangesSummary: '파일 변경 {count}건'
+    fileChangesSummary: '파일 변경 {count}건',
+    fileChangeRevert: '실행 취소',
+    fileChangeRevertConfirm: '이 파일을 쓰기 전 내용으로 복원할까요?',
+    fileChangeReverted: '취소됨',
+    fileChangeRevertError: {
+      conflict: '쓰기 이후 파일이 변경되어 복원하지 않았습니다.',
+      failed: '파일을 복원하지 못했습니다.',
+      busy: '에이전트 작업이 끝난 뒤 다시 시도하세요.',
+      unavailable: '이 변경은 더 이상 취소할 수 없습니다.'
+    },
+    subagentsTitle: '하위 에이전트 {count}개',
+    subagentStatus: {
+      running: '실행 중',
+      success: '완료',
+      failed: '실패',
+      timeout: '시간 초과',
+      cancelled: '중지됨'
+    },
+    subagentLoading: '불러오는 중...',
+    subagentNoSteps: '아직 표시할 내용이 없습니다',
+    subagentLoadFailed: '단계를 불러오지 못했습니다',
+    subagentOpenConversation: '전체 대화 열기'
   },
   keyChain: {
     keyChain: '키체인',
@@ -1797,7 +1832,41 @@ export default {
     blockedCommands: '명령 {count}개 거부됨',
     runStarted: '실행을 시작했습니다',
     operationFailed: '작업 실패',
+    templates: {
+      title: '템플릿으로 시작',
+      systemHealth: {
+        name: '시스템 상태 점검',
+        prompt:
+          'CPU 부하, 메모리와 swap 사용률, 디스크 사용률, 가동 시간을 확인하세요. 간단히 요약하고, 부하가 CPU 코어 수보다 높거나 메모리 사용률이 90%를 넘거나 디스크 사용률이 80%를 넘는 등 비정상적인 값을 표시하세요.'
+      },
+      diskUsage: {
+        name: '디스크 공간 점검',
+        prompt:
+          '마운트된 모든 파일 시스템의 디스크 공간과 inode 사용률을 확인하세요. 사용률이 80%를 넘는 파일 시스템은 공간을 가장 많이 차지하는 디렉터리와 파일을 나열하세요.'
+      },
+      serviceStatus: {
+        name: '서비스 상태 점검',
+        prompt:
+          'failed 상태인 systemd 유닛을 나열하고, 이 호스트의 주요 서비스가 실행 중이며 포트가 열려 있는지 확인하세요. 중단된 서비스는 최근 로그 몇 줄을 함께 보여 주세요.'
+      },
+      securityAudit: {
+        name: '로그인 보안 감사',
+        prompt:
+          '최근 24시간의 로그인을 검토하세요. 출발지 IP별 SSH 로그인 실패, 평소와 다른 주소에서의 로그인 성공, sudo 사용, 생성되거나 변경된 사용자 계정이 대상입니다. 의심스러운 점을 보고하세요.'
+      },
+      logErrors: {
+        name: '시스템 로그 점검',
+        prompt:
+          '최근 24시간의 시스템 로그와 커널 로그에서 오류를 찾으세요. OOM으로 인한 프로세스 종료, 디스크 또는 파일 시스템 오류, 서비스 충돌과 재시작이 대상입니다. 문제 유형별로 횟수와 예시 로그 한 줄을 요약하세요.'
+      },
+      certExpiry: {
+        name: '인증서 만료 점검',
+        prompt:
+          '이 호스트의 웹 서비스가 사용하는 TLS 인증서를 찾아 만료일을 확인하세요. 30일 이내에 만료되는 인증서를 경로, 도메인, 남은 일수와 함께 나열하세요.'
+      }
+    },
     kind: {
+      once: '한 번만',
       hourly: '매시간',
       daily: '매일',
       weekly: '매주',
@@ -2005,6 +2074,8 @@ export default {
     manualInput: '수동',
     tuiNoticeNoAutoCancel: '전체 화면 프로그램이 감지되었습니다. 터미널에서 직접 상호작용하세요',
     cancelTip: 'Ctrl+C 전송',
+    background: '백그라운드로',
+    backgroundTip: '이 명령을 기다리지 않고 AI가 계속 진행합니다. 명령은 계속 실행됩니다',
     exitKeyTip: '종료 키 전송: {key}'
   },
   k8s: {

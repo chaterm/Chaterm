@@ -229,6 +229,8 @@ export interface CommandActivity {
   lastOutputAt: number | null
   /** False once the command has ended */
   running: boolean
+  /** Whether the command can be moved to the background */
+  canBackground?: boolean
 }
 
 /**
@@ -675,7 +677,15 @@ interface ApiType {
         schemaName?: string
         assetName?: string
       }
+      source?: 'manual' | 'scheduled'
+      scheduledTaskId?: string
+      scheduledTaskName?: string
     }>
+    error?: { message: string }
+  }>
+  searchTaskMessages: (query: string) => Promise<{
+    success: boolean
+    data?: Array<{ taskId: string; snippet: string }>
     error?: { message: string }
   }>
   getUserHosts: (search: string, limit?: number) => Promise<any>
@@ -1203,6 +1213,11 @@ interface ApiType {
    * Cancel interaction (sends Ctrl+C)
    */
   cancelInteraction: (commandId: string) => Promise<InteractionSubmitResult>
+
+  /**
+   * Move a running command to the background so the agent continues without waiting for it
+   */
+  backgroundCommand: (commandId: string) => Promise<InteractionSubmitResult>
 
   /**
    * Dismiss interaction (close UI but continue detection)

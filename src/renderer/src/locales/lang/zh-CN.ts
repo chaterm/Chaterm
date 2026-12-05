@@ -1145,12 +1145,22 @@ export default {
     addHost: '添加主机',
     processing: '处理中...',
     queuedMessages: '已排队 · {count}',
+    backgroundCommands: '后台命令 · {count}',
+    backgroundCommandStop: '停止',
     queueSendNow: '立即发送',
     queueRemove: '删除排队消息',
     queueMore: '更多操作',
     queueEdit: '编辑',
     queueDragHandle: '拖动排序',
-    searchHistoryPH: '请输入',
+    searchHistoryPH: '搜索标题或对话内容',
+    historySource: {
+      all: '全部',
+      manual: '手动',
+      scheduled: '定时任务'
+    },
+    historyRunCount: '{count} 次运行',
+    toolResultImage: '工具返回的图片',
+    modelNoImageSupport: '当前模型可能不支持图片输入，图片可能被忽略或导致请求失败',
     loading: '加载中...',
     loadMore: '加载',
     historyLoadHint: '还有更早历史消息，向上滚动可继续加载',
@@ -1163,6 +1173,10 @@ export default {
     forkConversationFailed: '创建分叉对话失败',
     retry: '重试',
     taskCompleted: '任务已完成',
+    runSummary: '用时 {duration}，{count} 次工具调用',
+    runDurationMinutes: '{minutes} 分 {seconds} 秒',
+    runDurationSeconds: '{seconds} 秒',
+    sessionCost: '累计费用：{cost}',
     kbSearchProgressRunning: '正在检索知识库 · {seconds}秒',
     kbSearchProgressCompleted: '已完成知识库检索 · {seconds}秒',
     kbSearchProgressFailed: '知识库检索失败 · {seconds}秒',
@@ -1302,7 +1316,28 @@ export default {
     contextTruncated: '上下文信息已自动压缩',
     fileChangeNew: '新建',
     fileChangeNoDiff: '无法显示差异',
-    fileChangesSummary: '{count} 处文件改动'
+    fileChangesSummary: '{count} 处文件改动',
+    fileChangeRevert: '撤销',
+    fileChangeRevertConfirm: '将该文件恢复为写入前的内容？',
+    fileChangeReverted: '已撤销',
+    fileChangeRevertError: {
+      conflict: '文件在写入后又被修改，未恢复。',
+      failed: '文件恢复失败。',
+      busy: '请等待 Agent 执行完成后再试。',
+      unavailable: '该改动已无法撤销。'
+    },
+    subagentsTitle: '{count} 个子代理',
+    subagentStatus: {
+      running: '运行中',
+      success: '完成',
+      failed: '失败',
+      timeout: '超时',
+      cancelled: '已停止'
+    },
+    subagentLoading: '加载中...',
+    subagentNoSteps: '暂无内容',
+    subagentLoadFailed: '步骤加载失败',
+    subagentOpenConversation: '打开完整对话'
   },
   keyChain: {
     keyChain: '密钥',
@@ -1790,7 +1825,38 @@ export default {
     blockedCommands: '拒绝了 {count} 条命令',
     runStarted: '已开始运行',
     operationFailed: '操作失败',
+    templates: {
+      title: '从模板开始',
+      systemHealth: {
+        name: '系统健康巡检',
+        prompt:
+          '检查 CPU 负载、内存和 swap 使用率、磁盘使用率以及运行时长。给出简要总结，并标出异常的指标，例如负载高于 CPU 核数、内存使用率超过 90% 或磁盘使用率超过 80%。'
+      },
+      diskUsage: {
+        name: '磁盘空间巡检',
+        prompt: '检查每个已挂载文件系统的磁盘空间和 inode 使用率。对使用率超过 80% 的文件系统，列出占用最大的目录和文件，说明空间被什么占用。'
+      },
+      serviceStatus: {
+        name: '服务状态巡检',
+        prompt: '列出处于 failed 状态的 systemd 单元，并检查本机的关键服务是否在运行、端口是否在监听。对未正常运行的服务，附上它最近的几行日志。'
+      },
+      securityAudit: {
+        name: '登录安全审计',
+        prompt:
+          '审查最近 24 小时的登录情况：按来源 IP 统计的 SSH 登录失败次数、来自异常地址的成功登录、sudo 使用记录，以及新建或被修改的用户账号。报告所有可疑之处。'
+      },
+      logErrors: {
+        name: '系统日志巡检',
+        prompt:
+          '扫描最近 24 小时的系统日志和内核日志中的错误：OOM 终止进程、磁盘或文件系统错误、服务崩溃和重启。按问题类型汇总，给出次数和一条示例日志。'
+      },
+      certExpiry: {
+        name: '证书到期检查',
+        prompt: '找出本机 Web 服务使用的 TLS 证书并检查到期时间。列出 30 天内到期的证书，包括路径、域名和剩余天数。'
+      }
+    },
     kind: {
+      once: '仅一次',
       hourly: '每小时',
       daily: '每天',
       weekly: '每周',
@@ -2004,6 +2070,8 @@ export default {
     manualInput: '手动',
     tuiNoticeNoAutoCancel: '检测到全屏程序，请在终端中直接交互',
     cancelTip: '发送 Ctrl+C',
+    background: '转后台',
+    backgroundTip: '不再等待该命令，命令继续运行，AI 继续后续步骤',
     exitKeyTip: '发送退出键: {key}'
   },
   k8s: {

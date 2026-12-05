@@ -27,6 +27,8 @@ export interface Messages {
   osVersion: string
   defaultShell: string
   powershellNote: string
+  powershellDesktopNote: string
+  powershellCoreNote: string
   homeDirectory: string
   currentWorkingDirectory: string
   hostname: string
@@ -88,10 +90,20 @@ export interface Messages {
   commandStillRunning: string
   commandHereIsOutput: string
   commandUpdateFuture: string
+  commandMovedToBackground: string
+  backgroundCommandsTitle: string
+  backgroundCommandRunning: string
+  backgroundCommandFinished: string
+  backgroundCommandStopped: string
+  backgroundCommandOmitted: string
+  backgroundCommandNoNewOutput: string
 
   // Output truncation
   outputTruncatedChars: string
   outputTruncatedLines: string
+
+  // Shown above a 401/403 response from the model provider
+  authErrorGuidance: string
 
   // MCP related
   mcpToolApprovalPrompt?: string
@@ -104,14 +116,36 @@ export interface Messages {
   mcpToolDisabled?: string
   mcpInvalidArguments?: string
 
+  // Confirmation the user sees before the agent creates a scheduled task
+  scheduledTaskConfirmTitle: string
+  scheduledTaskConfirmQuestion: string
+  scheduledTaskOnce: string
+  scheduledTaskCron: string
+  scheduledTaskReadOnly: string
+  scheduledTaskWritesAllowed: string
+  scheduledTaskCreate: string
+  scheduledTaskCancel: string
+
   // Response interruption
   responseInterruptedUserFeedback: string
   responseInterruptedToolUse: string
   responseInterruptedApiError: string
   responseInterruptedUser: string
 
+  // spawn_agents
+  subagentsUnavailable: string
+  subagentsApprovalQuestion: string
+  subagentsApprove: string
+  subagentsReject: string
+  subagentsRejected: string
+
+  // Sent to the model after the user undid one of its file writes
+  fileChangeRevertedNotice: string
+
   // API errors
   unexpectedApiResponse: string
+  contentFilteredError: string
+  repeatedToolCallError: string
   failureNoResponse: string
 
   // Environment details
@@ -163,6 +197,9 @@ export const messagesEN: Messages = {
   defaultShell: 'Default Shell',
   powershellNote:
     'Shell notes: this host runs PowerShell. The escape character is the backtick (`), not the backslash. Wrap literal paths and strings in single quotes. Prefer native cmdlets over `cmd /c`. Ask the user to confirm before any recursive delete (for example `Remove-Item -Recurse`).',
+  powershellDesktopNote:
+    'This is Windows PowerShell 5.1 (powershell.exe): `&&`, `||` and the ternary operator are not available. Chain commands with `;` or `if ($?) { ... }`.',
+  powershellCoreNote: 'This is PowerShell 7 or later (pwsh): `&&`, `||` and the ternary operator are available.',
   homeDirectory: 'Home Directory',
   currentWorkingDirectory: 'Current Working Directory',
   hostname: 'Hostname',
@@ -227,6 +264,14 @@ export const messagesEN: Messages = {
   commandStillRunning: "Command is still running in the user's terminal.",
   commandHereIsOutput: "\nHere's the output so far:\n",
   commandUpdateFuture: '\n\nYou will be updated on the terminal status and new output in the future.',
+  commandMovedToBackground:
+    'The user moved this command to the background. It is still running: do not wait for it and do not run it again. Its status and new output will be listed under "Background Commands" in later messages.',
+  backgroundCommandsTitle: 'Background Commands',
+  backgroundCommandRunning: 'still running',
+  backgroundCommandFinished: 'finished',
+  backgroundCommandStopped: 'stopped by the user',
+  backgroundCommandOmitted: '[... {{count}} earlier characters omitted ...]',
+  backgroundCommandNoNewOutput: '(no new output)',
 
   // Output truncation
   outputTruncatedChars: '[... Output truncated, omitted {{count}} characters ...]',
@@ -238,11 +283,22 @@ export const messagesEN: Messages = {
     '\n\n[Response interrupted by a tool use result. Only one tool may be used at a time and should be placed at the end of the message.]',
   responseInterruptedApiError: 'Response interrupted by API Error',
   responseInterruptedUser: 'Response interrupted by user',
+  subagentsUnavailable: 'spawn_agents is only available in agent mode, and not inside a subagent or a scheduled task.',
+  subagentsApprovalQuestion: 'Start {{count}} read-only subagents on these hosts?\n{{tasks}}',
+  subagentsApprove: 'Start',
+  subagentsReject: 'Do not start',
+  subagentsRejected: 'The user did not allow the subagents to start.',
+  fileChangeRevertedNotice:
+    '[The user undid your write to {{path}} on {{host}}. The file is back to the content it had before that write. Read it again before relying on its content.]',
 
   // API errors
   unexpectedApiResponse:
     "Unexpected API Response: The language model did not provide any assistant messages. This may indicate an issue with the API or the model's output.",
   failureNoResponse: 'Failure: I did not provide a response.',
+  contentFilteredError:
+    "The model provider's content filter blocked this response, so there is nothing to show. Please rephrase your request and send it again.",
+  repeatedToolCallError:
+    'The model made the same tool call 5 times in a row and seems to be stuck in a loop, so it was stopped. Tell it how to proceed, for example by pointing out what to do differently.',
 
   // Environment details
   currentTimeTitle: 'Current Time',
@@ -263,6 +319,8 @@ export const messagesEN: Messages = {
     'The following additional instructions are provided by the user, and should be followed to the best of your ability without interfering with the TOOL USE guidelines.',
 
   // MCP related
+  authErrorGuidance:
+    'Authentication failed: the provider rejected the API key, or the key has no access to this model. Check the API key and base URL in Settings > Models, then retry.',
   mcpToolApprovalPrompt: 'Allow MCP tool call?',
   mcpToolCallFailed: 'MCP tool call failed',
   mcpResourceAccessRequest: 'MCP Resource Access Request',
@@ -271,7 +329,17 @@ export const messagesEN: Messages = {
   mcpServerDisabled: 'MCP server "{{server}}" is disabled',
   mcpToolNotFound: 'MCP tool "{{tool}}" not found',
   mcpToolDisabled: 'MCP tool "{{tool}}" is disabled',
-  mcpInvalidArguments: 'Invalid MCP tool arguments format'
+  mcpInvalidArguments: 'Invalid MCP tool arguments format',
+
+  scheduledTaskConfirmTitle: 'Create scheduled task',
+  scheduledTaskConfirmQuestion:
+    'Create this scheduled task?\n\n- Name: {{name}}\n- Schedule: {{schedule}}\n- Hosts: {{hosts}}\n- Mode: {{mode}}\n- Prompt: {{prompt}}',
+  scheduledTaskOnce: 'once, at {{at}}',
+  scheduledTaskCron: 'recurring, cron {{expression}}',
+  scheduledTaskReadOnly: 'read-only',
+  scheduledTaskWritesAllowed: 'writes allowed. Commands that change the hosts will run with nobody there to approve them',
+  scheduledTaskCreate: 'Create',
+  scheduledTaskCancel: 'Cancel'
 }
 
 export const messagesCN: Messages = {
@@ -304,6 +372,8 @@ export const messagesCN: Messages = {
   defaultShell: '默认Shell',
   powershellNote:
     'Shell 说明：该主机使用 PowerShell。转义字符是反引号（`），不是反斜杠。字面路径和字符串请用单引号包裹。优先使用原生 cmdlet，而不是 `cmd /c`。执行任何递归删除（例如 `Remove-Item -Recurse`）前，先请用户确认。',
+  powershellDesktopNote: '这是 Windows PowerShell 5.1（powershell.exe）：不支持 `&&`、`||` 和三元运算符，请用 `;` 或 `if ($?) { ... }` 串联命令。',
+  powershellCoreNote: '这是 PowerShell 7 或更高版本（pwsh）：支持 `&&`、`||` 和三元运算符。',
   homeDirectory: '主目录',
   currentWorkingDirectory: '当前工作目录',
   hostname: '主机名',
@@ -367,6 +437,13 @@ export const messagesCN: Messages = {
   commandStillRunning: '命令仍在用户终端中运行。',
   commandHereIsOutput: '\n到目前为止的输出：\n',
   commandUpdateFuture: '\n\n您将获得有关终端状态和新输出的更新。',
+  commandMovedToBackground: '用户已将该命令转入后台。命令仍在运行：不要等待它，也不要重复执行。它的状态和新输出会列在后续消息的“后台命令”中。',
+  backgroundCommandsTitle: '后台命令',
+  backgroundCommandRunning: '仍在运行',
+  backgroundCommandFinished: '已结束',
+  backgroundCommandStopped: '已被用户停止',
+  backgroundCommandOmitted: '[... 省略了更早的{{count}}个字符 ...]',
+  backgroundCommandNoNewOutput: '（没有新输出）',
 
   // 输出截断
   outputTruncatedChars: '[... 输出已截断，省略了{{count}}个字符 ...]',
@@ -377,10 +454,18 @@ export const messagesCN: Messages = {
   responseInterruptedToolUse: '\n\n[回应被工具使用结果中断。一次只能使用一个工具，且应放在消息末尾。]',
   responseInterruptedApiError: '回应被API错误中断',
   responseInterruptedUser: '回应被用户中断',
+  subagentsUnavailable: 'spawn_agents 仅在 agent 模式下可用，且不能在子代理或定时任务中使用。',
+  subagentsApprovalQuestion: '是否在以下主机上启动 {{count}} 个只读子代理？\n{{tasks}}',
+  subagentsApprove: '启动',
+  subagentsReject: '不启动',
+  subagentsRejected: '用户没有允许启动子代理。',
+  fileChangeRevertedNotice: '[用户撤销了你对 {{host}} 上 {{path}} 的写入，该文件已恢复为写入前的内容。再次使用其内容前请重新读取。]',
 
   // API 错误
   unexpectedApiResponse: '意外的API响应：语言模型没有提供任何助手消息。这可能表明API或模型输出存在问题。',
   failureNoResponse: '失败：我没有提供回应。',
+  contentFilteredError: '模型服务商的内容过滤拦截了这次回复，因此没有可显示的内容。请换个说法后重新发送。',
+  repeatedToolCallError: '模型连续 5 次发起完全相同的工具调用，可能陷入了循环，已暂停执行。请告诉它接下来该怎么做，例如指出需要换一种做法。',
 
   // 环境详情
   currentTimeTitle: '当前时间',
@@ -399,6 +484,7 @@ export const messagesCN: Messages = {
   userCustomInstructionsDescription: '以下是用户提供的附加指令，应尽力遵循，但不得干扰工具使用指南。',
 
   // MCP related
+  authErrorGuidance: '认证失败：服务商拒绝了该 API Key，或该 Key 无权访问此模型。请在“设置 > 模型”中检查 API Key 和 Base URL 后重试。',
   mcpToolApprovalPrompt: '是否允许调用 MCP 工具？',
   mcpToolCallFailed: 'MCP 工具调用失败',
   mcpResourceAccessRequest: 'MCP 资源访问请求',
@@ -407,7 +493,17 @@ export const messagesCN: Messages = {
   mcpServerDisabled: 'MCP 服务器 "{{server}}" 已禁用',
   mcpToolNotFound: 'MCP 工具 "{{tool}}" 未找到',
   mcpToolDisabled: 'MCP 工具 "{{tool}}" 已禁用',
-  mcpInvalidArguments: 'MCP 工具参数格式无效'
+  mcpInvalidArguments: 'MCP 工具参数格式无效',
+
+  scheduledTaskConfirmTitle: '创建定时任务',
+  scheduledTaskConfirmQuestion:
+    '是否创建这个定时任务？\n\n- 名称：{{name}}\n- 调度：{{schedule}}\n- 主机：{{hosts}}\n- 模式：{{mode}}\n- 提示词：{{prompt}}',
+  scheduledTaskOnce: '仅一次，{{at}}',
+  scheduledTaskCron: '周期执行，cron {{expression}}',
+  scheduledTaskReadOnly: '只读',
+  scheduledTaskWritesAllowed: '允许写操作。会修改主机的命令将在无人审批的情况下执行',
+  scheduledTaskCreate: '创建',
+  scheduledTaskCancel: '取消'
 }
 
 export function formatMessage(template: string, params: Record<string, any>): string {

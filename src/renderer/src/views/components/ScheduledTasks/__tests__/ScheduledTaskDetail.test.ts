@@ -66,7 +66,7 @@ const mountDetail = async (taskId = 'task-1') => {
         'a-button': { template: '<button :disabled="disabled"><slot /></button>', props: ['disabled'] },
         'a-form': { template: '<div><slot /></div>' },
         'a-form-item': { template: '<div><slot /></div>' },
-        'a-input': { template: '<div />' },
+        'a-input': { name: 'InputStub', template: '<div />' },
         'a-textarea': { template: '<div />' },
         'a-select': { name: 'SelectStub', template: '<div />', props: ['options'] },
         'a-input-number': { template: '<div />' },
@@ -187,7 +187,8 @@ describe('ScheduledTaskDetail', () => {
     [{ kind: 'hourly', minute: 15 }],
     [{ kind: 'daily', time: '07:45' }],
     [{ kind: 'weekly', weekday: 3, time: '22:00' }],
-    [{ kind: 'cron', expression: '0 8 * * 1-5' }]
+    [{ kind: 'cron', expression: '0 8 * * 1-5' }],
+    [{ kind: 'once', at: '2026-12-07 02:00' }]
   ])('saves an existing task with schedule %j unchanged', async (schedule) => {
     api.listScheduledTasks.mockResolvedValue([task({ schedule, hosts: [{ ...host, uuid: 'gone', host: 'old-host' }] })])
     const wrapper = await mountDetail()
@@ -229,6 +230,40 @@ describe('ScheduledTaskDetail', () => {
       ['itemTabClosed', { content: 'scheduledTaskDetail', itemId: '' }],
       ['openUserTab', { key: 'scheduledTaskDetail', title: '', props: { itemId: 'task-9' } }]
     ])
+  })
+
+  it('saves the run time typed for a one-time task', async () => {
+    api.listScheduledTasks.mockResolvedValue([task({ schedule: { kind: 'once', at: '2026-12-07 02:00' } })])
+    const wrapper = await mountDetail()
+
+    const runTimeInput = wrapper.findAllComponents({ name: 'InputStub' }).find((input) => input.classes().includes('schedule-at-input'))
+    runTimeInput?.vm.$emit('update:value', '2026-12-08 03:30')
+    await wrapper.find('.save-btn').trigger('click')
+    await flushPromises()
+
+    expect(api.saveScheduledTask).toHaveBeenCalledWith(expect.objectContaining({ schedule: { kind: 'once', at: '2026-12-08 03:30' } }), 'task-1')
+  })
+
+  it('offers the templates on the new-task form only; one fills the name, prompt and schedule', async () => {
+    expect((await mountDetail()).find('.task-templates').exists()).toBe(false)
+    const wrapper = await mountDetail('')
+    const templates = wrapper.findAll('.template-btn')
+    expect(templates.map((button) => button.text())).toContain('scheduledTask.templates.certExpiry.name')
+
+    await templates[templates.length - 1].trigger('click')
+    await wrapper.find('.save-btn').trigger('click')
+    await flushPromises()
+
+    expect(api.saveScheduledTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'scheduledTask.templates.certExpiry.name',
+        prompt: 'scheduledTask.templates.certExpiry.prompt',
+        schedule: { kind: 'weekly', weekday: 1, time: '09:00' },
+        hosts: [],
+        allowWrites: false
+      }),
+      undefined
+    )
   })
 
   it('shows the reason when saving fails', async () => {

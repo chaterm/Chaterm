@@ -4,7 +4,7 @@
 import { Anthropic, type ClientOptions } from '@anthropic-ai/sdk'
 import { withRetry } from '../retry'
 import type { ApiHandler } from '../'
-import type { ApiStream } from '../transform/stream'
+import { yieldFinishReason, type ApiStream } from '../transform/stream'
 import { ApiHandlerOptions, ModelInfo, anthropicModelInfoSaneDefaults, resolveChatReasoningEffort } from '@shared/api'
 import { fetch as undiciFetch } from 'undici'
 import { checkProxyConnectivity, getSharedDispatcher, shouldUseProxy } from './proxy/index'
@@ -123,6 +123,7 @@ export class AnthropicHandler implements ApiHandler {
             inputTokens: 0,
             outputTokens: deltaOutputTokens
           }
+          yield* yieldFinishReason(chunk.delta.stop_reason)
           break
         }
         case 'content_block_start': {

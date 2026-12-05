@@ -39,6 +39,7 @@ vi.mock('@core/storage/state', () => ({
 }))
 
 import { Task } from '../index'
+import { BackgroundCommandRegistry } from '../background-commands'
 import { getGlobalState, getUserConfig } from '@core/storage/state'
 
 // ---------------------------------------------------------------------------
@@ -142,6 +143,7 @@ interface MockAbortThis {
   taskId: string
   dbAiSession: unknown
   remoteTerminalManager: { disposeAll: ReturnType<typeof vi.fn> }
+  backgroundCommands: BackgroundCommandRegistry
 }
 
 describe('Task.abortTask - workspace-conditional cleanup', () => {
@@ -156,7 +158,8 @@ describe('Task.abortTask - workspace-conditional cleanup', () => {
       workspace: 'server',
       taskId: 'task-1',
       dbAiSession: undefined,
-      remoteTerminalManager: { disposeAll }
+      remoteTerminalManager: { disposeAll },
+      backgroundCommands: new BackgroundCommandRegistry()
     }
     await Task.prototype.abortTask.call(mockThis as unknown as Task)
     expect(mockThis.abort).toBe(true)
@@ -170,7 +173,8 @@ describe('Task.abortTask - workspace-conditional cleanup', () => {
       workspace: 'database',
       taskId: 'task-2',
       dbAiSession: { sessionId: 'sess-1' },
-      remoteTerminalManager: { disposeAll: vi.fn() }
+      remoteTerminalManager: { disposeAll: vi.fn() },
+      backgroundCommands: new BackgroundCommandRegistry()
     }
     await Task.prototype.abortTask.call(mockThis as unknown as Task)
     expect(mockThis.abort).toBe(true)
@@ -188,7 +192,8 @@ describe('Task.abortTask - workspace-conditional cleanup', () => {
       workspace: 'server',
       taskId: 'task-3',
       dbAiSession: opaque,
-      remoteTerminalManager: { disposeAll: vi.fn() }
+      remoteTerminalManager: { disposeAll: vi.fn() },
+      backgroundCommands: new BackgroundCommandRegistry()
     }
     await Task.prototype.abortTask.call(mockThis as unknown as Task)
     expect(mockThis.dbAiSession).toBe(opaque)

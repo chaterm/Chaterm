@@ -153,6 +153,8 @@
               <a-input-password
                 v-model:value="liteLlmApiKey"
                 :placeholder="$t('user.liteLlmApiKeyPh')"
+                @focus="keyAtFocus = liteLlmApiKey"
+                @blur="refreshModelsForKey('litellm')"
               />
               <p class="setting-description-no-padding">
                 {{ $t('user.liteLlmApiKeyDescribe') }}
@@ -277,6 +279,8 @@
               <a-input-password
                 v-model:value="openAiApiKey"
                 :placeholder="$t('user.openAiApiKeyPh')"
+                @focus="keyAtFocus = openAiApiKey"
+                @blur="refreshModelsForKey('openai')"
               />
               <p class="setting-description-no-padding">
                 {{ $t('user.openAiApiKeyDescribe') }}
@@ -499,6 +503,8 @@
               <a-input-password
                 v-model:value="deepSeekApiKey"
                 :placeholder="$t('user.deepSeekApiKeyPh')"
+                @focus="keyAtFocus = deepSeekApiKey"
+                @blur="refreshModelsForKey('deepseek')"
               />
               <p class="setting-description-no-padding">
                 {{ $t('user.deepSeekApiKeyDescribe') }}
@@ -585,6 +591,8 @@
               <a-input-password
                 v-model:value="anthropicApiKey"
                 :placeholder="$t('user.anthropicApiKeyPh')"
+                @focus="keyAtFocus = anthropicApiKey"
+                @blur="refreshModelsForKey('anthropic')"
               />
               <p class="setting-description-no-padding">
                 {{ $t('user.anthropicApiKeyDescribe') }}
@@ -748,10 +756,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { notification } from 'ant-design-vue'
 import { LockOutlined, SettingOutlined } from '@ant-design/icons-vue'
 import { updateGlobalState, getGlobalState, getSecret, storeSecret, getAllExtensionState } from '@renderer/agent/storage/state'
+import { sanitizeSecret } from '@renderer/agent/storage/sanitize-secret'
 import { parseModelEndpointConfigs, type OpenAiApiFormat, type OpenAiModelConfig } from '@renderer/agent/storage/shared'
 import type { SecretKey } from '@renderer/agent/storage/state-keys'
 import type { LocalModelDetail } from '@shared/api'
@@ -1416,7 +1425,29 @@ const formatLocalModelMeta = (detail: LocalModelDetail): string => {
   return [detail.parameterSize, detail.quantization, detail.sizeBytes > 0 ? formatBytes(detail.sizeBytes) : undefined].filter(Boolean).join(' · ')
 }
 
-const handleFetchModels = async (provider: string) => {
+// Credential fields: drop invisible characters as soon as they are typed or pasted,
+// so checking, listing models and saving all use the same clean value.
+const credentialRefs = [liteLlmApiKey, deepSeekApiKey, anthropicApiKey, openAiApiKey, awsAccessKey, awsSecretKey, awsSessionToken]
+credentialRefs.forEach((credential) =>
+  watch(credential, (value) => {
+    const clean = sanitizeSecret(value ?? '')
+    if (clean !== value) credential.value = clean
+  })
+)
+
+// Value of the API key field when it received focus
+const keyAtFocus = ref('')
+
+// After the user changes an API key, list the provider's models with it. A rejected key
+// is reported right away with the provider's reason instead of on the first chat request.
+const refreshModelsForKey = async (provider: 'litellm' | 'openai' | 'deepseek' | 'anthropic') => {
+  const key = { litellm: liteLlmApiKey, openai: openAiApiKey, deepseek: deepSeekApiKey, anthropic: anthropicApiKey }[provider].value
+  if (!key || key === keyAtFocus.value) return
+  if ((provider === 'litellm' && !liteLlmBaseUrl.value) || (provider === 'openai' && !openAiBaseUrl.value)) return
+  await handleFetchModels(provider, true)
+}
+
+const handleFetchModels = async (provider: string, quietOnSuccess = false) => {
   let fetchOptions: Record<string, unknown> = {}
 
   switch (provider) {
@@ -1497,10 +1528,12 @@ const handleFetchModels = async (provider: string) => {
       } else if (provider === 'anthropic') anthropicModels.value = result.models
       else if (provider === 'deepseek') deepSeekModels.value = result.models
       else if (provider === 'bedrock') bedrockModels.value = result.models
-      notification.success({
-        message: t('user.fetchModelsSuccessMessage', { count: result.models.length }),
-        duration: 3
-      })
+      if (!quietOnSuccess) {
+        notification.success({
+          message: t('user.fetchModelsSuccessMessage', { count: result.models.length }),
+          duration: 3
+        })
+      }
     }
   } catch (error) {
     notification.error({

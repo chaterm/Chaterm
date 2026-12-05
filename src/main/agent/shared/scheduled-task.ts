@@ -9,6 +9,7 @@ export type ScheduleSpec =
   | { kind: 'daily'; time: string } // HH:mm, local time
   | { kind: 'weekly'; weekday: number; time: string } // weekday 0 (Sunday) - 6
   | { kind: 'cron'; expression: string } // five fields: minute hour day-of-month month day-of-week
+  | { kind: 'once'; at: string } // YYYY-MM-DD HH:mm, local time; runs a single time
 
 export const DEFAULT_RUN_TIMEOUT_MINUTES = 15
 export const MAX_RUN_TIMEOUT_MINUTES = 24 * 60

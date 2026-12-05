@@ -2856,6 +2856,15 @@ ipcMain.handle('get-task-list', async (_event, data?: { workspace?: 'server' | '
   }
 })
 
+ipcMain.handle('search-task-messages', async (_event, data?: { query?: unknown }) => {
+  try {
+    const query = typeof data?.query === 'string' ? data.query.slice(0, 200) : ''
+    return { success: true, data: chatermDbService.searchTaskMessages(query) }
+  } catch (error) {
+    return { success: false, error: { message: error instanceof Error ? error.message : 'Unknown error' } }
+  }
+})
+
 ipcMain.handle('get-user-hosts', async (_, data) => {
   try {
     const { search, limit = 50 } = data

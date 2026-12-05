@@ -1158,12 +1158,22 @@ export default {
     addHost: 'ホストを追加',
     processing: '処理中...',
     queuedMessages: 'キュー済み · {count}',
+    backgroundCommands: 'バックグラウンドコマンド · {count}',
+    backgroundCommandStop: '停止',
     queueSendNow: '今すぐ送信',
     queueRemove: 'キューのメッセージを削除',
     queueMore: 'その他の操作',
     queueEdit: '編集',
     queueDragHandle: 'ドラッグして並べ替え',
-    searchHistoryPH: '入力してください',
+    searchHistoryPH: 'タイトルと会話内容を検索',
+    historySource: {
+      all: 'すべて',
+      manual: '手動',
+      scheduled: 'スケジュール'
+    },
+    historyRunCount: '{count} 回の実行',
+    toolResultImage: 'ツールが返した画像',
+    modelNoImageSupport: '選択中のモデルは画像入力に対応していない可能性があります。画像が無視されるか、リクエストが失敗することがあります',
     loading: '読み込み中...',
     loadMore: 'さらに読み込む',
     historyLoadHint: 'さらに古いメッセージがあります。上にスクロールして読み込めます。',
@@ -1176,6 +1186,10 @@ export default {
     forkConversationFailed: '分岐した会話の作成に失敗しました',
     retry: '再試行',
     taskCompleted: 'タスク完了',
+    runSummary: '所要時間 {duration}、ツール呼び出し {count} 回',
+    runDurationMinutes: '{minutes} 分 {seconds} 秒',
+    runDurationSeconds: '{seconds} 秒',
+    sessionCost: '累計費用: {cost}',
     kbSearchProgressRunning: 'ナレッジベースを検索中 · {seconds}秒',
     kbSearchProgressCompleted: 'ナレッジベースの検索が完了しました · {seconds}秒',
     kbSearchProgressFailed: 'ナレッジベースの検索に失敗しました · {seconds}秒',
@@ -1315,7 +1329,28 @@ export default {
     contextTruncated: 'コンテキスト情報は自動圧縮されました',
     fileChangeNew: '新規',
     fileChangeNoDiff: '差分を表示できません',
-    fileChangesSummary: '{count} 件のファイル変更'
+    fileChangesSummary: '{count} 件のファイル変更',
+    fileChangeRevert: '元に戻す',
+    fileChangeRevertConfirm: 'このファイルを書き込み前の内容に戻しますか？',
+    fileChangeReverted: '元に戻しました',
+    fileChangeRevertError: {
+      conflict: '書き込み後にファイルが変更されたため、復元しませんでした。',
+      failed: 'ファイルを復元できませんでした。',
+      busy: 'エージェントの処理が終わってから再度お試しください。',
+      unavailable: 'この変更はもう元に戻せません。'
+    },
+    subagentsTitle: 'サブエージェント {count} 件',
+    subagentStatus: {
+      running: '実行中',
+      success: '完了',
+      failed: '失敗',
+      timeout: 'タイムアウト',
+      cancelled: '停止'
+    },
+    subagentLoading: '読み込み中...',
+    subagentNoSteps: 'まだ表示する内容がありません',
+    subagentLoadFailed: 'ステップを読み込めませんでした',
+    subagentOpenConversation: '会話全体を開く'
   },
   keyChain: {
     keyChain: 'キーチェーン',
@@ -1807,7 +1842,41 @@ export default {
     blockedCommands: '{count} 件のコマンドを拒否',
     runStarted: '実行を開始しました',
     operationFailed: '操作に失敗しました',
+    templates: {
+      title: 'テンプレートから作成',
+      systemHealth: {
+        name: 'システムヘルスチェック',
+        prompt:
+          'CPU 負荷、メモリと swap の使用率、ディスク使用率、稼働時間を確認してください。簡潔にまとめ、負荷が CPU コア数を超えている、メモリ使用率が 90% を超えている、ディスク使用率が 80% を超えているなど、異常な値があれば指摘してください。'
+      },
+      diskUsage: {
+        name: 'ディスク容量チェック',
+        prompt:
+          'マウントされているすべてのファイルシステムについて、ディスク容量と inode の使用率を確認してください。使用率が 80% を超えるファイルシステムでは、容量を占めている大きなディレクトリとファイルを一覧にしてください。'
+      },
+      serviceStatus: {
+        name: 'サービス状態チェック',
+        prompt:
+          'failed 状態の systemd ユニットを一覧にし、このホストの主要なサービスが稼働していてポートが待ち受けていることを確認してください。停止しているものについては、ログの最新の数行を添えてください。'
+      },
+      securityAudit: {
+        name: 'ログインセキュリティ監査',
+        prompt:
+          '直近 24 時間のログインを確認してください。送信元 IP ごとの SSH ログイン失敗、通常と異なるアドレスからのログイン成功、sudo の使用、作成または変更されたユーザーアカウントが対象です。不審な点があれば報告してください。'
+      },
+      logErrors: {
+        name: 'システムログチェック',
+        prompt:
+          '直近 24 時間のシステムログとカーネルログからエラーを探してください。OOM によるプロセス終了、ディスクやファイルシステムのエラー、サービスのクラッシュと再起動が対象です。問題の種類ごとに件数とログの例を 1 行ずつまとめてください。'
+      },
+      certExpiry: {
+        name: '証明書の有効期限チェック',
+        prompt:
+          'このホストの Web サービスが使用している TLS 証明書を探し、有効期限を確認してください。30 日以内に期限が切れる証明書を、パス、ドメイン、残り日数とともに一覧にしてください。'
+      }
+    },
     kind: {
+      once: '1 回のみ',
       hourly: '毎時',
       daily: '毎日',
       weekly: '毎週',
@@ -2015,6 +2084,8 @@ export default {
     manualInput: '手動',
     tuiNoticeNoAutoCancel: 'フルスクリーンプログラムを検出しました。ターミナルで直接操作してください',
     cancelTip: 'Ctrl+Cを送信',
+    background: 'バックグラウンドへ',
+    backgroundTip: 'このコマンドの完了を待たずに AI が続行します。コマンドは実行を続けます',
     exitKeyTip: '終了キーを送信: {key}'
   },
   k8s: {

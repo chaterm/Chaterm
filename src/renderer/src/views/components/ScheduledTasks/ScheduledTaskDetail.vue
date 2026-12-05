@@ -36,6 +36,21 @@
       </a-button>
     </div>
     <p class="item-detail-hint task-description">{{ $t('scheduledTask.description') }}</p>
+    <div
+      v-if="isNew"
+      class="task-templates"
+    >
+      <span class="item-detail-hint">{{ $t('scheduledTask.templates.title') }}</span>
+      <a-button
+        v-for="template in TASK_TEMPLATES"
+        :key="template.key"
+        size="small"
+        class="template-btn"
+        @click="applyTemplate(template)"
+      >
+        {{ $t(`scheduledTask.templates.${template.key}.name`) }}
+      </a-button>
+    </div>
 
     <div class="item-detail-section">
       <a-form layout="vertical">
@@ -88,6 +103,12 @@
               v-model:value="form.time"
               class="schedule-time-input"
               placeholder="08:00"
+            />
+            <a-input
+              v-if="form.kind === 'once'"
+              v-model:value="form.at"
+              class="schedule-at-input"
+              placeholder="YYYY-MM-DD HH:mm"
             />
             <a-input
               v-if="form.kind === 'cron'"
@@ -216,6 +237,7 @@ interface TaskForm {
   time: string
   weekday: number
   expression: string
+  at: string
   enabled: boolean
   allowWrites: boolean
   // undefined means the default model.
@@ -242,6 +264,22 @@ interface HostChoice {
   group?: string
 }
 
+interface TaskTemplate {
+  key: string
+  schedule: ScheduleSpec
+}
+
+// Inspection templates offered on the new-task form. Name and prompt come from the locale files.
+// They only read from the hosts, so they work with the read-only default.
+const TASK_TEMPLATES: TaskTemplate[] = [
+  { key: 'systemHealth', schedule: { kind: 'daily', time: '08:00' } },
+  { key: 'diskUsage', schedule: { kind: 'daily', time: '08:00' } },
+  { key: 'serviceStatus', schedule: { kind: 'hourly', minute: 0 } },
+  { key: 'securityAudit', schedule: { kind: 'daily', time: '09:00' } },
+  { key: 'logErrors', schedule: { kind: 'daily', time: '08:30' } },
+  { key: 'certExpiry', schedule: { kind: 'weekly', weekday: 1, time: '09:00' } }
+]
+
 // How often the run history is reloaded so a running task shows its result.
 const REFRESH_INTERVAL_MS = 15_000
 
@@ -255,6 +293,7 @@ const form = ref<TaskForm>({
   time: '08:00',
   weekday: 1,
   expression: '',
+  at: '',
   enabled: true,
   allowWrites: false,
   modelName: undefined,
@@ -270,7 +309,7 @@ const saving = ref(false)
 let refreshTimer: ReturnType<typeof setInterval> | undefined
 
 const kindOptions = computed(() =>
-  (['hourly', 'daily', 'weekly', 'cron'] as const).map((kind) => ({ value: kind, label: t(`scheduledTask.kind.${kind}`) }))
+  (['once', 'hourly', 'daily', 'weekly', 'cron'] as const).map((kind) => ({ value: kind, label: t(`scheduledTask.kind.${kind}`) }))
 )
 const weekdayOptions = computed(() => [0, 1, 2, 3, 4, 5, 6].map((day) => ({ value: day, label: t(`scheduledTask.weekday.${day}`) })))
 const modelSelectOptions = computed(() => modelNames.value.map((name) => ({ value: name, label: name })))
@@ -299,23 +338,38 @@ const showError = (error: unknown) => {
 
 const closeTab = () => eventBus.emit('itemTabClosed', { content: 'scheduledTaskDetail', itemId: props.taskId })
 
+// The form fields that hold a schedule; fields the kind does not use get their defaults.
+const scheduleFields = (schedule: ScheduleSpec) => ({
+  kind: schedule.kind,
+  minute: schedule.kind === 'hourly' ? schedule.minute : 0,
+  time: schedule.kind === 'daily' || schedule.kind === 'weekly' ? schedule.time : '08:00',
+  weekday: schedule.kind === 'weekly' ? schedule.weekday : 1,
+  expression: schedule.kind === 'cron' ? schedule.expression : '',
+  at: schedule.kind === 'once' ? schedule.at : ''
+})
+
 const applyTask = (task: ScheduledTask) => {
-  const { schedule } = task
   form.value = {
     name: task.name,
     prompt: task.prompt,
     hostUuids: task.hosts.map((host) => host.uuid),
-    kind: schedule.kind,
-    minute: schedule.kind === 'hourly' ? schedule.minute : 0,
-    time: schedule.kind === 'daily' || schedule.kind === 'weekly' ? schedule.time : '08:00',
-    weekday: schedule.kind === 'weekly' ? schedule.weekday : 1,
-    expression: schedule.kind === 'cron' ? schedule.expression : '',
+    ...scheduleFields(task.schedule),
     enabled: task.enabled,
     allowWrites: task.allowWrites,
     modelName: task.modelName,
     timeoutMinutes: task.timeoutMinutes
   }
   savedHosts.value = task.hosts
+}
+
+// Fills the name, prompt and schedule; hosts and the other settings stay as they are.
+const applyTemplate = (template: TaskTemplate) => {
+  form.value = {
+    ...form.value,
+    name: t(`scheduledTask.templates.${template.key}.name`),
+    prompt: t(`scheduledTask.templates.${template.key}.prompt`),
+    ...scheduleFields(template.schedule)
+  }
 }
 
 /** Reload what the scheduler reports: next run time and run history. `withForm` also resets the form. */
@@ -378,6 +432,8 @@ const buildSchedule = (value: TaskForm): ScheduleSpec => {
       return { kind: 'daily', time: value.time }
     case 'weekly':
       return { kind: 'weekly', weekday: value.weekday, time: value.time }
+    case 'once':
+      return { kind: 'once', at: value.at }
     default:
       return { kind: 'cron', expression: value.expression }
   }
@@ -480,6 +536,18 @@ onBeforeUnmount(() => {
   margin: -8px 0 16px;
 }
 
+.task-templates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+
+  .item-detail-hint {
+    margin: 0;
+  }
+}
+
 .task-mode-tag {
   flex-shrink: 0;
   padding: 0 8px;
@@ -511,6 +579,10 @@ onBeforeUnmount(() => {
 
 .schedule-time-input {
   width: 100px;
+}
+
+.schedule-at-input {
+  width: 180px;
 }
 
 .schedule-cron-input {

@@ -208,6 +208,16 @@ export function setupInteractionIpcHandlers(): void {
     })
   })
 
+  // Move the command to the background so the agent stops waiting for it
+  ipcMain.handle('background-command', async (_event, commandId: string): Promise<InteractionSubmitResult> => {
+    return withCommandContext(commandId, 'Backgrounded command', async (context) => {
+      if (!context.background) {
+        return { success: false, error: 'This command cannot run in the background' }
+      }
+      return context.background()
+    })
+  })
+
   // Dismiss interaction (close UI but continue detection)
   ipcMain.handle('dismiss-interaction', async (_event, commandId: string): Promise<InteractionSubmitResult> => {
     return withCommandContext(commandId, 'Dismissed interaction', (context) => {

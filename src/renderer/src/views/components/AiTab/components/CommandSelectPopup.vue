@@ -33,7 +33,10 @@
           @mouseleave="hovered = null"
           @click="onCommandClick(cmd)"
         >
-          <CodeOutlined class="item-icon" />
+          <ChatIcon
+            name="terminal"
+            class="item-icon"
+          />
           <span class="item-label">{{ cmd.name }}</span>
         </div>
         <div
@@ -56,7 +59,7 @@
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
 import type { CSSProperties } from 'vue'
-import { CodeOutlined } from '@ant-design/icons-vue'
+import ChatIcon from './ChatIcon.vue'
 import { commandSelectInjectionKey } from '../composables/useCommandSelect'
 
 // Inject context from parent component (InputSendContainer)

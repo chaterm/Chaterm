@@ -1169,12 +1169,22 @@ export default {
     addHost: 'Adicionar Host',
     processing: 'processando...',
     queuedMessages: 'Na fila · {count}',
+    backgroundCommands: 'Comandos em segundo plano · {count}',
+    backgroundCommandStop: 'Parar',
     queueSendNow: 'Enviar agora',
     queueRemove: 'Remover mensagem da fila',
     queueMore: 'Mais ações',
     queueEdit: 'Editar',
     queueDragHandle: 'Arraste para reordenar',
-    searchHistoryPH: 'Por favor, insira',
+    searchHistoryPH: 'Pesquisar títulos e mensagens',
+    historySource: {
+      all: 'Todas',
+      manual: 'Manuais',
+      scheduled: 'Agendadas'
+    },
+    historyRunCount: '{count} execuções',
+    toolResultImage: 'Imagem devolvida pela ferramenta',
+    modelNoImageSupport: 'O modelo selecionado pode não aceitar imagens; estas podem ser ignoradas ou o pedido pode falhar',
     loading: 'carregando...',
     loadMore: 'carregar mais',
     historyLoadHint: 'Existem mensagens mais antigas. Desloque para cima para as carregar.',
@@ -1187,6 +1197,10 @@ export default {
     forkConversationFailed: 'Falha ao criar a conversa ramificada',
     retry: 'Tentar novamente',
     taskCompleted: 'Tarefa Concluída',
+    runSummary: 'Duração {duration} · {count} chamadas de ferramentas',
+    runDurationMinutes: '{minutes} min {seconds} s',
+    runDurationSeconds: '{seconds} s',
+    sessionCost: 'Custo total: {cost}',
     kbSearchProgressRunning: 'A pesquisar na base de conhecimento · {seconds}s',
     kbSearchProgressCompleted: 'Pesquisa na base de conhecimento concluída · {seconds}s',
     kbSearchProgressFailed: 'A pesquisa na base de conhecimento falhou · {seconds}s',
@@ -1326,7 +1340,28 @@ export default {
     contextTruncated: 'A informação de contexto foi comprimida automaticamente',
     fileChangeNew: 'novo',
     fileChangeNoDiff: 'Diff indisponível',
-    fileChangesSummary: '{count} alteração(ões) de ficheiro'
+    fileChangesSummary: '{count} alteração(ões) de ficheiro',
+    fileChangeRevert: 'Anular',
+    fileChangeRevertConfirm: 'Repor este ficheiro com o conteúdo anterior à escrita?',
+    fileChangeReverted: 'anulado',
+    fileChangeRevertError: {
+      conflict: 'O ficheiro foi alterado depois da escrita, por isso não foi reposto.',
+      failed: 'Não foi possível repor o ficheiro.',
+      busy: 'Aguarde que o agente termine e tente novamente.',
+      unavailable: 'Esta alteração já não pode ser anulada.'
+    },
+    subagentsTitle: '{count} subagentes',
+    subagentStatus: {
+      running: 'em execução',
+      success: 'concluído',
+      failed: 'falhou',
+      timeout: 'tempo esgotado',
+      cancelled: 'parado'
+    },
+    subagentLoading: 'A carregar...',
+    subagentNoSteps: 'Ainda não há nada para mostrar',
+    subagentLoadFailed: 'Não foi possível carregar os passos',
+    subagentOpenConversation: 'Abrir a conversa completa'
   },
   keyChain: {
     keyChain: 'Keychain',
@@ -1819,7 +1854,41 @@ export default {
     blockedCommands: '{count} comando(s) recusado(s)',
     runStarted: 'Execução iniciada',
     operationFailed: 'A operação falhou',
+    templates: {
+      title: 'Começar a partir de um modelo',
+      systemHealth: {
+        name: 'Verificação do estado do sistema',
+        prompt:
+          'Verifica a carga da CPU, a utilização de memória e de swap, a utilização dos discos e o tempo de atividade. Apresenta um resumo curto e assinala qualquer valor anormal, por exemplo uma carga acima do número de núcleos da CPU, memória utilizada acima de 90% ou disco utilizado acima de 80%.'
+      },
+      diskUsage: {
+        name: 'Verificação do espaço em disco',
+        prompt:
+          'Verifica o espaço em disco e a utilização de inodes de cada sistema de ficheiros montado. Para cada sistema de ficheiros acima de 80%, lista os diretórios e ficheiros maiores, para mostrar o que está a ocupar o espaço.'
+      },
+      serviceStatus: {
+        name: 'Verificação do estado dos serviços',
+        prompt:
+          'Lista as unidades systemd no estado failed e verifica se os serviços principais deste anfitrião estão em execução e se as respetivas portas estão à escuta. Para cada serviço parado, inclui as últimas linhas do seu registo.'
+      },
+      securityAudit: {
+        name: 'Auditoria de inícios de sessão',
+        prompt:
+          'Analisa os inícios de sessão das últimas 24 horas: tentativas falhadas de início de sessão SSH agrupadas por IP de origem, inícios de sessão bem-sucedidos a partir de endereços invulgares, utilização de sudo e contas de utilizador criadas ou alteradas. Comunica tudo o que parecer suspeito.'
+      },
+      logErrors: {
+        name: 'Verificação dos registos do sistema',
+        prompt:
+          'Procura erros nos registos do sistema e do kernel das últimas 24 horas: processos terminados por falta de memória (OOM), erros de disco ou do sistema de ficheiros, falhas e reinícios de serviços. Resume cada tipo de problema com o número de ocorrências e uma linha de exemplo.'
+      },
+      certExpiry: {
+        name: 'Verificação da validade dos certificados',
+        prompt:
+          'Encontra os certificados TLS utilizados pelos serviços web deste anfitrião e verifica as respetivas datas de validade. Lista cada certificado que expira nos próximos 30 dias, com o caminho, o domínio e os dias restantes.'
+      }
+    },
     kind: {
+      once: 'Uma única vez',
       hourly: 'A cada hora',
       daily: 'Todos os dias',
       weekly: 'Todas as semanas',
@@ -2040,6 +2109,8 @@ export default {
     sending: 'A enviar...',
     tuiNoticeNoAutoCancel: 'Programa em ecrã inteiro detetado, interaja diretamente no terminal',
     cancelTip: 'Enviar Ctrl+C',
+    background: 'Executar em segundo plano',
+    backgroundTip: 'Deixar de aguardar este comando. Ele continua em execução e a IA prossegue',
     exitKeyTip: 'Enviar tecla de saída: {key}'
   },
   k8s: {

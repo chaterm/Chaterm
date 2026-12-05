@@ -16,10 +16,9 @@
         </div>
       </template>
       <template v-else>
-        <img
-          src="@/assets/icons/voice.svg"
-          alt="tencent-voice"
-          style="width: 14px; height: 14px"
+        <ChatIcon
+          name="mic"
+          style="font-size: 14px"
         />
       </template>
     </a-button>
@@ -30,6 +29,7 @@
 import { ref, onUnmounted } from 'vue'
 import { notification } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
+import ChatIcon from '../ChatIcon.vue'
 import { getSpeechWsUrl } from '@/utils/edition'
 
 const logger = createRendererLogger('ai.voice.realtime')
@@ -414,10 +414,5 @@ defineExpose({
 
 .custom-round-button[disabled]:hover {
   transform: none;
-}
-
-.custom-round-button img {
-  filter: brightness(1) contrast(1);
-  opacity: 1;
 }
 </style>

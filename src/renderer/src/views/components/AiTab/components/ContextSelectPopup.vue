@@ -8,8 +8,9 @@
     >
       <!-- Header: Back button + Search -->
       <div class="popup-header">
-        <LeftOutlined
+        <ChatIcon
           v-if="currentMenuLevel !== 'main'"
+          name="chevronLeft"
           class="back-icon"
           @click.stop="goBack"
         />
@@ -40,14 +41,14 @@
             @click.stop="onHostClick(host)"
             @mouseover="handleMenuMouseOver(index)"
           >
-            <img
-              :src="hostIcon"
-              alt=""
+            <ChatIcon
+              name="host"
               class="menu-icon-svg"
             />
             <span class="menu-label">{{ host.label }}</span>
-            <CheckOutlined
+            <ChatIcon
               v-if="isHostSelected(host)"
+              name="check"
               class="selected-icon"
             />
           </div>
@@ -64,13 +65,15 @@
           @click.stop="goToLevel2(item.key)"
           @mouseover="handleMenuMouseOver(displayedOpenedHosts.length + index)"
         >
-          <img
-            :src="item.svgSrc"
-            alt=""
+          <ChatIcon
+            :name="item.icon"
             class="menu-icon-svg"
           />
           <span class="menu-label">{{ $t(item.labelKey) }}</span>
-          <RightOutlined class="arrow-icon" />
+          <ChatIcon
+            name="chevronRight"
+            class="arrow-icon"
+          />
         </div>
       </div>
 
@@ -105,12 +108,14 @@
               </span>
               <span class="group-badge">{{ item.childrenCount || 0 }}</span>
               <span class="group-toggle">
-                <DownOutlined
+                <ChatIcon
                   v-if="item.expanded"
+                  name="chevronDown"
                   class="toggle-icon"
                 />
-                <RightOutlined
+                <ChatIcon
                   v-else
+                  name="chevronRight"
                   class="toggle-icon"
                 />
               </span>
@@ -140,8 +145,9 @@
                 </span>
               </span>
               <!-- Show check icon for selected hosts -->
-              <CheckOutlined
+              <ChatIcon
                 v-if="isHostSelected(item)"
+                name="check"
                 class="selected-icon"
               />
             </div>
@@ -169,12 +175,14 @@
               class="batch-action-btn"
               @click.stop="allVisibleHostsSelected ? clearAllHosts() : selectAllHosts()"
             >
-              <CheckSquareOutlined
+              <ChatIcon
                 v-if="allVisibleHostsSelected"
+                name="checkSquare"
                 class="batch-icon"
               />
-              <MinusSquareOutlined
+              <ChatIcon
                 v-else
+                name="minusSquare"
                 class="batch-icon"
               />
               {{ allVisibleHostsSelected ? $t('ai.deselectAll') : $t('ai.selectAll') }}
@@ -207,14 +215,14 @@
           @mouseleave="hovered = null"
           @click="onDocClick(doc)"
         >
-          <img
-            :src="doc.type === 'dir' ? folderIcon : fileIcon"
-            alt=""
+          <ChatIcon
+            :name="doc.type === 'dir' ? 'folder' : 'file'"
             class="item-icon-svg"
           />
           <span class="item-label">{{ doc.name }}</span>
-          <CheckOutlined
+          <ChatIcon
             v-if="isDocSelected(doc)"
+            name="check"
             class="selected-icon"
           />
         </div>
@@ -249,14 +257,14 @@
           @mouseleave="hovered = null"
           @click="onSkillClick(skill)"
         >
-          <img
-            :src="skillsIcon"
-            alt=""
+          <ChatIcon
+            name="skill"
             class="item-icon-svg"
           />
           <span class="item-label">{{ skill.name }}</span>
-          <CheckOutlined
+          <ChatIcon
             v-if="isSkillSelected(skill)"
+            name="check"
             class="selected-icon"
           />
         </div>
@@ -291,14 +299,14 @@
           @mouseleave="hovered = null"
           @click="onChatClick(chat)"
         >
-          <img
-            :src="chatHistoryIcon"
-            alt=""
+          <ChatIcon
+            name="message"
             class="item-icon-svg"
           />
           <span class="item-label">{{ chat.title }}</span>
-          <CheckOutlined
+          <ChatIcon
             v-if="isChatSelected(chat)"
+            name="check"
             class="selected-icon"
           />
         </div>
@@ -323,14 +331,9 @@
 import { computed, inject } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { LeftOutlined, RightOutlined, DownOutlined, CheckOutlined, CheckSquareOutlined, MinusSquareOutlined } from '@ant-design/icons-vue'
+import ChatIcon from './ChatIcon.vue'
+import type { ChatIconName } from '../chatIcons'
 // Outline icons shared with the left sidebar.
-import hostIcon from '@/assets/menu/host.svg'
-import docsIcon from '@/assets/menu/doc.svg'
-import skillsIcon from '@/assets/menu/skills.svg'
-import chatHistoryIcon from '@/assets/menu/chat-history.svg'
-import folderIcon from '@/assets/menu/files.svg'
-import fileIcon from '@/assets/menu/file.svg'
 import { contextInjectionKey } from '../composables/useContext'
 import type { ContextMenuLevel } from '../types'
 import { isBastionHostType } from '../types'
@@ -431,7 +434,7 @@ const popupClass = computed(() => ({
 interface MainMenuItem {
   key: Exclude<ContextMenuLevel, 'main'>
   labelKey: string
-  svgSrc: string
+  icon: ChatIconName
 }
 
 const showHostsMenuItem = computed(() => props.workspace !== 'database' && chatTypeValue.value === 'agent')
@@ -439,11 +442,11 @@ const showHostsMenuItem = computed(() => props.workspace !== 'database' && chatT
 const mainMenuItems = computed<MainMenuItem[]>(() => {
   const items: MainMenuItem[] = []
   if (showHostsMenuItem.value) {
-    items.push({ key: 'hosts', labelKey: 'ai.hosts', svgSrc: hostIcon })
+    items.push({ key: 'hosts', labelKey: 'ai.hosts', icon: 'host' })
   }
-  items.push({ key: 'docs', labelKey: 'ai.docs', svgSrc: docsIcon })
-  items.push({ key: 'skills', labelKey: 'ai.skills', svgSrc: skillsIcon })
-  items.push({ key: 'chats', labelKey: 'ai.pastChats', svgSrc: chatHistoryIcon })
+  items.push({ key: 'docs', labelKey: 'ai.docs', icon: 'knowledge' })
+  items.push({ key: 'skills', labelKey: 'ai.skills', icon: 'skill' })
+  items.push({ key: 'chats', labelKey: 'ai.pastChats', icon: 'message' })
   return items
 })
 
@@ -568,12 +571,8 @@ void searchInputRef
   }
 
   .menu-icon-svg {
-    width: 14px;
-    height: 14px;
     margin-right: 8px;
-    flex-shrink: 0;
-    // The SVG files have a fixed stroke colour; tint them per theme (see theme.less --icon-filter)
-    filter: var(--icon-filter);
+    font-size: 14px;
     opacity: 0.8;
   }
 
@@ -641,11 +640,8 @@ void searchInputRef
   align-items: center;
 
   .item-icon-svg {
-    width: 13px;
-    height: 13px;
     margin-right: 8px;
-    flex-shrink: 0;
-    filter: var(--icon-filter);
+    font-size: 13px;
     opacity: 0.8;
   }
 

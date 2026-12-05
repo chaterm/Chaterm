@@ -99,6 +99,25 @@ describe('handleReadFileToolUse', () => {
     expect(contentArg).toBe('file content')
   })
 
+  it('skips exactly offset lines so consecutive pages neither repeat nor drop a line', async () => {
+    const readPage = async (offset: string) => {
+      ;(createReadStream as unknown as Mock).mockReturnValueOnce(Readable.from(['line1\nline2\nline3\nline4\nline5\n']))
+      task.pushToolResult.mockClear()
+      await task.handleReadFileToolUse({
+        type: 'tool_use',
+        name: 'read_file',
+        params: { path: '/Users/test/Library/Application Support/chaterm/knowledgebase/log.txt', limit: '2', offset },
+        partial: false
+      } as ToolUse)
+      return task.pushToolResult.mock.calls[0][1]
+    }
+
+    expect(await readPage('0')).toBe('line1\nline2')
+    expect(await readPage('2')).toBe('line3\nline4')
+    expect(await readPage('4')).toBe('line5')
+    expect(task.say).toHaveBeenLastCalledWith('text', 'Read file log.txt L5~5\n', false)
+  })
+
   it('denies reading files outside workspace, offload, and knowledgebase directories', async () => {
     const block: ToolUse = {
       type: 'tool_use',

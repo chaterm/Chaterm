@@ -7,7 +7,7 @@
       class="file-changes-summary-header"
       @click="expanded = !expanded"
     >
-      <DiffOutlined />
+      <ChatIcon name="diff" />
       <span class="file-changes-count">{{ $t('ai.fileChangesSummary', { count: changes.length }) }}</span>
       <span class="file-changes-added">+{{ totals.added }}</span>
       <span class="file-changes-removed">-{{ totals.removed }}</span>
@@ -27,7 +27,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { DiffOutlined } from '@ant-design/icons-vue'
+import ChatIcon from './ChatIcon.vue'
 import type { FileChangeInfo } from '@shared/ExtensionMessage'
 import FileChangeCard from './FileChangeCard.vue'
 import { sumFileChangeLines } from '../fileChanges'
@@ -67,5 +67,10 @@ const totals = computed(() => sumFileChangeLines(props.changes))
   max-height: 240px;
   padding: 0 8px;
   overflow: auto;
+
+  // The list already insets its cards.
+  :deep(.file-change-card) {
+    margin: 4px 0;
+  }
 }
 </style>

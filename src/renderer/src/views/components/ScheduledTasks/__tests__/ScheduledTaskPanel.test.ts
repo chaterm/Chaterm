@@ -130,6 +130,7 @@ describe('scheduleText', () => {
     expect(describeSchedule({ kind: 'hourly', minute: 5 }, translate)).toBe('scheduledTask.kind.hourly :05')
     expect(describeSchedule({ kind: 'daily', time: '09:30' }, translate)).toBe('scheduledTask.kind.daily 09:30')
     expect(describeSchedule({ kind: 'cron', expression: '0 8 * * *' }, translate)).toBe('0 8 * * *')
+    expect(describeSchedule({ kind: 'once', at: '2026-12-07 02:00' }, translate)).toBe('scheduledTask.kind.once 2026-12-07 02:00')
   })
 
   it('strips the Electron IPC prefix from error messages', () => {

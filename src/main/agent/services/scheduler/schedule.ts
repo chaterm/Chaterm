@@ -121,3 +121,35 @@ export function scheduleToCron(schedule: ScheduleSpec): string {
   parseCron(expression)
   return expression
 }
+
+/** Run time of a one-time schedule. Throws with a readable reason when invalid. */
+export function parseRunAt(at: string): Date {
+  const match = /^\s*(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})\s*$/.exec(String(at))
+  const [year, month, day, hour, minute] = (match ?? []).slice(1).map(Number)
+  const date = new Date(year, month - 1, day, hour, minute)
+  // Date rolls out-of-range parts over (Feb 30 becomes Mar 2); a real date keeps every part.
+  if (!match || date.getMonth() !== month - 1 || date.getDate() !== day || date.getHours() !== hour || date.getMinutes() !== minute) {
+    throw new Error(`Invalid run time: "${at}". Use YYYY-MM-DD HH:mm`)
+  }
+  return date
+}
+
+/** Throws with a readable reason when the schedule is invalid. */
+export function validateSchedule(schedule: ScheduleSpec): void {
+  if (schedule.kind === 'once') parseRunAt(schedule.at)
+  else scheduleToCron(schedule)
+}
+
+const minuteOf = (date: Date): number => Math.floor(date.getTime() / 60_000)
+
+/** True when the schedule fires in the minute that contains `now` (local time). */
+export function isDue(schedule: ScheduleSpec, now: Date): boolean {
+  return schedule.kind === 'once' ? minuteOf(parseRunAt(schedule.at)) === minuteOf(now) : cronMatches(scheduleToCron(schedule), now)
+}
+
+/** First run after the minute that contains `after`, or null when the schedule will not fire again. */
+export function nextRun(schedule: ScheduleSpec, after: Date): Date | null {
+  if (schedule.kind !== 'once') return nextRunAfter(scheduleToCron(schedule), after)
+  const runAt = parseRunAt(schedule.at)
+  return minuteOf(runAt) > minuteOf(after) ? runAt : null
+}

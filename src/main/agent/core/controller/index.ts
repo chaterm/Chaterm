@@ -264,6 +264,12 @@ export class Controller {
 
     // The constructor only schedules the first request, so this is set before any prompt is raised.
     newTask.unattendedRun = unattendedRun
+    newTask.subagentLauncher = {
+      start: async ({ taskId: subagentTaskId, prompt, hosts: subagentHosts, modelName: subagentModel, handler }) => {
+        await this.initTask(subagentHosts, prompt, subagentTaskId, undefined, subagentModel, 'server', undefined, handler)
+      },
+      stop: (subagentTaskId) => this.clearTask(subagentTaskId)
+    }
     this.tasks.set(newTask.taskId, newTask)
     mark('chaterm/agent/didCreateTask')
 
@@ -413,6 +419,18 @@ export class Controller {
           break
         }
         await targetTask.injectUserMessage(message.queuedMessageId, message.text ?? '', message.contentParts)
+        break
+      case 'revertFileChange':
+        if (targetTaskId && message.messageTs !== undefined) {
+          // A chat opened from history has no Task yet; create it the same way a reply would.
+          await this.showTaskWithId(targetTaskId, message.hosts || [])
+          await this.getTaskFromId(targetTaskId)?.revertFileChange(message.messageTs)
+        }
+        break
+      case 'stopBackgroundCommand':
+        if (message.backgroundCommandId) {
+          this.getTaskFromId(targetTaskId)?.stopBackgroundCommand(message.backgroundCommandId)
+        }
         break
       case 'showTaskWithId':
         this.showTaskWithId(message.text!, message.hosts || [])

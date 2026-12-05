@@ -12,7 +12,10 @@
         class="code-collapse"
         expand-icon-position="start"
         :expand-icon="
-          (props) => h('span', { class: 'code-collapse-expand-icon-wrap' }, [props.isActive ? h(CaretDownOutlined) : h(CaretRightOutlined)])
+          (props) =>
+            h('span', { class: 'code-collapse-expand-icon-wrap' }, [
+              props.isActive ? h(ChatIcon, { name: 'chevronDown' }) : h(ChatIcon, { name: 'chevronRight' })
+            ])
         "
       >
         <a-collapse-panel
@@ -49,8 +52,9 @@
                       v-if="props.explanationLoading"
                       class="explain-icon explain-icon-loading"
                     />
-                    <QuestionCircleOutlined
+                    <ChatIcon
                       v-else
+                      name="help"
                       class="explain-icon"
                     />
                   </a-button>
@@ -64,9 +68,8 @@
                   size="small"
                   @click.stop="copyEditorContent"
                 >
-                  <img
-                    :src="copySvg"
-                    alt="copy"
+                  <ChatIcon
+                    name="copy"
                     class="copy-icon"
                   />
                 </a-button>
@@ -112,9 +115,8 @@
         v-if="props.say === 'skill_activated'"
         class="skill-activated-notice"
       >
-        <img
-          :src="skillsIconSvg"
-          alt=""
+        <ChatIcon
+          name="skill"
           class="skill-activated-icon"
         />
         <span class="skill-activated-text">Activated Skill: {{ props.content }}</span>
@@ -139,12 +141,14 @@
             {{ props.partial ? '' : kbSearchProgress.phase === 'failed' ? '!' : '✓' }}
           </span>
           <span>{{ kbSearchProgressTitle }}</span>
-          <CaretDownOutlined
+          <ChatIcon
             v-if="!props.partial && kbSearchProgressExpanded"
+            name="chevronDown"
             class="kb-search-progress-toggle"
           />
-          <CaretRightOutlined
+          <ChatIcon
             v-else-if="!props.partial"
+            name="chevronRight"
             class="kb-search-progress-toggle"
           />
         </button>
@@ -200,8 +204,14 @@
               type="text"
               size="small"
             >
-              <CaretDownOutlined v-if="isCodeExpanded" />
-              <CaretRightOutlined v-else />
+              <ChatIcon
+                v-if="isCodeExpanded"
+                name="chevronDown"
+              />
+              <ChatIcon
+                v-else
+                name="chevronRight"
+              />
             </a-button>
             <span class="output-title">OUTPUT</span>
             <span
@@ -218,9 +228,8 @@
               size="small"
               @click="copyCodeContent"
             >
-              <img
-                :src="copySvg"
-                alt="copy"
+              <ChatIcon
+                name="copy"
                 class="copy-icon"
               />
             </a-button>
@@ -251,7 +260,10 @@
           @click="toggleCommandOutput"
         >
           <span class="output-title">
-            <CodeOutlined class="output-icon" />
+            <ChatIcon
+              name="terminal"
+              class="output-icon"
+            />
             Search Result
           </span>
           <div class="output-controls">
@@ -262,9 +274,8 @@
               size="small"
               @click.stop="copyCommandOutput"
             >
-              <img
-                :src="copySvg"
-                alt="copy"
+              <ChatIcon
+                name="copy"
                 class="copy-icon"
               />
             </a-button>
@@ -274,8 +285,14 @@
               size="small"
               @click.stop="toggleCommandOutput"
             >
-              <CaretDownOutlined v-if="commandOutputActiveKey.includes('1')" />
-              <CaretRightOutlined v-else />
+              <ChatIcon
+                v-if="commandOutputActiveKey.includes('1')"
+                name="chevronDown"
+              />
+              <ChatIcon
+                v-else
+                name="chevronRight"
+              />
             </a-button>
           </div>
         </div>
@@ -334,10 +351,9 @@
                     v-if="thinkingLoading && thinkingContent"
                     style="margin-right: 4px"
                   />
-                  <img
+                  <ChatIcon
                     v-else
-                    :src="thinkingSvg"
-                    alt="thinking"
+                    name="thinking"
                     class="thinking-icon"
                   />
                   {{ getThinkingTitle(thinkingContent) }}
@@ -425,9 +441,8 @@
                         size="small"
                         @click.stop="part.blockIndex !== undefined && copyBlockContent(part.blockIndex)"
                       >
-                        <img
-                          :src="copySvg"
-                          alt="copy"
+                        <ChatIcon
+                          name="copy"
                           class="copy-icon"
                         />
                       </a-button>
@@ -472,10 +487,8 @@ import 'monaco-editor/esm/vs/basic-languages/ruby/ruby.contribution'
 import 'monaco-editor/esm/vs/basic-languages/php/php.contribution'
 import 'monaco-editor/esm/vs/basic-languages/rust/rust.contribution'
 import 'monaco-editor/esm/vs/basic-languages/sql/sql.contribution'
-import { LoadingOutlined, CaretDownOutlined, CaretRightOutlined, CodeOutlined, QuestionCircleOutlined } from '@ant-design/icons-vue'
-import thinkingSvg from '@/assets/icons/thinking.svg'
-import copySvg from '@/assets/icons/copy.svg'
-import skillsIconSvg from '@/assets/icons/skills.svg'
+import { LoadingOutlined } from '@ant-design/icons-vue'
+import ChatIcon from '../ChatIcon.vue'
 import { message } from 'ant-design-vue'
 import i18n from '@/locales'
 import { extractFinalOutput, cleanAnsiEscapeSequences } from '@/utils/terminalOutputExtractor'
@@ -2290,7 +2303,7 @@ code {
 .code-collapse .code-collapse-expand-icon-wrap:hover {
   opacity: 1;
 }
-.code-collapse .code-collapse-expand-icon-wrap .anticon {
+.code-collapse .code-collapse-expand-icon-wrap .chat-icon {
   font-size: 14px;
 }
 
@@ -2538,18 +2551,14 @@ body.has-custom-bg .monaco-editor .margin {
 }
 
 .thinking-icon {
-  width: 16px;
-  height: 16px;
+  font-size: 14px;
   vertical-align: middle;
-  filter: var(--icon-filter, invert(0.25));
-  transition: filter 0.2s ease;
 }
 
 .copy-icon {
-  width: 11px;
-  height: 11px;
+  color: var(--text-color-secondary);
+  font-size: 12px;
   vertical-align: middle;
-  filter: invert(0.25);
 }
 
 .markdown-content pre {
@@ -2694,14 +2703,14 @@ body.has-custom-bg .monaco-editor .margin {
   font-size: 10px;
   font-weight: bold;
 }
-.toggle-button .anticon {
+.toggle-button .chat-icon {
   color: #7e8ba3 !important;
 }
 .toggle-button:hover {
   color: #7e8ba3 !important;
   opacity: 1;
 }
-.toggle-button:hover .anticon {
+.toggle-button:hover .chat-icon {
   color: #7e8ba3 !important;
 }
 
@@ -3258,10 +3267,7 @@ body.has-custom-bg .monaco-editor .margin {
 }
 
 .skill-activated-icon {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-  filter: brightness(0) saturate(100%) invert(67%) sepia(74%) saturate(1200%) hue-rotate(2deg) brightness(103%) contrast(97%);
+  font-size: 14px;
 }
 
 .skill-activated-text {

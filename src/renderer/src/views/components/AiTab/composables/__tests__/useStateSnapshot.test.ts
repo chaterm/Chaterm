@@ -22,7 +22,8 @@ describe('useStateSnapshot', () => {
     lastStateChatermMessages: null,
     shouldStickToBottom: true,
     isCancelled: false,
-    messageQueue: []
+    messageQueue: [],
+    backgroundCommands: []
   })
 
   const createMockTab = (id: string) => ({

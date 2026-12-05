@@ -13,7 +13,7 @@ import {
 } from '@shared/scheduled-task'
 import type { UnattendedRunHandler } from '@core/task'
 import type { StoredScheduledTask } from '../../../storage/db/chaterm/scheduled-tasks'
-import { cronMatches, nextRunAfter, scheduleToCron } from './schedule'
+import { isDue, nextRun, validateSchedule } from './schedule'
 
 const logger = createLogger('agent')
 
@@ -49,7 +49,7 @@ export function buildUnattendedPrompt(task: Pick<StoredScheduledTask, 'prompt' |
 }
 
 /** Normalise and validate what the settings page sent. Throws with a readable reason. */
-export function validateScheduledTaskInput(input: ScheduledTaskInput): ScheduledTaskInput {
+export function validateScheduledTaskInput(input: ScheduledTaskInput, now = new Date()): ScheduledTaskInput {
   const name = typeof input?.name === 'string' ? input.name.trim() : ''
   const prompt = typeof input?.prompt === 'string' ? input.prompt.trim() : ''
   if (!name) throw new Error('Name is required')
@@ -65,7 +65,9 @@ export function validateScheduledTaskInput(input: ScheduledTaskInput): Scheduled
       ...(typeof host.assetType === 'string' ? { assetType: host.assetType } : {})
     }
   })
-  scheduleToCron(input.schedule)
+  validateSchedule(input.schedule)
+  const enabled = input.enabled === true
+  if (enabled && input.schedule.kind === 'once' && !nextRun(input.schedule, now)) throw new Error('Run time must be in the future')
   const timeoutMinutes = input.timeoutMinutes ?? DEFAULT_RUN_TIMEOUT_MINUTES
   if (!Number.isInteger(timeoutMinutes) || timeoutMinutes < 1 || timeoutMinutes > MAX_RUN_TIMEOUT_MINUTES) {
     throw new Error(`Time limit must be a whole number of minutes between 1 and ${MAX_RUN_TIMEOUT_MINUTES}`)
@@ -76,7 +78,7 @@ export function validateScheduledTaskInput(input: ScheduledTaskInput): Scheduled
     prompt,
     hosts,
     schedule: input.schedule,
-    enabled: input.enabled === true,
+    enabled,
     allowWrites: input.allowWrites === true,
     modelName,
     timeoutMinutes
@@ -123,10 +125,30 @@ export class ScheduledTaskRunner {
     try {
       await this.failInterruptedRunsOnce()
       const tasks = await this.deps.store.list()
-      await Promise.all(tasks.filter((task) => task.enabled && cronMatches(scheduleToCron(task.schedule), now)).map((task) => this.run(task)))
+      await Promise.all(tasks.filter((task) => task.enabled).map((task) => this.runIfDue(task, now)))
     } catch (error) {
       logger.error('Scheduled task tick failed', { event: 'scheduler.tick.failed', message: String(error) })
     }
+  }
+
+  private async runIfDue(task: StoredScheduledTask, now: Date): Promise<void> {
+    if (task.schedule.kind !== 'once') {
+      if (isDue(task.schedule, now)) await this.run(task)
+      return
+    }
+    if (nextRun(task.schedule, now)) return
+    // A one-time task is switched off before it runs, so it can never fire twice.
+    await this.deps.store.save({ ...task, enabled: false }, task.id)
+    if (isDue(task.schedule, now)) {
+      await this.run(task)
+      return
+    }
+    // Its time passed while the app was closed or asleep. Running it late could do harm, so report it instead.
+    const error = 'Missed: Chaterm was not running at the scheduled time'
+    const run = await this.deps.store.startRun(task.id, '')
+    await this.deps.store.finishRun(run.id, { status: 'failed', error, blockedCommands: [] })
+    logger.info('One-time scheduled task missed', { event: 'scheduler.run.missed', id: task.id })
+    this.deps.onRunFinished(task, 'failed', error)
   }
 
   async runNow(id: string): Promise<void> {
@@ -188,7 +210,7 @@ export class ScheduledTaskRunner {
     return Promise.all(
       tasks.map(async (task) => ({
         ...task,
-        nextRunAt: task.enabled ? (nextRunAfter(scheduleToCron(task.schedule), now)?.getTime() ?? null) : null,
+        nextRunAt: task.enabled ? (nextRun(task.schedule, now)?.getTime() ?? null) : null,
         lastRun: (await this.deps.store.listRuns(task.id, 1))[0] ?? null
       }))
     )

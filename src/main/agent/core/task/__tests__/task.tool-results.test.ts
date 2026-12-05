@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventEmitter } from 'events'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const { shouldOffloadMock, writeToolOutputMock, saveApiConversationHistoryMock, getGlobalStateMock } = vi.hoisted(() => ({
+const { shouldOffloadMock, writeToolOutputMock, saveApiConversationHistoryMock, getGlobalStateMock, webContentsSendMock } = vi.hoisted(() => ({
+  webContentsSendMock: vi.fn(),
   shouldOffloadMock: vi.fn(() => false),
   writeToolOutputMock: vi.fn(async () => ({ relativePath: 'tool/out.txt', size: 128 })),
   saveApiConversationHistoryMock: vi.fn(async () => undefined),
@@ -15,7 +16,8 @@ vi.mock('electron', () => ({
   app: { getAppPath: () => '' },
   BrowserWindow: { fromWebContents: () => null },
   ipcMain: { handle: vi.fn(), on: vi.fn(), once: vi.fn(), removeAllListeners: vi.fn() },
-  dialog: { showOpenDialog: vi.fn(async () => ({ canceled: true, filePaths: [] })) }
+  dialog: { showOpenDialog: vi.fn(async () => ({ canceled: true, filePaths: [] })) },
+  webContents: { getAllWebContents: () => [{ send: webContentsSendMock }] }
 }))
 
 vi.mock('@storage/db/chaterm.service', () => ({
@@ -57,10 +59,13 @@ vi.mock('@core/storage/state', () => ({
 vi.mock('../../offload', () => ({
   getOffloadDir: vi.fn(() => '/tmp/offload'),
   shouldOffload: shouldOffloadMock,
-  writeToolOutput: writeToolOutputMock
+  writeToolOutput: writeToolOutputMock,
+  buildOffloadPreview: vi.fn((_content: string, docPath: string) => `preview of ${docPath}`)
 }))
 
 import { Task } from '../index'
+import { messagesEN } from '../messages'
+import { BackgroundCommandRegistry } from '../background-commands'
 
 describe('Task tool result helpers', () => {
   let task: any
@@ -113,7 +118,7 @@ describe('Task tool result helpers', () => {
       expect.objectContaining({
         docPath: '@offload/tool/out.txt',
         size: 128,
-        result: 'Offloaded output to @offload/tool/out.txt'
+        result: 'preview of @offload/tool/out.txt'
       })
     )
   })
@@ -460,23 +465,45 @@ describe('Task tool result helpers', () => {
       task.abort = false
     })
 
-    it('reports the diff against the previous content of a remote file', async () => {
-      task.executeCommandInRemoteServer = vi.fn().mockResolvedValueOnce('CHATERM_FILE_OK\nport=80\n').mockResolvedValueOnce('')
+    it('reports the diff against the previous content of a remote file and keeps a backup for undo', async () => {
+      task.executeCommandInRemoteServer = vi
+        .fn()
+        .mockResolvedValueOnce('CHATERM_FILE_OK\nport=80\n')
+        .mockResolvedValueOnce('CHATERM_BACKUP_SAVED')
+        .mockResolvedValueOnce('')
+        .mockResolvedValueOnce('CHATERM_SUM 123 10')
 
       await task.handleWriteToFileToolUse({ name: 'write_to_file', params: { path: '/etc/app.conf', content: 'port=8080\n', ip: '10.0.0.1' } })
 
-      expect(task.executeCommandInRemoteServer).toHaveBeenCalledTimes(2)
-      expect(lastFileChange()).toMatchObject({ path: '/etc/app.conf', host: '10.0.0.1', isNew: false, added: 1, removed: 1 })
+      expect(task.executeCommandInRemoteServer).toHaveBeenCalledTimes(4)
+      const change = lastFileChange()
+      expect(change).toMatchObject({ path: '/etc/app.conf', host: '10.0.0.1', isNew: false, added: 1, removed: 1 })
+      expect(change.backup).toMatchObject({ existed: true, checksum: '123 10' })
+      expect(task.executeCommandInRemoteServer.mock.calls[1][0]).toContain(change.backup.id)
       expect(task.handleToolError).not.toHaveBeenCalled()
     })
 
-    it('still writes the remote file when the previous content cannot be read', async () => {
-      task.executeCommandInRemoteServer = vi.fn().mockRejectedValueOnce(new Error('read failed')).mockResolvedValueOnce('')
+    it('still writes the remote file when the previous content cannot be read or saved', async () => {
+      task.executeCommandInRemoteServer = vi.fn().mockRejectedValueOnce(new Error('read failed')).mockResolvedValue('')
 
       await task.handleWriteToFileToolUse({ name: 'write_to_file', params: { path: '/etc/app.conf', content: 'port=8080\n', ip: '10.0.0.1' } })
 
-      expect(task.executeCommandInRemoteServer).toHaveBeenCalledTimes(2)
+      // read, backup, write. No checksum is taken because there is no backup to undo with.
+      expect(task.executeCommandInRemoteServer).toHaveBeenCalledTimes(3)
       expect(lastFileChange()).toEqual({ path: '/etc/app.conf', host: '10.0.0.1', isNew: false })
+    })
+
+    it('offers no undo when the written file cannot be checksummed', async () => {
+      task.executeCommandInRemoteServer = vi
+        .fn()
+        .mockResolvedValueOnce('CHATERM_FILE_MISSING')
+        .mockResolvedValueOnce('CHATERM_BACKUP_NEW')
+        .mockResolvedValue('')
+
+      await task.handleWriteToFileToolUse({ name: 'write_to_file', params: { path: '/etc/app.conf', content: 'x\n', ip: '10.0.0.1' } })
+
+      expect(task.executeCommandInRemoteServer).toHaveBeenCalledTimes(4)
+      expect(lastFileChange().backup).toBeUndefined()
     })
 
     it('does not write when the task was aborted during the read', async () => {
@@ -494,13 +521,135 @@ describe('Task tool result helpers', () => {
     it('marks a local file that did not exist as new', async () => {
       const workspace = await mkdtemp(join(tmpdir(), 'chaterm-write-'))
       const cwd = vi.spyOn(process, 'cwd').mockReturnValue(workspace)
+      task.getFileBackupDir = () => join(workspace, '.backups')
       try {
         await task.handleWriteToFileToolUse({ name: 'write_to_file', params: { path: 'notes.txt', content: 'one\ntwo\n' } })
-        expect(lastFileChange()).toMatchObject({ path: 'notes.txt', isNew: true, added: 2, removed: 0 })
+        expect(lastFileChange()).toMatchObject({ path: 'notes.txt', isNew: true, added: 2, removed: 0, backup: { existed: false } })
 
         task.say.mockClear()
         await task.handleWriteToFileToolUse({ name: 'write_to_file', params: { path: 'notes.txt', content: 'one\n' } })
-        expect(lastFileChange()).toMatchObject({ isNew: false, added: 0, removed: 1 })
+        expect(lastFileChange()).toMatchObject({ isNew: false, added: 0, removed: 1, backup: { existed: true } })
+      } finally {
+        cwd.mockRestore()
+        await rm(workspace, { recursive: true, force: true })
+      }
+    })
+
+    it('still writes a local file when its previous version cannot be saved', async () => {
+      const workspace = await mkdtemp(join(tmpdir(), 'chaterm-write-'))
+      const cwd = vi.spyOn(process, 'cwd').mockReturnValue(workspace)
+      // A file where the backup directory should be makes the backup fail.
+      await writeFile(join(workspace, 'blocked'), '')
+      task.getFileBackupDir = () => join(workspace, 'blocked')
+      try {
+        await task.handleWriteToFileToolUse({ name: 'write_to_file', params: { path: 'notes.txt', content: 'one\n' } })
+        expect(lastFileChange().backup).toBeUndefined()
+        expect(await readFile(join(workspace, 'notes.txt'), 'utf-8')).toBe('one\n')
+      } finally {
+        cwd.mockRestore()
+        await rm(workspace, { recursive: true, force: true })
+      }
+    })
+  })
+
+  describe('revertFileChange', () => {
+    const backup = { id: '123e4567-e89b-12d3-a456-426614174000', existed: true, checksum: '123 10' }
+    const fileChanged = (change: Record<string, unknown>) => ({ ts: 42, type: 'say', say: 'file_changed', text: JSON.stringify(change) })
+    const posted = () => task.postMessageToWebview.mock.calls.at(-1)[0]
+
+    beforeEach(() => {
+      task.isStreaming = false
+      task.messages = messagesEN
+      task.postMessageToWebview = vi.fn().mockResolvedValue(undefined)
+      task.saveChatermMessagesAndUpdateHistory = vi.fn().mockResolvedValue(undefined)
+      task.addToApiConversationHistory = vi.fn().mockResolvedValue(undefined)
+      task.executeCommandInRemoteServer = vi.fn().mockResolvedValue('CHATERM_REVERT_OK')
+      task.chatermMessages = [fileChanged({ path: '/etc/app.conf', host: '10.0.0.1', isNew: false, backup })]
+    })
+
+    it('restores a remote file, marks the change reverted and tells the model', async () => {
+      await task.revertFileChange(42)
+
+      const [command, host] = task.executeCommandInRemoteServer.mock.calls[0]
+      expect(command).toContain(backup.id)
+      expect(host).toBe('10.0.0.1')
+      expect(JSON.parse(task.chatermMessages[0].text).reverted).toBe(true)
+      expect(task.saveChatermMessagesAndUpdateHistory).toHaveBeenCalledTimes(1)
+      expect(task.addToApiConversationHistory.mock.calls[0][0].content[0].text).toContain('/etc/app.conf on 10.0.0.1')
+      expect(posted()).toEqual({ type: 'fileChangeReverted', messageTs: 42, text: task.chatermMessages[0].text })
+    })
+
+    it.each([
+      ['CHATERM_REVERT_CONFLICT', 'conflict'],
+      ['bash: cksum: command not found', 'failed']
+    ])('leaves the change alone when the host answers %j', async (output, error) => {
+      task.executeCommandInRemoteServer.mockResolvedValue(output)
+
+      await task.revertFileChange(42)
+
+      expect(posted()).toEqual({ type: 'fileChangeReverted', messageTs: 42, error })
+      expect(JSON.parse(task.chatermMessages[0].text).reverted).toBeUndefined()
+      expect(task.addToApiConversationHistory).not.toHaveBeenCalled()
+    })
+
+    it('reports a failure when the host cannot be reached', async () => {
+      task.executeCommandInRemoteServer.mockRejectedValue(new Error('Failed to connect to terminal'))
+
+      await task.revertFileChange(42)
+
+      expect(posted().error).toBe('failed')
+    })
+
+    it('never runs a command for a backup description that is not shell safe', async () => {
+      task.chatermMessages = [fileChanged({ path: '/etc/app.conf', host: '10.0.0.1', isNew: false, backup: { ...backup, id: 'x; rm -rf /' } })]
+
+      await task.revertFileChange(42)
+
+      expect(task.executeCommandInRemoteServer).not.toHaveBeenCalled()
+      expect(posted().error).toBe('failed')
+    })
+
+    it('waits for the agent to stop streaming', async () => {
+      task.isStreaming = true
+
+      await task.revertFileChange(42)
+
+      expect(task.executeCommandInRemoteServer).not.toHaveBeenCalled()
+      expect(posted().error).toBe('busy')
+    })
+
+    it.each([
+      ['an unknown message', []],
+      ['a change without a backup', [fileChanged({ path: '/etc/app.conf', host: '10.0.0.1', isNew: false })]],
+      ['a change that was already reverted', [fileChanged({ path: '/etc/app.conf', host: '10.0.0.1', isNew: false, backup, reverted: true })]],
+      ['a malformed payload', [{ ts: 42, type: 'say', say: 'file_changed', text: '{' }]]
+    ])('has nothing to undo for %s', async (_name, messages) => {
+      task.chatermMessages = messages
+
+      await task.revertFileChange(42)
+
+      expect(task.executeCommandInRemoteServer).not.toHaveBeenCalled()
+      expect(posted().error).toBe('unavailable')
+    })
+
+    it('restores a local file from the backup directory', async () => {
+      const workspace = await mkdtemp(join(tmpdir(), 'chaterm-revert-'))
+      const cwd = vi.spyOn(process, 'cwd').mockReturnValue(workspace)
+      task.getFileBackupDir = () => join(workspace, '.backups')
+      task.say = vi.fn().mockResolvedValue(undefined)
+      task.pushToolResult = vi.fn().mockResolvedValue(undefined)
+      task.saveCheckpoint = vi.fn().mockResolvedValue(undefined)
+      try {
+        await writeFile(join(workspace, 'notes.txt'), 'old\n')
+        await task.handleWriteToFileToolUse({ name: 'write_to_file', params: { path: 'notes.txt', content: 'new\n' } })
+        const written = task.say.mock.calls.find((c: unknown[]) => c[0] === 'file_changed')[1]
+        task.chatermMessages = [{ ts: 42, type: 'say', say: 'file_changed', text: written }]
+
+        await task.revertFileChange(42)
+
+        expect(await readFile(join(workspace, 'notes.txt'), 'utf-8')).toBe('old\n')
+        expect(posted().error).toBeUndefined()
+        expect(task.addToApiConversationHistory.mock.calls[0][0].content[0].text).toContain('notes.txt on localhost')
       } finally {
         cwd.mockRestore()
         await rm(workspace, { recursive: true, force: true })
@@ -657,6 +806,272 @@ describe('Task tool result helpers', () => {
     ])
     expect(task.say.mock.invocationCallOrder[0]).toBeLessThan(task.remoteTerminalManager.runCommand.mock.invocationCallOrder[0])
     expect(task.chatermMessages[0].commandDurationMs).toBeGreaterThanOrEqual(1000)
+  })
+
+  describe('command moved to the background', () => {
+    const backgroundLabels = {
+      running: 'still running',
+      finished: 'finished',
+      stopped: 'stopped by the user',
+      omitted: 'omitted {{count}}',
+      noNewOutput: '(no new output)'
+    }
+
+    // A remote command that never finishes on its own; `settle` ends it the way the real process promise would
+    const startBackgroundableCommand = () => {
+      let settle: { resolve: () => void; reject: (error: Error) => void } | undefined
+      const done = new Promise<void>((resolve, reject) => {
+        settle = { resolve, reject }
+      })
+      const remoteProcess = Object.assign(new EventEmitter(), {
+        then: done.then.bind(done),
+        catch: done.catch.bind(done),
+        stopBackground: vi.fn()
+      })
+      task.messages = { ...messagesEN }
+      task.buildHostInfo = vi.fn(() => ({ hostId: '10.0.0.1', hostName: '10.0.0.1' }))
+      task.connectTerminal = vi.fn(async () => ({ terminal: { show: vi.fn() } }))
+      task.getUserLocale = vi.fn(async () => 'en-US')
+      task.createInteractionLlmCaller = vi.fn(() => undefined)
+      task.remoteTerminalManager = { runCommand: vi.fn(() => remoteProcess) }
+      task.backgroundCommands = new BackgroundCommandRegistry()
+      task.say = vi.fn(async (type: string, text?: string, partial?: boolean) => {
+        task.chatermMessages.push({ ts: Date.now(), type: 'say', say: type, text, partial })
+      })
+      return { remoteProcess, settle: settle! }
+    }
+
+    const moveToBackground = async (remoteProcess: EventEmitter) => {
+      const pending = task.executeCommandTool('tail -f app.log', '10.0.0.1')
+      await vi.waitFor(() => expect(task.currentRunningProcess).toBe(remoteProcess))
+      remoteProcess.emit('line', 'first line')
+      remoteProcess.emit('backgrounded')
+      return (await pending) as string
+    }
+
+    it('returns the output so far and keeps collecting later output for the model', async () => {
+      const { remoteProcess, settle } = startBackgroundableCommand()
+
+      const result = await moveToBackground(remoteProcess)
+
+      expect(result).toBe(`${messagesEN.commandMovedToBackground}${messagesEN.commandHereIsOutput}first line`)
+      expect(task.currentRunningProcess).toBeNull()
+      expect(task.chatermMessages.at(-1)).toEqual(expect.objectContaining({ say: 'command_output', text: 'first line\n', partial: false }))
+
+      // Later output is no longer shown in the chat; it waits for the next report to the model
+      const sayCount = task.say.mock.calls.length
+      remoteProcess.emit('line', 'second line')
+      expect(task.backgroundCommands.report(backgroundLabels)).toBe('- `tail -f app.log` (10.0.0.1): still running\nsecond line')
+
+      remoteProcess.emit('line', 'last line')
+      remoteProcess.emit('completed')
+      settle.resolve()
+      await new Promise((resolve) => setTimeout(resolve, 150))
+
+      expect(task.say.mock.calls.length).toBe(sayCount)
+      expect(task.backgroundCommands.report(backgroundLabels)).toBe('- `tail -f app.log` (10.0.0.1): finished\nlast line')
+      expect(task.backgroundCommands.size).toBe(0)
+    })
+
+    it('does not clear the command that runs next when the background command finishes', async () => {
+      const { remoteProcess, settle } = startBackgroundableCommand()
+      await moveToBackground(remoteProcess)
+
+      const nextProcess = { id: 'next' }
+      task.currentRunningProcess = nextProcess
+      remoteProcess.emit('completed')
+      settle.resolve()
+
+      expect(task.currentRunningProcess).toBe(nextProcess)
+    })
+
+    it('marks the background command as ended when it fails later', async () => {
+      const { remoteProcess, settle } = startBackgroundableCommand()
+      await moveToBackground(remoteProcess)
+
+      settle.reject(new Error('channel closed'))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(task.backgroundCommands.report(backgroundLabels)).toBe('- `tail -f app.log` (10.0.0.1): finished\n(no new output)')
+    })
+
+    describe('local command', () => {
+      const startLocalCommand = () => {
+        const localProcess = Object.assign(new EventEmitter(), {
+          stdin: { write: vi.fn() } as { write: ReturnType<typeof vi.fn> } | null,
+          kill: vi.fn()
+        })
+        task.messages = { ...messagesEN }
+        task.buildHostInfo = vi.fn(() => ({ hostId: '127.0.0.1', hostName: '127.0.0.1' }))
+        task.localTerminalManager = { createTerminal: vi.fn(async () => ({ id: 1 })), runCommand: vi.fn(() => localProcess) }
+        task.backgroundCommands = new BackgroundCommandRegistry()
+        task.say = vi.fn(async (type: string, text?: string, partial?: boolean) => {
+          task.chatermMessages.push({ ts: Date.now(), type: 'say', say: type, text, partial })
+        })
+        const pending = task.executeLocalCommandTool('npm run dev') as Promise<string>
+        return { localProcess, pending }
+      }
+
+      // The context registered for the running command, through which the renderer acts on it
+      const commandContext = async () => {
+        await vi.waitFor(() => expect(webContentsSendMock).toHaveBeenCalledWith('command-activity', expect.objectContaining({ running: true })))
+        const { commandId } = webContentsSendMock.mock.calls.find(([channel]) => channel === 'command-activity')![1]
+        return { commandId, context: Task.getCommandContext(commandId)! }
+      }
+
+      it('shows the command as running and able to go to the background, until it finishes', async () => {
+        const { localProcess, pending } = startLocalCommand()
+        const { commandId, context } = await commandContext()
+
+        expect(webContentsSendMock).toHaveBeenLastCalledWith('command-activity', {
+          commandId,
+          taskId: 'task-tool-result',
+          startedAt: expect.any(Number),
+          lastOutputAt: null,
+          canBackground: true,
+          running: true
+        })
+
+        await expect(context.sendInput('y\n')).resolves.toEqual({ success: true })
+        expect(localProcess.stdin!.write).toHaveBeenCalledWith('y\n')
+        localProcess.stdin = null
+        await expect(context.sendInput('y\n')).resolves.toEqual(expect.objectContaining({ success: false, code: 'not-writable' }))
+
+        expect(context.cancel!()).toEqual({ success: true })
+        expect(localProcess.kill).toHaveBeenCalledTimes(1)
+
+        localProcess.emit('line', 'ready\n')
+        localProcess.emit('completed', { code: 0, output: 'ready\n' })
+
+        expect(await pending).toBe('Command executed.\nOutput:\nready\n')
+        expect(Task.getCommandContext(commandId)).toBeUndefined()
+        expect(webContentsSendMock).toHaveBeenLastCalledWith('command-activity', expect.objectContaining({ commandId, running: false }))
+        expect(task.backgroundCommands.size).toBe(0)
+      })
+
+      it('returns the output so far and keeps collecting later output for the model', async () => {
+        const { localProcess, pending } = startLocalCommand()
+        const { commandId, context } = await commandContext()
+        localProcess.emit('line', 'listening on 3000\n')
+
+        expect(context.background!()).toEqual({ success: true })
+
+        expect(await pending).toBe(`${messagesEN.commandMovedToBackground}${messagesEN.commandHereIsOutput}listening on 3000\n`)
+        expect(task.currentRunningProcess).toBeNull()
+        expect(Task.getCommandContext(commandId)).toBeUndefined()
+        expect(webContentsSendMock).toHaveBeenLastCalledWith('command-activity', expect.objectContaining({ commandId, running: false }))
+        expect(task.chatermMessages.at(-1)).toEqual(expect.objectContaining({ say: 'command_output', text: 'listening on 3000\n', partial: false }))
+
+        const sayCount = task.say.mock.calls.length
+        const nextProcess = { id: 'next' }
+        task.currentRunningProcess = nextProcess
+        localProcess.emit('line', 'GET /\n')
+        expect(task.backgroundCommands.report(backgroundLabels)).toBe('- `npm run dev` (127.0.0.1): still running\nGET /')
+
+        localProcess.emit('line', 'bye\n')
+        localProcess.emit('completed', { code: 0, output: '' })
+        await new Promise((resolve) => setTimeout(resolve, 150))
+
+        expect(task.say.mock.calls.length).toBe(sayCount)
+        expect(task.currentRunningProcess).toBe(nextProcess)
+        expect(task.backgroundCommands.report(backgroundLabels)).toBe('- `npm run dev` (127.0.0.1): finished\nbye')
+      })
+
+      it('marks the background command as ended when the process fails later', async () => {
+        const { localProcess, pending } = startLocalCommand()
+        const { context } = await commandContext()
+        context.background!()
+        await pending
+
+        localProcess.emit('error', new Error('spawn failed'))
+
+        expect(task.backgroundCommands.report(backgroundLabels)).toBe('- `npm run dev` (127.0.0.1): finished\n(no new output)')
+      })
+
+      it('kills the process when background commands are stopped', async () => {
+        const { localProcess, pending } = startLocalCommand()
+        const { context } = await commandContext()
+        context.background!()
+        await pending
+
+        task.backgroundCommands.stopAll()
+
+        expect(localProcess.kill).toHaveBeenCalledTimes(1)
+      })
+
+      it('reports a process error as the command result', async () => {
+        const { localProcess, pending } = startLocalCommand()
+        await commandContext()
+
+        localProcess.emit('error', new Error('spawn failed'))
+
+        expect(await pending).toBe('Command executed.\nOutput:\n\nError: spawn failed')
+      })
+    })
+
+    it('reports a command that ends while it is being moved to the background as finished', async () => {
+      const { remoteProcess, settle } = startBackgroundableCommand()
+      task.say = vi.fn(async (type: string, text?: string, partial?: boolean) => {
+        task.chatermMessages.push({ ts: Date.now(), type: 'say', say: type, text, partial })
+        // The command ends during the last update of the chat output
+        if (task.backgroundCommands.size > 0 && settle) {
+          remoteProcess.emit('completed')
+          settle.resolve()
+        }
+      })
+
+      const result = await moveToBackground(remoteProcess)
+
+      expect(result).toContain(messagesEN.commandMovedToBackground)
+      expect(task.backgroundCommands.report(backgroundLabels)).toBe('- `tail -f app.log` (10.0.0.1): finished\n(no new output)')
+    })
+
+    it('stops one background command and keeps the list shown to the user up to date', async () => {
+      const { remoteProcess } = startBackgroundableCommand()
+      task.postMessageToWebview = vi.fn(async () => undefined)
+      // Same wiring as the Task constructor
+      task.backgroundCommands = new BackgroundCommandRegistry(() => {
+        void task.postMessageToWebview({ type: 'backgroundCommandsUpdated', backgroundCommands: task.backgroundCommands.list() })
+      })
+      await moveToBackground(remoteProcess)
+
+      const [{ id }] = task.backgroundCommands.list()
+      expect(task.postMessageToWebview).toHaveBeenLastCalledWith({
+        type: 'backgroundCommandsUpdated',
+        backgroundCommands: [{ id, command: 'tail -f app.log', host: '10.0.0.1', startedAt: expect.any(Number) }]
+      })
+
+      task.stopBackgroundCommand(id)
+
+      expect(remoteProcess.stopBackground).toHaveBeenCalledTimes(1)
+      expect(task.postMessageToWebview).toHaveBeenLastCalledWith({ type: 'backgroundCommandsUpdated', backgroundCommands: [] })
+      expect(task.backgroundCommands.report(backgroundLabels)).toBe('- `tail -f app.log` (10.0.0.1): stopped by the user\n(no new output)')
+    })
+
+    it('lists background commands in the environment details until they have been reported as finished', async () => {
+      task.messages = { ...messagesEN }
+      task.api = { getModel: () => ({ info: { contextWindow: 128_000 } }) }
+      task.hosts = [{ host: '10.0.0.1' }]
+      task.backgroundCommands = new BackgroundCommandRegistry()
+
+      expect(await task.getEnvironmentDetails()).not.toContain('# Background Commands')
+
+      const entry = task.backgroundCommands.add('make', '10.0.0.1', vi.fn())
+      task.backgroundCommands.append(entry, 'compiling\n')
+      task.backgroundCommands.finish(entry)
+
+      expect(await task.getEnvironmentDetails()).toContain('# Background Commands:\n- `make` (10.0.0.1): finished\ncompiling')
+      expect(await task.getEnvironmentDetails()).not.toContain('# Background Commands')
+    })
+
+    it('stops the command through its own channel', async () => {
+      const { remoteProcess } = startBackgroundableCommand()
+      await moveToBackground(remoteProcess)
+
+      task.backgroundCommands.stopAll()
+
+      expect(remoteProcess.stopBackground).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('openCommandOutput should still return a start time when the block cannot be opened', async () => {

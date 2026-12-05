@@ -2,6 +2,7 @@ import { notification } from 'ant-design-vue'
 import { useSessionState } from './useSessionState'
 import type { ChatMessage, MessageContent } from '../types'
 import { parseFileChange } from '../fileChanges'
+import { parseSubagents } from '../subagents'
 import i18n from '@/locales'
 
 const logger = createRendererLogger('aitab.exportChat')
@@ -70,7 +71,8 @@ export function useExportChat() {
       if (content.options?.length) {
         result += '\nOptions:\n\n'
         content.options.forEach((opt) => {
-          const checkbox = msg.selectedOption === opt ? '[x]' : '[ ]'
+          const chosen = content.multiSelect ? (msg.selectedOption ?? '').split('\n') : [msg.selectedOption]
+          const checkbox = chosen.includes(opt) ? '[x]' : '[ ]'
           result += `- ${checkbox} ${opt}\n\n`
         })
       }
@@ -84,6 +86,12 @@ export function useExportChat() {
     if (msg.say === 'context_truncated') {
       const truncationText = getContextTruncationText(msg)
       return truncationText ? `${role}\n\n${truncationText}\n` : ''
+    }
+
+    if (msg.say === 'subagents') {
+      const agents = parseSubagents(text)
+      if (!agents) return ''
+      return `${role}\n\n**Subagents**\n${agents.map((agent) => `- ${agent.host} (${agent.status}): ${agent.task}`).join('\n')}\n`
     }
 
     if (msg.say === 'file_changed') {

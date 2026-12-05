@@ -8,7 +8,12 @@ const message = (say: string, content: unknown): ChatMessage => ({ id: String(Ma
 describe('parseFileChange', () => {
   it('reads a complete change', () => {
     const payload = { path: '/etc/app.conf', host: '10.0.0.1', isNew: false, added: 2, removed: 1, diff: '@@ -1 +1 @@' }
-    expect(parseFileChange(JSON.stringify(payload))).toEqual(payload)
+    expect(parseFileChange(JSON.stringify(payload))).toEqual({ ...payload, backup: undefined, reverted: false })
+  })
+
+  it('reads the undo state of a change', () => {
+    const backup = { id: 'b1', existed: true, checksum: '1 2' }
+    expect(parseFileChange(JSON.stringify({ path: 'a', isNew: false, backup, reverted: true }))).toMatchObject({ backup, reverted: true })
   })
 
   it('drops fields with the wrong type', () => {
@@ -18,7 +23,9 @@ describe('parseFileChange', () => {
       isNew: false,
       added: undefined,
       removed: undefined,
-      diff: undefined
+      diff: undefined,
+      backup: undefined,
+      reverted: false
     })
   })
 
@@ -28,12 +35,13 @@ describe('parseFileChange', () => {
 })
 
 describe('collectFileChanges and sumFileChangeLines', () => {
-  it('keeps only valid file_changed messages and totals their line counts', () => {
+  it('keeps only valid file_changed messages that were not undone and totals their line counts', () => {
     const changes = collectFileChanges([
       message('text', 'hello'),
       message('file_changed', JSON.stringify({ path: 'a', isNew: true, added: 3, removed: 0 })),
       message('file_changed', 'broken'),
-      message('file_changed', JSON.stringify({ path: 'b', isNew: false }))
+      message('file_changed', JSON.stringify({ path: 'b', isNew: false })),
+      message('file_changed', JSON.stringify({ path: 'undone', isNew: false, added: 9, reverted: true }))
     ])
 
     expect(changes.map((change) => change.path)).toEqual(['a', 'b'])

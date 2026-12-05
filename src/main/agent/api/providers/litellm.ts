@@ -17,7 +17,7 @@ import {
   type ModelInfo
 } from '@shared/api'
 import { ApiHandler } from '..'
-import { ApiStream } from '../transform/stream'
+import { ApiStream, yieldFinishReason } from '../transform/stream'
 import { convertToOpenAiMessages } from '../transform/openai-format'
 import { convertToGlmMessages } from '../transform/glm-format'
 import { checkProxyConnectivity, resolveSystemProxy, getSharedDispatcher, getSharedDispatcherFromString, shouldUseProxy } from './proxy/index'
@@ -256,6 +256,8 @@ export class LiteLlmHandler implements ApiHandler {
       }
 
       // Handle token usage information
+      yield* yieldFinishReason(chunk.choices[0]?.finish_reason)
+
       if (chunk.usage) {
         usageInfo = chunk.usage
       }

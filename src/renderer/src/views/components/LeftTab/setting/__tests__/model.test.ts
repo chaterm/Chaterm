@@ -1123,6 +1123,52 @@ describe('Model Component', () => {
       expect(vm.fetchLoadingAnthropic).toBe(false)
     })
 
+    it('strips invisible characters from a pasted API key', async () => {
+      const vm = wrapper.vm as any
+
+      vm.openAiApiKey = '\uFEFFsk-test\u200B'
+      await nextTick()
+
+      expect(vm.openAiApiKey).toBe('sk-test')
+    })
+
+    it('lists models after the API key changed and reports why a rejected key failed', async () => {
+      const vm = wrapper.vm as any
+      vm.anthropicApiKey = 'sk-new'
+      mockWindowApi.fetchProviderModels.mockResolvedValue({ models: [], error: '401 invalid x-api-key' })
+
+      await vm.refreshModelsForKey('anthropic')
+
+      expect(mockWindowApi.fetchProviderModels).toHaveBeenCalledWith(expect.objectContaining({ apiProvider: 'anthropic', anthropicApiKey: 'sk-new' }))
+      expect(notification.error).toHaveBeenCalledWith(expect.objectContaining({ description: '401 invalid x-api-key' }))
+
+      // A successful refresh fills the list without a toast
+      vi.mocked(notification.success).mockClear()
+      mockWindowApi.fetchProviderModels.mockResolvedValue({ models: ['claude-a'] })
+      await vm.refreshModelsForKey('anthropic')
+      expect(vm.anthropicModels).toEqual(['claude-a'])
+      expect(notification.success).not.toHaveBeenCalled()
+    })
+
+    it('does not list models when the key is unchanged, empty or the base URL is missing', async () => {
+      const vm = wrapper.vm as any
+      mockWindowApi.fetchProviderModels.mockClear()
+
+      vm.deepSeekApiKey = 'sk-same'
+      vm.keyAtFocus = 'sk-same'
+      await vm.refreshModelsForKey('deepseek')
+
+      vm.keyAtFocus = ''
+      vm.anthropicApiKey = ''
+      await vm.refreshModelsForKey('anthropic')
+
+      vm.liteLlmApiKey = 'sk-new'
+      vm.liteLlmBaseUrl = ''
+      await vm.refreshModelsForKey('litellm')
+
+      expect(mockWindowApi.fetchProviderModels).not.toHaveBeenCalled()
+    })
+
     it('reports an IPC rejection and resets loading', async () => {
       const vm = wrapper.vm as any
       mockWindowApi.fetchProviderModels.mockRejectedValue(new Error('IPC failed'))

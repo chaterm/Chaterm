@@ -774,6 +774,14 @@ const getTaskList = async (workspace?: 'server' | 'database') => {
   }
 }
 
+const searchTaskMessages = async (query: string) => {
+  try {
+    return await ipcRenderer.invoke('search-task-messages', { query })
+  } catch (error) {
+    return Promise.reject(error)
+  }
+}
+
 const getUserHosts = async (search: string, limit?: number) => {
   try {
     const result = await ipcRenderer.invoke('get-user-hosts', { search, limit })
@@ -1014,6 +1022,7 @@ const api = {
   saveTaskTitle,
   saveTaskFavorite,
   getTaskList,
+  searchTaskMessages,
   getUserHosts,
   initUserDatabase,
   userSnippetOperation,
@@ -1930,6 +1939,11 @@ const api = {
    * Cancel interaction (sends Ctrl+C)
    */
   cancelInteraction: (commandId: string) => ipcRenderer.invoke('cancel-interaction', commandId),
+
+  /**
+   * Move a running command to the background so the agent continues without waiting for it
+   */
+  backgroundCommand: (commandId: string) => ipcRenderer.invoke('background-command', commandId),
 
   /**
    * Dismiss interaction (close UI but continue detection)

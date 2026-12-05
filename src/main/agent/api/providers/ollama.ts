@@ -4,7 +4,7 @@ import type { ApiHandler } from '../'
 import type { ApiHandlerOptions, LocalModelDetail, ModelInfo } from '../../shared/api'
 import { openAiModelInfoSaneDefaults } from '../../shared/api'
 import { convertToOllamaMessages } from '../transform/ollama-format'
-import type { ApiStream } from '../transform/stream'
+import { yieldFinishReason, type ApiStream } from '../transform/stream'
 import { withRetry } from '../retry'
 const logger = createLogger('agent')
 
@@ -51,6 +51,8 @@ export class OllamaHandler implements ApiHandler {
               text: chunk.message.content
             }
           }
+
+          yield* yieldFinishReason(chunk.done_reason)
 
           // Handle token usage if available
           if (chunk.eval_count !== undefined || chunk.prompt_eval_count !== undefined) {

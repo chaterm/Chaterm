@@ -13,20 +13,22 @@ export function parseFileChange(content: unknown): FileChangeInfo | null {
       isNew: parsed.isNew === true,
       added: typeof parsed.added === 'number' ? parsed.added : undefined,
       removed: typeof parsed.removed === 'number' ? parsed.removed : undefined,
-      diff: typeof parsed.diff === 'string' ? parsed.diff : undefined
+      diff: typeof parsed.diff === 'string' ? parsed.diff : undefined,
+      backup: parsed.backup && typeof parsed.backup === 'object' ? parsed.backup : undefined,
+      reverted: parsed.reverted === true
     }
   } catch {
     return null
   }
 }
 
-/** All file changes recorded in a chat, oldest first. */
+/** All file changes of a chat that are still in effect, oldest first. Undone writes are left out. */
 export function collectFileChanges(chatHistory: ChatMessage[]): FileChangeInfo[] {
   const changes: FileChangeInfo[] = []
   for (const message of chatHistory) {
     if (message.say !== 'file_changed') continue
     const change = parseFileChange(message.content)
-    if (change) changes.push(change)
+    if (change && !change.reverted) changes.push(change)
   }
   return changes
 }

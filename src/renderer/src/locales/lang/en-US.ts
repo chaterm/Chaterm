@@ -1167,12 +1167,22 @@ export default {
     addHost: 'Add Host',
     processing: 'processing...',
     queuedMessages: 'Queued · {count}',
+    backgroundCommands: 'Background commands · {count}',
+    backgroundCommandStop: 'Stop',
     queueSendNow: 'Send now',
     queueRemove: 'Remove queued message',
     queueMore: 'More actions',
     queueEdit: 'Edit',
     queueDragHandle: 'Drag to reorder',
-    searchHistoryPH: 'Please Input',
+    searchHistoryPH: 'Search titles and messages',
+    historySource: {
+      all: 'All',
+      manual: 'Manual',
+      scheduled: 'Scheduled'
+    },
+    historyRunCount: '{count} runs',
+    toolResultImage: 'Image returned by the tool',
+    modelNoImageSupport: 'The selected model may not accept images; they may be ignored or the request may fail',
     loading: 'loading...',
     loadMore: 'load more',
     historyLoadHint: 'Older messages are available. Scroll up to load them.',
@@ -1185,6 +1195,10 @@ export default {
     forkConversationFailed: 'Failed to create forked conversation',
     retry: 'Retry',
     taskCompleted: 'Task Completed',
+    runSummary: 'Worked for {duration} · {count} tool calls',
+    runDurationMinutes: '{minutes}m {seconds}s',
+    runDurationSeconds: '{seconds}s',
+    sessionCost: 'Total cost: {cost}',
     kbSearchProgressRunning: 'Searching knowledge base · {seconds}s',
     kbSearchProgressCompleted: 'Knowledge base search completed · {seconds}s',
     kbSearchProgressFailed: 'Knowledge base search failed · {seconds}s',
@@ -1324,7 +1338,28 @@ export default {
     contextTruncated: 'Context compressed automatically',
     fileChangeNew: 'new',
     fileChangeNoDiff: 'Diff not available',
-    fileChangesSummary: '{count} file change(s)'
+    fileChangesSummary: '{count} file change(s)',
+    fileChangeRevert: 'Undo',
+    fileChangeRevertConfirm: 'Restore this file to its content before the write?',
+    fileChangeReverted: 'undone',
+    fileChangeRevertError: {
+      conflict: 'The file changed after the write, so it was not restored.',
+      failed: 'Could not restore the file.',
+      busy: 'Wait for the agent to finish, then try again.',
+      unavailable: 'This change can no longer be undone.'
+    },
+    subagentsTitle: '{count} subagents',
+    subagentStatus: {
+      running: 'running',
+      success: 'done',
+      failed: 'failed',
+      timeout: 'timed out',
+      cancelled: 'stopped'
+    },
+    subagentLoading: 'Loading...',
+    subagentNoSteps: 'Nothing to show yet',
+    subagentLoadFailed: 'Could not load the steps',
+    subagentOpenConversation: 'Open full conversation'
   },
   keyChain: {
     keyChain: 'KeyChain',
@@ -1815,7 +1850,41 @@ export default {
     blockedCommands: '{count} command(s) refused',
     runStarted: 'Run started',
     operationFailed: 'Operation failed',
+    templates: {
+      title: 'Start from a template',
+      systemHealth: {
+        name: 'System health check',
+        prompt:
+          'Check CPU load, memory and swap usage, disk usage and uptime. Give a short summary and flag any value that looks abnormal, such as load above the number of CPU cores, memory usage above 90% or disk usage above 80%.'
+      },
+      diskUsage: {
+        name: 'Disk space check',
+        prompt:
+          'Check disk space and inode usage on every mounted filesystem. For any filesystem above 80%, list the largest directories and files so it is clear what is taking the space.'
+      },
+      serviceStatus: {
+        name: 'Service status check',
+        prompt:
+          'List the systemd units in the failed state and check that the key services on this host are running and their ports are listening. For anything that is down, include the latest lines of its log.'
+      },
+      securityAudit: {
+        name: 'Login security audit',
+        prompt:
+          'Review the logins of the last 24 hours: failed SSH login attempts grouped by source IP, successful logins from unusual addresses, sudo usage, and user accounts created or changed. Report anything suspicious.'
+      },
+      logErrors: {
+        name: 'System log check',
+        prompt:
+          'Scan the system and kernel logs of the last 24 hours for errors: out-of-memory kills, disk or filesystem errors, service crashes and restarts. Summarise each kind of problem with its count and one example line.'
+      },
+      certExpiry: {
+        name: 'Certificate expiry check',
+        prompt:
+          'Find the TLS certificates used by the web services on this host and check their expiry dates. List every certificate that expires within 30 days, with its path, domain and days left.'
+      }
+    },
     kind: {
+      once: 'Once',
       hourly: 'Every hour',
       daily: 'Every day',
       weekly: 'Every week',
@@ -2029,6 +2098,8 @@ export default {
     manualInput: 'Manual',
     tuiNoticeNoAutoCancel: 'Full-screen program detected, please interact directly in terminal',
     cancelTip: 'Send Ctrl+C',
+    background: 'Run in background',
+    backgroundTip: 'Stop waiting for this command. It keeps running and the AI continues',
     exitKeyTip: 'Send exit key: {key}'
   },
   k8s: {

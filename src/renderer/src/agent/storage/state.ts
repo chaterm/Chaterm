@@ -14,6 +14,7 @@ import {
 } from './shared'
 import { GlobalStateKey, SecretKey } from './state-keys'
 import { storageContext } from './storage-context'
+import { sanitizeSecret } from './sanitize-secret'
 import { getUserInfo } from '@/utils/permission'
 import { userConfigStore } from '@/store/userConfigStore'
 import { markSyncMetaDirty } from '@/services/configSyncManager'
@@ -69,7 +70,8 @@ export async function getGlobalState(key: GlobalStateKey) {
 
 // secrets
 
-export async function storeSecret(key: SecretKey, value?: string) {
+export async function storeSecret(key: SecretKey, rawValue?: string) {
+  const value = rawValue && sanitizeSecret(rawValue)
   if (value) {
     await storageContext.secrets.store(key, value)
   } else {

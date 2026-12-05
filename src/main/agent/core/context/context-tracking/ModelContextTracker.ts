@@ -13,6 +13,12 @@ export class ModelContextTracker {
     this.taskId = taskId
   }
 
+  /** Chat mode of the most recent recorded request, undefined for a task that has not sent one yet. */
+  async getLastRecordedMode(): Promise<string | undefined> {
+    const metadata = await getTaskMetadata(this.taskId)
+    return metadata.model_usage?.at(-1)?.mode
+  }
+
   async recordModelUsage(apiProviderId: string, modelId: string, mode: string) {
     const metadata = await getTaskMetadata(this.taskId)
 

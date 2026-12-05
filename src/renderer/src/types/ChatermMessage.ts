@@ -66,6 +66,7 @@ export type ChatermSay =
   | 'db_query_result'
   | 'context_truncated'
   | 'file_changed'
+  | 'subagents'
   | 'skill_activated'
   | 'kb_search_progress'
 

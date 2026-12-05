@@ -77,6 +77,8 @@ export interface RemoteTerminalProcessEvents extends Record<string, any[]> {
   completed: []
   error: [error: Error]
   exitCode: [code: number]
+  /** The user moved the command to the background; it keeps running and emitting lines */
+  backgrounded: []
   /** The command ignored Ctrl+C after a timeout; the shell session is no longer usable */
   'interrupt-failed': []
   no_shell_integration: []
@@ -293,6 +295,10 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
   private activityBroadcastTimer: NodeJS.Timeout | null = null
   private manualInterruptTimer: NodeJS.Timeout | null = null
   private readonly MANUAL_INTERRUPT_GRACE_MS = 10_000
+  /** True when the command has a channel of its own, so the session can run other commands while it continues */
+  backgroundable = false
+  /** Channel of a plain SSH exec command, kept so a background command can be stopped on its own */
+  private execStream: { close: () => void } | null = null
 
   constructor() {
     super()
@@ -325,6 +331,7 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
       sendInput: (input: string) => this.sendInput(input),
       cancel: () => this.cancel(),
       forceTerminate: () => this.forceTerminate(),
+      background: () => this.moveToBackground(),
       onDismiss: () => detector.onDismiss(),
       onSuppress: () => detector.suppress(),
       onUnsuppress: () => detector.unsuppress(),
@@ -469,6 +476,31 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
   }
 
   /**
+   * Stop waiting for the command and let it keep running. Its output is still emitted as lines,
+   * but it no longer takes input or reports running status.
+   */
+  moveToBackground(): SendInputResult {
+    if (!this.backgroundable) {
+      return { success: false, error: 'This connection runs one command at a time, so the command cannot run in the background' }
+    }
+    this.cleanupInteractionDetector()
+    this.emit('backgrounded')
+    return { success: true }
+  }
+
+  /**
+   * Stop a command that was moved to the background by closing its channel
+   */
+  stopBackground(): void {
+    this.isListening = false
+    try {
+      this.execStream?.close()
+    } catch (error) {
+      logger.warn('Failed to close background command channel', { event: 'remote-terminal.background.stop.failed', error })
+    }
+  }
+
+  /**
    * Feed command output to the interaction detector and the running-status broadcast
    */
   private onCommandOutput(chunk: string): void {
@@ -495,7 +527,8 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
       taskId: this.taskId,
       startedAt: this.commandStartedAt,
       lastOutputAt: this.lastOutputAt,
-      running
+      running,
+      canBackground: this.backgroundable
     })
   }
 
@@ -749,7 +782,7 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
       }, this.PENDING_OUTPUT_DELAY)
     }
 
-    const execResult = await remoteSshExecStream(sessionId, commandToExecute, (chunk: string) => {
+    const onChunk = (chunk: string) => {
       this.fullOutput += chunk
 
       // Feed data to interaction detector
@@ -791,6 +824,10 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
           scheduleDelayedOutput(lineBuffer)
         }
       }
+    }
+
+    const execResult = await remoteSshExecStream(sessionId, commandToExecute, onChunk, undefined, (stream) => {
+      this.execStream = stream
     })
 
     // Clean up timer and ensure sending last buffer content
@@ -1205,6 +1242,8 @@ export class RemoteTerminalManager {
     terminalInfo.lastCommand = command
     const process = new RemoteTerminalProcess()
     this.processes.set(terminalInfo.id, process)
+    // Only a plain SSH exec gets its own channel; bastion and wakeup sessions share one shell
+    process.backgroundable = (terminalInfo.connectionInfo.sshType || 'ssh') === 'ssh' && !isWakeupSession(terminalInfo.sessionId)
 
     // Enable interaction detection if taskId is provided
     if (options?.taskId && options?.enableInteraction !== false) {

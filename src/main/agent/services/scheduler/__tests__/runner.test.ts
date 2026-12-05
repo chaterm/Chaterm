@@ -96,11 +96,21 @@ describe('validateScheduledTaskInput', () => {
     [{ ...input, hosts: [] }, 'Select at least one host'],
     [{ ...input, hosts: [{ host: 1 }] }, 'Invalid host'],
     [{ ...input, schedule: { kind: 'cron', expression: 'bad' } }, 'five fields'],
+    [{ ...input, schedule: { kind: 'once', at: 'tonight' } }, 'Invalid run time'],
     [{ ...input, timeoutMinutes: 0 }, 'Time limit'],
     [{ ...input, timeoutMinutes: 1.5 }, 'Time limit'],
     [{ ...input, timeoutMinutes: 1441 }, 'Time limit']
   ])('rejects invalid input %#', (bad, message) => {
     expect(() => validateScheduledTaskInput(bad as never)).toThrow(message)
+  })
+
+  it('accepts a one-time task only while its run time is still ahead, unless it is disabled', () => {
+    const once = { ...input, schedule: { kind: 'once', at: '2026-12-07 08:00' } } as const
+    const before = new Date(2026, 11, 7, 7, 59, 30)
+
+    expect(validateScheduledTaskInput(once, before)).toMatchObject({ schedule: once.schedule, enabled: true })
+    expect(() => validateScheduledTaskInput(once, dueTime)).toThrow('Run time must be in the future')
+    expect(validateScheduledTaskInput({ ...once, enabled: false }, dueTime)).toMatchObject({ enabled: false })
   })
 })
 
@@ -164,6 +174,30 @@ describe('ScheduledTaskRunner', () => {
     expect(deps.onRunFinished).toHaveBeenCalledWith(expect.objectContaining({ id: 'task-1' }), 'failed', 'ssh_con_failed: refused')
   })
 
+  it('runs a one-time task at its time and switches it off first, so it cannot fire again', async () => {
+    const once = stored({ schedule: { kind: 'once', at: '2026-12-07 08:00' } })
+    const { runner, deps } = createRunner([once, stored({ id: 'task-2', schedule: { kind: 'once', at: '2026-12-07 08:01' } })])
+
+    await runner.tick(dueTime)
+
+    expect(deps.store.save).toHaveBeenCalledTimes(1)
+    expect(deps.store.save).toHaveBeenCalledWith(expect.objectContaining({ enabled: false, schedule: once.schedule }), 'task-1')
+    expect(deps.store.save.mock.invocationCallOrder[0]).toBeLessThan(deps.store.startRun.mock.invocationCallOrder[0])
+    expect(deps.store.startRun).toHaveBeenCalledTimes(1)
+    expect(deps.startChatTask).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not run a one-time task whose time passed while the app was not running; it reports the miss', async () => {
+    const { runner, deps } = createRunner([stored({ schedule: { kind: 'once', at: '2026-12-07 02:00' } })])
+
+    await runner.tick(dueTime)
+
+    expect(deps.startChatTask).not.toHaveBeenCalled()
+    expect(deps.store.save).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }), 'task-1')
+    expect(deps.store.finishRun).toHaveBeenCalledWith('run-1', { status: 'failed', error: expect.stringContaining('Missed'), blockedCommands: [] })
+    expect(deps.onRunFinished).toHaveBeenCalledWith(expect.objectContaining({ id: 'task-1' }), 'failed', expect.stringContaining('Missed'))
+  })
+
   it('skips a due run while the previous run of the same task is still going', async () => {
     const { runner, deps } = createRunner([stored({ schedule: { kind: 'cron', expression: '* * * * *' } })])
 
@@ -210,6 +244,13 @@ describe('ScheduledTaskRunner', () => {
     expect(first.nextRunAt).toBe(new Date(2026, 11, 8, 8, 0, 0, 0).getTime())
     expect(first.lastRun).toMatchObject({ id: 'run-1' })
     expect(second.nextRunAt).toBeNull()
+  })
+
+  it('lists a one-time task with its run time as the next run until that time has come', async () => {
+    const { runner } = createRunner([stored({ schedule: { kind: 'once', at: '2026-12-07 09:30' } })])
+
+    expect((await runner.list(dueTime))[0].nextRunAt).toBe(new Date(2026, 11, 7, 9, 30).getTime())
+    expect((await runner.list(new Date(2026, 11, 7, 9, 30, 10)))[0].nextRunAt).toBeNull()
   })
 
   it('validates before saving', async () => {

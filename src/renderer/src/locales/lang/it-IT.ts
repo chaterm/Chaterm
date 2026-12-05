@@ -1168,12 +1168,22 @@ export default {
     addHost: 'Aggiungi Host',
     processing: 'In lavorazione...',
     queuedMessages: 'In coda · {count}',
+    backgroundCommands: 'Comandi in background · {count}',
+    backgroundCommandStop: 'Interrompi',
     queueSendNow: 'Invia ora',
     queueRemove: 'Rimuovi messaggio in coda',
     queueMore: 'Altre azioni',
     queueEdit: 'Modifica',
     queueDragHandle: 'Trascina per riordinare',
-    searchHistoryPH: 'Inserisci',
+    searchHistoryPH: 'Cerca in titoli e messaggi',
+    historySource: {
+      all: 'Tutte',
+      manual: 'Manuali',
+      scheduled: 'Pianificate'
+    },
+    historyRunCount: '{count} esecuzioni',
+    toolResultImage: 'Immagine restituita dallo strumento',
+    modelNoImageSupport: 'Il modello selezionato potrebbe non accettare immagini; potrebbero essere ignorate o la richiesta potrebbe non riuscire',
     loading: 'Caricamento...',
     loadMore: 'Carica di più',
     historyLoadHint: "Sono disponibili messaggi più vecchi. Scorri verso l'alto per caricarli.",
@@ -1186,6 +1196,10 @@ export default {
     forkConversationFailed: 'Impossibile creare il ramo della conversazione',
     retry: 'Riprova',
     taskCompleted: 'Task Completato',
+    runSummary: 'Durata {duration} · {count} chiamate di strumenti',
+    runDurationMinutes: '{minutes} min {seconds} s',
+    runDurationSeconds: '{seconds} s',
+    sessionCost: 'Costo totale: {cost}',
     kbSearchProgressRunning: 'Ricerca nella base di conoscenza · {seconds}s',
     kbSearchProgressCompleted: 'Ricerca nella base di conoscenza completata · {seconds}s',
     kbSearchProgressFailed: 'Ricerca nella base di conoscenza non riuscita · {seconds}s',
@@ -1325,7 +1339,28 @@ export default {
     contextTruncated: 'Le informazioni di contesto sono state compresse automaticamente',
     fileChangeNew: 'nuovo',
     fileChangeNoDiff: 'Diff non disponibile',
-    fileChangesSummary: '{count} modifiche ai file'
+    fileChangesSummary: '{count} modifiche ai file',
+    fileChangeRevert: 'Annulla',
+    fileChangeRevertConfirm: 'Ripristinare questo file al contenuto precedente alla scrittura?',
+    fileChangeReverted: 'annullato',
+    fileChangeRevertError: {
+      conflict: 'Il file è stato modificato dopo la scrittura, quindi non è stato ripristinato.',
+      failed: 'Impossibile ripristinare il file.',
+      busy: 'Attendi che l’agente abbia finito, quindi riprova.',
+      unavailable: 'Questa modifica non può più essere annullata.'
+    },
+    subagentsTitle: '{count} sottoagenti',
+    subagentStatus: {
+      running: 'in esecuzione',
+      success: 'completato',
+      failed: 'non riuscito',
+      timeout: 'tempo scaduto',
+      cancelled: 'interrotto'
+    },
+    subagentLoading: 'Caricamento...',
+    subagentNoSteps: 'Ancora niente da mostrare',
+    subagentLoadFailed: 'Impossibile caricare i passaggi',
+    subagentOpenConversation: 'Apri la conversazione completa'
   },
   keyChain: {
     keyChain: 'Keychain',
@@ -1821,7 +1856,41 @@ export default {
     blockedCommands: '{count} comando/i rifiutato/i',
     runStarted: 'Esecuzione avviata',
     operationFailed: 'Operazione non riuscita',
+    templates: {
+      title: 'Inizia da un modello',
+      systemHealth: {
+        name: 'Controllo dello stato del sistema',
+        prompt:
+          "Controlla il carico della CPU, l'utilizzo di memoria e swap, l'utilizzo dei dischi e il tempo di attività. Fornisci un breve riepilogo e segnala ogni valore anomalo, ad esempio un carico superiore al numero di core della CPU, un utilizzo della memoria oltre il 90% o un utilizzo del disco oltre l'80%."
+      },
+      diskUsage: {
+        name: 'Controllo dello spazio su disco',
+        prompt:
+          "Controlla lo spazio su disco e l'utilizzo degli inode di ogni file system montato. Per ogni file system oltre l'80%, elenca le directory e i file più grandi per chiarire che cosa occupa lo spazio."
+      },
+      serviceStatus: {
+        name: 'Controllo dello stato dei servizi',
+        prompt:
+          'Elenca le unità systemd in stato failed e verifica che i servizi principali di questo host siano in esecuzione e che le loro porte siano in ascolto. Per ogni servizio non attivo, includi le ultime righe del suo log.'
+      },
+      securityAudit: {
+        name: 'Audit degli accessi',
+        prompt:
+          'Esamina gli accessi delle ultime 24 ore: tentativi di accesso SSH falliti raggruppati per IP di origine, accessi riusciti da indirizzi insoliti, uso di sudo e account utente creati o modificati. Segnala tutto ciò che appare sospetto.'
+      },
+      logErrors: {
+        name: 'Controllo dei log di sistema',
+        prompt:
+          'Cerca gli errori nei log di sistema e del kernel delle ultime 24 ore: processi terminati per memoria esaurita (OOM), errori del disco o del file system, arresti anomali e riavvii dei servizi. Riassumi ogni tipo di problema con il numero di occorrenze e una riga di esempio.'
+      },
+      certExpiry: {
+        name: 'Controllo della scadenza dei certificati',
+        prompt:
+          'Trova i certificati TLS usati dai servizi web di questo host e controlla la loro data di scadenza. Elenca ogni certificato che scade entro 30 giorni, con percorso, dominio e giorni rimanenti.'
+      }
+    },
     kind: {
+      once: 'Una sola volta',
       hourly: 'Ogni ora',
       daily: 'Ogni giorno',
       weekly: 'Ogni settimana',
@@ -2042,6 +2111,8 @@ export default {
     sending: 'Invio in corso...',
     tuiNoticeNoAutoCancel: 'Programma a schermo intero rilevato, interagisci direttamente nel terminale',
     cancelTip: 'Invia Ctrl+C',
+    background: 'Esegui in background',
+    backgroundTip: "Smetti di attendere questo comando. Continua a essere eseguito e l'IA prosegue",
     exitKeyTip: 'Invia tasto di uscita: {key}'
   },
   k8s: {

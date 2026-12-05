@@ -38,11 +38,12 @@
           :data-onboarding-id="item.uuid === 'localhost' || item.host === '127.0.0.1' ? 'ai-localhost-context' : undefined"
         >
           <template #icon>
-            <LaptopOutlined />
+            <ChatIcon name="host" />
           </template>
           {{ item.host }}
-          <CloseOutlined
+          <ChatIcon
             v-if="chatTypeValue === 'agent'"
+            name="close"
             class="tag-delete-btn"
             @click.stop="removeHost(item)"
           />
@@ -104,13 +105,20 @@
                   :aria-label="$t('ai.removeImage')"
                   @click.stop="removeImagePart(index)"
                 >
-                  <CloseOutlined />
+                  <ChatIcon name="close" />
                 </button>
               </a-tooltip>
             </div>
           </div>
         </div>
       </a-image-preview-group>
+      <div
+        v-if="imageParts.length > 0 && selectedModelIsTextOnly"
+        class="image-model-warning"
+        data-testid="ai-image-model-warning"
+      >
+        {{ $t('ai.modelNoImageSupport') }}
+      </div>
       <div class="chat-editable-wrapper">
         <div
           ref="editableRef"
@@ -145,7 +153,7 @@
             :title="attachButtonTitle"
             :aria-label="attachButtonTitle"
           >
-            <PlusOutlined />
+            <ChatIcon name="plus" />
           </a-button>
           <template #overlay>
             <a-menu class="input-attach-menu">
@@ -154,7 +162,7 @@
                 data-testid="attach-image"
                 @click="handleImageUpload"
               >
-                <template #icon><PictureOutlined /></template>
+                <template #icon><ChatIcon name="image" /></template>
                 {{ $t('ai.uploadImage') }}
               </a-menu-item>
               <a-menu-item
@@ -162,7 +170,7 @@
                 data-testid="attach-file"
                 @click="handleFileUpload"
               >
-                <template #icon><PaperClipOutlined /></template>
+                <template #icon><ChatIcon name="paperclip" /></template>
                 {{ $t('ai.uploadFile') }}
               </a-menu-item>
             </a-menu>
@@ -245,10 +253,9 @@
                 :model-name="model.value"
                 :api-provider="model.apiProvider"
               />
-              <img
+              <ChatIcon
                 v-if="model.label.endsWith('-Thinking')"
-                src="@/assets/icons/thinking.svg"
-                alt="Thinking"
+                name="thinking"
                 class="thinking-icon"
               />
               <span class="model-name">{{ model.label.replace(/-Thinking$/, '') }}</span>
@@ -262,8 +269,10 @@
                   class="model-run-badge"
                   >{{ selectedEffortLabel }}</span
                 >
-                <ThunderboltFilled
+                <ChatIcon
                   v-if="fastMode"
+                  name="bolt"
+                  filled
                   class="model-run-badge-icon"
                 />
               </span>
@@ -293,7 +302,10 @@
                 </span>
               </template>
               <span class="model-label locked-label">
-                <LockOutlined class="locked-model-icon" />
+                <ChatIcon
+                  name="lock"
+                  class="locked-model-icon"
+                />
                 {{ name }}
                 <span
                   v-if="showLockedModelUpgradeTag"
@@ -405,21 +417,13 @@ import { useUserInteractions } from '../composables/useUserInteractions'
 import { parseContextDragPayload, useEditableContent } from '../composables/useEditableContent'
 import { AiTypeOptions } from '../composables/useEventBusListeners'
 import { AI_TAB_DEFAULT_WORKSPACE, type AiTabWorkspace } from '../workspace'
-import { copyImageToClipboard, formatTokenCount, getImageMediaType } from '../utils'
+import { copyImageToClipboard, formatTokenCount, getImageMediaType, isKnownTextOnlyModel, isSupportedImageType } from '../utils'
 import eventBus from '@/utils/eventBus'
 import type { ChatermApiReqInfo, ChatermMessage as StateChatermMessage } from '@shared/ExtensionMessage'
 import type { ContentPart, ContextDocRef, ContextPastChatRef, ContextCommandRef, ContextSkillRef, ImageContentPart } from '@shared/WebviewMessage'
 import type { HistoryItem, Host } from '../types'
-import {
-  CloseOutlined,
-  CopyOutlined,
-  LaptopOutlined,
-  LockOutlined,
-  PaperClipOutlined,
-  PictureOutlined,
-  PlusOutlined,
-  ThunderboltFilled
-} from '@ant-design/icons-vue'
+import { CopyOutlined } from '@ant-design/icons-vue'
+import ChatIcon from './ChatIcon.vue'
 import sendIcon from '@/assets/icons/send.svg'
 import stopIcon from '@/assets/icons/stop.svg'
 import { getAccountCenterUrl, getDeployStatus } from '@/utils/edition'
@@ -518,26 +522,33 @@ const resolveContextUsageFromMessages = (messages: Array<{ say?: string; text?: 
   return null
 }
 
+// Accumulated API cost of the conversation, summed over every request record.
+const sumApiCost = (messages: Array<{ say?: string; text?: unknown; content?: unknown }>): number => {
+  return messages.reduce((total, msg) => {
+    if (msg.say !== 'api_req_started' && msg.say !== 'deleted_api_reqs') return total
+    const cost = parseApiReqInfo(msg.text ?? msg.content)?.cost
+    return typeof cost === 'number' ? total + cost : total
+  }, 0)
+}
+
 // Context usage computed from latest api_req_started message.
 // Use the cached lastStateChatermMessages which persists across partialMessage updates,
 // then try current state, and finally fallback to chatHistory.
 const contextUsage = computed(() => {
-  // Prefer cached state chatermMessages (stable across partialMessage overwrites)
-  const cachedMessages = (currentTab.value?.session.lastStateChatermMessages ?? []) as StateChatermMessage[]
-  const cachedUsage = resolveContextUsageFromMessages(cachedMessages)
-  if (cachedUsage) return cachedUsage
+  const sources = [
+    // Prefer cached state chatermMessages (stable across partialMessage overwrites)
+    (currentTab.value?.session.lastStateChatermMessages ?? []) as StateChatermMessage[],
+    // Try current lastStreamMessage state (for initial load before any state is cached)
+    (currentTab.value?.session.lastStreamMessage?.state?.chatermMessages ?? []) as StateChatermMessage[],
+    // Fallback to local chat history (restored tabs)
+    currentTab.value?.session.chatHistory ?? []
+  ]
+  for (const messages of sources) {
+    const usage = resolveContextUsageFromMessages(messages)
+    if (usage) return { ...usage, cost: sumApiCost(messages) }
+  }
 
-  // Try current lastStreamMessage state (for initial load before any state is cached)
-  const stateMessages = (currentTab.value?.session.lastStreamMessage?.state?.chatermMessages ?? []) as StateChatermMessage[]
-  const stateUsage = resolveContextUsageFromMessages(stateMessages)
-  if (stateUsage) return stateUsage
-
-  // Fallback to local chat history (restored tabs)
-  const history = currentTab.value?.session.chatHistory ?? []
-  const historyUsage = resolveContextUsageFromMessages(history)
-  if (historyUsage) return historyUsage
-
-  return { used: 0, contextWindow: 0, percent: 0 }
+  return { used: 0, contextWindow: 0, percent: 0, cost: 0 }
 })
 
 const contextUsageColor = computed(() => {
@@ -552,8 +563,10 @@ const contextUsageTrackColor = computed(() => {
 })
 
 const contextUsageTooltip = computed(() => {
-  const { used, contextWindow, percent } = contextUsage.value
-  return `${percent}% - ${formatTokenCount(used)} / ${formatTokenCount(contextWindow)} context used`
+  const { used, contextWindow, percent, cost } = contextUsage.value
+  const usage = `${percent}% - ${formatTokenCount(used)} / ${formatTokenCount(contextWindow)} context used`
+  // Sub-dollar totals keep four decimals so a few cents of usage do not round to zero
+  return cost > 0 ? `${usage} · ${t('ai.sessionCost', { cost: `$${cost.toFixed(cost < 1 ? 4 : 2)}` })}` : usage
 })
 
 // Local hosts state for edit mode
@@ -755,6 +768,7 @@ const {
 })
 
 const imageParts = computed(() => inputParts.value.filter((part): part is ImageContentPart => part.type === 'image'))
+const selectedModelIsTextOnly = computed(() => isKnownTextOnlyModel(String(chatAiModelValue.value ?? '')))
 
 // The preview mounts into a dedicated host so its toolbar can be styled and
 // extended without touching image previews elsewhere in the app.
@@ -800,7 +814,16 @@ const resolveKbAbsPath = async (relPath: string): Promise<string> => {
 
 const handleEditableDrop = async (e: DragEvent) => {
   const dragPayload = parseContextDragPayload(e.dataTransfer)
-  if (!dragPayload) return
+  if (!dragPayload) {
+    // Files dragged in from the operating system
+    const files = Array.from(e.dataTransfer?.files ?? [])
+    if (files.length === 0) return
+    e.preventDefault()
+    editableRef.value?.focus()
+    saveSelection()
+    await handleDroppedFiles(files)
+    return
+  }
 
   e.preventDefault()
   editableRef.value?.focus()
@@ -815,8 +838,12 @@ const handleEditableDrop = async (e: DragEvent) => {
 
   if (dragPayload.contextType === 'image') {
     try {
-      const res = await window.api.kbReadFile(dragPayload.relPath, 'base64')
       const mediaType = getImageMediaType(dragPayload.relPath)
+      if (!isSupportedImageType(mediaType)) {
+        notification.warning({ message: t('ai.imageUploadFailed'), description: t('ai.unsupportedImageType'), duration: 3 })
+        return
+      }
+      const res = await window.api.kbReadFile(dragPayload.relPath, 'base64')
       appendImagePart({
         type: 'image',
         mediaType,
@@ -1117,6 +1144,7 @@ const {
   handleTranscriptionComplete,
   handleTranscriptionError,
   handleFileUpload,
+  handleDroppedFiles,
   handleImageUpload,
   handleImageSelected,
   hasClipboardImages,
@@ -1295,15 +1323,15 @@ onBeforeUnmount(() => {
     border: 1px solid var(--border-color) !important;
     color: var(--text-color) !important;
 
-    .anticon-laptop {
+    .chat-icon[data-icon='host'] {
       color: #1890ff !important;
     }
 
-    .anticon-file-text {
+    .chat-icon[data-icon='file'] {
       color: #52c41a !important;
     }
 
-    .anticon-message {
+    .chat-icon[data-icon='message'] {
       color: #722ed1 !important;
     }
   }
@@ -1472,7 +1500,7 @@ onBeforeUnmount(() => {
   }
 
   :deep(.mention-icon-svg) {
-    filter: var(--icon-filter);
+    color: var(--text-color);
   }
 
   :deep(.mention-label) {
@@ -1499,6 +1527,12 @@ onBeforeUnmount(() => {
     flex-wrap: wrap;
     gap: 8px;
     padding: 8px 12px 0;
+  }
+
+  .image-model-warning {
+    padding: 4px 12px 0;
+    font-size: 11px;
+    color: #faad14;
   }
 
   .image-attachment {
@@ -1709,16 +1743,6 @@ onBeforeUnmount(() => {
         filter: none;
       }
     }
-
-    .action-icon {
-      .theme-dark & {
-        filter: none;
-      }
-      .theme-light & {
-        filter: brightness(0) saturate(100%);
-        opacity: 0.6;
-      }
-    }
   }
 }
 
@@ -1789,11 +1813,8 @@ onBeforeUnmount(() => {
 }
 
 .thinking-icon {
-  width: 16px;
-  height: 16px;
   margin-right: 6px;
-  filter: var(--icon-filter);
-  transition: filter 0.2s ease;
+  font-size: 14px;
 }
 
 .processing-indicator {
