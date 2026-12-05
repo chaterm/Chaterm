@@ -931,7 +931,7 @@ onBeforeUnmount(() => {
   background-color: var(--bg-color) !important;
   border-radius: 6px;
   padding: 4px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+  box-shadow: none;
   color: var(--text-color);
 }
 
