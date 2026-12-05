@@ -45,6 +45,14 @@ describe('getModelLogo', () => {
     expect(getModelLogo('multistep-1')).toBeUndefined()
   })
 
+  it('treats bare Claude family names as Claude models', () => {
+    const claude = getModelLogo('claude-opus-5-5')
+
+    expect(['opus-5-5', 'sonnet-5-5', 'haiku-5-5', 'fable-5-2', 'openrouter/Sonnet-4.6'].map((name) => getModelLogo(name, 'litellm'))).toEqual(
+      Array(5).fill(claude)
+    )
+  })
+
   it('resolves a gateway alias to the model family it serves', () => {
     expect(getModelLogo('claude-gpt-5.6-sol')).toEqual(getModelLogo('gpt-5.6'))
   })
