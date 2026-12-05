@@ -383,6 +383,7 @@ import { useDatabaseWorkspaceStore } from '@/store/databaseWorkspaceStore'
 import { useOnboardingStore } from '@/store/onboardingStore'
 import { useQuickCommandPrivacyStore } from '@/store/quickCommandPrivacyStore'
 import eventBus from '@/utils/eventBus'
+import { decorateTabWithColorTag } from '@/utils/tabColorTag'
 import { getActualTheme, initializeThemeFromDatabase } from '@/utils/themeUtils'
 import { componentInstances, inputManager, isGlobalInput, isShowCommandBar } from '@renderer/views/components/Ssh/utils/termInputManager'
 import { getSshConnectionId } from '@renderer/views/components/Ssh/utils/sshConnectionRegistry'
@@ -2974,8 +2975,9 @@ const onDockReady = (event: DockviewReadyEvent) => {
   dockApiInstance.value = event.api
   isPreviewActionsVisible.value = computePreviewActionsVisible()
 
-  dockApi.onDidAddPanel(() => {
+  dockApi.onDidAddPanel((panel) => {
     panelCount.value = dockApi?.panels.length ?? 0
+    decorateTabWithColorTag(panel.view.tab.element, panel.params?.data?.colorTag)
   })
 
   dockApi.onDidRemovePanel((panel) => {
@@ -4031,6 +4033,17 @@ defineExpose({
 .dockview-theme-dark .dv-default-tab {
   min-width: 0;
   overflow: hidden;
+}
+
+/* Color tag of the tab's asset, set by decorateTabWithColorTag */
+.dv-default-tab.has-color-tag::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background-color: var(--tab-color-tag);
 }
 
 .dockview-theme-light .dv-default-tab .dv-default-tab-content,

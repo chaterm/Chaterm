@@ -20,6 +20,7 @@ import { upgradeConnectionHistorySupport } from './migrations/add-connection-his
 import { upgradeDbAssetsSupport } from './migrations/add-db-assets-support'
 import { upgradeTaskWorkspaceSupport } from './migrations/add-task-workspace-support'
 import { upgradeHistoryScoringSupport } from './migrations/add-history-scoring-support'
+import { upgradeAssetColorTagSupport } from './migrations/add-asset-color-tag-support'
 import { IndexDBMigrator } from './indexdb-migrator'
 import { getUserDataPath } from '../../config/edition'
 const logger = createLogger('db')
@@ -348,6 +349,7 @@ async function applyAllMigrations(db: Database.Database): Promise<void> {
   await upgradeConnectionHistorySupport(db)
   await upgradeDbAssetsSupport(db)
   await upgradeTaskWorkspaceSupport(db)
+  await upgradeAssetColorTagSupport(db)
 }
 
 export async function initDatabase(userId?: number): Promise<Database.Database> {

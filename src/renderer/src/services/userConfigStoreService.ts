@@ -9,6 +9,7 @@ import { type ConfigSyncMeta, buildDefaultConfigSyncMeta } from './configSyncMan
 import { THEME_PRESETS } from '../../../shared/themes/presets'
 import { resolveThemePreset } from '../../../shared/themes/resolve'
 import type { ThemeId } from '../../../shared/themes/types'
+import type { CustomTerminalScheme } from '@/themes/terminalSchemes'
 import { applyThemeToDocument } from '@/themes/applyTheme'
 import { getSystemBackgroundIndex } from '@/utils/systemBackground'
 import {
@@ -38,6 +39,8 @@ export interface BackgroundConfig {
   image: string
   opacity: number
   brightness: number
+  // Blur radius of the background image in px; absent in configs saved before it existed.
+  blur?: number
 }
 
 export const SUPPORTED_LANGUAGE_VALUES = [
@@ -75,6 +78,11 @@ export interface UserConfig {
   cursorBlink?: boolean
   lineHeight?: number
   localEchoEnabled?: boolean
+  terminalPadding?: number
+  contrastProtection?: boolean
+  // Id of a built-in or imported terminal color scheme; empty follows the app theme.
+  terminalColorScheme?: string
+  customTerminalSchemes?: CustomTerminalScheme[]
   terminalType?: string
   middleMouseEvent?: 'paste' | 'contextMenu' | 'closeTab' | 'none'
   rightMouseEvent?: 'paste' | 'contextMenu' | 'none'
@@ -178,6 +186,10 @@ export function buildDefaultUserConfig(now: number = Date.now()): UserConfig {
     cursorBlink: true,
     lineHeight: 1,
     localEchoEnabled: false,
+    terminalPadding: 8,
+    contrastProtection: true,
+    terminalColorScheme: '',
+    customTerminalSchemes: [],
     middleMouseEvent: 'paste',
     rightMouseEvent: 'contextMenu',
     watermark: 'open',
@@ -198,7 +210,8 @@ export function buildDefaultUserConfig(now: number = Date.now()): UserConfig {
       mode: 'none',
       image: '',
       opacity: 0.15,
-      brightness: 0.45
+      brightness: 0.45,
+      blur: 0
     }
   }
 }

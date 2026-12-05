@@ -25,6 +25,7 @@ export const userConfigStore = defineStore('userConfig', {
           image: '',
           opacity: 0.15,
           brightness: 0.45,
+          blur: 0,
           mode: 'none'
         }
       }
@@ -55,6 +56,7 @@ export const userConfigStore = defineStore('userConfig', {
         image: string
         opacity: number
         brightness: number
+        blur: number
         mode: string
       }
     } => {
@@ -81,6 +83,7 @@ export const userConfigStore = defineStore('userConfig', {
             image: '',
             opacity: 0.15,
             brightness: 0.45,
+            blur: 0,
             mode: 'none'
           }
         }
@@ -108,6 +111,9 @@ export const userConfigStore = defineStore('userConfig', {
     },
     updateBackgroundBrightness(brightness: number) {
       this.userConfig.background.brightness = brightness
+    },
+    updateBackgroundBlur(blur: number) {
+      this.userConfig.background.blur = blur
     },
     updateBackgroundMode(mode: string) {
       this.userConfig.background.mode = mode

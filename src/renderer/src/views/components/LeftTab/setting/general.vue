@@ -154,6 +154,16 @@
                   @change="changeBackgroundBrightness"
                 />
               </div>
+              <div class="slider-item">
+                <span class="slider-label">{{ $t('user.backgroundBlur') }}</span>
+                <a-slider
+                  v-model:value="userConfig.background.blur"
+                  :min="0"
+                  :max="20"
+                  :step="1"
+                  @change="changeBackgroundBlur"
+                />
+              </div>
             </div>
           </div>
         </a-form-item>
@@ -366,6 +376,7 @@ const userConfig = ref({
     image: '',
     opacity: 0.05,
     brightness: 0.9,
+    blur: 0,
     mode: 'none'
   }
 })
@@ -498,6 +509,7 @@ const loadSavedConfig = async () => {
           image: '',
           opacity: 0.8,
           brightness: 1.0,
+          blur: 0,
           mode: 'none'
         },
         watermark: (savedConfig.watermark || 'open') as 'open' | 'close'
@@ -816,6 +828,11 @@ const changeBackgroundOpacity = async () => {
 
 const changeBackgroundBrightness = async () => {
   configStore().updateBackgroundBrightness(userConfig.value.background.brightness)
+  await saveConfig()
+}
+
+const changeBackgroundBlur = async () => {
+  configStore().updateBackgroundBlur(userConfig.value.background.blur)
   await saveConfig()
 }
 

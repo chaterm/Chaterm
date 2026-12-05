@@ -3,8 +3,14 @@
     ref="terminalContainer"
     class="terminal-container"
     :class="{ 'transparent-bg': isTransparent }"
+    :style="containerStyle"
     :data-ssh-connect-id="currentConnectionId"
   >
+    <div
+      v-if="colorTagColor"
+      class="terminal-color-strip"
+      :style="{ backgroundColor: colorTagColor }"
+    ></div>
     <SearchComp
       v-if="showSearch"
       :search-addon="searchAddon"
@@ -106,8 +112,7 @@ import ZmodemProgress from './utils/zmodemProgress.vue'
 import Context from './components/contextComp.vue'
 import SuggComp from './components/suggestion.vue'
 import eventBus from '@/utils/eventBus'
-import { getActualTheme } from '@/utils/themeUtils'
-import { getResolvedTerminalTheme } from '@/themes/terminalTheme'
+import { getResolvedTerminalTheme, withZeroAlpha } from '@/themes/terminalTheme'
 import type { ThemeId, ThemeChangePayload } from '../../../../../shared/themes/types'
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, PropType, reactive, ref, watch } from 'vue'
 import { shortcutService } from '@/services/shortcutService'
@@ -149,7 +154,15 @@ import { shouldAutoScrollAfterTerminalStateUpdate, shouldAutoScrollAfterTerminal
 import { alignPromptRedraw, createPtyResizeSync, type CursorAnchor, fitAndClearStaleSelection, fitKeepingCursorInLine } from './utils/terminalResize'
 import { LocalEchoController } from './utils/localEcho'
 import { resolveAliasExpansion, shouldSuppressCtrlVAfterNativePaste } from './utils/terminalInput'
-import { applyTerminalRuntimeConfig, TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT, type TerminalRuntimeConfig } from '@/utils/terminalRuntimeConfig'
+import {
+  applyTerminalRuntimeConfig,
+  buildTerminalContainerStyle,
+  getTerminalSchemeColors,
+  resolveMinimumContrastRatio,
+  TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT,
+  type TerminalRuntimeConfig
+} from '@/utils/terminalRuntimeConfig'
+import { getAssetColorTagColor } from '../../../../../shared/assetColorTag'
 import { resolveTerminalFontFamily } from '@/utils/terminalFontFamily'
 import { createTerminalWriteQueue, type TerminalWriteQueue } from '@/utils/terminalWriteQueue'
 import { cancelConnectionOnUnmount, createConnectionCancellationGuard } from './utils/connectionCancellation'
@@ -180,6 +193,32 @@ const selectFlag = ref(false)
 const configStore = userConfigStore()
 const isTransparent = computed(() => !!configStore.getUserConfig.background.image)
 const hasCustomBg = (): boolean => isTransparent.value === true
+// Padding and color scheme of this terminal, taken from the user config on mount
+// and kept current by the runtime config event.
+const appearanceConfig = ref<Partial<TerminalRuntimeConfig>>({})
+// Background and theme id of the theme last handed to xterm.
+const terminalBackground = ref('')
+let terminalThemeId: ThemeId = 'auto'
+const containerStyle = computed(() => buildTerminalContainerStyle(appearanceConfig.value, terminalBackground.value, isTransparent.value))
+// Resolve the xterm theme for a theme id and remember it for the container style.
+const resolveTerminalTheme = (themeId: ThemeId) => {
+  const theme = getResolvedTerminalTheme(themeId, { hasCustomBg: hasCustomBg(), scheme: getTerminalSchemeColors(appearanceConfig.value) })
+  terminalThemeId = themeId
+  terminalBackground.value = theme.background
+  // Over a background image the container paints the translucent background,
+  // so the terminal itself stays clear and the padding matches the text area.
+  if (hasCustomBg()) {
+    theme.background = withZeroAlpha(theme.background)
+  }
+  return theme
+}
+// The terminal background depends on whether a background image is shown, so
+// the theme is resolved again when the image is turned on or off.
+watch(isTransparent, () => {
+  if (terminal.value) {
+    terminal.value.options.theme = resolveTerminalTheme(terminalThemeId)
+  }
+})
 let viewportScrollbarHideTimer: number | null = null
 let registerInstanceTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -264,6 +303,7 @@ const props = defineProps({
   currentConnectionId: { type: String, required: true },
   isActive: { type: Boolean, default: false }
 })
+const colorTagColor = computed(() => getAssetColorTagColor(props.connectData?.colorTag))
 const queryCommandFlag = ref(false)
 
 // Merged suggestion list: local autocomplete + AI suggestion
@@ -315,6 +355,8 @@ export interface sshConnectData {
   hostname?: string
   host?: string
   comment?: string
+  // Color tag id of the asset, see shared/assetColorTag.ts
+  colorTag?: string
   source?: string
   wakeupSource?: string
   wakeupNewTab?: boolean
@@ -833,6 +875,7 @@ onMounted(async () => {
   const userInfoReady = isLocalShellConnection ? Promise.resolve() : getUserInfo()
   config = await serviceUserConfig.getConfig()
   dbConfigStash = config
+  appearanceConfig.value = config
   queryCommandFlag.value = config.autoCompleteStatus == 1
 
   // Load keyword highlight configuration
@@ -853,6 +896,7 @@ onMounted(async () => {
       fontFamily: resolveTerminalFontFamily(config.fontFamily),
       lineHeight: typeof config.lineHeight === 'number' ? config.lineHeight : 1,
       allowTransparency: true,
+      minimumContrastRatio: resolveMinimumContrastRatio(config.contrastProtection),
       // By default xterm truncates the cursor's line on a width change and waits for
       // the shell to redraw it. The pty only learns the settled size of a drag, and
       // none at all when the drag ends at the starting width, so a long prompt would
@@ -863,7 +907,7 @@ onMounted(async () => {
       // addon throws before it can report result counts, so the search bar's
       // match counter stays empty and its prev/next buttons stay disabled.
       allowProposedApi: true,
-      theme: getResolvedTerminalTheme(config.theme as ThemeId, { hasCustomBg: hasCustomBg() })
+      theme: resolveTerminalTheme(config.theme as ThemeId)
     })
   )
   terminal.value = termInstance
@@ -964,17 +1008,15 @@ onMounted(async () => {
 
   ensureTransferListener()
   // Enable GPU-accelerated rendering for better performance with large output
-  if (!config.background?.image && getActualTheme(config.theme) !== 'light') {
-    try {
-      const { WebglAddon } = await import('@xterm/addon-webgl')
-      const webglAddon = new WebglAddon()
-      webglAddon.onContextLoss(() => {
-        webglAddon.dispose()
-      })
-      termInstance.loadAddon(webglAddon)
-    } catch {
-      // WebGL not available, fall back to default canvas renderer
-    }
+  try {
+    const { WebglAddon } = await import('@xterm/addon-webgl')
+    const webglAddon = new WebglAddon()
+    webglAddon.onContextLoss(() => {
+      webglAddon.dispose()
+    })
+    termInstance.loadAddon(webglAddon)
+  } catch {
+    // WebGL not available, fall back to default canvas renderer
   }
   const textarea = termInstance?.element?.querySelector('.xterm-helper-textarea') as HTMLTextAreaElement | null
   if (textarea) {
@@ -1271,7 +1313,7 @@ onMounted(async () => {
   const handleUpdateTheme = (payload: string | ThemeChangePayload) => {
     const themeId = (typeof payload === 'string' ? payload : payload.themeId) as ThemeId
     if (terminal.value) {
-      terminal.value.options.theme = getResolvedTerminalTheme(themeId, { hasCustomBg: hasCustomBg() })
+      terminal.value.options.theme = resolveTerminalTheme(themeId)
     }
   }
 
@@ -1288,6 +1330,10 @@ onMounted(async () => {
     config = {
       ...(config || {}),
       ...updatedConfig
+    }
+    appearanceConfig.value = config
+    if (terminal.value && ('terminalColorScheme' in updatedConfig || 'customTerminalSchemes' in updatedConfig)) {
+      terminal.value.options.theme = resolveTerminalTheme(terminalThemeId)
     }
 
     const { requiresResize } = applyTerminalRuntimeConfig(terminal.value, updatedConfig)
@@ -6332,12 +6378,28 @@ const createCtrlLinkProvider = (term: Terminal): ILinkProvider => {
   height: 100%;
   border-radius: 6px;
   overflow: hidden;
-  padding: 4px 4px 0px 12px;
+  padding: 8px;
   position: relative;
 
   &.transparent-bg {
     background-color: transparent !important;
   }
+}
+
+.terminal-color-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+// With split panes, dim the terminals of the groups that do not have focus so
+// the focused pane stands out. xterm already draws an outline cursor there.
+.dv-groupview.dv-inactive-group .terminal-container .terminal {
+  opacity: 0.7;
 }
 
 .terminal {

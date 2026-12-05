@@ -252,6 +252,39 @@
           </a-form-item>
 
           <a-form-item
+            v-if="supportsColorTag"
+            :label="t('personal.colorTag')"
+          >
+            <div
+              class="color-tag-group"
+              role="radiogroup"
+              :aria-label="t('personal.colorTag')"
+            >
+              <button
+                type="button"
+                role="radio"
+                class="color-tag-item color-tag-item--none"
+                :class="{ active: !formData.colorTag }"
+                :aria-checked="!formData.colorTag"
+                :title="t('personal.colorTagNone')"
+                @click="formData.colorTag = ''"
+              ></button>
+              <button
+                v-for="tag in ASSET_COLOR_TAGS"
+                :key="tag.id"
+                type="button"
+                role="radio"
+                class="color-tag-item"
+                :class="{ active: formData.colorTag === tag.id }"
+                :aria-checked="formData.colorTag === tag.id"
+                :data-color-tag="tag.id"
+                :style="{ backgroundColor: tag.color }"
+                @click="formData.colorTag = tag.id"
+              ></button>
+            </div>
+          </a-form-item>
+
+          <a-form-item
             :label="t('personal.group')"
             class="general-group"
           >
@@ -412,6 +445,7 @@ import { ToTopOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons-v
 import { message } from 'ant-design-vue'
 import i18n from '@/locales'
 import eventBus from '@/utils/eventBus'
+import { ASSET_COLOR_TAGS } from '../../../../../../shared/assetColorTag'
 import type {
   AssetAuthType,
   AssetFormData,
@@ -602,6 +636,9 @@ const showAuthMethodSelector = computed(() => {
 // Jump host (ProxyJump) applies to personal servers and the built-in JumpServer bastion.
 const supportsJumpHost = computed(() => formData.asset_type === 'person' || formData.asset_type === 'organization')
 
+// The color tag is shown on terminal tabs, which only personal hosts carry it to.
+const supportsColorTag = computed(() => formData.asset_type.startsWith('person'))
+
 const formData = reactive<AssetFormData>({
   username: '',
   password: '',
@@ -615,6 +652,7 @@ const formData = reactive<AssetFormData>({
   needProxy: false,
   proxyName: '',
   jumpHostUuid: '',
+  colorTag: '',
   ...props.initialData
 })
 
@@ -1000,6 +1038,7 @@ watch(
       needProxy: false,
       proxyName: '',
       jumpHostUuid: '',
+      colorTag: '',
       ...newData
     })
     Object.assign(validationErrors, {
@@ -1222,5 +1261,30 @@ watch(
 
 :deep(.ant-input-password.error-input .ant-input:hover) {
   border-color: #ff4d4f !important;
+}
+
+.color-tag-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.color-tag-item {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+  outline-offset: 2px;
+
+  &.active {
+    outline: 2px solid var(--text-color);
+  }
+}
+
+.color-tag-item--none {
+  border-color: var(--border-color-light);
+  background: transparent;
 }
 </style>

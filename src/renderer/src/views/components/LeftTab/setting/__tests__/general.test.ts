@@ -671,6 +671,20 @@ describe('General Component', () => {
       expect(updateBackgroundBrightnessSpy).toHaveBeenCalledWith(0.7)
     })
 
+    it('should change background blur and save it', async () => {
+      const vm = wrapper.vm as any
+      const store = configStore()
+      const updateBackgroundBlurSpy = vi.spyOn(store, 'updateBackgroundBlur')
+
+      vm.userConfig.background.blur = 8
+      await nextTick()
+
+      await vm.changeBackgroundBlur()
+
+      expect(updateBackgroundBlurSpy).toHaveBeenCalledWith(8)
+      expect(store.getUserConfig.background.blur).toBe(8)
+    })
+
     it('should open file dialog when upload item is clicked', async () => {
       const vm = wrapper.vm as any
       vm.customBackgroundImage = ''

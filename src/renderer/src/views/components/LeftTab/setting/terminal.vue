@@ -130,6 +130,73 @@
           />
         </a-form-item>
         <a-form-item
+          :label="$t('user.terminalPadding')"
+          class="user_my-ant-form-item"
+        >
+          <a-input-number
+            v-model:value="userConfig.terminalPadding"
+            :bordered="false"
+            style="width: 20%"
+            :min="0"
+            :max="MAX_TERMINAL_PADDING"
+            :precision="0"
+            class="user_my-ant-form-item-content"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('user.terminalColorScheme')"
+          class="user_my-ant-form-item"
+        >
+          <div class="terminal-scheme-row">
+            <a-select
+              v-model:value="userConfig.terminalColorScheme"
+              class="terminal-type-select"
+            >
+              <a-select-option value="">{{ $t('user.terminalColorSchemeFollowApp') }}</a-select-option>
+              <a-select-option
+                v-for="scheme in terminalSchemeOptions"
+                :key="scheme.id"
+                :value="scheme.id"
+              >
+                {{ scheme.name }}
+              </a-select-option>
+            </a-select>
+            <a-button
+              size="small"
+              class="terminal-scheme-import"
+              @click="schemeFileInput?.click()"
+            >
+              {{ $t('user.terminalColorSchemeImport') }}
+            </a-button>
+            <a-button
+              v-if="isCustomSchemeSelected"
+              size="small"
+              class="terminal-scheme-remove"
+              @click="removeSelectedScheme"
+            >
+              {{ $t('user.terminalColorSchemeRemove') }}
+            </a-button>
+            <input
+              ref="schemeFileInput"
+              type="file"
+              accept=".itermcolors"
+              class="terminal-scheme-file"
+              style="display: none"
+              @change="importItermScheme"
+            />
+          </div>
+        </a-form-item>
+        <a-form-item
+          :label="$t('user.contrastProtection')"
+          class="user_my-ant-form-item"
+        >
+          <a-switch
+            :checked="userConfig.contrastProtection"
+            class="user_my-ant-form-item-content"
+            @change="handleContrastProtectionChange"
+          />
+        </a-form-item>
+        <a-form-item
           :label="$t('user.localEcho')"
           class="user_my-ant-form-item"
         >
@@ -421,11 +488,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick, toRaw } from 'vue'
 import { notification } from 'ant-design-vue'
 import { userConfigStore, remoteApplyGuard } from '@/services/userConfigStoreService'
 import { useI18n } from 'vue-i18n'
 import eventBus from '@/utils/eventBus'
+import { MAX_TERMINAL_PADDING, resolveTerminalPadding } from '@/utils/terminalRuntimeConfig'
+import { BUILTIN_TERMINAL_SCHEMES, parseItermColors, type CustomTerminalScheme } from '@/themes/terminalSchemes'
 
 const logger = createRendererLogger('settings.terminal')
 const { t } = useI18n()
@@ -462,6 +531,10 @@ const userConfig = ref<{
   cursorStyle: 'block' | 'bar' | 'underline'
   cursorBlink: boolean
   lineHeight: number
+  terminalPadding: number
+  contrastProtection: boolean
+  terminalColorScheme: string
+  customTerminalSchemes: CustomTerminalScheme[]
   localEchoEnabled: boolean
   middleMouseEvent: string
   rightMouseEvent: string
@@ -479,6 +552,10 @@ const userConfig = ref<{
   cursorStyle: 'block',
   cursorBlink: true,
   lineHeight: 1,
+  terminalPadding: 8,
+  contrastProtection: true,
+  terminalColorScheme: '',
+  customTerminalSchemes: [],
   localEchoEnabled: true,
   middleMouseEvent: 'paste',
   rightMouseEvent: 'contextMenu',
@@ -644,6 +721,10 @@ const loadSavedConfig = async () => {
         cursorStyle: (savedConfig.cursorStyle || 'block') as 'block' | 'bar' | 'underline',
         cursorBlink: savedConfig.cursorBlink !== false,
         lineHeight: typeof savedConfig.lineHeight === 'number' ? savedConfig.lineHeight : 1,
+        terminalPadding: resolveTerminalPadding(savedConfig.terminalPadding),
+        contrastProtection: savedConfig.contrastProtection !== false,
+        terminalColorScheme: savedConfig.terminalColorScheme || '',
+        customTerminalSchemes: savedConfig.customTerminalSchemes || [],
         localEchoEnabled: savedConfig.localEchoEnabled === true,
         sshProxyConfigs: (savedConfig.sshProxyConfigs || []) as ProxyConfig[]
       }
@@ -682,6 +763,46 @@ const handlePinchZoomStatusChange = async (checked) => {
 
 const handleCursorBlinkChange = (checked: boolean) => {
   userConfig.value.cursorBlink = checked
+}
+
+const handleContrastProtectionChange = (checked: boolean) => {
+  userConfig.value.contrastProtection = checked
+}
+
+const schemeFileInput = ref<HTMLInputElement | null>(null)
+const terminalSchemeOptions = computed(() => [...BUILTIN_TERMINAL_SCHEMES, ...userConfig.value.customTerminalSchemes])
+const isCustomSchemeSelected = computed(() =>
+  userConfig.value.customTerminalSchemes.some((scheme) => scheme.id === userConfig.value.terminalColorScheme)
+)
+
+// Import an iTerm2 .itermcolors file as a new scheme and select it.
+const importItermScheme = async (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  // Reset so choosing the same file again fires another change event.
+  input.value = ''
+  if (!file) return
+  try {
+    const colors = parseItermColors(await file.text())
+    const scheme: CustomTerminalScheme = {
+      id: `custom-${Date.now().toString(36)}`,
+      name: file.name.replace(/\.itermcolors$/i, ''),
+      colors
+    }
+    userConfig.value.customTerminalSchemes = [...userConfig.value.customTerminalSchemes, scheme]
+    userConfig.value.terminalColorScheme = scheme.id
+  } catch (error) {
+    logger.error('Failed to import terminal color scheme', { error: error })
+    notification.error({
+      message: t('user.terminalColorSchemeImportFailed')
+    })
+  }
+}
+
+const removeSelectedScheme = () => {
+  const selected = userConfig.value.terminalColorScheme
+  userConfig.value.customTerminalSchemes = userConfig.value.customTerminalSchemes.filter((scheme) => scheme.id !== selected)
+  userConfig.value.terminalColorScheme = ''
 }
 
 const handleLocalEchoEnabledChange = (checked: boolean) => {
@@ -871,6 +992,10 @@ const saveConfig = async () => {
       cursorStyle: userConfig.value.cursorStyle,
       cursorBlink: userConfig.value.cursorBlink,
       lineHeight: userConfig.value.lineHeight,
+      terminalPadding: userConfig.value.terminalPadding,
+      contrastProtection: userConfig.value.contrastProtection,
+      terminalColorScheme: userConfig.value.terminalColorScheme,
+      customTerminalSchemes: toRaw(userConfig.value.customTerminalSchemes),
       localEchoEnabled: userConfig.value.localEchoEnabled,
       middleMouseEvent: userConfig.value.middleMouseEvent,
       rightMouseEvent: userConfig.value.rightMouseEvent,
@@ -1093,6 +1218,18 @@ onBeforeUnmount(() => {
 .font-family-select :deep(.ant-select-arrow) {
   color: var(--text-color);
   opacity: 0.7;
+}
+
+.terminal-scheme-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.terminal-scheme-row > * {
+  flex: none;
 }
 
 .divider-container {

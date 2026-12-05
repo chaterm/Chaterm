@@ -260,6 +260,13 @@ export default {
     cursorStyleUnderline: 'Sous-ligne',
     cursorBlink: 'Clignotement du curseur',
     lineHeight: 'Hauteur de ligne',
+    terminalPadding: 'Marge intérieure du terminal',
+    terminalColorScheme: 'Jeu de couleurs du terminal',
+    terminalColorSchemeFollowApp: "Suivre le thème de l'application",
+    terminalColorSchemeImport: 'Importer des couleurs iTerm2',
+    terminalColorSchemeRemove: 'Supprimer ce jeu de couleurs',
+    terminalColorSchemeImportFailed: "Échec de l'importation : fichier de couleurs iTerm2 non valide",
+    contrastProtection: 'Protection du contraste',
     localEcho: "Activer l'écho local",
     mouseEvent: 'Événement de la souris',
     middleMouseEvent: 'Événement de la molette de la souris',
@@ -585,6 +592,7 @@ export default {
     backgroundCustomUpload: 'Import personnalise (JPG, PNG, WebP, GIF)',
     backgroundOpacity: 'Opacité',
     backgroundBrightness: 'Luminosité',
+    backgroundBlur: 'Flou',
     saveBackgroundFailed: "Échec de la sauvegarde de l'image de fond"
   },
   extensions: {
@@ -940,6 +948,8 @@ export default {
     validationPasswordCredentialUsernameRequired:
       "L'identifiant par mot de passe n'a pas de nom d'utilisateur. Veuillez le mettre à jour dans la gestion des identifiants.",
     pleaseInputAlias: 'ex. BDD Production',
+    colorTag: 'Étiquette de couleur',
+    colorTagNone: 'Aucune',
     pleaseSelectGroup: 'Sélectionner ou créer un groupe',
     newGroup: 'Nouveau groupe',
     newGroupPlaceholder: 'Entrez le nom du groupe et appuyez sur Entrée',
