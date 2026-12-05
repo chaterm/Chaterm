@@ -78,6 +78,8 @@ export interface UserConfig {
   terminalStatusBar?: boolean
   sessionLogAuto?: boolean
   terminalNotification?: boolean
+  copyOnSelect?: boolean
+  multilinePasteConfirm?: boolean
   terminalType?: string
   middleMouseEvent?: 'paste' | 'contextMenu' | 'closeTab' | 'none'
   rightMouseEvent?: 'paste' | 'contextMenu' | 'none'
@@ -184,6 +186,8 @@ export function buildDefaultUserConfig(now: number = Date.now()): UserConfig {
     terminalStatusBar: true,
     sessionLogAuto: false,
     terminalNotification: true,
+    copyOnSelect: true,
+    multilinePasteConfirm: true,
     middleMouseEvent: 'paste',
     rightMouseEvent: 'contextMenu',
     watermark: 'open',

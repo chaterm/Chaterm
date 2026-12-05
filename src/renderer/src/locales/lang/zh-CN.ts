@@ -288,6 +288,8 @@ export default {
     terminalStatusBar: '显示终端状态条',
     terminalNotification: '响铃和长命令结束时提醒',
     sessionLogAuto: '自动录制会话日志',
+    copyOnSelect: '选中文本时自动复制',
+    multilinePasteConfirm: '粘贴多行内容前确认',
     mouseEvent: '鼠标事件',
     middleMouseEvent: '鼠标中键事件',
     rightMouseEvent: '鼠标右键事件',
@@ -1658,6 +1660,13 @@ export default {
     connectingTo: '连接到 {ip}',
     welcomeMessage: '{username}, 欢迎您使用 Chaterm 智能终端',
     reconnecting: '正在重新连接...',
+    scrollToBottom: '回到底部',
+    pasteConfirm: {
+      title: '确认粘贴多行内容',
+      description: '即将粘贴 {count} 行内容，其中的换行可能会让命令立即执行。',
+      truncated: '仅显示前 {max} 行',
+      dontAskAgain: '不再提示'
+    },
     terminalConnectionError: '连接错误。请检查终端服务器是否运行。',
     autoReconnect: {
       tag: '自动重连',

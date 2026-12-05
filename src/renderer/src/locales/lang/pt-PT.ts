@@ -290,6 +290,8 @@ export default {
     terminalStatusBar: 'Mostrar a barra de estado do terminal',
     terminalNotification: 'Notificar a campainha e o fim de comandos demorados',
     sessionLogAuto: 'Gravar registos de sessão automaticamente',
+    copyOnSelect: 'Copiar automaticamente ao selecionar',
+    multilinePasteConfirm: 'Confirmar antes de colar várias linhas',
     mouseEvent: 'Evento do mouse',
     middleMouseEvent: 'Evento do mouse do meio',
     rightMouseEvent: 'Evento do mouse direito',
@@ -1683,6 +1685,13 @@ export default {
     connectingTo: 'Conectando a {ip}',
     welcomeMessage: '{username}, Bem-vindo ao Chaterm',
     reconnecting: 'Reconectando...',
+    scrollToBottom: 'Ir para o fim',
+    pasteConfirm: {
+      title: 'Colar várias linhas?',
+      description: 'Está prestes a colar {count} linhas. As quebras de linha podem executar comandos de imediato.',
+      truncated: 'São mostradas apenas as primeiras {max} linhas',
+      dontAskAgain: 'Não perguntar novamente'
+    },
     terminalConnectionError: 'Erro de conexão. Por favor, verifique se o servidor terminal está em execução.',
     autoReconnect: {
       tag: 'ReconexãoAuto',

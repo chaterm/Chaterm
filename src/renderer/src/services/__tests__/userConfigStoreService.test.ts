@@ -429,6 +429,15 @@ describe('UserConfigStoreService', () => {
     expect(config.localEchoEnabled).toBe(false)
   })
 
+  it('buildDefaultUserConfig keeps copy-on-select and the multi-line paste confirmation on', async () => {
+    const { buildDefaultUserConfig } = await import('../userConfigStoreService')
+
+    const config = buildDefaultUserConfig()
+
+    expect(config.copyOnSelect).toBe(true)
+    expect(config.multilinePasteConfirm).toBe(true)
+  })
+
   it('sync whitelist and validators should support cursorBlink, lineHeight, and localEchoEnabled', async () => {
     const { SYNC_WHITELIST, SYNC_FIELD_VALIDATORS } = await import('../userConfigStoreService')
 

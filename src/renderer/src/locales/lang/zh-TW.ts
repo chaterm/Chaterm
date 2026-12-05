@@ -290,6 +290,8 @@ export default {
     terminalStatusBar: '顯示終端狀態列',
     terminalNotification: '響鈴和長命令結束時提醒',
     sessionLogAuto: '自動錄製工作階段日誌',
+    copyOnSelect: '選取文字時自動複製',
+    multilinePasteConfirm: '貼上多行內容前確認',
     mouseEvent: '滑鼠事件',
     middleMouseEvent: '鼠標中鍵事件',
     rightMouseEvent: '鼠標右鍵事件',
@@ -1655,6 +1657,13 @@ export default {
     connectingTo: '連接到 {ip}',
     welcomeMessage: '{username}, 歡迎您使用 Chaterm 智能終端',
     reconnecting: '正在重新連接...',
+    scrollToBottom: '回到底部',
+    pasteConfirm: {
+      title: '確認貼上多行內容',
+      description: '即將貼上 {count} 行內容，其中的換行可能會讓命令立即執行。',
+      truncated: '僅顯示前 {max} 行',
+      dontAskAgain: '不再提示'
+    },
     terminalConnectionError: '連接錯誤。請檢查終端服務器是否運行。',
     autoReconnect: {
       tag: '自動重連',

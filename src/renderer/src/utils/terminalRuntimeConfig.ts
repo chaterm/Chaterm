@@ -17,6 +17,8 @@ export type TerminalRuntimeConfig = Pick<
   | 'terminalStatusBar'
   | 'sessionLogAuto'
   | 'terminalNotification'
+  | 'copyOnSelect'
+  | 'multilinePasteConfirm'
 >
 
 const TERMINAL_RUNTIME_CONFIG_KEYS: Array<keyof TerminalRuntimeConfig> = [
@@ -31,7 +33,9 @@ const TERMINAL_RUNTIME_CONFIG_KEYS: Array<keyof TerminalRuntimeConfig> = [
   'terminalType',
   'terminalStatusBar',
   'sessionLogAuto',
-  'terminalNotification'
+  'terminalNotification',
+  'copyOnSelect',
+  'multilinePasteConfirm'
 ]
 
 type PartialTerminalRuntimeConfig = Partial<TerminalRuntimeConfig>

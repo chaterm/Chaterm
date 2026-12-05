@@ -290,6 +290,8 @@ export default {
     terminalStatusBar: 'ターミナルのステータスバーを表示',
     terminalNotification: 'ベルと長時間コマンドの完了を通知',
     sessionLogAuto: 'セッションログを自動的に記録',
+    copyOnSelect: '選択時に自動コピー',
+    multilinePasteConfirm: '複数行の貼り付け前に確認する',
     mouseEvent: 'マウスイベント',
     middleMouseEvent: 'マウス中ボタンイベント',
     rightMouseEvent: 'マウス右ボタンイベント',
@@ -1671,6 +1673,13 @@ export default {
     connectingTo: '接続中: {ip}',
     welcomeMessage: '{username}, Chatermを使用してください',
     reconnecting: '再接続中...',
+    scrollToBottom: '最下部へ移動',
+    pasteConfirm: {
+      title: '複数行を貼り付けますか？',
+      description: '{count} 行を貼り付けようとしています。改行によりコマンドがすぐに実行される可能性があります。',
+      truncated: '最初の {max} 行のみ表示しています',
+      dontAskAgain: '今後表示しない'
+    },
     terminalConnectionError: '接続エラー。ターミナルサーバーが実行中かどうかを確認してください。',
     autoReconnect: {
       tag: '自動再接続',

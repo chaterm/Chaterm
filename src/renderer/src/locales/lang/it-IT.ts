@@ -290,6 +290,8 @@ export default {
     terminalStatusBar: 'Mostra la barra di stato del terminale',
     terminalNotification: 'Notifica il campanello e la fine dei comandi lunghi',
     sessionLogAuto: 'Registra automaticamente i log di sessione',
+    copyOnSelect: 'Copia automatica alla selezione',
+    multilinePasteConfirm: 'Conferma prima di incollare più righe',
     mouseEvent: 'Evento mouse',
     middleMouseEvent: 'Evento mouse centrale',
     rightMouseEvent: 'Evento mouse destro',
@@ -1685,6 +1687,13 @@ export default {
     connectingTo: 'Connessione a {ip}',
     welcomeMessage: '{username}, Benvenuto in Chaterm',
     reconnecting: 'Riconnessione...',
+    scrollToBottom: 'Vai in fondo',
+    pasteConfirm: {
+      title: 'Incollare più righe?',
+      description: 'Stai per incollare {count} righe. Gli a capo possono eseguire subito i comandi.',
+      truncated: 'Sono mostrate solo le prime {max} righe',
+      dontAskAgain: 'Non chiedere più'
+    },
     terminalConnectionError: 'Errore connessione. Per favore controlla se il server terminale è in esecuzione.',
     autoReconnect: {
       tag: 'RiconnessioneAuto',

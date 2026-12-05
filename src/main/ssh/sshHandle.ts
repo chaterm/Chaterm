@@ -1526,8 +1526,10 @@ export const getSftpConnection = (id: string): any => {
 export const cleanSftpConnection = (id) => {
   // Clean up SFTP
   if (sftpConnections.get(id)) {
+    // The record also exists when SFTP failed to initialise for this session
+    // (the server has no SFTP subsystem); there is no channel to end then.
     const sftp = getSftpConnection(id)
-    sftp.end()
+    sftp?.end()
     sftpConnections.delete(id)
     // if (sshConnections.get(id + '-second')) {
     //   const connSec = sshConnections.get(id + '-second')
