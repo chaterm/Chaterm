@@ -636,6 +636,43 @@ describe('General Component', () => {
       expect(updateBackgroundImageSpy).toHaveBeenCalled()
     })
 
+    it('should apply tuned opacity and brightness when selecting a system background', async () => {
+      const vm = wrapper.vm as any
+      const store = configStore()
+      const opacitySpy = vi.spyOn(store, 'updateBackgroundOpacity')
+      const brightnessSpy = vi.spyOn(store, 'updateBackgroundBrightness')
+
+      await vm.selectSystemBackground(1)
+
+      expect(vm.userConfig.background.opacity).toBe(0.6)
+      expect(vm.userConfig.background.brightness).toBe(0.55)
+      expect(opacitySpy).toHaveBeenCalledWith(0.6)
+      expect(brightnessSpy).toHaveBeenCalledWith(0.55)
+    })
+
+    it('should re-tune a system background when the theme appearance changes', async () => {
+      const vm = wrapper.vm as any
+      await vm.selectSystemBackground(2)
+      vm.userConfig.theme = 'light'
+      await vm.changeTheme()
+
+      expect(vm.userConfig.background.opacity).toBe(0.7)
+      expect(vm.userConfig.background.brightness).toBe(0.95)
+    })
+
+    it('should keep user values for a custom background when the theme changes', async () => {
+      const vm = wrapper.vm as any
+      vm.userConfig.background.mode = 'image'
+      vm.userConfig.background.image = 'file:///custom.jpg'
+      vm.userConfig.background.opacity = 0.33
+      vm.userConfig.background.brightness = 0.44
+      vm.userConfig.theme = 'light'
+      await vm.changeTheme()
+
+      expect(vm.userConfig.background.opacity).toBe(0.33)
+      expect(vm.userConfig.background.brightness).toBe(0.44)
+    })
+
     it('should show sliders when background mode is image and image is set', async () => {
       const vm = wrapper.vm as any
       vm.userConfig.background.mode = 'image'
@@ -1225,6 +1262,20 @@ describe('General Component', () => {
       }
     })
 
+    it('should re-tune a system background when the main process reports a theme change', async () => {
+      const vm = wrapper.vm as any
+      await vm.selectSystemBackground(5)
+      vm.userConfig.theme = 'auto'
+      document.documentElement.className = 'theme-dark'
+      await nextTick()
+
+      const callback = mockWindowApi.onSystemThemeChanged.mock.calls[0][0] as (theme: string) => void
+      callback('light')
+
+      expect(vm.userConfig.background.opacity).toBe(0.8)
+      expect(vm.userConfig.background.brightness).toBe(1)
+    })
+
     it('should not update theme when system theme changes from main process in manual mode', async () => {
       const vm = wrapper.vm as any
       vm.userConfig.theme = 'dark'
@@ -1366,6 +1417,33 @@ describe('General Component', () => {
       }
 
       consoleLogSpy.mockRestore()
+    })
+  })
+
+  describe('System Theme Listener with System Background', () => {
+    it('should re-tune a system background when the system theme changes in auto mode', async () => {
+      let systemThemeCallback: ((theme: string) => void) | undefined
+      mockGetActualTheme.mockImplementation(() => 'dark')
+      mockAddSystemThemeListener.mockImplementation((callback: (theme: string) => void) => {
+        systemThemeCallback = callback
+        return () => {}
+      })
+
+      wrapper = createWrapper()
+      await new Promise((resolve) => setTimeout(resolve, 10))
+
+      const vm = wrapper.vm as any
+      vm.userConfig.theme = 'auto'
+      vm.userConfig.background.mode = 'image'
+      vm.userConfig.background.image = 'system-bg:3'
+      vm.userConfig.background.opacity = 0.1
+      document.documentElement.className = 'theme-light'
+      await nextTick()
+
+      await systemThemeCallback?.('dark')
+
+      expect(vm.userConfig.background.opacity).toBe(0.55)
+      expect(vm.userConfig.background.brightness).toBe(0.7)
     })
   })
 
