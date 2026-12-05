@@ -37,10 +37,10 @@ import {
   updateGlobalState,
   getUserConfig
 } from '../storage/state'
-import { Task } from '../task'
+import { Task, type UnattendedRunHandler } from '../task'
 import type { TaskWorkspace } from '../task/tool-registry'
 import { hasValidDbContext, normaliseWorkspace, type DbTaskContext } from '../task/workspace'
-import { ApiConfiguration } from '@shared/api'
+import { ApiConfiguration, LocalModelDetail } from '@shared/api'
 import { TITLE_GENERATION_PROMPT, TITLE_GENERATION_PROMPT_CN } from '../prompts/system'
 import { DEFAULT_LANGUAGE_SETTINGS } from '@shared/Languages'
 import type { CommandGenerationContext } from '@shared/WebviewMessage'
@@ -139,7 +139,8 @@ export class Controller {
     contentParts?: ContentPart[],
     modelName?: string,
     workspace?: TaskWorkspace,
-    dbContext?: DbTaskContext
+    dbContext?: DbTaskContext,
+    unattendedRun?: UnattendedRunHandler
   ) {
     const resolvedTaskId = taskId
     mark('chaterm/agent/willCreateTask')
@@ -199,7 +200,8 @@ export class Controller {
     // and Chat modes keep the prompt-level XML path.
     resolvedApiConfiguration = {
       ...resolvedApiConfiguration,
-      useNativeTools: chatSettings?.mode === 'agent',
+      // Scheduled tasks always run as an agent, whatever mode the chat UI is in.
+      useNativeTools: chatSettings?.mode === 'agent' || !!unattendedRun,
       workspace: resolvedWorkspace
     }
 
@@ -260,6 +262,8 @@ export class Controller {
       resolvedDbContext
     )
 
+    // The constructor only schedules the first request, so this is set before any prompt is raised.
+    newTask.unattendedRun = unattendedRun
     this.tasks.set(newTask.taskId, newTask)
     mark('chaterm/agent/didCreateTask')
 
@@ -587,7 +591,7 @@ export class Controller {
   }
   // updateTaskHistory removed - task metadata now persisted via agent_task_metadata_v1
 
-  async fetchProviderModels(configuration: ApiConfiguration): Promise<{ models: string[]; error?: string }> {
+  async fetchProviderModels(configuration: ApiConfiguration): Promise<{ models: string[]; error?: string; details?: LocalModelDetail[] }> {
     let api: ApiHandler
     try {
       if (configuration.apiProvider === 'litellm' || configuration.apiProvider === 'default') {

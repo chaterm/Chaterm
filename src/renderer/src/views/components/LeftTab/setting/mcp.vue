@@ -203,6 +203,11 @@
                           :status="isToolEnabled(server.name, tool.name) ? 'success' : 'default'"
                           class="tool-state-badge"
                         />
+                        <span
+                          v-if="tool.readOnly"
+                          class="tool-readonly-badge"
+                          >{{ $t('mcp.readOnly') }}</span
+                        >
                       </div>
                       <div
                         v-if="tool.description"
@@ -1080,6 +1085,15 @@ onBeforeUnmount(() => {
 
           .tool-state-badge {
             margin-left: 4px;
+          }
+
+          .tool-readonly-badge {
+            padding: 0 6px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            color: var(--text-color-secondary);
+            font-size: 12px;
+            line-height: 18px;
           }
         }
 

@@ -25,6 +25,16 @@ const menuTabsData = [
     icon: new URL('@/assets/menu/doc.svg', import.meta.url).href
   },
   {
+    nameKey: 'skills.title',
+    key: 'skills',
+    icon: new URL('@/assets/menu/skills.svg', import.meta.url).href
+  },
+  {
+    nameKey: 'scheduledTask.title',
+    key: 'scheduledtasks',
+    icon: new URL('@/assets/menu/schedule.svg', import.meta.url).href
+  },
+  {
     nameKey: 'extensions.plugins',
     key: 'extensions',
     icon: new URL('@/assets/menu/extensions.svg', import.meta.url).href

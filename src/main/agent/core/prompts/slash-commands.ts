@@ -7,7 +7,8 @@
  */
 export const SLASH_COMMANDS = {
   SUMMARY_TO_DOC: '/summary-to-doc',
-  SUMMARY_TO_SKILL: '/summary-to-skill'
+  SUMMARY_TO_SKILL: '/summary-to-skill',
+  COMPACT: '/compact'
 } as const
 
 export type SlashCommand = (typeof SLASH_COMMANDS)[keyof typeof SLASH_COMMANDS]
@@ -84,6 +85,20 @@ export const SUMMARY_TO_SKILL_PROMPT_CN = `使用 summarize_to_skill 工具将�
  */
 export function getSummaryToSkillPrompt(isChinese: boolean): string {
   return isChinese ? SUMMARY_TO_SKILL_PROMPT_CN : SUMMARY_TO_SKILL_PROMPT_EN
+}
+
+// Sent to the model in place of /compact, after the history has been compacted.
+export const COMPACT_PROMPT_EN = `The user asked to compact the conversation. Earlier messages have been replaced by a summary. Do not use any tool. Reply with one short sentence confirming the context was compacted, then ask what to work on next.`
+
+export const COMPACT_PROMPT_CN = `用户要求压缩对话，较早的消息已被摘要替代。不要使用任何工具。用一句简短的话确认上下文已压缩，然后询问接下来要做什么。`
+
+/**
+ * Get the prompt that replaces the /compact command.
+ * @param isChinese - Whether to use Chinese prompt
+ * @returns The full prompt string
+ */
+export function getCompactPrompt(isChinese: boolean): string {
+  return isChinese ? COMPACT_PROMPT_CN : COMPACT_PROMPT_EN
 }
 
 /**

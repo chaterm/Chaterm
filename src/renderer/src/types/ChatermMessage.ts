@@ -65,6 +65,7 @@ export type ChatermSay =
   | 'skill_summary'
   | 'db_query_result'
   | 'context_truncated'
+  | 'file_changed'
   | 'skill_activated'
   | 'kb_search_progress'
 

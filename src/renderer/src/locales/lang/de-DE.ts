@@ -507,6 +507,8 @@ export default {
     ollamaBaseUrl: 'Ollama Base URL',
     ollamaBaseUrlPh: 'Geben Sie die Basis-URL ein',
     ollamaBaseUrlDescribe: 'Basis-URL für Ollama-Service, standardmäßig http://localhost:11434',
+    ollamaInstalledModels: 'Installierte Modelle',
+    ollamaModelLoaded: 'Im Speicher: {size}',
     checkModelConfigFailMessage: 'Fehlende Konfigurationsparameter',
     checkModelConfigFailDescription:
       'Bitte füllen Sie die notwendige Modellkonfiguration aus, Einstellungen -> Modelle -> Modell hinzufügen -> API-Konfiguration',
@@ -1325,7 +1327,10 @@ export default {
     addSelected: 'Ausgewählte hinzufügen({count})',
     switchNotSupportAgent: 'Netzwerkgeräte unterstützen kein Agent-Modus, automatisch zum Command-Modus gewechselt',
     contextTruncating: 'Kontextinformationen werden automatisch komprimiert',
-    contextTruncated: 'Kontextinformationen wurden automatisch komprimiert'
+    contextTruncated: 'Kontextinformationen wurden automatisch komprimiert',
+    fileChangeNew: 'neu',
+    fileChangeNoDiff: 'Diff nicht verfügbar',
+    fileChangesSummary: '{count} Dateiänderung(en)'
   },
   keyChain: {
     keyChain: 'Schlüsselkette',
@@ -1752,6 +1757,64 @@ export default {
     seconds: 'Sekunden',
     milliseconds: 'Millisekunden'
   },
+  scheduledTask: {
+    title: 'Geplante Aufgaben',
+    description:
+      'Führt eine Agent-Aufgabe nach Zeitplan aus. Aufgaben laufen nur, solange Chaterm geöffnet ist; verpasste Ausführungen werden nicht nachgeholt.',
+    add: 'Neue Aufgabe',
+    empty: 'Keine geplanten Aufgaben',
+    name: 'Name',
+    prompt: 'Prompt',
+    promptPlaceholder: 'Was der Agent tun soll, zum Beispiel: Festplattenbelegung prüfen und alles über 80 % melden',
+    hosts: 'Hosts',
+    hostsPlaceholder: 'Hosts auswählen',
+    schedule: 'Zeitplan',
+    minute: 'Minute',
+    enabled: 'Aktiviert',
+    runHistory: 'Ausführungsverlauf',
+    noRuns: 'Noch keine Ausführungen',
+    model: 'Modell',
+    modelDefault: 'Standardmodell',
+    timeout: 'Zeitlimit (Minuten)',
+    cronPlaceholder: 'Minute Stunde Tag Monat Wochentag, zum Beispiel 0 8 * * 1-5',
+    allowWrites: 'Schreibvorgänge erlauben',
+    allowWritesDescription: 'Aus: Es werden nur lesende Befehle ausgeführt. Alles andere wird abgelehnt und im Ergebnis aufgeführt.',
+    allowWritesConfirmTitle: 'Dieser Aufgabe erlauben, Ihre Hosts zu ändern?',
+    allowWritesConfirmContent:
+      'Mit erlaubten Schreibvorgängen führt diese Aufgabe Befehle aus, die die ausgewählten Hosts verändern, ohne dass jemand sie freigibt. Befehle, die die Sicherheitsrichtlinie als gefährlich einstuft, werden weiterhin abgelehnt. Aktivieren Sie dies nur für einen Prompt, dem Sie voll vertrauen.',
+    allowWritesConfirmOk: 'Schreiben erlauben',
+    writesAllowedTag: 'Schreiben erlaubt',
+    readOnlyTag: 'Nur lesen',
+    runNow: 'Jetzt ausführen',
+    deleteConfirm: 'Geplante Aufgabe „{name}“ löschen?',
+    nextRun: 'Nächste Ausführung',
+    lastRun: 'Letzte Ausführung',
+    neverRun: 'noch nicht ausgeführt',
+    blockedCommands: '{count} Befehl(e) abgelehnt',
+    runStarted: 'Ausführung gestartet',
+    operationFailed: 'Vorgang fehlgeschlagen',
+    kind: {
+      hourly: 'Stündlich',
+      daily: 'Täglich',
+      weekly: 'Wöchentlich',
+      cron: 'Cron-Ausdruck'
+    },
+    weekday: {
+      0: 'Sonntag',
+      1: 'Montag',
+      2: 'Dienstag',
+      3: 'Mittwoch',
+      4: 'Donnerstag',
+      5: 'Freitag',
+      6: 'Samstag'
+    },
+    status: {
+      running: 'Läuft',
+      success: 'Erfolgreich',
+      failed: 'Fehlgeschlagen',
+      timeout: 'Zeitüberschreitung'
+    }
+  },
   mcp: {
     installInstructions: 'Installationsanleitung',
     copyInstallInstructions: 'Installationsanleitung kopieren',
@@ -1801,6 +1864,7 @@ export default {
     restartSuccess: 'Neustart erfolgreich',
     restartFailed: 'Neustart fehlgeschlagen',
     noTools: 'Keine Tools',
+    readOnly: 'schreibgeschützt',
     noResources: 'Keine Ressourcen',
     toolDescription: 'Tool-Beschreibung',
     autoApproveHelp: 'Auto-genehmigte Tools werden ohne Benutzerbestätigung ausgeführt'

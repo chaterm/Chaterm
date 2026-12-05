@@ -1,7 +1,7 @@
 import type { Anthropic } from '@anthropic-ai/sdk'
 import { Message, Ollama } from 'ollama'
 import type { ApiHandler } from '../'
-import type { ApiHandlerOptions, ModelInfo } from '../../shared/api'
+import type { ApiHandlerOptions, LocalModelDetail, ModelInfo } from '../../shared/api'
 import { openAiModelInfoSaneDefaults } from '../../shared/api'
 import { convertToOllamaMessages } from '../transform/ollama-format'
 import type { ApiStream } from '../transform/stream'
@@ -137,11 +137,31 @@ export class OllamaHandler implements ApiHandler {
     }
   }
 
-  async fetchModels(): Promise<{ models: string[]; error?: string }> {
+  async fetchModels(): Promise<{ models: string[]; error?: string; details?: LocalModelDetail[] }> {
     try {
       const response = await this.client.list()
-      const models = response.models.map((m) => m.name).sort()
-      return { models }
+      const installed = [...response.models].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+      // Loaded-model memory is optional information: older servers have no /api/ps.
+      const loadedBytesByName = new Map<string, number>()
+      try {
+        const running = await this.client.ps()
+        for (const model of running.models) {
+          if (typeof model.size === 'number') loadedBytesByName.set(model.name, model.size)
+        }
+      } catch (error) {
+        logger.warn('Failed to list loaded Ollama models', {
+          event: 'ollama.ps.failed',
+          message: error instanceof Error ? error.message : String(error)
+        })
+      }
+      const details: LocalModelDetail[] = installed.map((model) => ({
+        name: model.name,
+        sizeBytes: model.size ?? 0,
+        parameterSize: model.details?.parameter_size,
+        quantization: model.details?.quantization_level,
+        loadedBytes: loadedBytesByName.get(model.name)
+      }))
+      return { models: installed.map((model) => model.name), details }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error)
       return { models: [], error: `Failed to fetch models: ${errorMessage}` }

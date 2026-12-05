@@ -717,6 +717,26 @@
               </div>
             </a-form-item>
           </div>
+
+          <div
+            v-if="ollamaModelDetails.length > 0"
+            class="setting-item local-model-details"
+          >
+            <div class="local-model-details-title">{{ $t('user.ollamaInstalledModels') }}</div>
+            <div
+              v-for="detail in ollamaModelDetails"
+              :key="detail.name"
+              class="local-model-detail-row"
+            >
+              <span class="local-model-name">{{ detail.name }}</span>
+              <span class="local-model-meta">{{ formatLocalModelMeta(detail) }}</span>
+              <span
+                v-if="detail.loadedBytes !== undefined"
+                class="local-model-loaded"
+                >{{ $t('user.ollamaModelLoaded', { size: formatBytes(detail.loadedBytes) }) }}</span
+              >
+            </div>
+          </div>
         </a-card>
       </div>
     </div>
@@ -730,6 +750,7 @@ import { LockOutlined, SettingOutlined } from '@ant-design/icons-vue'
 import { updateGlobalState, getGlobalState, getSecret, storeSecret, getAllExtensionState } from '@renderer/agent/storage/state'
 import { parseModelEndpointConfigs, type OpenAiApiFormat, type OpenAiModelConfig } from '@renderer/agent/storage/shared'
 import type { SecretKey } from '@renderer/agent/storage/state-keys'
+import type { LocalModelDetail } from '@shared/api'
 import eventBus from '@/utils/eventBus'
 import i18n from '@/locales'
 import { getUser } from '@api/user/user'
@@ -846,6 +867,7 @@ const fetchLoadingBedrock = ref(false)
 const liteLlmModels = ref<string[]>([])
 const openAiModels = ref<string[]>([])
 const ollamaModels = ref<string[]>([])
+const ollamaModelDetails = ref<LocalModelDetail[]>([])
 const anthropicModels = ref<string[]>([])
 const deepSeekModels = ref<string[]>([])
 const bedrockModels = ref<string[]>([])
@@ -1379,6 +1401,16 @@ const handleCheck = async (provider: string): Promise<void> => {
   }
 }
 
+const formatBytes = (bytes: number): string => {
+  const gigabytes = bytes / 1024 ** 3
+  return gigabytes >= 1 ? `${gigabytes.toFixed(1)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`
+}
+
+// Parameter count, quantization and size on disk, skipping whatever the server did not report.
+const formatLocalModelMeta = (detail: LocalModelDetail): string => {
+  return [detail.parameterSize, detail.quantization, detail.sizeBytes > 0 ? formatBytes(detail.sizeBytes) : undefined].filter(Boolean).join(' · ')
+}
+
 const handleFetchModels = async (provider: string) => {
   let fetchOptions: Record<string, unknown> = {}
 
@@ -1441,7 +1473,7 @@ const handleFetchModels = async (provider: string) => {
   try {
     const result = await (
       window.api as unknown as {
-        fetchProviderModels: (config: unknown) => Promise<{ models: string[]; error?: string }>
+        fetchProviderModels: (config: unknown) => Promise<{ models: string[]; error?: string; details?: LocalModelDetail[] }>
       }
     ).fetchProviderModels(fetchOptions)
 
@@ -1454,8 +1486,10 @@ const handleFetchModels = async (provider: string) => {
     } else {
       if (provider === 'litellm') liteLlmModels.value = result.models
       else if (provider === 'openai') openAiModels.value = result.models
-      else if (provider === 'ollama') ollamaModels.value = result.models
-      else if (provider === 'anthropic') anthropicModels.value = result.models
+      else if (provider === 'ollama') {
+        ollamaModels.value = result.models
+        ollamaModelDetails.value = result.details ?? []
+      } else if (provider === 'anthropic') anthropicModels.value = result.models
       else if (provider === 'deepseek') deepSeekModels.value = result.models
       else if (provider === 'bedrock') bedrockModels.value = result.models
       notification.success({
@@ -1929,6 +1963,35 @@ const handleSave = async (provider) => {
   font-size: 12px;
   color: var(--text-color);
   padding-left: 22px;
+}
+
+.local-model-details {
+  .local-model-details-title {
+    margin-bottom: 4px;
+    color: var(--text-color-secondary);
+    font-size: 12px;
+  }
+
+  .local-model-detail-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 0;
+    font-size: 12px;
+  }
+
+  .local-model-name {
+    color: var(--text-color);
+  }
+
+  .local-model-meta,
+  .local-model-loaded {
+    color: var(--text-color-secondary);
+  }
+
+  .local-model-loaded {
+    margin-left: auto;
+  }
 }
 
 .setting-description-no-padding {

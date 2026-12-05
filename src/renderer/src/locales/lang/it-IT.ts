@@ -508,6 +508,8 @@ export default {
     ollamaBaseUrl: 'URL base Ollama',
     ollamaBaseUrlPh: 'Inserisci URL base',
     ollamaBaseUrlDescribe: 'URL base per il servizio Ollama, predefinito http://localhost:11434',
+    ollamaInstalledModels: 'Modelli installati',
+    ollamaModelLoaded: 'In memoria: {size}',
     checkModelConfigFailMessage: 'Parametri configurazione mancanti',
     checkModelConfigFailDescription:
       'Per favore compila la configurazione modello necessaria, Impostazioni -> Modelli -> Aggiungi Modello -> Configurazione API',
@@ -1317,7 +1319,10 @@ export default {
     addSelected: 'Aggiungi selezionati({count})',
     switchNotSupportAgent: 'Dispositivi di rete non supportano modalità Agent, automaticamente cambiato a modalità Comando',
     contextTruncating: 'Compressione automatica delle informazioni di contesto in corso',
-    contextTruncated: 'Le informazioni di contesto sono state compresse automaticamente'
+    contextTruncated: 'Le informazioni di contesto sono state compresse automaticamente',
+    fileChangeNew: 'nuovo',
+    fileChangeNoDiff: 'Diff non disponibile',
+    fileChangesSummary: '{count} modifiche ai file'
   },
   keyChain: {
     keyChain: 'Keychain',
@@ -1747,6 +1752,64 @@ export default {
     seconds: 'secondi',
     milliseconds: 'millisecondi'
   },
+  scheduledTask: {
+    title: 'Attività pianificate',
+    description:
+      "Esegue un'attività Agent secondo una pianificazione. Le attività vengono eseguite solo mentre Chaterm è aperto; le esecuzioni perse non vengono recuperate.",
+    add: 'Nuova attività',
+    empty: 'Nessuna attività pianificata',
+    name: 'Nome',
+    prompt: 'Prompt',
+    promptPlaceholder: "Cosa deve fare l'Agent, ad esempio: controllare l'uso dei dischi e segnalare ciò che supera l'80%",
+    hosts: 'Host',
+    hostsPlaceholder: 'Seleziona host',
+    schedule: 'Pianificazione',
+    minute: 'Minuto',
+    enabled: 'Attiva',
+    runHistory: 'Cronologia esecuzioni',
+    noRuns: 'Nessuna esecuzione',
+    model: 'Modello',
+    modelDefault: 'Modello predefinito',
+    timeout: 'Limite di tempo (minuti)',
+    cronPlaceholder: 'minuto ora giorno mese giorno-settimana, ad esempio 0 8 * * 1-5',
+    allowWrites: 'Consenti operazioni di scrittura',
+    allowWritesDescription: 'Disattivato: vengono eseguiti solo comandi di sola lettura. Tutto il resto viene rifiutato ed elencato nel risultato.',
+    allowWritesConfirmTitle: 'Consentire a questa attività di modificare i tuoi host?',
+    allowWritesConfirmContent:
+      'Con la scrittura consentita, questa attività esegue comandi che modificano gli host selezionati senza che nessuno li approvi. I comandi che la policy di sicurezza considera pericolosi vengono comunque rifiutati. Attiva questa opzione solo per un prompt di cui ti fidi completamente.',
+    allowWritesConfirmOk: 'Consenti scrittura',
+    writesAllowedTag: 'Scrittura consentita',
+    readOnlyTag: 'Sola lettura',
+    runNow: 'Esegui ora',
+    deleteConfirm: 'Eliminare l\'attività pianificata "{name}"?',
+    nextRun: 'Prossima esecuzione',
+    lastRun: 'Ultima esecuzione',
+    neverRun: 'non ancora eseguita',
+    blockedCommands: '{count} comando/i rifiutato/i',
+    runStarted: 'Esecuzione avviata',
+    operationFailed: 'Operazione non riuscita',
+    kind: {
+      hourly: 'Ogni ora',
+      daily: 'Ogni giorno',
+      weekly: 'Ogni settimana',
+      cron: 'Espressione cron'
+    },
+    weekday: {
+      0: 'Domenica',
+      1: 'Lunedì',
+      2: 'Martedì',
+      3: 'Mercoledì',
+      4: 'Giovedì',
+      5: 'Venerdì',
+      6: 'Sabato'
+    },
+    status: {
+      running: 'In esecuzione',
+      success: 'Riuscita',
+      failed: 'Non riuscita',
+      timeout: 'Tempo scaduto'
+    }
+  },
   mcp: {
     installInstructions: 'Istruzioni di installazione',
     copyInstallInstructions: 'Copia istruzioni di installazione',
@@ -1796,6 +1859,7 @@ export default {
     restartSuccess: 'Riavvio con successo',
     restartFailed: 'Riavvio fallito',
     noTools: 'Nessun strumento',
+    readOnly: 'sola lettura',
     noResources: 'Nessun risorsa',
     toolDescription: 'Descrizione strumento',
     autoApproveHelp: 'Strumenti auto-approvati eseguiranno senza conferma utente'

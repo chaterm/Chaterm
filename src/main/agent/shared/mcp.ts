@@ -41,6 +41,9 @@ export type McpTool = {
   description?: string
   inputSchema?: McpToolInputSchema
   autoApprove?: boolean
+  // True when the server declares the tool read-only (annotations.readOnlyHint).
+  // This is an untrusted hint for display only; never use it to skip approval.
+  readOnly?: boolean
 }
 
 export type McpResource = {

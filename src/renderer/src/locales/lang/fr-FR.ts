@@ -508,6 +508,8 @@ export default {
     ollamaBaseUrl: 'URL de base Ollama',
     ollamaBaseUrlPh: "Veuillez entrer l'URL de base",
     ollamaBaseUrlDescribe: 'URL de base pour le service Ollama, par défaut http://localhost:11434',
+    ollamaInstalledModels: 'Modèles installés',
+    ollamaModelLoaded: 'En mémoire : {size}',
     checkModelConfigFailMessage: 'Paramètres de configuration manquants',
     checkModelConfigFailDescription:
       "Veuillez remplir la configuration du modèle nécessaire, Configuration -> Modèles -> Ajouter un modèle -> Configuration de l'API",
@@ -1327,7 +1329,10 @@ export default {
     addSelected: 'Ajouter la sélection({count})',
     switchNotSupportAgent: 'Les appareils réseau ne prennent en charge que le mode de commande, automatiquement basculé vers le mode de commande',
     contextTruncating: 'Compression automatique des informations de contexte en cours',
-    contextTruncated: 'Les informations de contexte ont été compressées automatiquement'
+    contextTruncated: 'Les informations de contexte ont été compressées automatiquement',
+    fileChangeNew: 'nouveau',
+    fileChangeNoDiff: 'Diff indisponible',
+    fileChangesSummary: '{count} modification(s) de fichier'
   },
   keyChain: {
     keyChain: 'Trousseau de clés',
@@ -1755,6 +1760,64 @@ export default {
     seconds: 'secondes',
     milliseconds: 'millisecondes'
   },
+  scheduledTask: {
+    title: 'Tâches planifiées',
+    description:
+      "Exécute une tâche Agent selon un planning. Les tâches ne s'exécutent que lorsque Chaterm est ouvert ; les exécutions manquées ne sont pas rattrapées.",
+    add: 'Nouvelle tâche',
+    empty: 'Aucune tâche planifiée',
+    name: 'Nom',
+    prompt: 'Prompt',
+    promptPlaceholder: "Ce que l'Agent doit faire, par exemple : vérifier l'utilisation des disques et signaler tout ce qui dépasse 80 %",
+    hosts: 'Hôtes',
+    hostsPlaceholder: 'Sélectionner des hôtes',
+    schedule: 'Planning',
+    minute: 'Minute',
+    enabled: 'Activée',
+    runHistory: 'Historique des exécutions',
+    noRuns: 'Aucune exécution pour le moment',
+    model: 'Modèle',
+    modelDefault: 'Modèle par défaut',
+    timeout: 'Durée maximale (minutes)',
+    cronPlaceholder: 'minute heure jour mois jour-de-semaine, par exemple 0 8 * * 1-5',
+    allowWrites: "Autoriser les opérations d'écriture",
+    allowWritesDescription: 'Désactivé : seules les commandes en lecture seule sont exécutées. Tout le reste est refusé et listé dans le résultat.',
+    allowWritesConfirmTitle: 'Autoriser cette tâche à modifier vos hôtes ?',
+    allowWritesConfirmContent:
+      "Avec l'écriture autorisée, cette tâche exécute des commandes qui modifient les hôtes sélectionnés sans que personne ne les approuve. Les commandes jugées dangereuses par la politique de sécurité restent refusées. N'activez cette option que pour un prompt en lequel vous avez pleinement confiance.",
+    allowWritesConfirmOk: "Autoriser l'écriture",
+    writesAllowedTag: 'Écriture autorisée',
+    readOnlyTag: 'Lecture seule',
+    runNow: 'Exécuter maintenant',
+    deleteConfirm: 'Supprimer la tâche planifiée « {name} » ?',
+    nextRun: 'Prochaine exécution',
+    lastRun: 'Dernière exécution',
+    neverRun: 'pas encore exécutée',
+    blockedCommands: '{count} commande(s) refusée(s)',
+    runStarted: 'Exécution démarrée',
+    operationFailed: "Échec de l'opération",
+    kind: {
+      hourly: 'Toutes les heures',
+      daily: 'Tous les jours',
+      weekly: 'Toutes les semaines',
+      cron: 'Expression cron'
+    },
+    weekday: {
+      0: 'Dimanche',
+      1: 'Lundi',
+      2: 'Mardi',
+      3: 'Mercredi',
+      4: 'Jeudi',
+      5: 'Vendredi',
+      6: 'Samedi'
+    },
+    status: {
+      running: 'En cours',
+      success: 'Réussie',
+      failed: 'Échouée',
+      timeout: 'Délai dépassé'
+    }
+  },
   mcp: {
     installInstructions: "Instructions d'installation",
     copyInstallInstructions: "Copier les instructions d'installation",
@@ -1804,6 +1867,7 @@ export default {
     restartSuccess: 'Redémarrage réussi',
     restartFailed: 'Redémarrage échoué',
     noTools: 'Aucun outil',
+    readOnly: 'lecture seule',
     noResources: 'Aucune ressource',
     toolDescription: "Description de l'outil",
     autoApproveHelp: "Les outils auto-approuvés seront exécutés sans confirmation de l'utilisateur"

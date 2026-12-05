@@ -506,6 +506,8 @@ export default {
     ollamaBaseUrl: 'URL base Ollama',
     ollamaBaseUrlPh: 'Insira a URL base',
     ollamaBaseUrlDescribe: 'URL base para o serviço Ollama, padrão é http://localhost:11434',
+    ollamaInstalledModels: 'Modelos instalados',
+    ollamaModelLoaded: 'Em memória: {size}',
     checkModelConfigFailMessage: 'Parâmetros de configuração faltando',
     checkModelConfigFailDescription:
       'Por favor, preencha a configuração necessária do modelo, Configuração -> Modelos -> Adicionar Modelo -> Configuração da API',
@@ -1318,7 +1320,10 @@ export default {
     addSelected: 'Adicionar selecionados({count})',
     switchNotSupportAgent: 'Dispositivos de rede não suportam modo Agent, automaticamente mudado para modo Command',
     contextTruncating: 'A comprimir automaticamente a informação de contexto',
-    contextTruncated: 'A informação de contexto foi comprimida automaticamente'
+    contextTruncated: 'A informação de contexto foi comprimida automaticamente',
+    fileChangeNew: 'novo',
+    fileChangeNoDiff: 'Diff indisponível',
+    fileChangesSummary: '{count} alteração(ões) de ficheiro'
   },
   keyChain: {
     keyChain: 'Keychain',
@@ -1745,6 +1750,64 @@ export default {
     seconds: 'segundos',
     milliseconds: 'milissegundos'
   },
+  scheduledTask: {
+    title: 'Tarefas agendadas',
+    description:
+      'Executa uma tarefa do Agent segundo um agendamento. As tarefas só são executadas enquanto o Chaterm está aberto; as execuções perdidas não são recuperadas.',
+    add: 'Nova tarefa',
+    empty: 'Sem tarefas agendadas',
+    name: 'Nome',
+    prompt: 'Prompt',
+    promptPlaceholder: 'O que o Agent deve fazer, por exemplo: verificar a utilização dos discos e reportar o que estiver acima de 80%',
+    hosts: 'Anfitriões',
+    hostsPlaceholder: 'Selecionar anfitriões',
+    schedule: 'Agendamento',
+    minute: 'Minuto',
+    enabled: 'Ativada',
+    runHistory: 'Histórico de execuções',
+    noRuns: 'Ainda sem execuções',
+    model: 'Modelo',
+    modelDefault: 'Modelo predefinido',
+    timeout: 'Limite de tempo (minutos)',
+    cronPlaceholder: 'minuto hora dia mês dia-da-semana, por exemplo 0 8 * * 1-5',
+    allowWrites: 'Permitir operações de escrita',
+    allowWritesDescription: 'Desligado: só são executados comandos só de leitura. Tudo o resto é recusado e listado no resultado.',
+    allowWritesConfirmTitle: 'Permitir que esta tarefa altere os seus anfitriões?',
+    allowWritesConfirmContent:
+      'Com a escrita permitida, esta tarefa executa comandos que modificam os anfitriões selecionados sem que ninguém os aprove. Os comandos que a política de segurança considera perigosos continuam a ser recusados. Ative isto apenas para um prompt em que confia totalmente.',
+    allowWritesConfirmOk: 'Permitir escrita',
+    writesAllowedTag: 'Escrita permitida',
+    readOnlyTag: 'Só de leitura',
+    runNow: 'Executar agora',
+    deleteConfirm: 'Eliminar a tarefa agendada "{name}"?',
+    nextRun: 'Próxima execução',
+    lastRun: 'Última execução',
+    neverRun: 'ainda não executada',
+    blockedCommands: '{count} comando(s) recusado(s)',
+    runStarted: 'Execução iniciada',
+    operationFailed: 'A operação falhou',
+    kind: {
+      hourly: 'A cada hora',
+      daily: 'Todos os dias',
+      weekly: 'Todas as semanas',
+      cron: 'Expressão cron'
+    },
+    weekday: {
+      0: 'Domingo',
+      1: 'Segunda-feira',
+      2: 'Terça-feira',
+      3: 'Quarta-feira',
+      4: 'Quinta-feira',
+      5: 'Sexta-feira',
+      6: 'Sábado'
+    },
+    status: {
+      running: 'Em execução',
+      success: 'Concluída',
+      failed: 'Falhou',
+      timeout: 'Tempo esgotado'
+    }
+  },
   mcp: {
     installInstructions: 'Instruções de instalação',
     copyInstallInstructions: 'Copiar instruções de instalação',
@@ -1794,6 +1857,7 @@ export default {
     restartSuccess: 'Reiniciado com sucesso',
     restartFailed: 'Reiniciado falhou',
     noTools: 'Nenhuma ferramenta',
+    readOnly: 'só de leitura',
     noResources: 'Nenhum recurso',
     toolDescription: 'Descrição da ferramenta',
     autoApproveHelp: 'Ferramentas auto-aprovadas serão executadas sem confirmação do usuário'

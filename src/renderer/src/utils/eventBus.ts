@@ -44,6 +44,9 @@ export interface AppEvents {
   kbActiveFileChanged: { relPath: string } // KnowledgeCenter active file changed
   kbEntriesRemoved: { entries: Array<{ relPath: string; isDir: boolean }> } // KnowledgeCenter delete/cut remove tabs
   kbFileRenamed: { oldRelPath: string; newRelPath: string; newName: string } // KnowledgeCenter file/folder renamed
+  skillsChanged: void // A skill was created, updated or deleted from its detail tab
+  scheduledTasksChanged: void // A scheduled task was saved, deleted or run from its detail tab
+  itemTabClosed: { content: 'skillDetail' | 'scheduledTaskDetail'; itemId: string } // Close the detail tab of an item
   // Can extend more events
   [key: string | symbol]: any
 }

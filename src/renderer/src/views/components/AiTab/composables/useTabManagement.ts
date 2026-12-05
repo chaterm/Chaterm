@@ -59,6 +59,7 @@ const HISTORY_MESSAGE_TYPES = new Set([
   'search_result',
   'api_req_started',
   'context_truncated',
+  'file_changed',
   'text',
   'reasoning',
   'user_feedback',

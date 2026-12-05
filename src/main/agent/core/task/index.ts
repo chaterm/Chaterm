@@ -106,9 +106,11 @@ import type { InteractionResult, SendInputResult } from '../../services/interact
 import { getFormatResponse } from '@core/prompts/responses'
 import { addUserInstructions, selectSystemPrompt } from '@core/prompts/system'
 import { getSwitchPromptByAssetType } from '@core/prompts/switch-prompts'
-import { SLASH_COMMANDS, getSummaryToDocPrompt, getSummaryToSkillPrompt } from '@core/prompts/slash-commands'
+import { SLASH_COMMANDS, getCompactPrompt, getSummaryToDocPrompt, getSummaryToSkillPrompt } from '@core/prompts/slash-commands'
 import { CommandSecurityManager } from '../security/CommandSecurityManager'
 import { getContextWindowInfo } from '@core/context/context-management/context-window-utils'
+import { buildFileChange, buildRemoteReadCommand, parseRemoteReadOutput } from './file-change'
+import { isReadOnlyCommand } from '@core/security/read-only-command'
 import { ModelContextTracker } from '@core/context/context-tracking/ModelContextTracker'
 import { ContextManager } from '@core/context/context-management/ContextManager'
 import {
@@ -148,6 +150,20 @@ import type { ToolResult } from '@shared/ToolResult'
 import { ExternalAssetCache } from '../../../plugin/pluginIpc'
 import type { InteractionType } from '../../services/interaction-detector/types'
 const logger = createLogger('agent')
+
+/**
+ * Set on a task started by the scheduler, where nobody is present to answer approval prompts.
+ * The task then decides every prompt itself instead of waiting for the user.
+ */
+export interface UnattendedRunHandler {
+  // False: only commands that pass the read-only check run; everything else is refused.
+  allowWrites: boolean
+  onBlockedCommand(command: string): void
+  onFinished(outcome: { status: 'success' | 'failed'; error?: string }): void
+}
+
+// How many times a stream that failed before producing any text is requested again.
+const MAX_REASONING_ONLY_STREAM_RETRIES = 2
 
 type ToolResponse = string | Array<Anthropic.TextBlockParam | Anthropic.ImageBlockParam>
 type UserContent = Array<Anthropic.ContentBlockParam>
@@ -302,6 +318,8 @@ export class Task {
   private rtkOutputFilterService: RtkOutputFilterService
   customInstructions?: string
   autoApprovalSettings: AutoApprovalSettings
+  // Set by the scheduler right after construction; undefined for interactive tasks.
+  unattendedRun?: UnattendedRunHandler
   apiConversationHistory: Anthropic.MessageParam[] = []
   chatermMessages: ChatermMessage[] = []
   private commandSecurityManager: CommandSecurityManager
@@ -693,7 +711,7 @@ export class Task {
 
   private captureAgentSessionStarted(): void {
     void (async () => {
-      const chatSettings = await getGlobalState('chatSettings')
+      const chatSettings = await this.getChatSettings()
       if (chatSettings?.mode !== 'agent' && chatSettings?.mode !== 'cmd') {
         return
       }
@@ -1204,7 +1222,7 @@ export class Task {
    */
   private async executeCommandInLocalHost(command: string, cwd?: string): Promise<string> {
     try {
-      const chatSettings = await getGlobalState('chatSettings')
+      const chatSettings = await this.getChatSettings()
       const localConnectionId = 'local:localhost'
       if ((chatSettings?.mode === 'agent' || chatSettings?.mode === 'cmd') && !this.connectedHosts.has(localConnectionId)) {
         this.captureAgentTargetConnected()
@@ -1219,7 +1237,7 @@ export class Task {
       }
     } catch (err) {
       // Check if we're in chat or cmd mode, if so return empty string
-      const chatSettings = await getGlobalState('chatSettings')
+      const chatSettings = await this.getChatSettings()
       if (chatSettings?.mode === 'chat' || chatSettings?.mode === 'cmd') {
         return ''
       }
@@ -1295,7 +1313,7 @@ export class Task {
       // The named host is unknown or ambiguous: let the calling tool report it to the model.
       if (err instanceof HostResolutionError) throw err
       // Check if we're in chat or cmd mode, if so return empty string
-      const chatSettings = await getGlobalState('chatSettings')
+      const chatSettings = await this.getChatSettings()
       if (chatSettings?.mode === 'chat' || chatSettings?.mode === 'cmd') {
         return ''
       }
@@ -1396,7 +1414,7 @@ export class Task {
       const isNewConnection = !this.connectedHosts.has(currentConnectionId)
 
       // Check if this is an agent mode + local connection scenario that will fail
-      const chatSettings = await getGlobalState('chatSettings')
+      const chatSettings = await this.getChatSettings()
       const isLocalConnection =
         targetHost.connection?.toLowerCase?.() === 'localhost' || targetHost.uuid === 'localhost' || this.isLocalHost(targetHost.host)
       const shouldSkipConnectionMessages = chatSettings?.mode === 'agent' && isLocalConnection
@@ -1618,6 +1636,10 @@ export class Task {
       await this.postStateToWebview()
     }
 
+    if (this.unattendedRun) {
+      return this.answerAskUnattended(this.unattendedRun, type, text)
+    }
+
     if (type === 'completion_result') {
       this.isAwaitingCompletionAsk = true
       await this.deliverNextInjectedMessageAsReply()
@@ -1644,6 +1666,56 @@ export class Task {
 
   private resetAskState(): void {
     this.askResponsePayload = undefined
+  }
+
+  // Scheduled tasks always run as an autonomous agent, whatever mode the chat UI is currently in.
+  private async getChatSettings() {
+    const chatSettings = await getGlobalState('chatSettings')
+    return this.unattendedRun ? { ...chatSettings, mode: 'agent' as const } : chatSettings
+  }
+
+  /** Answer a prompt on behalf of the absent user. Called only for unattended runs. */
+  private async answerAskUnattended(unattendedRun: UnattendedRunHandler, type: ChatermAsk, text?: string): Promise<{ response: ChatermAskResponse }> {
+    switch (type) {
+      case 'completion_result':
+        unattendedRun.onFinished({ status: 'success' })
+        // Nobody will send a follow-up message, so stop the loop here.
+        await this.abortTask()
+        return { response: 'yesButtonClicked' }
+      case 'followup':
+        // Skipped questions tell the model to continue with its best judgment.
+        return { response: 'noButtonClicked' }
+      case 'condense':
+        return { response: 'yesButtonClicked' }
+      case 'command':
+      case 'mcp_tool_call':
+        if (unattendedRun.allowWrites) {
+          return { response: 'yesButtonClicked' }
+        }
+        unattendedRun.onBlockedCommand(text || type)
+        return { response: 'noButtonClicked' }
+      default:
+        // Connection failures, API failures and anything else that needs a person end the run.
+        unattendedRun.onFinished({ status: 'failed', error: text ? `${type}: ${text}` : type })
+        await this.abortTask()
+        throw new Error(`Unattended run stopped at prompt: ${type}`)
+    }
+  }
+
+  /** Reason an unattended run refuses a command, or null when it may run. */
+  private getUnattendedCommandRefusal(
+    unattendedRun: UnattendedRunHandler,
+    command: string,
+    needsSecurityApproval: boolean,
+    requiresApprovalPerLLM: boolean
+  ): string | null {
+    if (needsSecurityApproval) {
+      return `Refused: this scheduled task runs unattended, and the security policy requires a person to confirm this command: ${command}`
+    }
+    if (!unattendedRun.allowWrites && (requiresApprovalPerLLM || !isReadOnlyCommand(command))) {
+      return `Refused: this scheduled task runs unattended in read-only mode, and this command is not on the read-only list: ${command}\nDo not retry it. Continue with plain read-only commands, or finish with what you have.`
+    }
+    return null
   }
 
   private async handleAskPartialMessage(
@@ -2563,8 +2635,14 @@ export class Task {
       this.api,
       this.conversationHistoryDeletedRange,
       previousApiReqIndex,
-      this.taskId
+      this.taskId,
+      () => this.abort
     )
+
+    // The user stopped the task while the history was being summarized: send nothing.
+    if (this.abort) {
+      return
+    }
 
     if (contextManagementMetadata.updatedConversationHistoryDeletedRange) {
       this.conversationHistoryDeletedRange = contextManagementMetadata.conversationHistoryDeletedRange
@@ -2720,7 +2798,7 @@ export class Task {
     const currentProviderId = this.apiProviderId ?? ((await getGlobalState('apiProvider')) as string)
     if (currentProviderId && this.api.getModel().id) {
       try {
-        const chatSettings = await getGlobalState('chatSettings')
+        const chatSettings = await this.getChatSettings()
         this.modelContextTracker.recordModelUsage(currentProviderId, this.api.getModel().id, chatSettings?.mode)
       } catch {}
     }
@@ -2786,7 +2864,7 @@ export class Task {
       role: 'user',
       content: userContent
     })
-    const chatSettings = await getGlobalState('chatSettings')
+    const chatSettings = await this.getChatSettings()
     telemetryService.captureApiRequestEvent(
       this.taskId,
       this.apiProviderId ?? (await getGlobalState('apiProvider')),
@@ -2843,6 +2921,10 @@ export class Task {
               this.summarizeUpToTs = summarizeUpToTs
             }
             expandedContent = getSummaryToSkillPrompt(isChinese)
+          } else if (command === SLASH_COMMANDS.COMPACT) {
+            // The next API request summarizes and truncates the history before it is sent.
+            this.contextManager.requestTruncation()
+            expandedContent = getCompactPrompt(isChinese)
           }
         }
 
@@ -2889,7 +2971,7 @@ export class Task {
 
     const stream = this.attemptApiRequest(previousApiReqIndex)
 
-    const assistantMessage = await this.processStream(stream, streamMetrics, messageUpdater)
+    const assistantMessage = await this.processStream(stream, streamMetrics, messageUpdater, () => this.attemptApiRequest(previousApiReqIndex))
 
     await this.handleStreamUsageUpdate(streamMetrics, messageUpdater)
 
@@ -2948,10 +3030,16 @@ export class Task {
     // this.didAutomaticallyRetryFailedApiRequest = false
   }
 
-  private async processStream(stream: ApiStream, streamMetrics: StreamMetrics, messageUpdater: MessageUpdater): Promise<string> {
+  private async processStream(
+    stream: ApiStream,
+    streamMetrics: StreamMetrics,
+    messageUpdater: MessageUpdater,
+    retryStream?: () => ApiStream
+  ): Promise<string> {
     let assistantMessage = ''
     let reasoningMessage = ''
     let nativeToolCall = false
+    let retriesLeft = retryStream ? MAX_REASONING_ONLY_STREAM_RETRIES : 0
     this.isStreaming = true
 
     const abortStream = async (cancelReason: ChatermApiReqCancelReason, streamingFailedMessage?: string) => {
@@ -2959,24 +3047,49 @@ export class Task {
     }
 
     try {
-      for await (const chunk of stream) {
-        if (!chunk) continue
+      while (true) {
+        try {
+          for await (const chunk of stream) {
+            if (!chunk) continue
 
-        switch (chunk.type) {
-          case 'usage':
-            this.handleUsageChunk(chunk, streamMetrics)
-            break
-          case 'reasoning':
-            reasoningMessage = await this.handleReasoningChunk(chunk, reasoningMessage)
-            break
-          case 'text':
-            nativeToolCall ||= chunk.nativeToolCall === true
-            assistantMessage = await this.handleTextChunk(chunk, assistantMessage, reasoningMessage, nativeToolCall)
-            break
-        }
+            switch (chunk.type) {
+              case 'usage':
+                this.handleUsageChunk(chunk, streamMetrics)
+                break
+              case 'reasoning':
+                reasoningMessage = await this.handleReasoningChunk(chunk, reasoningMessage)
+                break
+              case 'text':
+                nativeToolCall ||= chunk.nativeToolCall === true
+                assistantMessage = await this.handleTextChunk(chunk, assistantMessage, reasoningMessage, nativeToolCall)
+                break
+            }
 
-        if (await this.shouldInterruptStream(assistantMessage, abortStream)) {
+            if (await this.shouldInterruptStream(assistantMessage, abortStream)) {
+              break
+            }
+          }
           break
+        } catch (error) {
+          // A stream that dropped before any text or tool call has produced nothing the
+          // user acted on, so it is safe to request it again instead of failing the task.
+          if (!retryStream || retriesLeft <= 0 || assistantMessage.length > 0 || this.abort) {
+            throw error
+          }
+          retriesLeft--
+          logger.warn('Stream failed before any text was received, retrying', {
+            event: 'agent.task.stream.retry',
+            retriesLeft,
+            hadReasoning: reasoningMessage.length > 0
+          })
+          // Discard the partial reasoning so it does not prefix the retried turn.
+          reasoningMessage = ''
+          const lastMessage = this.chatermMessages.at(-1)
+          if (lastMessage?.partial && lastMessage.say === 'reasoning') {
+            this.chatermMessages.pop()
+            await this.postStateToWebview()
+          }
+          stream = retryStream()
         }
       }
     } catch (error) {
@@ -3292,11 +3405,23 @@ export class Task {
 
         this.consecutiveMistakeCount = 0
         let didAutoApprove = false
-        const chatSettings = await getGlobalState('chatSettings')
+        const chatSettings = await this.getChatSettings()
         // The command card names the target host so the user knows where an approved command will run.
         const hostInfo = chatSettings?.mode === 'agent' ? this.buildHostInfo(ip) : undefined
 
-        if (chatSettings?.mode === 'cmd' || needsSecurityApproval) {
+        if (this.unattendedRun) {
+          const refusal = this.getUnattendedCommandRefusal(this.unattendedRun, command, needsSecurityApproval, requiresApprovalPerLLM)
+          this.removeLastPartialMessageIfExistsWithType('ask', 'command')
+          if (refusal) {
+            await this.say('command_blocked', refusal, false)
+            await this.pushToolResult(toolDescription, this.responseFormatter.toolError(refusal))
+            this.unattendedRun.onBlockedCommand(command)
+            await this.saveCheckpoint()
+            return
+          }
+          await this.say('command', command, false, hostInfo)
+          didAutoApprove = true
+        } else if (chatSettings?.mode === 'cmd' || needsSecurityApproval) {
           // If security confirmation needed, show security warning first
           if (needsSecurityApproval) {
             this.removeLastPartialMessageIfExistsWithType('ask', 'command')
@@ -3340,7 +3465,9 @@ export class Task {
         let [autoApproveSafe, autoApproveAll] = Array.isArray(autoApproveResult) ? autoApproveResult : [autoApproveResult, false]
 
         // If security confirmation already passed, skip auto-approval logic
-        if (
+        if (this.unattendedRun) {
+          // Already decided above.
+        } else if (
           !needsSecurityApproval &&
           ((!requiresApprovalPerLLM && autoApproveSafe) || (requiresApprovalPerLLM && autoApproveSafe && autoApproveAll))
         ) {
@@ -3790,7 +3917,9 @@ export class Task {
 
       const { response, text, contentParts } = await this.ask('followup', JSON.stringify(sharedMessage), false)
 
-      if (response === 'noButtonClicked') {
+      // An answer with neither text nor attachments carries nothing for the model, so treat it as skipped.
+      const isEmptyAnswer = !text?.trim() && !contentParts?.length
+      if (response === 'noButtonClicked' || isEmptyAnswer) {
         await this.recordFollowupAnswer(sharedMessage, { skipped: true })
         telemetryService.captureOptionsIgnored(this.taskId, options.length, 'act')
         await this.pushToolResult(
@@ -3813,7 +3942,7 @@ export class Task {
         telemetryService.captureOptionsIgnored(this.taskId, options.length, 'act')
       }
 
-      await this.pushToolResult(toolDescription, this.responseFormatter.toolResult(`<answer>\n${text}\n</answer>`))
+      await this.pushToolResult(toolDescription, this.responseFormatter.toolResult(`<answer>\n${text ?? ''}\n</answer>`))
       await this.saveCheckpoint()
     } catch (error) {
       await this.handleToolError(toolDescription, 'asking question', error as Error)
@@ -4086,7 +4215,7 @@ export class Task {
     const toolDescription = this.getToolDescription(block)
 
     // In chat mode, tools are not allowed - this is a pure conversation mode
-    const chatSettings = await getGlobalState('chatSettings')
+    const chatSettings = await this.getChatSettings()
     if (chatSettings?.mode === 'chat') {
       this.userMessageContent.push({
         type: 'text',
@@ -4586,7 +4715,24 @@ export class Task {
         return
       }
 
+      if (this.unattendedRun && !this.unattendedRun.allowWrites) {
+        const refusal = `Refused: this scheduled task runs unattended in read-only mode, so it cannot write ${filePath}.`
+        await this.say('command_blocked', refusal, false)
+        await this.pushToolResult(toolDescription, this.responseFormatter.toolError(refusal))
+        this.unattendedRun.onBlockedCommand(`write_to_file ${filePath}`)
+        await this.saveCheckpoint()
+        return
+      }
+
+      let previousContent: string | null | undefined
       if (ip && !this.isLocalHost(ip)) {
+        // Read the current content first so the Changes view can show a diff. Best effort only.
+        try {
+          previousContent = parseRemoteReadOutput(await this.executeCommandInRemoteServer(buildRemoteReadCommand(filePath), ip, undefined))
+        } catch (error) {
+          if (this.abort) throw error
+          previousContent = undefined
+        }
         // Remote file writing
         const escapedContent = content.replace(/'/g, "'\\''")
         const writeCommand = `cat > "${filePath}" << 'CHATERM_EOF'\n${escapedContent}\nCHATERM_EOF`
@@ -4605,13 +4751,16 @@ export class Task {
           return
         }
 
+        previousContent = await fs.readFile(fullPath, 'utf-8').catch(() => null)
+
         // Ensure parent directory exists
         await fs.mkdir(path.dirname(fullPath), { recursive: true })
         await fs.writeFile(fullPath, content, 'utf-8')
       }
 
-      // Display success message in UI
-      await this.say('text', `Wrote ${content.length} bytes to ${filePath}`, false)
+      // Display the change in UI
+      const changedHost = ip && !this.isLocalHost(ip) ? ip : undefined
+      await this.say('file_changed', JSON.stringify(buildFileChange(filePath, changedHost, previousContent, content)), false)
 
       // Push success result to LLM
       await this.pushToolResult(toolDescription, `Successfully wrote ${content.length} bytes to ${filePath}`)
@@ -5003,7 +5152,7 @@ export class Task {
   }
 
   private async buildSystemPrompt(): Promise<string> {
-    const chatSettings = await getGlobalState('chatSettings')
+    const chatSettings = await this.getChatSettings()
 
     // Get user language setting from renderer process
     let userLanguage = DEFAULT_LANGUAGE_SETTINGS
@@ -5174,7 +5323,7 @@ USERNAME:${localSystemInfo.userName}`
             systemInformation += `
             ## Host: ${host.host}
             ${this.messages.osVersion}: ${hostInfo.osVersion}
-            ${this.messages.defaultShell}: ${hostInfo.defaultShell}
+            ${this.messages.defaultShell}: ${hostInfo.defaultShell}${/powershell|pwsh/i.test(hostInfo.defaultShell) ? `\n            ${this.messages.powershellNote}` : ''}
             ${this.messages.homeDirectory}: ${hostInfo.homeDir.toPosix()}
             ${this.messages.hostname}: ${hostInfo.hostName}
             ${this.messages.user}: ${hostInfo.userName}
@@ -5182,7 +5331,7 @@ USERNAME:${localSystemInfo.userName}`
           `
           } catch (error) {
             logger.error(`Failed to get system information for host ${host.host}`, { error: error })
-            const chatSettings = await getGlobalState('chatSettings')
+            const chatSettings = await this.getChatSettings()
             const isLocalConnection = host.connection?.toLowerCase?.() === 'localhost' || this.isLocalHost(host.host) || host.uuid === 'localhost'
 
             if (chatSettings?.mode === 'agent' && isLocalConnection) {

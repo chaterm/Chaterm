@@ -5,6 +5,7 @@ import type { DbAiApi } from '../shared/db-ai-types'
 import type { BatchDeleteAssetsResult } from '../shared/asset-types'
 import type { SftpDownloadFileArgs } from '../shared/sftp-types'
 import type { ExternalMcpStatus } from '../shared/external-mcp'
+import type { ScheduledTask, ScheduledTaskInput, ScheduledTaskRun } from '../main/agent/shared/scheduled-task'
 
 interface FigSuggestion {
   text: string
@@ -575,6 +576,11 @@ interface ApiType {
   getMcpToolState: (serverName: string, toolName: string) => Promise<any>
   setMcpToolState: (serverName: string, toolName: string, enabled: boolean) => Promise<void>
   getAllMcpToolStates: () => Promise<Record<string, boolean>>
+  listScheduledTasks: () => Promise<ScheduledTask[]>
+  saveScheduledTask: (input: ScheduledTaskInput, id?: string) => Promise<string>
+  deleteScheduledTask: (id: string) => Promise<void>
+  runScheduledTaskNow: (id: string) => Promise<void>
+  listScheduledTaskRuns: (id: string) => Promise<ScheduledTaskRun[]>
   setMcpToolAutoApprove: (serverName: string, toolName: string, autoApprove: boolean) => Promise<void>
   onMcpStatusUpdate: (callback: (servers: any[]) => void) => () => void
   onMcpServerUpdate: (callback: (server: any) => void) => () => void

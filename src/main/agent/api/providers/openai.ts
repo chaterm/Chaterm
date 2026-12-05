@@ -79,6 +79,13 @@ function normalizeBaseUrl(url: string | undefined): string | undefined {
   return `${trimmed}${separator}v1`
 }
 
+// OpenAI reasoning models (o-series, GPT-5 and above) reject the legacy
+// `max_tokens` on chat completions and require `max_completion_tokens`.
+// Other OpenAI-compatible backends may only know `max_tokens`, so keep it there.
+function requiresMaxCompletionTokens(modelId: string): boolean {
+  return modelId.includes('o1') || modelId.includes('o3') || modelId.includes('o4') || modelId.startsWith('gpt-5') || modelId.startsWith('gpt-6')
+}
+
 export class OpenAiHandler implements ApiHandler {
   private options: ApiHandlerOptions
   private client: OpenAI
@@ -155,14 +162,19 @@ export class OpenAiHandler implements ApiHandler {
 
     if (isReasoningModelFamily) {
       openAiMessages = [{ role: 'developer', content: systemPrompt }, ...convertToOpenAiMessages(messages)]
-      reasoningEffort = (this.options.o3MiniReasoningEffort as ChatCompletionReasoningEffort) || 'medium'
+      // Prefer the effort the user picked in settings; ignore values this API does not accept.
+      const configuredEffort = this.options.reasoningEffort
+      reasoningEffort =
+        configuredEffort === 'low' || configuredEffort === 'medium' || configuredEffort === 'high'
+          ? configuredEffort
+          : (this.options.o3MiniReasoningEffort as ChatCompletionReasoningEffort) || 'medium'
     }
 
     const stream = await this.client.chat.completions.create({
       model: modelId,
       messages: openAiMessages,
       ...(supportsTemperature && { temperature }),
-      max_tokens: maxTokens,
+      ...(requiresMaxCompletionTokens(modelId) ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }),
       reasoning_effort: reasoningEffort,
       stream: true,
       stream_options: { include_usage: true }
@@ -263,10 +275,11 @@ export class OpenAiHandler implements ApiHandler {
           max_output_tokens: validationMaxOutputTokens
         })
       } else {
+        const modelId = this.options.openAiModelId || ''
         await this.client.chat.completions.create({
-          model: this.options.openAiModelId || '',
+          model: modelId,
           messages: [{ role: 'user', content: 'test' }],
-          max_tokens: validationMaxOutputTokens
+          ...(requiresMaxCompletionTokens(modelId) ? { max_completion_tokens: validationMaxOutputTokens } : { max_tokens: validationMaxOutputTokens })
         })
       }
       return { isValid: true }

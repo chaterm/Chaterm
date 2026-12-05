@@ -30,7 +30,7 @@ import { migrateCnUserDataOnFirstLaunch } from './storage/editionDataMigration'
 // Set environment variables
 process.env.IS_DEV = is.dev ? 'true' : 'false'
 
-import { registerSSHHandlers } from './ssh/sshHandle'
+import { registerSSHHandlers, sshConnections } from './ssh/sshHandle'
 import { registerLocalSSHHandlers } from './ssh/localSSHHandle'
 import { registerRemoteTerminalHandlers } from './ssh/agentHandle'
 import { registerK8sHandlers } from './k8s/k8sHandle'
@@ -52,6 +52,8 @@ import { getTaskMetadata, saveTaskTitle, saveTaskFavorite, getTaskList, forkTask
 import { createMainWindow, type WindowCreationResult } from './windowManager'
 import { registerWindowIpcHandlers } from './windowIpc'
 import { registerWindowMenu } from './windowMenu'
+import { confirmQuitWithActiveSessions } from './quitGuard'
+import { registerScheduledTasks } from './agent/services/scheduler/register'
 import { registerUpdater } from './updater'
 import { setupPluginIpc } from './plugin/pluginIpc'
 import { telemetryService, checkIsFirstLaunch, getMacAddress } from './agent/services/telemetry/TelemetryService'
@@ -667,6 +669,7 @@ app.whenReady().then(async () => {
     mark('chaterm/main/willCreateController')
     controller = new Controller(messageSender, ensureMcpConfigFileExists)
     mark('chaterm/main/didCreateController')
+    registerScheduledTasks(() => controller)
   } catch (error) {
     logger.error('Failed to initialize Controller', { error: error })
   }
@@ -758,7 +761,12 @@ app.on('window-all-closed', () => {
 })
 
 // Add the before-quit event listener here or towards the end of the file
-app.on('before-quit', async () => {
+app.on('before-quit', async (event) => {
+  // forceQuit is already set when an update is being installed or the quit was confirmed.
+  if (!forceQuit && !confirmQuitWithActiveSessions({ getActiveSessionCount: () => sshConnections.size, locale: app.getLocale() })) {
+    event.preventDefault()
+    return
+  }
   forceQuit = true
   logger.info('Application is about to quit. Disposing resources...')
   try {

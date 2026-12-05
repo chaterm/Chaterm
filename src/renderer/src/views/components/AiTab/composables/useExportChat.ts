@@ -1,6 +1,7 @@
 import { notification } from 'ant-design-vue'
 import { useSessionState } from './useSessionState'
 import type { ChatMessage, MessageContent } from '../types'
+import { parseFileChange } from '../fileChanges'
 import i18n from '@/locales'
 
 const logger = createRendererLogger('aitab.exportChat')
@@ -83,6 +84,13 @@ export function useExportChat() {
     if (msg.say === 'context_truncated') {
       const truncationText = getContextTruncationText(msg)
       return truncationText ? `${role}\n\n${truncationText}\n` : ''
+    }
+
+    if (msg.say === 'file_changed') {
+      const change = parseFileChange(text)
+      if (!change) return ''
+      const counts = change.added !== undefined ? ` (+${change.added} -${change.removed ?? 0})` : ''
+      return `${role}\n\n**File changed** \`${change.path}\`${counts}\n`
     }
 
     if (msg.action === 'approved') return `${role}\n\n✅ Approved\n`

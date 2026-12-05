@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventEmitter } from 'events'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 const { shouldOffloadMock, writeToolOutputMock, saveApiConversationHistoryMock, getGlobalStateMock } = vi.hoisted(() => ({
   shouldOffloadMock: vi.fn(() => false),
@@ -409,6 +412,100 @@ describe('Task tool result helpers', () => {
     const sent = (createMessage.mock.calls[0] as unknown[])[1] as Array<{ role: string; content: unknown[] }>
     expect(sent.map((m) => m.role)).toEqual(['user', 'assistant', 'user'])
     expect(sent[2].content).toHaveLength(2)
+  })
+
+  it('attemptApiRequest should send nothing when the task is stopped during context management', async () => {
+    const createMessage = vi.fn(async function* () {
+      yield { type: 'text', text: 'done' }
+    })
+    task.api = { createMessage, getModel: () => ({ id: 'm', info: { contextWindow: 200000 } }) }
+    task.buildSystemPrompt = vi.fn(async () => 'system')
+    task.getUserLocale = vi.fn(async () => 'en-US')
+    task.conversationHistoryDeletedRange = undefined
+    task.apiConversationHistory = [{ role: 'user', content: [{ type: 'text', text: 'task' }] }]
+    task.abort = false
+    task.contextManager = {
+      setLanguage: vi.fn(),
+      needsTruncation: vi.fn(() => false),
+      getNewContextMessagesAndMetadata: vi.fn(async (history: unknown[], ...rest: unknown[]) => {
+        // The task passes a cancellation probe that reflects its abort flag.
+        const shouldCancel = rest[5] as () => boolean
+        expect(shouldCancel()).toBe(false)
+        task.abort = true
+        expect(shouldCancel()).toBe(true)
+        return { truncatedConversationHistory: history, updatedConversationHistoryDeletedRange: false }
+      })
+    }
+
+    const chunks: unknown[] = []
+    for await (const chunk of task.attemptApiRequest(-1)) {
+      chunks.push(chunk)
+    }
+
+    expect(chunks).toEqual([])
+    expect(createMessage).not.toHaveBeenCalled()
+  })
+
+  describe('handleWriteToFileToolUse change tracking', () => {
+    const lastFileChange = () => {
+      const call = task.say.mock.calls.find((c: unknown[]) => c[0] === 'file_changed')
+      return JSON.parse(call[1])
+    }
+
+    beforeEach(() => {
+      task.say = vi.fn().mockResolvedValue(undefined)
+      task.pushToolResult = vi.fn().mockResolvedValue(undefined)
+      task.saveCheckpoint = vi.fn().mockResolvedValue(undefined)
+      task.handleToolError = vi.fn().mockResolvedValue(undefined)
+      task.abort = false
+    })
+
+    it('reports the diff against the previous content of a remote file', async () => {
+      task.executeCommandInRemoteServer = vi.fn().mockResolvedValueOnce('CHATERM_FILE_OK\nport=80\n').mockResolvedValueOnce('')
+
+      await task.handleWriteToFileToolUse({ name: 'write_to_file', params: { path: '/etc/app.conf', content: 'port=8080\n', ip: '10.0.0.1' } })
+
+      expect(task.executeCommandInRemoteServer).toHaveBeenCalledTimes(2)
+      expect(lastFileChange()).toMatchObject({ path: '/etc/app.conf', host: '10.0.0.1', isNew: false, added: 1, removed: 1 })
+      expect(task.handleToolError).not.toHaveBeenCalled()
+    })
+
+    it('still writes the remote file when the previous content cannot be read', async () => {
+      task.executeCommandInRemoteServer = vi.fn().mockRejectedValueOnce(new Error('read failed')).mockResolvedValueOnce('')
+
+      await task.handleWriteToFileToolUse({ name: 'write_to_file', params: { path: '/etc/app.conf', content: 'port=8080\n', ip: '10.0.0.1' } })
+
+      expect(task.executeCommandInRemoteServer).toHaveBeenCalledTimes(2)
+      expect(lastFileChange()).toEqual({ path: '/etc/app.conf', host: '10.0.0.1', isNew: false })
+    })
+
+    it('does not write when the task was aborted during the read', async () => {
+      task.executeCommandInRemoteServer = vi.fn(async () => {
+        task.abort = true
+        throw new Error('Chaterm instance aborted')
+      })
+
+      await task.handleWriteToFileToolUse({ name: 'write_to_file', params: { path: '/etc/app.conf', content: 'x', ip: '10.0.0.1' } })
+
+      expect(task.executeCommandInRemoteServer).toHaveBeenCalledTimes(1)
+      expect(task.handleToolError).toHaveBeenCalledTimes(1)
+    })
+
+    it('marks a local file that did not exist as new', async () => {
+      const workspace = await mkdtemp(join(tmpdir(), 'chaterm-write-'))
+      const cwd = vi.spyOn(process, 'cwd').mockReturnValue(workspace)
+      try {
+        await task.handleWriteToFileToolUse({ name: 'write_to_file', params: { path: 'notes.txt', content: 'one\ntwo\n' } })
+        expect(lastFileChange()).toMatchObject({ path: 'notes.txt', isNew: true, added: 2, removed: 0 })
+
+        task.say.mockClear()
+        await task.handleWriteToFileToolUse({ name: 'write_to_file', params: { path: 'notes.txt', content: 'one\n' } })
+        expect(lastFileChange()).toMatchObject({ isNew: false, added: 0, removed: 1 })
+      } finally {
+        cwd.mockRestore()
+        await rm(workspace, { recursive: true, force: true })
+      }
+    })
   })
 
   it('getToolDescription should format known and unknown tool names', () => {

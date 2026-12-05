@@ -31,7 +31,9 @@ vi.mock('@integrations/local-terminal', () => ({
   LocalTerminalManager: class {},
   LocalCommandProcess: class {}
 }))
-vi.mock('@services/telemetry/TelemetryService', () => ({ telemetryService: { captureTaskFeedback: vi.fn() } }))
+vi.mock('@services/telemetry/TelemetryService', () => ({
+  telemetryService: { captureTaskFeedback: vi.fn(), captureOptionsIgnored: vi.fn(), captureOptionSelected: vi.fn() }
+}))
 vi.mock('@api/index', () => ({
   ApiHandler: class {},
   buildApiHandler: vi.fn(() => ({}))
@@ -252,6 +254,223 @@ describe('Task dispatch and state flow', () => {
       await run({ type: 'text', text: `<execute_command><command>${encoded}</command></execute_command>` })
 
       expect(task.assistantMessageContent).toEqual([{ type: 'tool_use', name: 'execute_command', params: { command: encoded }, partial: false }])
+    })
+  })
+
+  describe('processStream retry before any text', () => {
+    const failingStream = (chunks: unknown[]) =>
+      (async function* () {
+        yield* chunks
+        throw new Error('socket closed')
+      })()
+    const okStream = () =>
+      (async function* () {
+        yield { type: 'text', text: 'done' }
+      })()
+
+    beforeEach(() => {
+      task.presentAssistantMessage = vi.fn()
+      task.abort = false
+      task.abandoned = false
+      task.didRejectTool = false
+      task.didAlreadyUseTool = false
+      task.handleStreamError = vi.fn().mockResolvedValue(undefined)
+    })
+
+    it('requests the stream again and drops partial reasoning when only reasoning arrived', async () => {
+      const retryStream = vi.fn(okStream)
+      task.postStateToWebview = vi.fn().mockResolvedValue(undefined)
+      // Stand in for say(): record the partial reasoning message the way the real method does.
+      task.say = vi.fn(async (type: string, text: string, partial: boolean) => {
+        task.chatermMessages = [{ type: 'say', say: type, text, partial }]
+      })
+      const result = await task.processStream(failingStream([{ type: 'reasoning', reasoning: 'thinking' }]), {}, vi.fn(), retryStream)
+
+      expect(result).toBe('done')
+      expect(retryStream).toHaveBeenCalledTimes(1)
+      expect(task.chatermMessages).toEqual([])
+      expect(task.postStateToWebview).toHaveBeenCalledTimes(1)
+      expect(task.handleStreamError).not.toHaveBeenCalled()
+    })
+
+    it('does not retry once text has been streamed', async () => {
+      const retryStream = vi.fn(okStream)
+      const result = await task.processStream(failingStream([{ type: 'text', text: 'partial' }]), {}, vi.fn(), retryStream)
+
+      expect(result).toBe('partial')
+      expect(retryStream).not.toHaveBeenCalled()
+      expect(task.handleStreamError).toHaveBeenCalledTimes(1)
+    })
+
+    it('gives up after the retry budget is spent', async () => {
+      const retryStream = vi.fn(() => failingStream([]))
+      await task.processStream(failingStream([]), {}, vi.fn(), retryStream)
+
+      expect(retryStream).toHaveBeenCalledTimes(2)
+      expect(task.handleStreamError).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('handleAskFollowupQuestionToolUse answers', () => {
+    const block = { type: 'tool_use', name: 'ask_followup_question', params: { question: 'Which host?' }, partial: false }
+    const answer = async (payload: { response: string; text?: string; contentParts?: unknown[] }) => {
+      task.handleAskFollowupQuestionToolUse = Task.prototype['handleAskFollowupQuestionToolUse']
+      task.autoApprovalSettings = { enableNotifications: false }
+      task.ask = vi.fn().mockResolvedValue(payload)
+      task.recordFollowupAnswer = vi.fn().mockResolvedValue(undefined)
+      task.saveUserMessage = vi.fn().mockResolvedValue(undefined)
+      task.pushToolResult = vi.fn().mockResolvedValue(undefined)
+      task.responseFormatter.questionSkipped = () => 'SKIPPED'
+      await task.handleAskFollowupQuestionToolUse(block)
+      return task.pushToolResult.mock.calls[0][1]
+    }
+
+    it('treats an answer with no text and no attachments as skipped', async () => {
+      expect(await answer({ response: 'messageResponse', text: '  ' })).toBe('<answer>\nSKIPPED\n</answer>')
+      expect(task.recordFollowupAnswer).toHaveBeenCalledWith(expect.anything(), { skipped: true })
+      expect(task.saveUserMessage).not.toHaveBeenCalled()
+    })
+
+    it('accepts an attachment-only answer without printing undefined', async () => {
+      const contentParts = [{ type: 'image' }]
+      expect(await answer({ response: 'messageResponse', contentParts })).toBe('<answer>\n\n</answer>')
+      expect(task.saveUserMessage).toHaveBeenCalledWith('', contentParts)
+    })
+
+    it('passes a typed answer through', async () => {
+      expect(await answer({ response: 'messageResponse', text: 'web-01' })).toBe('<answer>\nweb-01\n</answer>')
+    })
+  })
+
+  describe('unattended runs', () => {
+    let unattendedRun: { allowWrites: boolean; onBlockedCommand: ReturnType<typeof vi.fn>; onFinished: ReturnType<typeof vi.fn> }
+
+    beforeEach(() => {
+      unattendedRun = { allowWrites: false, onBlockedCommand: vi.fn(), onFinished: vi.fn() }
+      task.unattendedRun = unattendedRun
+      task.abortTask = vi.fn().mockResolvedValue(undefined)
+    })
+
+    it('forces agent mode only for unattended runs', async () => {
+      getGlobalStateMock.mockResolvedValue({ mode: 'cmd' })
+
+      expect(await task.getChatSettings()).toEqual({ mode: 'agent' })
+      task.unattendedRun = undefined
+      expect(await task.getChatSettings()).toEqual({ mode: 'cmd' })
+    })
+
+    it('finishes the run and stops the loop at the completion prompt', async () => {
+      await expect(task.answerAskUnattended(unattendedRun, 'completion_result', '')).resolves.toEqual({ response: 'yesButtonClicked' })
+
+      expect(unattendedRun.onFinished).toHaveBeenCalledWith({ status: 'success' })
+      expect(task.abortTask).toHaveBeenCalledTimes(1)
+    })
+
+    it('skips questions and accepts context condensing', async () => {
+      await expect(task.answerAskUnattended(unattendedRun, 'followup', '{}')).resolves.toEqual({ response: 'noButtonClicked' })
+      await expect(task.answerAskUnattended(unattendedRun, 'condense', 'summary')).resolves.toEqual({ response: 'yesButtonClicked' })
+      expect(unattendedRun.onFinished).not.toHaveBeenCalled()
+    })
+
+    it('denies approval prompts in read-only mode and approves them when writes are allowed', async () => {
+      await expect(task.answerAskUnattended(unattendedRun, 'mcp_tool_call', '')).resolves.toEqual({ response: 'noButtonClicked' })
+      expect(unattendedRun.onBlockedCommand).toHaveBeenCalledWith('mcp_tool_call')
+
+      unattendedRun.allowWrites = true
+      await expect(task.answerAskUnattended(unattendedRun, 'command', 'rm x')).resolves.toEqual({ response: 'yesButtonClicked' })
+      expect(unattendedRun.onBlockedCommand).toHaveBeenCalledTimes(1)
+    })
+
+    it('fails the run at any prompt that needs a person', async () => {
+      await expect(task.answerAskUnattended(unattendedRun, 'ssh_con_failed', 'refused')).rejects.toThrow(
+        'Unattended run stopped at prompt: ssh_con_failed'
+      )
+      await expect(task.answerAskUnattended(unattendedRun, 'api_req_failed')).rejects.toThrow()
+
+      expect(unattendedRun.onFinished).toHaveBeenNthCalledWith(1, { status: 'failed', error: 'ssh_con_failed: refused' })
+      expect(unattendedRun.onFinished).toHaveBeenNthCalledWith(2, { status: 'failed', error: 'api_req_failed' })
+      expect(task.abortTask).toHaveBeenCalledTimes(2)
+    })
+
+    it('ask answers without waiting for a user', async () => {
+      task.abort = false
+      task.addToChatermMessages = vi.fn().mockResolvedValue(undefined)
+      task.postStateToWebview = vi.fn().mockResolvedValue(undefined)
+
+      await expect(task.ask('followup', '{}')).resolves.toEqual({ response: 'noButtonClicked' })
+    })
+
+    it.each([
+      // [allowWrites, needsSecurityApproval, requiresApprovalPerLLM, command, refused]
+      [false, false, false, 'df -h', false],
+      [false, false, true, 'df -h', true],
+      [false, false, false, 'systemctl restart nginx', true],
+      [true, false, true, 'systemctl restart nginx', false],
+      [true, true, false, 'rm -rf /', true],
+      [false, true, false, 'df -h', true]
+    ])('command policy: allowWrites=%s security=%s llmFlag=%s %s -> refused=%s', (allowWrites, security, llmFlag, command, refused) => {
+      unattendedRun.allowWrites = allowWrites
+      const refusal = task.getUnattendedCommandRefusal(unattendedRun, command, security, llmFlag)
+      expect(refusal !== null).toBe(refused)
+    })
+
+    describe('handleExecuteCommandToolUse', () => {
+      const block = (command: string, requiresApproval = 'false') => ({
+        type: 'tool_use',
+        name: 'execute_command',
+        params: { command, ip: '10.0.0.1', requires_approval: requiresApproval },
+        partial: false
+      })
+
+      beforeEach(() => {
+        task.handleExecuteCommandToolUse = Task.prototype['handleExecuteCommandToolUse']
+        task.performCommandSecurityCheck = vi.fn().mockResolvedValue({ needsSecurityApproval: false, securityMessage: '', shouldReturn: false })
+        task.buildHostInfo = vi.fn(() => undefined)
+        task.removeLastPartialMessageIfExistsWithType = vi.fn()
+        task.pushToolResult = vi.fn().mockResolvedValue(undefined)
+        task.executeCommandTool = vi.fn().mockResolvedValue('output')
+        task.captureExecuteCommandUsage = vi.fn()
+        task.askApproval = vi.fn()
+        task.autoApprovalSettings = { enabled: true, actions: { executeSafeCommands: true, executeAllCommands: true }, enableNotifications: false }
+      })
+
+      it('runs a read-only command without asking', async () => {
+        await task.handleExecuteCommandToolUse(block('df -h'))
+
+        expect(task.askApproval).not.toHaveBeenCalled()
+        expect(task.say).toHaveBeenCalledWith('command', 'df -h', false, undefined)
+        expect(task.executeCommandTool).toHaveBeenCalledWith('df -h', '10.0.0.1')
+      })
+
+      it('refuses a write command even when global auto-approval allows all commands', async () => {
+        await task.handleExecuteCommandToolUse(block('systemctl restart nginx', 'true'))
+
+        expect(task.executeCommandTool).not.toHaveBeenCalled()
+        expect(task.askApproval).not.toHaveBeenCalled()
+        expect(unattendedRun.onBlockedCommand).toHaveBeenCalledWith('systemctl restart nginx')
+        expect(task.say).toHaveBeenCalledWith('command_blocked', expect.stringContaining('read-only mode'), false)
+        expect(task.pushToolResult).toHaveBeenCalledWith('[mock-tool]', expect.stringContaining('ERR:Refused'))
+      })
+
+      it('runs a write command when writes are allowed', async () => {
+        unattendedRun.allowWrites = true
+
+        await task.handleExecuteCommandToolUse(block('systemctl restart nginx', 'true'))
+
+        expect(task.executeCommandTool).toHaveBeenCalledWith('systemctl restart nginx', '10.0.0.1')
+        expect(unattendedRun.onBlockedCommand).not.toHaveBeenCalled()
+      })
+    })
+
+    it('refuses write_to_file in read-only mode', async () => {
+      task.pushToolResult = vi.fn().mockResolvedValue(undefined)
+      task.executeCommandInRemoteServer = vi.fn()
+
+      task.handleWriteToFileToolUse = Task.prototype['handleWriteToFileToolUse']
+      await task.handleWriteToFileToolUse({ name: 'write_to_file', params: { path: '/etc/x', content: 'a', ip: '10.0.0.1' } })
+
+      expect(task.executeCommandInRemoteServer).not.toHaveBeenCalled()
+      expect(unattendedRun.onBlockedCommand).toHaveBeenCalledWith('write_to_file /etc/x')
     })
   })
 

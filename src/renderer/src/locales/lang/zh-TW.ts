@@ -497,6 +497,8 @@ export default {
     ollamaBaseUrl: 'Ollama URL地址',
     ollamaBaseUrlPh: '請輸入URL地址',
     ollamaBaseUrlDescribe: 'Ollama 服務的基礎URL地址，默認為 http://localhost:11434',
+    ollamaInstalledModels: '已安裝的模型',
+    ollamaModelLoaded: '佔用記憶體：{size}',
     checkModelConfigFailMessage: '缺少必要的模型配置',
     checkModelConfigFailDescription: '請填寫必要的模型配置，設置->模型->添加模型->API 配置',
     noAvailableModelMessage: '沒有可用的模型',
@@ -1291,7 +1293,10 @@ export default {
     addSelected: '新增所選({count})',
     switchNotSupportAgent: '網路設備不支持 Agent 模式，已自動切換為 Command 模式',
     contextTruncating: '正在自動壓縮上下文資訊',
-    contextTruncated: '上下文資訊已自動壓縮'
+    contextTruncated: '上下文資訊已自動壓縮',
+    fileChangeNew: '新建',
+    fileChangeNoDiff: '無法顯示差異',
+    fileChangesSummary: '{count} 處檔案變更'
   },
   keyChain: {
     keyChain: '密鑰',
@@ -1715,6 +1720,63 @@ export default {
     seconds: '秒數',
     milliseconds: '毫秒數'
   },
+  scheduledTask: {
+    title: '排程任務',
+    description: '依排程執行 Agent 任務。任務只在 Chaterm 開啟時執行，關閉期間錯過的執行不會補跑。',
+    add: '新增任務',
+    empty: '尚無排程任務',
+    name: '名稱',
+    prompt: '提示詞',
+    promptPlaceholder: '讓 Agent 做什麼，例如：檢查磁碟使用率，回報超過 80% 的分割區',
+    hosts: '主機',
+    hostsPlaceholder: '選擇主機',
+    schedule: '執行週期',
+    minute: '分鐘',
+    enabled: '啟用',
+    runHistory: '執行歷史',
+    noRuns: '尚無執行紀錄',
+    model: '模型',
+    modelDefault: '預設模型',
+    timeout: '執行時限（分鐘）',
+    cronPlaceholder: '分 時 日 月 週，例如 0 8 * * 1-5',
+    allowWrites: '允許寫入操作',
+    allowWritesDescription: '關閉時只執行唯讀指令，其餘指令一律拒絕並記錄在執行結果中。',
+    allowWritesConfirmTitle: '允許此任務修改你的主機？',
+    allowWritesConfirmContent:
+      '開啟後，此任務會在無人審批的情況下執行會修改所選主機的指令。被安全策略標記為危險的指令仍然會被拒絕。只對你完全信任的提示詞開啟。',
+    allowWritesConfirmOk: '允許寫入',
+    writesAllowedTag: '允許寫入',
+    readOnlyTag: '唯讀',
+    runNow: '立即執行',
+    deleteConfirm: '刪除排程任務「{name}」？',
+    nextRun: '下次執行',
+    lastRun: '上次執行',
+    neverRun: '尚未執行',
+    blockedCommands: '拒絕了 {count} 條指令',
+    runStarted: '已開始執行',
+    operationFailed: '操作失敗',
+    kind: {
+      hourly: '每小時',
+      daily: '每天',
+      weekly: '每週',
+      cron: 'Cron 運算式'
+    },
+    weekday: {
+      0: '週日',
+      1: '週一',
+      2: '週二',
+      3: '週三',
+      4: '週四',
+      5: '週五',
+      6: '週六'
+    },
+    status: {
+      running: '執行中',
+      success: '成功',
+      failed: '失敗',
+      timeout: '逾時'
+    }
+  },
   mcp: {
     installInstructions: '安裝指令',
     copyInstallInstructions: '複製安裝指令',
@@ -1764,6 +1826,7 @@ export default {
     restartSuccess: '重啟成功',
     restartFailed: '重啟失敗',
     noTools: '暫無工具',
+    readOnly: '唯讀',
     noResources: '暫無資源',
     toolDescription: '工具描述',
     autoApproveHelp: '自動批准的工具將不需要用戶確認即可執行'

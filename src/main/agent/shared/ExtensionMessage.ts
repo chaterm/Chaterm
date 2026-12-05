@@ -172,6 +172,7 @@ export type ChatermSay =
   | 'skill_summary'
   | 'skill_activated'
   | 'context_truncated'
+  | 'file_changed'
   | 'db_query_result'
   | 'kb_search_progress'
 
@@ -224,3 +225,13 @@ export interface ChatermApiReqInfo {
 export type ChatermApiReqCancelReason = 'streaming_failed' | 'user_cancelled' | 'retries_exhausted'
 
 export const COMPLETION_RESULT_CHANGES_FLAG = 'HAS_CHANGES'
+
+// Payload of a `file_changed` say message: one write_to_file edit shown in the Changes view.
+export interface FileChangeInfo {
+  path: string
+  host?: string // set for remote hosts
+  isNew: boolean
+  added?: number // omitted when the previous content is unknown or the file is too large
+  removed?: number
+  diff?: string // unified diff hunks
+}

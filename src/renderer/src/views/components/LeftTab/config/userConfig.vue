@@ -109,18 +109,6 @@
           <Mcp />
         </a-tab-pane>
         <a-tab-pane
-          key="7"
-          type="card"
-        >
-          <template #tab>
-            <span class="settings-tab-label">
-              <ThunderboltFilled class="settings-tab-icon" />
-              <span>{{ $t('skills.title') }}</span>
-            </span>
-          </template>
-          <Skills />
-        </a-tab-pane>
-        <a-tab-pane
           key="8"
           type="card"
         >
@@ -212,7 +200,6 @@ import TrustedDevices from '@/views/components/LeftTab/setting/trustedDevices.vu
 import Rules from '@/views/components/LeftTab/setting/rules.vue'
 import About from '@/views/components/LeftTab/setting/about.vue'
 import Mcp from '@/views/components/LeftTab/setting/mcp.vue'
-import Skills from '@/views/components/LeftTab/setting/skills.vue'
 import {
   ApiFilled,
   AppstoreFilled,
@@ -227,7 +214,6 @@ import {
   ControlFilled,
   SafetyCertificateFilled,
   SettingFilled,
-  ThunderboltFilled,
   GoldFilled
 } from '@ant-design/icons-vue'
 import eventBus from '@/utils/eventBus'

@@ -173,6 +173,11 @@
                       </span>
                       <span class="context-truncated-line" />
                     </div>
+                    <!-- File written by the agent - shows the path, line counts and an expandable diff -->
+                    <FileChangeCard
+                      v-else-if="message.say === 'file_changed' && parseFileChange(message.content)"
+                      :change="parseFileChange(message.content)!"
+                    />
                     <div
                       v-else
                       class="assistant-message-container"
@@ -526,6 +531,7 @@
           </div>
         </div>
         <div class="bottom-container">
+          <FileChangesSummary :changes="collectFileChanges(tab.session.chatHistory)" />
           <div
             v-if="currentTab?.session.showRetryButton"
             class="bottom-buttons"
@@ -871,6 +877,9 @@ import AiChatSearchBar from './components/AiChatSearchBar.vue'
 import ChatNavRail from './components/ChatNavRail.vue'
 import MarkdownRenderer from './components/format/markdownRenderer.vue'
 import DbQueryResultCard from './components/DbQueryResultCard.vue'
+import FileChangeCard from './components/FileChangeCard.vue'
+import FileChangesSummary from './components/FileChangesSummary.vue'
+import { collectFileChanges, parseFileChange } from './fileChanges'
 import TodoInlineDisplay from './components/todo/TodoInlineDisplay.vue'
 import UserMessage from './components/message/UserMessage.vue'
 import FollowupOptions from './components/FollowupOptions.vue'

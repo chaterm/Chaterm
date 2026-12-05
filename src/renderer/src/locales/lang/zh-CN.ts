@@ -500,6 +500,8 @@ export default {
     ollamaBaseUrl: 'Ollama URL地址',
     ollamaBaseUrlPh: '请输入URL地址',
     ollamaBaseUrlDescribe: 'Ollama 服务的基础URL地址，默认为 http://localhost:11434',
+    ollamaInstalledModels: '已安装的模型',
+    ollamaModelLoaded: '占用内存：{size}',
     checkModelConfigFailMessage: '缺少必要的模型配置',
     checkModelConfigFailDescription: '请填写必要的模型配置，设置->模型->添加模型->API 配置',
     noAvailableModelMessage: '没有可用的模型',
@@ -1294,7 +1296,10 @@ export default {
     addSelected: '添加所选({count})',
     switchNotSupportAgent: '网络设备不支持 Agent 模式，已自动切换为 Command 模式',
     contextTruncating: '正在自动压缩上下文信息',
-    contextTruncated: '上下文信息已自动压缩'
+    contextTruncated: '上下文信息已自动压缩',
+    fileChangeNew: '新建',
+    fileChangeNoDiff: '无法显示差异',
+    fileChangesSummary: '{count} 处文件改动'
   },
   keyChain: {
     keyChain: '密钥',
@@ -1718,6 +1723,63 @@ export default {
     seconds: '秒数',
     milliseconds: '毫秒数'
   },
+  scheduledTask: {
+    title: '定时任务',
+    description: '按计划运行 Agent 任务。任务只在 Chaterm 打开时执行，关闭期间错过的执行不会补跑。',
+    add: '新建任务',
+    empty: '暂无定时任务',
+    name: '名称',
+    prompt: '提示词',
+    promptPlaceholder: '让 Agent 做什么，例如：检查磁盘使用率，报告超过 80% 的分区',
+    hosts: '主机',
+    hostsPlaceholder: '选择主机',
+    schedule: '执行周期',
+    minute: '分钟',
+    enabled: '启用',
+    runHistory: '运行历史',
+    noRuns: '暂无运行记录',
+    model: '模型',
+    modelDefault: '默认模型',
+    timeout: '运行时限（分钟）',
+    cronPlaceholder: '分 时 日 月 周，例如 0 8 * * 1-5',
+    allowWrites: '允许写操作',
+    allowWritesDescription: '关闭时只执行只读命令，其余命令一律拒绝并记录在运行结果中。',
+    allowWritesConfirmTitle: '允许此任务修改你的主机？',
+    allowWritesConfirmContent:
+      '开启后，此任务会在无人审批的情况下执行会修改所选主机的命令。被安全策略标记为危险的命令仍然会被拒绝。只对你完全信任的提示词开启。',
+    allowWritesConfirmOk: '允许写操作',
+    writesAllowedTag: '允许写操作',
+    readOnlyTag: '只读',
+    runNow: '立即运行',
+    deleteConfirm: '删除定时任务“{name}”？',
+    nextRun: '下次执行',
+    lastRun: '上次执行',
+    neverRun: '尚未执行',
+    blockedCommands: '拒绝了 {count} 条命令',
+    runStarted: '已开始运行',
+    operationFailed: '操作失败',
+    kind: {
+      hourly: '每小时',
+      daily: '每天',
+      weekly: '每周',
+      cron: 'Cron 表达式'
+    },
+    weekday: {
+      0: '周日',
+      1: '周一',
+      2: '周二',
+      3: '周三',
+      4: '周四',
+      5: '周五',
+      6: '周六'
+    },
+    status: {
+      running: '运行中',
+      success: '成功',
+      failed: '失败',
+      timeout: '超时'
+    }
+  },
   mcp: {
     externalTitle: '将 Chaterm 提供给通用 Agent',
     externalDescription: '通过 MCP 使用 Chaterm 管理的服务器和 SSH 命令执行能力',
@@ -1773,6 +1835,7 @@ export default {
     restartSuccess: '重启成功',
     restartFailed: '重启失败',
     noTools: '暂无工具',
+    readOnly: '只读',
     noResources: '暂无资源',
     toolDescription: '工具描述',
     autoApproveHelp: '自动批准的工具将不需要用户确认即可执行'

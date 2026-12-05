@@ -10,6 +10,7 @@ import { closeAllDispatchers } from '../proxy/index'
 type RecordedRequest = {
   url?: string
   headers: IncomingHttpHeaders
+  body: string
 }
 
 type RelayResponse = { status: number; body: string; contentType: string }
@@ -35,8 +36,12 @@ async function listen(server: Server): Promise<string> {
 async function startRelay(respond?: () => RelayResponse) {
   const requests: RecordedRequest[] = []
   const server = createServer((request, response) => {
-    requests.push({ url: request.url, headers: request.headers })
-    request.resume()
+    const recorded: RecordedRequest = { url: request.url, headers: request.headers, body: '' }
+    requests.push(recorded)
+    request.setEncoding('utf8')
+    request.on('data', (chunk: string) => {
+      recorded.body += chunk
+    })
     request.on('end', () => {
       const custom = respond?.()
       response.writeHead(custom?.status ?? 200, { 'content-type': custom?.contentType ?? 'application/json' })
@@ -206,6 +211,65 @@ describe('OpenAI compatible provider', () => {
       { type: 'reasoning', reasoning: 'because' },
       { type: 'usage', inputTokens: 11, outputTokens: 3 }
     ])
+  })
+
+  it.each([
+    ['gpt-6-sol', 'max_completion_tokens', 'max_tokens'],
+    ['o3-mini', 'max_completion_tokens', 'max_tokens'],
+    ['relay-openai-model', 'max_tokens', 'max_completion_tokens']
+  ])('sends the output limit of %s as %s', async (modelId, expectedField, absentField) => {
+    const { baseUrl, requests } = await startRelay(() => ({
+      status: 200,
+      contentType: 'text/event-stream',
+      body: sseBody([{ choices: [{ index: 0, delta: { content: 'ok' } }] }])
+    }))
+
+    const handler = buildApiHandler({
+      apiProvider: 'openai',
+      needProxy: false,
+      openAiBaseUrl: baseUrl,
+      openAiApiKey: 'openai-provider-test-key',
+      openAiModelId: modelId,
+      openAiModelInfo: { supportsPromptCache: false, maxTokens: 4096 }
+    })
+
+    for await (const _chunk of handler.createMessage('system', [{ role: 'user', content: 'hi' }])) {
+      // Drain the stream so the request is sent.
+    }
+    await expect(handler.validateApiKey()).resolves.toEqual({ isValid: true })
+
+    const [streamBody, validationBody] = requests.map((request) => JSON.parse(request.body))
+    expect(streamBody[expectedField]).toBe(4096)
+    expect(streamBody).not.toHaveProperty(absentField)
+    expect(validationBody[expectedField]).toBe(16)
+    expect(validationBody).not.toHaveProperty(absentField)
+  })
+
+  it.each([
+    ['high', 'high'],
+    ['unsupported', 'medium'],
+    [undefined, 'medium']
+  ])('sends reasoning effort %s from settings as %s for o-series models', async (configured, sent) => {
+    const { baseUrl, requests } = await startRelay(() => ({
+      status: 200,
+      contentType: 'text/event-stream',
+      body: sseBody([{ choices: [{ index: 0, delta: { content: 'ok' } }] }])
+    }))
+
+    const handler = buildApiHandler({
+      apiProvider: 'openai',
+      needProxy: false,
+      openAiBaseUrl: baseUrl,
+      openAiApiKey: 'openai-provider-test-key',
+      openAiModelId: 'o3-mini',
+      reasoningEffort: configured
+    })
+
+    for await (const _chunk of handler.createMessage('system', [{ role: 'user', content: 'hi' }])) {
+      // Drain the stream so the request is sent.
+    }
+
+    expect(JSON.parse(requests[0].body).reasoning_effort).toBe(sent)
   })
 
   it('exposes configured context and output limits for custom models', () => {

@@ -507,6 +507,8 @@ export default {
     ollamaBaseUrl: 'Ollama URL базы',
     ollamaBaseUrlPh: 'Введите Base URL',
     ollamaBaseUrlDescribe: 'URL базы для Ollama сервиса, по умолчанию http://localhost:11434',
+    ollamaInstalledModels: 'Установленные модели',
+    ollamaModelLoaded: 'В памяти: {size}',
     checkModelConfigFailMessage: 'Отсутствуют необходимые параметры конфигурации',
     checkModelConfigFailDescription:
       'Пожалуйста, заполните необходимую конфигурацию модели, Настройки -> Модели -> Добавить модель -> Конфигурация API',
@@ -1315,7 +1317,10 @@ export default {
     addSelected: 'Добавить выбранные({count})',
     switchNotSupportAgent: 'Сетевые устройства не поддерживают режим Agent, автоматически переключен на режим Command',
     contextTruncating: 'Идёт автоматическое сжатие контекстной информации',
-    contextTruncated: 'Контекстная информация автоматически сжата'
+    contextTruncated: 'Контекстная информация автоматически сжата',
+    fileChangeNew: 'новый',
+    fileChangeNoDiff: 'Различия недоступны',
+    fileChangesSummary: 'Изменений файлов: {count}'
   },
   keyChain: {
     keyChain: 'KeyChain',
@@ -1742,6 +1747,63 @@ export default {
     seconds: 'секунды',
     milliseconds: 'миллисекунды'
   },
+  scheduledTask: {
+    title: 'Запланированные задачи',
+    description: 'Запускает задачу Agent по расписанию. Задачи выполняются только пока Chaterm открыт; пропущенные запуски не выполняются позже.',
+    add: 'Новая задача',
+    empty: 'Нет запланированных задач',
+    name: 'Название',
+    prompt: 'Промпт',
+    promptPlaceholder: 'Что должен сделать Agent, например: проверить использование дисков и сообщить обо всём, что выше 80%',
+    hosts: 'Хосты',
+    hostsPlaceholder: 'Выберите хосты',
+    schedule: 'Расписание',
+    minute: 'Минута',
+    enabled: 'Включена',
+    runHistory: 'История запусков',
+    noRuns: 'Запусков пока нет',
+    model: 'Модель',
+    modelDefault: 'Модель по умолчанию',
+    timeout: 'Лимит времени (минуты)',
+    cronPlaceholder: 'минута час день месяц день-недели, например 0 8 * * 1-5',
+    allowWrites: 'Разрешить операции записи',
+    allowWritesDescription: 'Выключено: выполняются только команды чтения. Всё остальное отклоняется и перечисляется в результате запуска.',
+    allowWritesConfirmTitle: 'Разрешить этой задаче изменять ваши хосты?',
+    allowWritesConfirmContent:
+      'Если запись разрешена, задача выполняет команды, изменяющие выбранные хосты, без чьего-либо подтверждения. Команды, которые политика безопасности считает опасными, по-прежнему отклоняются. Включайте только для промпта, которому полностью доверяете.',
+    allowWritesConfirmOk: 'Разрешить запись',
+    writesAllowedTag: 'Запись разрешена',
+    readOnlyTag: 'Только чтение',
+    runNow: 'Запустить сейчас',
+    deleteConfirm: 'Удалить запланированную задачу «{name}»?',
+    nextRun: 'Следующий запуск',
+    lastRun: 'Последний запуск',
+    neverRun: 'ещё не запускалась',
+    blockedCommands: 'Отклонено команд: {count}',
+    runStarted: 'Запуск начат',
+    operationFailed: 'Операция не выполнена',
+    kind: {
+      hourly: 'Каждый час',
+      daily: 'Каждый день',
+      weekly: 'Каждую неделю',
+      cron: 'Cron-выражение'
+    },
+    weekday: {
+      0: 'Воскресенье',
+      1: 'Понедельник',
+      2: 'Вторник',
+      3: 'Среда',
+      4: 'Четверг',
+      5: 'Пятница',
+      6: 'Суббота'
+    },
+    status: {
+      running: 'Выполняется',
+      success: 'Успешно',
+      failed: 'Ошибка',
+      timeout: 'Превышено время'
+    }
+  },
   mcp: {
     installInstructions: 'Инструкция по установке',
     copyInstallInstructions: 'Копировать инструкцию по установке',
@@ -1791,6 +1853,7 @@ export default {
     restartSuccess: 'Перезапуск успешно',
     restartFailed: 'Ошибка перезапуска',
     noTools: 'Нет инструментов',
+    readOnly: 'только чтение',
     noResources: 'Нет ресурсов',
     toolDescription: 'Описание инструмента',
     autoApproveHelp: 'Автоматически одобренные инструменты будут выполняться без подтверждения пользователя'

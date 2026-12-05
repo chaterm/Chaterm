@@ -503,6 +503,8 @@ export default {
     ollamaBaseUrl: 'URL الأساسي ل Ollama',
     ollamaBaseUrlPh: 'أدخل URL الأساسي',
     ollamaBaseUrlDescribe: 'URL الأساسي ل Ollama service, يتم الافتراضي إلى http://localhost:11434',
+    ollamaInstalledModels: 'النماذج المثبتة',
+    ollamaModelLoaded: 'في الذاكرة: {size}',
     noAvailableModelMessage: 'لا يوجد نماذج متاحة',
     noAvailableModelDescription: 'الرجاء تسجيل الدخول لاستخدام النماذج المدمجة أو تكوين النماذج المتاحة',
     noAvailableModelDescriptionLoggedIn: 'الرجاء تكوين النماذج المتاحة',
@@ -1305,7 +1307,10 @@ export default {
     addSelected: 'إضافة المختار ({count})',
     switchNotSupportAgent: 'الأجهزة الشبكية لا تدعم وضع الذكاء الاصطناعي, تم التبديل تلقائيا إلى وضع الأمر',
     contextTruncating: 'يجري ضغط معلومات السياق تلقائياً',
-    contextTruncated: 'تم ضغط معلومات السياق تلقائياً'
+    contextTruncated: 'تم ضغط معلومات السياق تلقائياً',
+    fileChangeNew: 'جديد',
+    fileChangeNoDiff: 'الفروقات غير متاحة',
+    fileChangesSummary: '{count} تغييرات في الملفات'
   },
   keyChain: {
     keyChain: 'مفتاح الكي',
@@ -1731,6 +1736,63 @@ export default {
     seconds: 'ثواني',
     milliseconds: 'ملي ثانية'
   },
+  scheduledTask: {
+    title: 'المهام المجدولة',
+    description: 'تشغيل مهمة Agent وفق جدول زمني. تعمل المهام فقط أثناء فتح Chaterm، ولا يتم تعويض التشغيلات الفائتة أثناء إغلاقه.',
+    add: 'مهمة جديدة',
+    empty: 'لا توجد مهام مجدولة',
+    name: 'الاسم',
+    prompt: 'الموجّه',
+    promptPlaceholder: 'ما الذي يجب أن يفعله Agent، مثلاً: فحص استخدام الأقراص والإبلاغ عن كل ما يتجاوز 80%',
+    hosts: 'الخوادم',
+    hostsPlaceholder: 'اختر الخوادم',
+    schedule: 'الجدول الزمني',
+    minute: 'الدقيقة',
+    enabled: 'مفعّلة',
+    runHistory: 'سجل التشغيل',
+    noRuns: 'لا توجد تشغيلات بعد',
+    model: 'النموذج',
+    modelDefault: 'النموذج الافتراضي',
+    timeout: 'المهلة (بالدقائق)',
+    cronPlaceholder: 'دقيقة ساعة يوم شهر يوم-الأسبوع، مثلاً 0 8 * * 1-5',
+    allowWrites: 'السماح بعمليات الكتابة',
+    allowWritesDescription: 'عند الإيقاف: تُنفَّذ أوامر القراءة فقط. كل ما عداها يُرفض ويُدرج في نتيجة التشغيل.',
+    allowWritesConfirmTitle: 'هل تسمح لهذه المهمة بتغيير خوادمك؟',
+    allowWritesConfirmContent:
+      'عند السماح بالكتابة، تنفّذ هذه المهمة أوامر تعدّل الخوادم المحددة دون أن يوافق عليها أحد. الأوامر التي تصنّفها سياسة الأمان على أنها خطيرة تبقى مرفوضة. فعّل هذا الخيار فقط لموجّه تثق به تماماً.',
+    allowWritesConfirmOk: 'السماح بالكتابة',
+    writesAllowedTag: 'الكتابة مسموحة',
+    readOnlyTag: 'للقراءة فقط',
+    runNow: 'تشغيل الآن',
+    deleteConfirm: 'حذف المهمة المجدولة "{name}"؟',
+    nextRun: 'التشغيل التالي',
+    lastRun: 'آخر تشغيل',
+    neverRun: 'لم تُشغَّل بعد',
+    blockedCommands: 'تم رفض {count} أمر',
+    runStarted: 'بدأ التشغيل',
+    operationFailed: 'فشلت العملية',
+    kind: {
+      hourly: 'كل ساعة',
+      daily: 'كل يوم',
+      weekly: 'كل أسبوع',
+      cron: 'تعبير Cron'
+    },
+    weekday: {
+      0: 'الأحد',
+      1: 'الاثنين',
+      2: 'الثلاثاء',
+      3: 'الأربعاء',
+      4: 'الخميس',
+      5: 'الجمعة',
+      6: 'السبت'
+    },
+    status: {
+      running: 'قيد التشغيل',
+      success: 'نجح',
+      failed: 'فشل',
+      timeout: 'انتهت المهلة'
+    }
+  },
   mcp: {
     installInstructions: 'تعليمات التثبيت',
     copyInstallInstructions: 'نسخ تعليمات التثبيت',
@@ -1780,6 +1842,7 @@ export default {
     restartSuccess: 'تم إعادة التشغيل بنجاح',
     restartFailed: 'فشل إعادة التشغيل',
     noTools: 'لا يوجد أدوات',
+    readOnly: 'للقراءة فقط',
     noResources: 'لا يوجد موارد',
     toolDescription: 'وصف الأداة',
     autoApproveHelp: 'الأدوات الموافق عليها تنفيذ دون الحاجة للتأكيد من المستخدم'

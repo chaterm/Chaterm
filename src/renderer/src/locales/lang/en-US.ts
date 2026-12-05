@@ -509,6 +509,8 @@ export default {
     ollamaBaseUrl: 'Ollama Base URL',
     ollamaBaseUrlPh: 'Enter Base URL',
     ollamaBaseUrlDescribe: 'Base URL for Ollama service, defaults to http://localhost:11434',
+    ollamaInstalledModels: 'Installed models',
+    ollamaModelLoaded: 'In memory: {size}',
     checkModelConfigFailMessage: 'Missing configuration parameters',
     checkModelConfigFailDescription: 'Please fill in the necessary model configuration, Setting -> Models -> Add Model -> API Configuration',
     noAvailableModelMessage: 'No available models',
@@ -1316,7 +1318,10 @@ export default {
     addSelected: 'Add selected({count})',
     switchNotSupportAgent: 'Network devices do not support Agent mode, automatically switched to Command mode',
     contextTruncating: 'Compressing context automatically',
-    contextTruncated: 'Context compressed automatically'
+    contextTruncated: 'Context compressed automatically',
+    fileChangeNew: 'new',
+    fileChangeNoDiff: 'Diff not available',
+    fileChangesSummary: '{count} file change(s)'
   },
   keyChain: {
     keyChain: 'KeyChain',
@@ -1742,6 +1747,63 @@ export default {
     seconds: 'seconds',
     milliseconds: 'milliseconds'
   },
+  scheduledTask: {
+    title: 'Scheduled Tasks',
+    description: 'Run an Agent task on a schedule. Tasks run only while Chaterm is open; runs missed while it is closed are skipped.',
+    add: 'New task',
+    empty: 'No scheduled tasks',
+    name: 'Name',
+    prompt: 'Prompt',
+    promptPlaceholder: 'What the Agent should do, for example: check disk usage and report anything above 80%',
+    hosts: 'Hosts',
+    hostsPlaceholder: 'Select hosts',
+    schedule: 'Schedule',
+    minute: 'Minute',
+    enabled: 'Enabled',
+    runHistory: 'Run history',
+    noRuns: 'No runs yet',
+    model: 'Model',
+    modelDefault: 'Default model',
+    timeout: 'Time limit (minutes)',
+    cronPlaceholder: 'minute hour day month weekday, for example 0 8 * * 1-5',
+    allowWrites: 'Allow write operations',
+    allowWritesDescription: 'Off: only read-only commands run. Everything else is refused and listed in the run result.',
+    allowWritesConfirmTitle: 'Allow this task to change your hosts?',
+    allowWritesConfirmContent:
+      'With writes allowed, this task runs commands that modify the selected hosts while nobody is there to approve them. Commands the security policy flags as dangerous are still refused. Turn this on only for a prompt you fully trust.',
+    allowWritesConfirmOk: 'Allow writes',
+    writesAllowedTag: 'Writes allowed',
+    readOnlyTag: 'Read-only',
+    runNow: 'Run now',
+    deleteConfirm: 'Delete scheduled task "{name}"?',
+    nextRun: 'Next run',
+    lastRun: 'Last run',
+    neverRun: 'not run yet',
+    blockedCommands: '{count} command(s) refused',
+    runStarted: 'Run started',
+    operationFailed: 'Operation failed',
+    kind: {
+      hourly: 'Every hour',
+      daily: 'Every day',
+      weekly: 'Every week',
+      cron: 'Cron expression'
+    },
+    weekday: {
+      0: 'Sunday',
+      1: 'Monday',
+      2: 'Tuesday',
+      3: 'Wednesday',
+      4: 'Thursday',
+      5: 'Friday',
+      6: 'Saturday'
+    },
+    status: {
+      running: 'Running',
+      success: 'Succeeded',
+      failed: 'Failed',
+      timeout: 'Timed out'
+    }
+  },
   mcp: {
     externalTitle: 'Expose Chaterm to coding agents',
     externalDescription: 'Let coding agents use Chaterm-managed targets and SSH command execution through MCP',
@@ -1797,6 +1859,7 @@ export default {
     restartSuccess: 'Restarted successfully',
     restartFailed: 'Restart failed',
     noTools: 'No tools',
+    readOnly: 'read-only',
     noResources: 'No resources',
     toolDescription: 'Tool Description',
     autoApproveHelp: 'Auto-approved tools will execute without user confirmation'

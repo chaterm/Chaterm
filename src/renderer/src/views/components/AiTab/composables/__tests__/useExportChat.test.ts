@@ -315,6 +315,41 @@ describe('useExportChat', () => {
       expect(mockWriteLocalFile).toHaveBeenCalledWith('/path/to/file.md', expect.stringContaining('Search results here'))
     })
 
+    it('should format file change messages and skip malformed ones', async () => {
+      chatHistory.value = [
+        {
+          id: 'msg-1',
+          role: 'assistant',
+          content: JSON.stringify({ path: '/etc/app.conf', isNew: false, added: 2, removed: 1 }),
+          type: 'say',
+          ask: '',
+          say: 'file_changed',
+          ts: 100
+        },
+        {
+          id: 'msg-2',
+          role: 'assistant',
+          content: JSON.stringify({ path: 'big.log', isNew: false }),
+          type: 'say',
+          ask: '',
+          say: 'file_changed',
+          ts: 101
+        },
+        { id: 'msg-3', role: 'assistant', content: 'broken payload', type: 'say', ask: '', say: 'file_changed', ts: 102 }
+      ]
+
+      mockOpenSaveDialog.mockResolvedValue('/path/to/file.md')
+      mockWriteLocalFile.mockResolvedValue(undefined)
+
+      const { exportChat } = useExportChat()
+      await exportChat()
+
+      const exported = mockWriteLocalFile.mock.calls[0][1] as string
+      expect(exported).toContain('**File changed** `/etc/app.conf` (+2 -1)')
+      expect(exported).toContain('**File changed** `big.log`\n')
+      expect(exported).not.toContain('broken payload')
+    })
+
     it('should handle executed command in command messages', async () => {
       chatHistory.value = [
         {

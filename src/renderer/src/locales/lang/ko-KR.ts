@@ -500,6 +500,8 @@ export default {
     ollamaBaseUrl: 'Ollama 기본 URL',
     ollamaBaseUrlPh: '기본 URL을 입력해주세요',
     ollamaBaseUrlDescribe: 'Ollama 서비스의 기본 URL, 기본값은 http://localhost:11434',
+    ollamaInstalledModels: '설치된 모델',
+    ollamaModelLoaded: '메모리 사용량: {size}',
     checkModelConfigFailMessage: '필요한 모델 설정이 없습니다',
     checkModelConfigFailDescription: '필요한 모델 설정을 입력해주세요, 설정 -> 모델 -> 모델 추가 -> API 설정',
     noAvailableModelMessage: '사용 가능한 모델이 없습니다',
@@ -1300,7 +1302,10 @@ export default {
     addSelected: '선택 추가({count})',
     switchNotSupportAgent: '네트워크 장치는 Agent 모드를 지원하지 않습니다. Command 모드로 자동 전환되었습니다',
     contextTruncating: '컨텍스트 정보를 자동으로 압축하는 중입니다',
-    contextTruncated: '컨텍스트 정보가 자동으로 압축되었습니다'
+    contextTruncated: '컨텍스트 정보가 자동으로 압축되었습니다',
+    fileChangeNew: '새 파일',
+    fileChangeNoDiff: '변경 내용을 표시할 수 없습니다',
+    fileChangesSummary: '파일 변경 {count}건'
   },
   keyChain: {
     keyChain: '키체인',
@@ -1724,6 +1729,63 @@ export default {
     seconds: '초',
     milliseconds: '밀리초'
   },
+  scheduledTask: {
+    title: '예약 작업',
+    description: '일정에 따라 Agent 작업을 실행합니다. 작업은 Chaterm이 열려 있을 때만 실행되며, 닫혀 있는 동안 놓친 실행은 건너뜁니다.',
+    add: '새 작업',
+    empty: '예약 작업이 없습니다',
+    name: '이름',
+    prompt: '프롬프트',
+    promptPlaceholder: 'Agent가 할 일. 예: 디스크 사용량을 확인하고 80%를 넘는 항목을 보고',
+    hosts: '호스트',
+    hostsPlaceholder: '호스트 선택',
+    schedule: '실행 주기',
+    minute: '분',
+    enabled: '사용',
+    runHistory: '실행 기록',
+    noRuns: '아직 실행 기록이 없습니다',
+    model: '모델',
+    modelDefault: '기본 모델',
+    timeout: '실행 제한 시간(분)',
+    cronPlaceholder: '분 시 일 월 요일, 예: 0 8 * * 1-5',
+    allowWrites: '쓰기 작업 허용',
+    allowWritesDescription: '끄면 읽기 전용 명령만 실행합니다. 그 외 명령은 거부되고 실행 결과에 기록됩니다.',
+    allowWritesConfirmTitle: '이 작업이 호스트를 변경하도록 허용할까요?',
+    allowWritesConfirmContent:
+      '허용하면 이 작업은 승인할 사람이 없는 상태에서 선택한 호스트를 변경하는 명령을 실행합니다. 보안 정책이 위험하다고 표시한 명령은 계속 거부됩니다. 완전히 신뢰하는 프롬프트에만 켜세요.',
+    allowWritesConfirmOk: '쓰기 허용',
+    writesAllowedTag: '쓰기 허용됨',
+    readOnlyTag: '읽기 전용',
+    runNow: '지금 실행',
+    deleteConfirm: '예약 작업 "{name}"을(를) 삭제할까요?',
+    nextRun: '다음 실행',
+    lastRun: '마지막 실행',
+    neverRun: '아직 실행되지 않음',
+    blockedCommands: '명령 {count}개 거부됨',
+    runStarted: '실행을 시작했습니다',
+    operationFailed: '작업 실패',
+    kind: {
+      hourly: '매시간',
+      daily: '매일',
+      weekly: '매주',
+      cron: 'Cron 표현식'
+    },
+    weekday: {
+      0: '일요일',
+      1: '월요일',
+      2: '화요일',
+      3: '수요일',
+      4: '목요일',
+      5: '금요일',
+      6: '토요일'
+    },
+    status: {
+      running: '실행 중',
+      success: '성공',
+      failed: '실패',
+      timeout: '시간 초과'
+    }
+  },
   mcp: {
     installInstructions: '설치 안내',
     copyInstallInstructions: '설치 안내 복사',
@@ -1773,6 +1835,7 @@ export default {
     restartSuccess: '재시작 성공',
     restartFailed: '재시작 실패',
     noTools: '도구 없음',
+    readOnly: '읽기 전용',
     noResources: '리소스 없음',
     toolDescription: '도구 설명',
     autoApproveHelp: '자동 승인된 도구는 사용자 확인 없이 실행됩니다'

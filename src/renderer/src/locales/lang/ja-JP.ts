@@ -503,6 +503,8 @@ export default {
     ollamaBaseUrl: 'OllamaベースURL',
     ollamaBaseUrlPh: 'ベースURLを入力してください',
     ollamaBaseUrlDescribe: 'OllamaサービスのベースURL、デフォルトはhttp://localhost:11434',
+    ollamaInstalledModels: 'インストール済みモデル',
+    ollamaModelLoaded: 'メモリ使用量：{size}',
     checkModelConfigFailMessage: '必要なモデル設定が不足しています',
     checkModelConfigFailDescription: '必要なモデル設定を入力してください。設定->モデル->モデルを追加->API設定',
     noAvailableModelMessage: '利用可能なモデルがありません',
@@ -1307,7 +1309,10 @@ export default {
     addSelected: '選択項目を追加({count})',
     switchNotSupportAgent: 'ネットワーク機器はAgentモードをサポートしていません。Commandモードに自動切り替えしました',
     contextTruncating: 'コンテキスト情報を自動圧縮しています',
-    contextTruncated: 'コンテキスト情報は自動圧縮されました'
+    contextTruncated: 'コンテキスト情報は自動圧縮されました',
+    fileChangeNew: '新規',
+    fileChangeNoDiff: '差分を表示できません',
+    fileChangesSummary: '{count} 件のファイル変更'
   },
   keyChain: {
     keyChain: 'キーチェーン',
@@ -1734,6 +1739,63 @@ export default {
     seconds: '秒数',
     milliseconds: 'ミリ秒数'
   },
+  scheduledTask: {
+    title: 'スケジュールタスク',
+    description: 'スケジュールに従って Agent タスクを実行します。タスクは Chaterm の起動中のみ実行され、終了中に逃した実行は行われません。',
+    add: '新規タスク',
+    empty: 'スケジュールタスクはありません',
+    name: '名前',
+    prompt: 'プロンプト',
+    promptPlaceholder: 'Agent に実行させる内容。例：ディスク使用率を確認し、80% を超えるものを報告する',
+    hosts: 'ホスト',
+    hostsPlaceholder: 'ホストを選択',
+    schedule: '実行スケジュール',
+    minute: '分',
+    enabled: '有効',
+    runHistory: '実行履歴',
+    noRuns: '実行履歴はまだありません',
+    model: 'モデル',
+    modelDefault: 'デフォルトモデル',
+    timeout: '実行時間の上限（分）',
+    cronPlaceholder: '分 時 日 月 曜日、例：0 8 * * 1-5',
+    allowWrites: '書き込み操作を許可',
+    allowWritesDescription: 'オフの場合、読み取り専用コマンドのみ実行します。それ以外は拒否され、実行結果に記録されます。',
+    allowWritesConfirmTitle: 'このタスクにホストの変更を許可しますか？',
+    allowWritesConfirmContent:
+      '許可すると、このタスクは承認者がいない状態で、選択したホストを変更するコマンドを実行します。セキュリティポリシーが危険と判定したコマンドは引き続き拒否されます。完全に信頼できるプロンプトでのみ有効にしてください。',
+    allowWritesConfirmOk: '書き込みを許可',
+    writesAllowedTag: '書き込み許可',
+    readOnlyTag: '読み取り専用',
+    runNow: '今すぐ実行',
+    deleteConfirm: 'スケジュールタスク「{name}」を削除しますか？',
+    nextRun: '次回実行',
+    lastRun: '前回実行',
+    neverRun: '未実行',
+    blockedCommands: '{count} 件のコマンドを拒否',
+    runStarted: '実行を開始しました',
+    operationFailed: '操作に失敗しました',
+    kind: {
+      hourly: '毎時',
+      daily: '毎日',
+      weekly: '毎週',
+      cron: 'Cron 式'
+    },
+    weekday: {
+      0: '日曜日',
+      1: '月曜日',
+      2: '火曜日',
+      3: '水曜日',
+      4: '木曜日',
+      5: '金曜日',
+      6: '土曜日'
+    },
+    status: {
+      running: '実行中',
+      success: '成功',
+      failed: '失敗',
+      timeout: 'タイムアウト'
+    }
+  },
   mcp: {
     installInstructions: 'インストール手順',
     copyInstallInstructions: 'インストール手順をコピー',
@@ -1783,6 +1845,7 @@ export default {
     restartSuccess: '再起動成功',
     restartFailed: '再起動に失敗しました',
     noTools: 'ツールがありません',
+    readOnly: '読み取り専用',
     noResources: 'リソースがありません',
     toolDescription: 'ツール説明',
     autoApproveHelp: '自動承認されたツールはユーザーの確認なしに実行されます'

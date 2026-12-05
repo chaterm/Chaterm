@@ -137,6 +137,15 @@ interface PriceTier {
   price: number // Price per million tokens for this tier.
 }
 
+// Details of a model installed on a local runtime such as Ollama.
+export interface LocalModelDetail {
+  name: string
+  sizeBytes: number // size on disk
+  parameterSize?: string
+  quantization?: string
+  loadedBytes?: number // memory in use; set only while the model is loaded
+}
+
 export interface ModelInfo {
   maxTokens?: number
   contextWindow?: number

@@ -26,6 +26,7 @@ export interface Messages {
   // System information labels
   osVersion: string
   defaultShell: string
+  powershellNote: string
   homeDirectory: string
   currentWorkingDirectory: string
   hostname: string
@@ -160,6 +161,8 @@ export const messagesEN: Messages = {
   // System information labels
   osVersion: 'Operating System',
   defaultShell: 'Default Shell',
+  powershellNote:
+    'Shell notes: this host runs PowerShell. The escape character is the backtick (`), not the backslash. Wrap literal paths and strings in single quotes. Prefer native cmdlets over `cmd /c`. Ask the user to confirm before any recursive delete (for example `Remove-Item -Recurse`).',
   homeDirectory: 'Home Directory',
   currentWorkingDirectory: 'Current Working Directory',
   hostname: 'Hostname',
@@ -299,6 +302,8 @@ export const messagesCN: Messages = {
   // 系统信息标签
   osVersion: '操作系统',
   defaultShell: '默认Shell',
+  powershellNote:
+    'Shell 说明：该主机使用 PowerShell。转义字符是反引号（`），不是反斜杠。字面路径和字符串请用单引号包裹。优先使用原生 cmdlet，而不是 `cmd /c`。执行任何递归删除（例如 `Remove-Item -Recurse`）前，先请用户确认。',
   homeDirectory: '主目录',
   currentWorkingDirectory: '当前工作目录',
   hostname: '主机名',

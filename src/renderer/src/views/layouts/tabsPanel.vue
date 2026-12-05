@@ -67,6 +67,14 @@
             :jump-token="localTab.props.jumpToken"
             :mode="localTab.mode"
           />
+          <SkillDetail
+            v-if="localTab.content === 'skillDetail' && localTab.props"
+            :skill-name="localTab.props.itemId || ''"
+          />
+          <ScheduledTaskDetail
+            v-if="localTab.content === 'scheduledTaskDetail' && localTab.props"
+            :task-id="localTab.props.itemId || ''"
+          />
           <Kubernetes v-if="localTab.content === 'kubernetes'" />
           <K8sClusterConfig v-if="localTab.content === 'k8sClusterConfig'" />
           <AliasConfig v-if="localTab.content === 'aliasConfig'" />
@@ -112,6 +120,8 @@ import SshConnect from '@views/components/Ssh/sshConnect.vue'
 import K8sConnect from '@views/components/K8s/K8sConnect.vue'
 import Files from '@views/components/Files/index.vue'
 import KnowledgeCenterEditor from '@views/components/Editors/KnowledgeCenterEditor.vue'
+import SkillDetail from '@views/components/Skills/SkillDetail.vue'
+import ScheduledTaskDetail from '@views/components/ScheduledTasks/ScheduledTaskDetail.vue'
 import Kubernetes from '@views/components/Kubernetes/index.vue'
 import K8sClusterConfig from '@views/components/K8s/K8sClusterConfig.vue'
 import McpConfigEditor from '@views/components/Editors/McpConfigEditor.vue'
@@ -141,6 +151,8 @@ interface TabItem {
     endLine?: number
     jumpToken?: number | string
     organizationUuid?: string
+    // Skill name or scheduled task id shown by a detail tab; empty for a new item
+    itemId?: string
   }
   mode?: 'editor' | 'preview'
   closeCurrentPanel?: (panelId?: string) => void

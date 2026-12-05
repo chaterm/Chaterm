@@ -206,6 +206,7 @@ interface MockBuildSystemPromptThis {
   }
   customInstructions?: string
   dbContext?: { assetId?: string; dbType?: 'mysql' | 'postgresql' | 'sqlite' | 'oracle'; databaseName?: string; schemaName?: string }
+  getChatSettings: () => Promise<unknown>
   buildMcpToolsSection: (userLanguage: string) => Promise<string | null>
   buildSkillsSection: () => string | null
 }
@@ -229,6 +230,7 @@ describe('Task.buildSystemPrompt - workspace-aware system information suffix', (
         languageRules: 'Always answer in the user language.'
       },
       dbContext: { assetId: 'ast-1', dbType: 'postgresql', databaseName: 'app_prod', schemaName: 'public' },
+      getChatSettings: Task.prototype['getChatSettings'],
       buildMcpToolsSection: vi.fn(async () => null),
       buildSkillsSection: vi.fn(() => null)
     }
@@ -238,6 +240,38 @@ describe('Task.buildSystemPrompt - workspace-aware system information suffix', (
     expect(prompt).toContain('Chaterm DB-AI')
     expect(prompt).not.toContain('# SYSTEM INFORMATION')
     expect(prompt).not.toContain('## Host:')
+  })
+
+  it.each([
+    ['pwsh.exe', true],
+    ['/bin/bash', false]
+  ])('workspace=server adds the PowerShell note only for PowerShell hosts (%s)', async (defaultShell, expectNote) => {
+    vi.mocked(getGlobalState).mockResolvedValue({ mode: 'agent' } as any)
+    vi.mocked(getUserConfig).mockResolvedValue({ language: 'en-US' } as any)
+
+    const mockThis = {
+      workspace: 'server',
+      hosts: [{ host: '10.0.0.1' }],
+      messages: {
+        systemInformationTitle: 'SYSTEM INFORMATION',
+        languageSettingsTitle: 'Language Settings',
+        defaultLanguage: 'Default language: {{language}}',
+        languageRules: 'Always answer in the user language.',
+        defaultShell: 'Default Shell',
+        powershellNote: 'POWERSHELL NOTE'
+      },
+      hostSystemInfoCache: new Map([['10.0.0.1', { osVersion: 'os', defaultShell, homeDir: '/home/u', hostName: 'h', userName: 'u' }]]),
+      isK8sHost: () => false,
+      isLocalHost: () => false,
+      getChatSettings: Task.prototype['getChatSettings'],
+      buildMcpToolsSection: vi.fn(async () => null),
+      buildSkillsSection: vi.fn(() => null)
+    }
+
+    const prompt = await Task.prototype['buildSystemPrompt'].call(mockThis as unknown as Task)
+
+    expect(prompt).toContain(`Default Shell: ${defaultShell}`)
+    expect(prompt.includes('POWERSHELL NOTE')).toBe(expectNote)
   })
 })
 

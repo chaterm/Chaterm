@@ -1074,6 +1074,39 @@ describe('Model Component', () => {
       expect(notification.success).toHaveBeenCalledWith({ message: 'user.fetchModelsSuccessMessage', duration: 3 })
     })
 
+    it('lists installed Ollama models with their size and the memory used by loaded ones', async () => {
+      const vm = wrapper.vm as any
+      vm.addModelSwitch = true
+      mockWindowApi.fetchProviderModels.mockResolvedValue({
+        models: ['llama3.1:8b', 'qwen2.5:7b'],
+        details: [
+          { name: 'llama3.1:8b', sizeBytes: 500 * 1024 ** 2 },
+          { name: 'qwen2.5:7b', sizeBytes: 4.5 * 1024 ** 3, parameterSize: '7.6B', quantization: 'Q4_K_M', loadedBytes: 6 * 1024 ** 3 }
+        ]
+      })
+
+      await vm.handleFetchModels('ollama')
+      await nextTick()
+
+      const rows = wrapper.findAll('.local-model-detail-row')
+      expect(rows).toHaveLength(2)
+      expect(rows[0].find('.local-model-meta').text()).toBe('500 MB')
+      expect(rows[0].find('.local-model-loaded').exists()).toBe(false)
+      expect(rows[1].find('.local-model-meta').text()).toBe('7.6B · Q4_K_M · 4.5 GB')
+      expect(rows[1].find('.local-model-loaded').exists()).toBe(true)
+    })
+
+    it('hides the installed model list when the provider returns no details', async () => {
+      const vm = wrapper.vm as any
+      vm.addModelSwitch = true
+      mockWindowApi.fetchProviderModels.mockResolvedValue({ models: ['llama3.1:8b'] })
+
+      await vm.handleFetchModels('ollama')
+      await nextTick()
+
+      expect(wrapper.find('.local-model-details').exists()).toBe(false)
+    })
+
     it('shows the provider error and keeps the previous list', async () => {
       const vm = wrapper.vm as any
       vm.anthropicModels = ['kept']

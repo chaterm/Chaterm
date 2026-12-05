@@ -11,6 +11,9 @@ export interface CommandOption {
   type: 'file'
 }
 
+// Built-in commands handled by the main process. They have no file, so their path is empty.
+const BUILTIN_COMMAND_OPTIONS: CommandOption[] = [{ name: 'compact', relPath: '', absPath: '', type: 'file' }]
+
 export interface UseCommandSelectOptions {
   focusInput?: () => void
 }
@@ -46,11 +49,12 @@ export function useCommandSelect(options: UseCommandSelectOptions = {}) {
 
   // Filtered command options based on search value
   const filteredCommandOptions = computed(() => {
+    const allOptions = [...BUILTIN_COMMAND_OPTIONS, ...commandOptions.value]
     if (!searchValue.value.trim()) {
-      return commandOptions.value
+      return allOptions
     }
     const search = searchValue.value.toLowerCase()
-    return commandOptions.value.filter((cmd) => cmd.name.toLowerCase().includes(search))
+    return allOptions.filter((cmd) => cmd.name.toLowerCase().includes(search))
   })
 
   /**

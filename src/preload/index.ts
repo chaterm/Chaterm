@@ -1157,6 +1157,11 @@ const api = {
   setMcpToolState: (serverName: string, toolName: string, enabled: boolean) =>
     ipcRenderer.invoke('mcp:set-tool-state', serverName, toolName, enabled),
   getAllMcpToolStates: () => ipcRenderer.invoke('mcp:get-all-tool-states'),
+  listScheduledTasks: () => ipcRenderer.invoke('scheduled-tasks:list'),
+  saveScheduledTask: (input: unknown, id?: string) => ipcRenderer.invoke('scheduled-tasks:save', input, id),
+  deleteScheduledTask: (id: string) => ipcRenderer.invoke('scheduled-tasks:delete', id),
+  runScheduledTaskNow: (id: string) => ipcRenderer.invoke('scheduled-tasks:run-now', id),
+  listScheduledTaskRuns: (id: string) => ipcRenderer.invoke('scheduled-tasks:list-runs', id),
   setMcpToolAutoApprove: (serverName: string, toolName: string, autoApprove: boolean) =>
     ipcRenderer.invoke('mcp:set-tool-auto-approve', serverName, toolName, autoApprove),
   onMcpStatusUpdate: (callback: (servers: any[]) => void) => {

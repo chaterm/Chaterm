@@ -205,6 +205,8 @@
                   :get-active-dock-terminal-tab-id="getActiveDockTerminalTabId"
                 />
                 <KnowledgeCenter v-else-if="currentMenu == 'knowledgecenter'" />
+                <SkillsPanel v-else-if="currentMenu == 'skills'" />
+                <ScheduledTaskPanel v-else-if="currentMenu == 'scheduledtasks'" />
                 <K8sTerminal v-else-if="currentMenu == 'k8s-explorer' || currentMenu == 'kubernetes'" />
 
                 <ExtensionViewHost
@@ -365,12 +367,14 @@ import Assets from '@views/components/Assets/index.vue'
 import Database from '@views/components/Database/index.vue'
 import Snippets from '@views/components/LeftTab/config/snippets.vue'
 import KnowledgeCenter from '@views/components/KnowledgeCenter/KnowledgeCenter.vue'
+import SkillsPanel from '@views/components/Skills/SkillsPanel.vue'
+import ScheduledTaskPanel from '@views/components/ScheduledTasks/ScheduledTaskPanel.vue'
 import K8sTerminal from '@views/k8s/terminal/index.vue'
 import AgentsSidebar from '@views/components/AgentsSidebar/index.vue'
 import TabsPanel from './tabsPanel.vue'
 import ExtensionViewHost from './ExtensionViewHost.vue'
 import EditorActions from './components/EditorActions.vue'
-import { getDockTerminalTabId, getMenuForDockBackedUserTab } from './terminalLayoutNavigation'
+import { activateAdjacentPanelOnClose, getDockTerminalTabId, getMenuForDockBackedUserTab } from './terminalLayoutNavigation'
 import { getSqueezedLeftSidebarWidthPx } from './aiSidebarSqueeze'
 import { v4 as uuidv4 } from 'uuid'
 import { userInfoStore } from '@/store'
@@ -1209,6 +1213,7 @@ onMounted(async () => {
   eventBus.on('onboarding:showLeftMenu', showLeftMenuForOnboarding)
   eventBus.on('kbEntriesRemoved', handleKbEntriesRemoved)
   eventBus.on('kbFileRenamed', handleKbFileRenamed)
+  eventBus.on('itemTabClosed', handleItemTabClosed)
   eventBus.on('openKbPreview', handleOpenKbPreview)
   eventBus.on('searchHost', handleSearchHost)
   eventBus.on('toggleQuickJump', toggleQuickJump)
@@ -2137,6 +2142,13 @@ const handleKbEntriesRemoved = (payload: { entries: KbRemovedEntry[] }) => {
   }
 }
 
+// Close the detail tab of a skill or scheduled task, e.g. after the item was deleted
+const handleItemTabClosed = (payload: { content: string; itemId: string }) => {
+  if (!dockApi) return
+  const panel = dockApi.panels.find((item) => item.params?.content === payload.content && item.params?.props?.itemId === payload.itemId)
+  panel?.api.close()
+}
+
 // Update KnowledgeCenterEditor tabs when a file or folder is renamed
 const handleKbFileRenamed = (payload: { oldRelPath: string; newRelPath: string; newName: string }) => {
   if (!dockApi) return
@@ -2217,6 +2229,7 @@ onUnmounted(() => {
   eventBus.off('onboarding:showLeftMenu', showLeftMenuForOnboarding)
   eventBus.off('kbEntriesRemoved', handleKbEntriesRemoved)
   eventBus.off('kbFileRenamed', handleKbFileRenamed)
+  eventBus.off('itemTabClosed', handleItemTabClosed)
   eventBus.off('openKbPreview', handleOpenKbPreview)
   eventBus.off('searchHost', handleSearchHost)
   eventBus.off('toggleQuickJump', toggleQuickJump)
@@ -2356,6 +2369,34 @@ const openUserTab = async function (arg: OpenUserTabArg) {
       props: targetProps,
       isMarkdown: relPath.toLowerCase().endsWith('.md') || relPath.toLowerCase().endsWith('.markdown'),
       mode: 'editor'
+    })
+    checkActiveTab('config')
+    return
+  }
+
+  // One tab per skill or scheduled task; an empty itemId is the "new item" form
+  if (value === 'skillDetail' || value === 'scheduledTaskDetail') {
+    if (isStringArg) return
+    if (!dockApi) return
+
+    const target = arg as Exclude<OpenUserTabArg, string>
+    const itemId = String(target.props?.itemId || '')
+    const existing = dockApi.panels.find((panel) => panel.params?.content === value && panel.params?.props?.itemId === itemId)
+    if (existing) {
+      existing.api.setActive()
+      return
+    }
+
+    const title = target.title || value
+    addDockPanel({
+      id: `${value}_${itemId || 'new'}`,
+      title,
+      content: value,
+      type: 'config',
+      organizationId: '',
+      ip: '',
+      data: { title, key: value, type: value, props: target.props },
+      props: target.props
     })
     checkActiveTab('config')
     return
@@ -2647,7 +2688,7 @@ const sendGlobalCommand = () => {
   }
 }
 const checkActiveTab = (type) => {
-  isShowCommandBar.value = type == 'term' ? true : false
+  isShowCommandBar.value = type == 'term' || type == 'ssh'
 }
 
 const onVerticalSplitResize = (params) => {
@@ -2938,8 +2979,12 @@ const onDockReady = (event: DockviewReadyEvent) => {
 
   dockApi.onDidActivePanelChange(() => {
     isPreviewActionsVisible.value = computePreviewActionsVisible()
+    // Tab clicks and tab closes activate panels without going through checkActiveTab
+    isShowCommandBar.value = getDockTerminalTabId(dockApi?.activePanel) !== null
     handleActivePanelChange()
   })
+
+  activateAdjacentPanelOnClose(dockApi)
 
   panelCount.value = dockApi.panels.length
   nextTick(() => {
@@ -2956,7 +3001,7 @@ const addDockPanel = (params) => {
   const id = 'panel_' + params.id
   let displayTitle
 
-  if (params.content === 'CommonConfigEditor') {
+  if (params.content === 'CommonConfigEditor' || params.content === 'skillDetail' || params.content === 'scheduledTaskDetail') {
     displayTitle = params.title
   } else if (params.ip || params.content.startsWith('plugins:')) {
     displayTitle = params.title

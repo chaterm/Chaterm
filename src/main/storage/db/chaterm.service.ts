@@ -70,6 +70,18 @@ import {
   deleteServerToolStatesLogic
 } from './chaterm/mcp-tool-state'
 import {
+  listScheduledTasksLogic,
+  getScheduledTaskLogic,
+  saveScheduledTaskLogic,
+  deleteScheduledTaskLogic,
+  startScheduledTaskRunLogic,
+  finishScheduledTaskRunLogic,
+  listScheduledTaskRunsLogic,
+  failInterruptedScheduledTaskRunsLogic,
+  type StoredScheduledTask
+} from './chaterm/scheduled-tasks'
+import type { ScheduledRunStatus, ScheduledTaskInput, ScheduledTaskRun } from '@shared/scheduled-task'
+import {
   getSkillStatesLogic,
   getSkillStateLogic,
   setSkillStateLogic,
@@ -522,6 +534,39 @@ export class ChatermDatabaseService {
       logger.error('ChatermDatabaseService.batchDeleteOrganizationAssets error', { error: error })
       throw error
     }
+  }
+
+  // Scheduled task methods
+  listScheduledTasks(): StoredScheduledTask[] {
+    return listScheduledTasksLogic(this.db)
+  }
+
+  getScheduledTask(id: string): StoredScheduledTask | null {
+    return getScheduledTaskLogic(this.db, id)
+  }
+
+  saveScheduledTask(input: ScheduledTaskInput, id?: string): StoredScheduledTask {
+    return saveScheduledTaskLogic(this.db, input, id)
+  }
+
+  deleteScheduledTask(id: string): void {
+    deleteScheduledTaskLogic(this.db, id)
+  }
+
+  startScheduledTaskRun(scheduledTaskId: string, chatTaskId: string): ScheduledTaskRun {
+    return startScheduledTaskRunLogic(this.db, scheduledTaskId, chatTaskId)
+  }
+
+  finishScheduledTaskRun(runId: string, outcome: { status: ScheduledRunStatus; error?: string; blockedCommands: string[] }): void {
+    finishScheduledTaskRunLogic(this.db, runId, outcome)
+  }
+
+  listScheduledTaskRuns(scheduledTaskId: string, limit?: number): ScheduledTaskRun[] {
+    return listScheduledTaskRunsLogic(this.db, scheduledTaskId, limit)
+  }
+
+  failInterruptedScheduledTaskRuns(): void {
+    failInterruptedScheduledTaskRunsLogic(this.db)
   }
 
   // MCP tool state management methods
