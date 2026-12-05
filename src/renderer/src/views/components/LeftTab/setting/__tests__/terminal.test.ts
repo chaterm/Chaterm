@@ -171,6 +171,46 @@ describe('Terminal Settings Component', () => {
     )
   })
 
+  it('defaults the status bar and notifications to on and automatic session logs to off', async () => {
+    wrapper = createWrapper()
+    await nextTick()
+    await nextTick()
+
+    const vm = wrapper.vm as any
+    expect(vm.userConfig.terminalStatusBar).toBe(true)
+    expect(vm.userConfig.terminalNotification).toBe(true)
+    expect(vm.userConfig.sessionLogAuto).toBe(false)
+  })
+
+  it('loads and saves the status bar, notification and session log settings', async () => {
+    mockGetConfig.mockResolvedValue({
+      fontSize: 12,
+      fontFamily: 'Menlo',
+      scrollBack: 1000,
+      cursorStyle: 'bar',
+      terminalStatusBar: false,
+      terminalNotification: false,
+      sessionLogAuto: true
+    })
+
+    wrapper = createWrapper()
+    await nextTick()
+    await nextTick()
+
+    const vm = wrapper.vm as any
+    expect(vm.userConfig.terminalStatusBar).toBe(false)
+    expect(vm.userConfig.terminalNotification).toBe(false)
+    expect(vm.userConfig.sessionLogAuto).toBe(true)
+
+    vi.mocked(userConfigStore.saveConfig).mockClear()
+    vm.userConfig.terminalStatusBar = true
+    await vm.saveConfig()
+
+    expect(userConfigStore.saveConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ terminalStatusBar: true, terminalNotification: false, sessionLogAuto: true })
+    )
+  })
+
   it('does not save the form defaults after the initial load fails', async () => {
     mockGetConfig.mockRejectedValueOnce(new Error('read failed'))
     wrapper = createWrapper()

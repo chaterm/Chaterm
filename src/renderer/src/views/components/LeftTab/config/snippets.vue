@@ -648,11 +648,14 @@ onMounted(async () => {
 
   // Listen for macro recording limit events
   eventBus.on('macroRecordingLimitReached', handleMacroLimitReached)
+  // A quick command saved from a terminal selection
+  eventBus.on('snippetsChanged', refresh)
 })
 
 onUnmounted(() => {
   window.removeEventListener('click', closeContextMenu)
   eventBus.off('macroRecordingLimitReached', handleMacroLimitReached)
+  eventBus.off('snippetsChanged', refresh)
 })
 
 const openAddCommandDialog = () => {

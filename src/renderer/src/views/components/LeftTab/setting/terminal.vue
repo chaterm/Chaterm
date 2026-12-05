@@ -207,6 +207,33 @@
           />
         </a-form-item>
         <a-form-item
+          :label="$t('user.terminalStatusBar')"
+          class="user_my-ant-form-item"
+        >
+          <a-switch
+            v-model:checked="userConfig.terminalStatusBar"
+            class="user_my-ant-form-item-content"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('user.terminalNotification')"
+          class="user_my-ant-form-item"
+        >
+          <a-switch
+            v-model:checked="userConfig.terminalNotification"
+            class="user_my-ant-form-item-content"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('user.sessionLogAuto')"
+          class="user_my-ant-form-item"
+        >
+          <a-switch
+            v-model:checked="userConfig.sessionLogAuto"
+            class="user_my-ant-form-item-content"
+          />
+        </a-form-item>
+        <a-form-item
           :label="$t('user.pinchZoomStatus')"
           class="user_my-ant-form-item"
         >
@@ -536,6 +563,9 @@ const userConfig = ref<{
   terminalColorScheme: string
   customTerminalSchemes: CustomTerminalScheme[]
   localEchoEnabled: boolean
+  terminalStatusBar: boolean
+  sessionLogAuto: boolean
+  terminalNotification: boolean
   middleMouseEvent: string
   rightMouseEvent: string
   terminalType: string
@@ -557,6 +587,9 @@ const userConfig = ref<{
   terminalColorScheme: '',
   customTerminalSchemes: [],
   localEchoEnabled: true,
+  terminalStatusBar: true,
+  sessionLogAuto: false,
+  terminalNotification: true,
   middleMouseEvent: 'paste',
   rightMouseEvent: 'contextMenu',
   terminalType: 'xterm-256color',
@@ -726,6 +759,9 @@ const loadSavedConfig = async () => {
         terminalColorScheme: savedConfig.terminalColorScheme || '',
         customTerminalSchemes: savedConfig.customTerminalSchemes || [],
         localEchoEnabled: savedConfig.localEchoEnabled === true,
+        terminalStatusBar: savedConfig.terminalStatusBar !== false,
+        sessionLogAuto: savedConfig.sessionLogAuto === true,
+        terminalNotification: savedConfig.terminalNotification !== false,
         sshProxyConfigs: (savedConfig.sshProxyConfigs || []) as ProxyConfig[]
       }
     } else {
@@ -997,6 +1033,9 @@ const saveConfig = async () => {
       terminalColorScheme: userConfig.value.terminalColorScheme,
       customTerminalSchemes: toRaw(userConfig.value.customTerminalSchemes),
       localEchoEnabled: userConfig.value.localEchoEnabled,
+      terminalStatusBar: userConfig.value.terminalStatusBar,
+      sessionLogAuto: userConfig.value.sessionLogAuto,
+      terminalNotification: userConfig.value.terminalNotification,
       middleMouseEvent: userConfig.value.middleMouseEvent,
       rightMouseEvent: userConfig.value.rightMouseEvent,
       terminalType: userConfig.value.terminalType,

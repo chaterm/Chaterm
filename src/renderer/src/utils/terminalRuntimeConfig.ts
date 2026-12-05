@@ -20,6 +20,9 @@ export type TerminalRuntimeConfig = Pick<
   | 'contrastProtection'
   | 'terminalColorScheme'
   | 'customTerminalSchemes'
+  | 'terminalStatusBar'
+  | 'sessionLogAuto'
+  | 'terminalNotification'
 >
 
 const TERMINAL_RUNTIME_CONFIG_KEYS: Array<keyof TerminalRuntimeConfig> = [
@@ -35,7 +38,10 @@ const TERMINAL_RUNTIME_CONFIG_KEYS: Array<keyof TerminalRuntimeConfig> = [
   'terminalPadding',
   'contrastProtection',
   'terminalColorScheme',
-  'customTerminalSchemes'
+  'customTerminalSchemes',
+  'terminalStatusBar',
+  'sessionLogAuto',
+  'terminalNotification'
 ]
 
 export const DEFAULT_TERMINAL_PADDING = 8

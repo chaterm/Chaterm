@@ -27,7 +27,7 @@ const mono = (src: string): ModelLogo => ({ src, mono: true })
 // Checked in order, so a gateway alias such as "claude-gpt-5" resolves to the model family it serves.
 const MODEL_NAME_LOGOS: [RegExp, ModelLogo][] = [
   [/gpt|(^|[-/])o[134](-|$)/, mono(openai)],
-  [/claude/, color(claude)],
+  [/claude|fable|opus|sonnet|haiku/, color(claude)],
   [/gemini/, color(gemini)],
   [/deepseek/, color(deepseek)],
   [/qwen|qwq/, color(qwen)],

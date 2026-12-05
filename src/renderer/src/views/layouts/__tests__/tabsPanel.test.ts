@@ -284,6 +284,79 @@ describe('TabsPanel Component', () => {
     })
   })
 
+  describe('Terminal activity hints', () => {
+    const mountSshTab = (panelVisible: boolean) => {
+      const tabElement = document.createElement('div')
+      let onVisibilityChange: () => void = () => {}
+      const dispose = vi.fn()
+      const api = {
+        id: 'panel-1',
+        isActive: false,
+        isVisible: panelVisible,
+        onDidActiveChange: vi.fn(),
+        onDidVisibilityChange: vi.fn((cb: () => void) => {
+          onVisibilityChange = cb
+          return { dispose }
+        })
+      }
+      wrapper = mount(TabsPanelComponent, {
+        global: { plugins: [pinia], mocks: { $t: mockT } },
+        props: {
+          params: {
+            params: { id: 'tab-1', title: 'web-01', content: 'ssh', organizationId: 'personal', ip: '10.0.0.8', data: {} },
+            api,
+            containerApi: { getPanel: vi.fn(() => ({ view: { tab: { element: tabElement } } })) }
+          } as any
+        }
+      })
+      return { tabElement, api, dispose, showPanel: () => onVisibilityChange() }
+    }
+
+    it('marks the tab of a hidden terminal and clears the mark when it is shown', async () => {
+      vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+      const { tabElement, api, showPanel } = mountSshTab(false)
+
+      wrapper.findComponent({ name: 'SshConnect' }).vm.$emit('terminalActivity', { kind: 'bell' })
+      await nextTick()
+      expect(tabElement.classList.contains('has-terminal-activity')).toBe(true)
+
+      api.isVisible = true
+      showPanel()
+      expect(tabElement.classList.contains('has-terminal-activity')).toBe(false)
+    })
+
+    it('sends a system notification for a finished command while the window is in the background', async () => {
+      const NotificationMock = vi.fn()
+      vi.stubGlobal('Notification', NotificationMock)
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+      const { tabElement } = mountSshTab(true)
+
+      wrapper.findComponent({ name: 'SshConnect' }).vm.$emit('terminalActivity', { kind: 'commandDone', command: 'make build', durationMs: 65_000 })
+      await nextTick()
+
+      expect(NotificationMock).toHaveBeenCalledWith('web-01', { body: 'term.commandFinished' })
+      expect(tabElement.classList.contains('has-terminal-activity')).toBe(true)
+
+      // Returning to the window clears the mark of the visible panel.
+      hasFocus.mockReturnValue(true)
+      window.dispatchEvent(new Event('focus'))
+      expect(tabElement.classList.contains('has-terminal-activity')).toBe(false)
+      vi.unstubAllGlobals()
+    })
+
+    it('stops listening for visibility and focus changes on unmount', () => {
+      vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+      const { tabElement, dispose } = mountSshTab(true)
+      tabElement.classList.add('has-terminal-activity')
+
+      wrapper.unmount()
+      window.dispatchEvent(new Event('focus'))
+
+      expect(dispose).toHaveBeenCalledTimes(1)
+      expect(tabElement.classList.contains('has-terminal-activity')).toBe(true)
+    })
+  })
+
   describe('SSH Connection Rendering', () => {
     it('should render SSH connection component when organizationId is present', () => {
       wrapper = createWrapper({

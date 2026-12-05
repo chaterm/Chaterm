@@ -1269,6 +1269,14 @@ const api = {
 
   setShellPid: (id: string) => ipcRenderer.invoke('ssh:shell-pid-set', { id }),
   getCwd: (payload: { id: string }) => ipcRenderer.invoke('ssh:cwd:get', payload) as Promise<any>,
+  getSshLatency: (payload: { id: string }) =>
+    ipcRenderer.invoke('ssh:latency:get', payload) as Promise<{ success: boolean; latencyMs: number | null }>,
+  startSessionLog: (payload: { id: string; label: string }) =>
+    ipcRenderer.invoke('terminal:session-log:start', payload) as Promise<{ success: boolean; filePath?: string; error?: string }>,
+  writeSessionLog: (payload: { id: string; data: string }) => ipcRenderer.send('terminal:session-log:write', payload),
+  stopSessionLog: (payload: { id: string }) =>
+    ipcRenderer.invoke('terminal:session-log:stop', payload) as Promise<{ success: boolean; filePath: string | null }>,
+  revealSessionLog: (payload: { filePath: string }) => ipcRenderer.invoke('terminal:session-log:reveal', payload) as Promise<{ success: boolean }>,
   disconnect: (params) => ipcRenderer.invoke('ssh:disconnect', params),
   selectPrivateKey: () => ipcRenderer.invoke('ssh:select-private-key'),
   getAppPath: (name) => ipcRenderer.invoke('app:get-path', { name }),

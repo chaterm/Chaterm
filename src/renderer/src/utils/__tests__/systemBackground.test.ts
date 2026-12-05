@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getSystemBackgroundIndex, getSystemBackgroundKey } from '../systemBackground'
+import { getSystemBackgroundIndex, getSystemBackgroundKey, getSystemBackgroundTuning } from '../systemBackground'
 
 describe('systemBackground', () => {
   it('builds the stable storage key', () => {
@@ -26,5 +26,16 @@ describe('systemBackground', () => {
     expect(getSystemBackgroundIndex('file:///Users/me/firewall-1.jpg')).toBeNull()
     expect(getSystemBackgroundIndex('system-bg:abc')).toBeNull()
     expect(getSystemBackgroundIndex('system-bg:')).toBeNull()
+  })
+
+  it('returns per-image tuning for each theme appearance', () => {
+    expect(getSystemBackgroundTuning(2, 'dark')).toEqual({ opacity: 0.6, brightness: 0.5 })
+    expect(getSystemBackgroundTuning(2, 'light')).toEqual({ opacity: 0.7, brightness: 0.95 })
+    expect(getSystemBackgroundTuning(5, 'dark')).toEqual({ opacity: 0.45, brightness: 1 })
+  })
+
+  it('falls back to generic tuning for unknown indexes', () => {
+    expect(getSystemBackgroundTuning(99, 'dark')).toEqual({ opacity: 0.6, brightness: 0.6 })
+    expect(getSystemBackgroundTuning(99, 'light')).toEqual({ opacity: 0.72, brightness: 1 })
   })
 })

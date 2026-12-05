@@ -43,6 +43,7 @@
             :is-active="isActive"
             @close-tab-in-term="closeTab"
             @create-new-term="createNewTerm"
+            @terminal-activity="handleTerminalActivity"
           />
         </template>
         <template v-else-if="localTab.type === 'k8s'">
@@ -134,6 +135,8 @@ import PluginDetail from '@views/components/Extensions/pluginDetail.vue'
 import AssetManagement from '@views/components/LeftTab/config/assetManagement.vue'
 import OnboardingGuide from '@/components/global/onboarding/OnboardingGuide.vue'
 import type { IDockviewPanelProps } from 'dockview-vue'
+import { useI18n } from 'vue-i18n'
+import { createTabActivityIndicator, formatDuration, type TerminalActivity } from '@views/components/Ssh/utils/terminalActivity'
 
 interface TabItem {
   id: string
@@ -311,6 +314,25 @@ const hideContextMenu = () => {
 }
 
 let dimensionsDisposable: { dispose: () => void } | null = null
+let visibilityDisposable: { dispose: () => void } | null = null
+
+const { t } = useI18n()
+
+// Bell and long-command hints for a terminal the user is not looking at.
+const tabActivity = createTabActivityIndicator({
+  getTabElement: () => props.params?.containerApi?.getPanel(props.params.api.id)?.view?.tab?.element,
+  isPanelVisible: () => props.params?.api?.isVisible !== false
+})
+
+const handleTerminalActivity = (activity: TerminalActivity) => {
+  const body =
+    activity.kind === 'bell'
+      ? t('term.bellReceived')
+      : t('term.commandFinished', { command: activity.command.slice(0, 80), duration: formatDuration(activity.durationMs) })
+  tabActivity.report(localTab.value?.title || '', body)
+}
+
+const clearTabActivity = () => tabActivity.clear()
 
 watch(
   () => [isActive.value, localTab.value?.id],
@@ -346,11 +368,17 @@ onMounted(() => {
   if (disposable && typeof disposable.dispose === 'function') {
     dimensionsDisposable = disposable
   }
+
+  visibilityDisposable = props.params?.api?.onDidVisibilityChange?.(clearTabActivity) ?? null
+  window.addEventListener('focus', clearTabActivity)
 })
 
 onBeforeUnmount(() => {
   dimensionsDisposable?.dispose()
   dimensionsDisposable = null
+  visibilityDisposable?.dispose()
+  visibilityDisposable = null
+  window.removeEventListener('focus', clearTabActivity)
 })
 
 defineExpose({
@@ -489,5 +517,19 @@ defineExpose({
 .tab-title-input:focus {
   border-color: #007acc;
   box-shadow: 0 0 0 1px #007acc;
+}
+</style>
+
+<style>
+/* Dot on a Dockview tab header whose terminal rang the bell or finished a long command in the background. */
+.dv-default-tab.has-terminal-activity .dv-default-tab-content::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #faad14;
+  vertical-align: middle;
 }
 </style>

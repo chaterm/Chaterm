@@ -2,7 +2,7 @@
   <div
     ref="terminalContainer"
     class="terminal-container"
-    :class="{ 'transparent-bg': isTransparent }"
+    :class="{ 'transparent-bg': isTransparent, 'has-status-bar': statusBarVisible }"
     :style="containerStyle"
     :data-ssh-connect-id="currentConnectionId"
   >
@@ -23,6 +23,19 @@
       @mousedown="handleMouseDown"
     >
     </div>
+    <TerminalStatusBar
+      v-if="statusBarVisible"
+      :host="statusHost"
+      :user="statusUser"
+      :cwd="currentCwd"
+      :latency-ms="latencyPoller.latencyMs.value"
+      :cols="termCols"
+      :rows="termRows"
+      :connected="isConnected"
+      :recording="sessionLog.isRecording.value"
+      :log-file-path="sessionLog.filePath.value"
+      @reveal-log="revealSessionLog"
+    />
     <ZmodemProgress
       v-model:visible="progressModalVisible"
       :get-container="getContainerFunc"
@@ -64,6 +77,9 @@
         :is-connect="isConnected"
         :term-instance="terminal as any"
         :copy-text="copyText"
+        :has-selection="hasSelection"
+        :is-recording="sessionLog.isRecording.value"
+        :allow-download="!isLocalShellTab"
         :terminal-id="connectionId"
         :tab-info="props.serverInfo"
         @context-act="contextAct"
@@ -105,6 +121,7 @@ import TransferPanel from '@views/components/Files/fileTransferProgress.vue'
 import { ensureTransferListener } from '@views/components/Files/fileTransfer'
 
 import SearchComp from './components/searchComp.vue'
+import TerminalStatusBar from './components/terminalStatusBar.vue'
 
 import type { IBufferLine, ILink, ILinkProvider } from '@xterm/xterm'
 import { IDisposable, Terminal } from '@xterm/xterm'
@@ -120,6 +137,8 @@ import { useI18n } from 'vue-i18n'
 import CommandDialog from '@/components/global/CommandDialog.vue'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
+import { Unicode11Addon } from '@xterm/addon-unicode11'
+import { ImageAddon } from '@xterm/addon-image'
 import '@xterm/xterm/css/xterm.css'
 import EditorCode, { editorData } from './editors/dragEditor.vue'
 import { LanguageMap } from '../Editors/base/languageMap'
@@ -166,6 +185,12 @@ import { getAssetColorTagColor } from '../../../../../shared/assetColorTag'
 import { resolveTerminalFontFamily } from '@/utils/terminalFontFamily'
 import { createTerminalWriteQueue, type TerminalWriteQueue } from '@/utils/terminalWriteQueue'
 import { cancelConnectionOnUnmount, createConnectionCancellationGuard } from './utils/connectionCancellation'
+import { buildScrollbackFileName, getTerminalBufferText } from './utils/terminalBufferText'
+import { getPathBaseName, parseSelectedPath, resolveRemotePath } from './utils/selectionPath'
+import { CommandActivityTracker, type TerminalActivity } from './utils/terminalActivity'
+import { createSessionLogController } from './utils/sessionLogController'
+import { createLatencyPoller } from './utils/latencyPoller'
+import { createImageSequenceTracker } from './utils/imageSequenceTracker'
 
 // Pre-compiled regex constants for checkFullScreenClear / checkHeavyUiStyle (avoid re-creation per call)
 const CLEAR_SCREEN_PATTERNS = [
@@ -511,6 +536,152 @@ const localEcho = new LocalEchoController()
 let resizeObserver: ResizeObserver | null = null
 const showSearch = ref(false)
 const searchAddon = ref<SearchAddon | null>(null)
+
+// Status bar, session log and activity notification state
+const isLocalShellTab = props.connectData.asset_type === 'shell'
+const hasSelection = ref(false)
+const statusBarVisible = ref(false)
+const termCols = ref(80)
+const termRows = ref(24)
+const currentCwd = ref('')
+const statusHost = computed(() => String(props.connectData.ip || props.connectData.host || props.serverInfo?.title || ''))
+// The connection id starts with the login user; a local shell has none.
+const statusUser = computed(() => (isLocalShellTab ? '' : connectionId.value.split('@')[0] || String(props.connectData.username || '')))
+const sessionLog = createSessionLogController(api, props.currentConnectionId)
+const latencyPoller = createLatencyPoller(api, () =>
+  isConnected.value && !isLocalShellTab && props.isActive && statusBarVisible.value ? connectionId.value : null
+)
+const commandActivity = new CommandActivityTracker()
+const imageSequenceTracker = createImageSequenceTracker()
+let commandRunning = false
+let promptCheckTimer: ReturnType<typeof setTimeout> | null = null
+
+const reportTerminalActivity = (activity: TerminalActivity | null) => {
+  if (activity && config?.terminalNotification !== false) {
+    emit('terminalActivity', activity)
+  }
+}
+
+const refreshCwd = () => {
+  if (isLocalShellTab || !statusBarVisible.value || !isConnected.value) return
+  const id = connectionId.value
+  api
+    .getCwd?.({ id })
+    ?.then((res: any) => {
+      if (id === connectionId.value && res?.success && res.cwd) currentCwd.value = String(res.cwd)
+    })
+    .catch(() => {})
+}
+
+// Runs once output has gone quiet after a command was entered. The command is
+// over when the cursor sits on a shell prompt again.
+const checkPromptReturned = () => {
+  promptCheckTimer = null
+  const term = terminal.value
+  if (!term || !commandRunning || term.buffer.active.type !== 'normal') return
+  const buffer = term.buffer.active
+  const cursorLine = buffer.getLine(buffer.baseY + buffer.cursorY)?.translateToString(true) ?? ''
+  if (!isTerminalPromptLine(cursorLine)) return
+  commandRunning = false
+  reportTerminalActivity(commandActivity.promptReturned(Date.now()))
+  refreshCwd()
+}
+
+const schedulePromptCheck = () => {
+  if (!commandRunning) return
+  if (promptCheckTimer) clearTimeout(promptCheckTimer)
+  promptCheckTimer = setTimeout(checkPromptReturned, 300)
+}
+
+watch(isConnected, (connected) => {
+  if (!connected) {
+    currentCwd.value = ''
+    commandRunning = false
+    commandActivity.reset()
+    return
+  }
+  void latencyPoller.sample()
+  // The shell pid that the working directory lookup depends on is resolved
+  // in the background after the shell starts.
+  setTimeout(refreshCwd, 3000)
+  if (config?.sessionLogAuto === true) void startSessionLog()
+})
+
+const startSessionLog = async () => {
+  const label = statusUser.value ? `${statusUser.value}@${statusHost.value}` : statusHost.value
+  const started = await sessionLog.start(label)
+  if (!started) message.error(t('term.sessionLogFailed'))
+  return started
+}
+
+const toggleSessionLog = async () => {
+  if (sessionLog.isRecording.value) {
+    const filePath = await sessionLog.stop()
+    if (filePath) message.success(t('term.sessionLogStopped', { path: filePath }))
+  } else if (await startSessionLog()) {
+    message.success(t('term.sessionLogStarted', { path: sessionLog.filePath.value }))
+  }
+}
+
+const revealSessionLog = () => {
+  if (sessionLog.filePath.value) void api.revealSessionLog({ filePath: sessionLog.filePath.value })
+}
+
+const exportScrollback = async () => {
+  if (!terminal.value) return
+  const fileName = buildScrollbackFileName(statusHost.value, new Date())
+  const localPath = await api.openSaveDialog({ fileName })
+  if (!localPath) return
+  try {
+    await api.writeLocalFile(localPath, getTerminalBufferText(terminal.value))
+    message.success(t('term.exportScrollbackSuccess'))
+  } catch (error) {
+    logger.error('Export scrollback failed', { error: error })
+    message.error(t('term.exportScrollbackFailed'))
+  }
+}
+
+const explainSelection = () => {
+  const text = terminal.value?.getSelection().trim()
+  if (!text) return
+  eventBus.emit('openAiRight')
+  setTimeout(() => {
+    eventBus.emit('chatToAi', `${t('term.explainSelectionPrompt')}\n\`\`\`\n${text}\n\`\`\``)
+  }, 100)
+}
+
+const saveSelectionAsSnippet = async () => {
+  const content = terminal.value?.getSelection().trim()
+  if (!content) return
+  const firstLine = content.split('\n')[0].trim()
+  try {
+    await api.userSnippetOperation({
+      operation: 'create',
+      params: { snippet_name: firstLine.slice(0, 30), snippet_content: content }
+    })
+    eventBus.emit('snippetsChanged')
+    message.success(t('term.snippetSaved'))
+  } catch (error) {
+    logger.error('Save selection as snippet failed', { error: error })
+    message.error(t('term.snippetSaveFailed'))
+  }
+}
+
+const downloadSelectedPath = async () => {
+  const parsed = parseSelectedPath(terminal.value?.getSelection() ?? '')
+  if (!parsed) return
+  let cwd: string | null = null
+  if (!parsed.isAbsolute) {
+    const res = await api.getCwd?.({ id: connectionId.value })?.catch(() => null)
+    cwd = res?.success ? (res.cwd ?? null) : null
+  }
+  const remotePath = resolveRemotePath(parsed.path, cwd)
+  if (!remotePath) {
+    message.error(`${t('files.downloadError')}：${t('files.getCwdFailed')}`)
+    return
+  }
+  downloadFile(remotePath, getPathBaseName(remotePath))
+}
 const showAiButton = ref(false)
 let jumpServerStatusHandler: ReturnType<typeof createJumpServerStatusHandler> | null = null
 const translateJumpServerStatus = (data: JumpServerStatusData) => {
@@ -935,6 +1106,7 @@ onMounted(async () => {
 
   termInstance?.onKey(handleKeyInput)
   termInstance?.onSelectionChange(() => {
+    hasSelection.value = termInstance.hasSelection()
     if (termInstance.hasSelection()) {
       copyText.value = termInstance.getSelection()
       // Block selection comes from a plain click, so auto-copying it would
@@ -967,6 +1139,22 @@ onMounted(async () => {
   fitAddon?.value.fit()
   searchAddon.value = new SearchAddon()
   termInstance.loadAddon(searchAddon.value)
+  // Unicode 11 width tables: without them CJK punctuation and emoji are
+  // measured as one cell and the cursor drifts away from the text.
+  termInstance.loadAddon(new Unicode11Addon())
+  termInstance.unicode.activeVersion = '11'
+  // Sixel and iTerm inline images
+  termInstance.loadAddon(new ImageAddon())
+
+  statusBarVisible.value = config.terminalStatusBar !== false
+  termCols.value = termInstance.cols
+  termRows.value = termInstance.rows
+  termInstance.onResize(({ cols, rows }) => {
+    termCols.value = cols
+    termRows.value = rows
+  })
+  termInstance.onBell(() => reportTerminalActivity(commandActivity.bell(Date.now())))
+  latencyPoller.start()
   perfMark('chaterm/terminal/didLoadAddons')
   termInstance.scrollToBottom()
   termInstance.focus()
@@ -1148,6 +1336,14 @@ onMounted(async () => {
     const updateStateAfterWrite = options?.updateStateAfterWrite === true
     userInputFlag.value = currentIsUserCall
 
+    // An inline image has to reach xterm unmodified and complete, so its
+    // chunks skip keyword highlighting and may not be dropped under load.
+    const isImageChunk = !currentIsUserCall && imageSequenceTracker.feed(data)
+    if (!currentIsUserCall) {
+      sessionLog.write(data)
+      schedulePromptCheck()
+    }
+
     // Track write frequency to detect high-throughput scenarios (e.g., cat large file)
     if (!currentIsUserCall) {
       htWriteCount++
@@ -1173,7 +1369,7 @@ onMounted(async () => {
     if ((highThroughputMode || pendingBytes >= HIGH_THROUGHPUT_PENDING_BYTES) && !currentIsUserCall) {
       const shouldAutoScroll = shouldAutoScrollAfterTerminalWrite(terminal.value)
       terminalWriteQueue?.enqueue(data, {
-        droppable: terminalMode.value === 'none',
+        droppable: !isImageChunk && terminalMode.value === 'none',
         callback: () => {
           if (shouldAutoScroll) {
             scheduleScrollToBottom()
@@ -1198,13 +1394,13 @@ onMounted(async () => {
     let processedData = data
     // Only apply keyword highlight when not in alternate/UI modes to avoid corrupting
     // complex terminal UIs or high-frequency redraw output.
-    if (!currentIsUserCall && terminalMode.value === 'none' && keywordHighlightService.isEnabled()) {
+    if (!currentIsUserCall && !isImageChunk && terminalMode.value === 'none' && keywordHighlightService.isEnabled()) {
       processedData = keywordHighlightService.applyHighlight(data)
     }
 
     const shouldAutoScroll = !currentIsUserCall && shouldAutoScrollAfterTerminalWrite(terminal.value)
     terminalWriteQueue?.enqueue(processedData, {
-      droppable: terminalMode.value === 'none',
+      droppable: !isImageChunk && terminalMode.value === 'none',
       callback: () => {
         if (!currentIsUserCall || updateStateAfterWrite) {
           debouncedUpdateTerminalState(data, currentIsUserCall, shouldAutoScroll, { allowHighlight: options?.allowHighlightAfterWrite === true })
@@ -1337,7 +1533,11 @@ onMounted(async () => {
     }
 
     const { requiresResize } = applyTerminalRuntimeConfig(terminal.value, updatedConfig)
-    if (requiresResize) {
+    const statusBarChanged = typeof updatedConfig.terminalStatusBar === 'boolean' && updatedConfig.terminalStatusBar !== statusBarVisible.value
+    if (statusBarChanged) {
+      statusBarVisible.value = updatedConfig.terminalStatusBar === true
+    }
+    if (requiresResize || statusBarChanged) {
       nextTick(() => {
         handleResize()
       })
@@ -1476,6 +1676,12 @@ const handlePinchZoomStatusChanged = async (enabled: boolean) => {
 
 onBeforeUnmount(() => {
   connectionCancellationGuard.cancel()
+  latencyPoller.stop()
+  void sessionLog.stop()
+  if (promptCheckTimer) {
+    clearTimeout(promptCheckTimer)
+    promptCheckTimer = null
+  }
   manualDisconnectRequested.value = true
   localEcho.reset()
   localEcho.setTerminal(null)
@@ -1826,7 +2032,7 @@ const handleResize = throttle(() => {
   }
 }, RESIZE_THROTTLE_MS)
 
-const emit = defineEmits(['connectSSH', 'disconnectSSH', 'closeTabInTerm', 'createNewTerm'])
+const emit = defineEmits(['connectSSH', 'disconnectSSH', 'closeTabInTerm', 'createNewTerm', 'terminalActivity'])
 
 // Keep reconnect prompts fully i18n-based.
 const getAutoReconnectMessage = (key: string, params?: Record<string, unknown>) => {
@@ -3064,6 +3270,10 @@ const setupTerminalInput = () => {
         return
       }
       const cmd = terminalState.value.content
+      if (cmd && terminalMode.value === 'none') {
+        commandActivity.commandStarted(cmd, Date.now())
+        commandRunning = true
+      }
       if (cmd && isListingCmd(cmd)) {
         const ts = Date.now()
         pendingLs.value = {
@@ -5522,6 +5732,24 @@ const contextAct = (action) => {
     case 'fileManager':
       eventBus.emit('openUserTab', 'files')
       break
+    case 'selectAll':
+      terminal.value?.selectAll()
+      break
+    case 'explainSelection':
+      explainSelection()
+      break
+    case 'saveSelectionAsSnippet':
+      void saveSelectionAsSnippet()
+      break
+    case 'downloadSelectedPath':
+      void downloadSelectedPath()
+      break
+    case 'exportScrollback':
+      void exportScrollback()
+      break
+    case 'toggleSessionLog':
+      void toggleSessionLog()
+      break
     default:
       break
   }
@@ -6380,6 +6608,19 @@ const createCtrlLinkProvider = (term: Terminal): ILinkProvider => {
   overflow: hidden;
   padding: 8px;
   position: relative;
+
+  // Only switch to a column layout while the status bar is shown, so the
+  // terminal keeps its original sizing rules when the bar is turned off.
+  &.has-status-bar {
+    display: flex;
+    flex-direction: column;
+
+    > .terminal {
+      flex: 1 1 0;
+      min-height: 0;
+      height: auto;
+    }
+  }
 
   &.transparent-bg {
     background-color: transparent !important;

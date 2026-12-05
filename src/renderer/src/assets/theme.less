@@ -153,6 +153,48 @@ body {
     // menus / modals / user-menu where readability requires a higher opacity
     // than --custom-opacity.
 
+    // A translucent surface nested inside another one compounds: five layers
+    // at 0.7 alpha read as 99.8% opaque while a single-layer panel next to
+    // them stays see-through. Only the outermost surface of each panel keeps
+    // its translucent background; wrappers nested inside it are transparent.
+    .user-config {
+      .ant-tabs-nav,
+      .ant-tabs-content-holder,
+      .ant-tabs-tabpane,
+      .ant-card,
+      .ant-card-body,
+      .shortcuts-container,
+      .empty-state {
+        background-color: transparent !important;
+      }
+    }
+
+    .transfer-side {
+      .right-empty,
+      .session-card,
+      .ant-card,
+      .ant-spin-container,
+      .ant-table,
+      .ant-table-container,
+      .ant-table-body,
+      .ant-table-tbody {
+        background-color: transparent !important;
+      }
+    }
+
+    .db-workspace {
+      .db-sidebar,
+      .db-sidebar__tree,
+      .db-workspace__main,
+      .db-overview {
+        background-color: transparent !important;
+      }
+    }
+
+    .rigth-sidebar .ai-chat-custom-tabs {
+      background-color: transparent !important;
+    }
+
     // Dark theme overrides
     &.theme-dark,
     .theme-dark & {
