@@ -297,6 +297,8 @@ export default {
     terminalStatusBar: 'إظهار شريط حالة الطرفية',
     terminalNotification: 'التنبيه عند الجرس وانتهاء الأوامر الطويلة',
     sessionLogAuto: 'تسجيل سجلات الجلسات تلقائيًا',
+    copyOnSelect: 'نسخ تلقائي عند التحديد',
+    multilinePasteConfirm: 'التأكيد قبل لصق عدة أسطر',
     mouseEvent: 'حدث الماوس',
     middleMouseEvent: 'حدث الماوس الأوسط',
     rightMouseEvent: 'حدث الماوس الأيمن',
@@ -1679,6 +1681,13 @@ export default {
     connectingTo: 'يتم الاتصال بـ {ip}',
     welcomeMessage: '{username}, مرحبا بك في Chaterm',
     reconnecting: 'جاري الاتصال...',
+    scrollToBottom: 'الانتقال إلى الأسفل',
+    pasteConfirm: {
+      title: 'لصق عدة أسطر؟',
+      description: 'أنت على وشك لصق {count} سطرًا. قد تؤدي فواصل الأسطر إلى تنفيذ الأوامر فورًا.',
+      truncated: 'يتم عرض أول {max} سطرًا فقط',
+      dontAskAgain: 'عدم السؤال مجددًا'
+    },
     terminalConnectionError: 'خطأ في الاتصال. الرجاء التحقق من أن الخادم المحلي يعمل.',
     autoReconnect: {
       tag: 'إعادة الاتصال',

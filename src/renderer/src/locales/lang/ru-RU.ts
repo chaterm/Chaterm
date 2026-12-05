@@ -297,6 +297,8 @@ export default {
     terminalStatusBar: 'Показывать строку состояния терминала',
     terminalNotification: 'Уведомлять о сигнале и завершении долгих команд',
     sessionLogAuto: 'Автоматически записывать журналы сеансов',
+    copyOnSelect: 'Копировать при выделении',
+    multilinePasteConfirm: 'Подтверждать вставку нескольких строк',
     mouseEvent: 'Событие мыши',
     middleMouseEvent: 'Событие средней кнопки мыши',
     rightMouseEvent: 'Событие правой кнопки мыши',
@@ -1690,6 +1692,13 @@ export default {
     connectingTo: 'Соединение с {ip}',
     welcomeMessage: '{username}, Добро пожаловать в использование Chaterm',
     reconnecting: 'Переподключение...',
+    scrollToBottom: 'Прокрутить вниз',
+    pasteConfirm: {
+      title: 'Вставить несколько строк?',
+      description: 'Вы собираетесь вставить строк: {count}. Переводы строк могут сразу выполнить команды.',
+      truncated: 'Показаны только первые строки: {max}',
+      dontAskAgain: 'Больше не спрашивать'
+    },
     terminalConnectionError: 'Ошибка соединения. Пожалуйста, проверьте, запущен ли терминальный сервер.',
     autoReconnect: {
       tag: 'Автопереподключение',

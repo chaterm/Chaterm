@@ -23,6 +23,8 @@ export type TerminalRuntimeConfig = Pick<
   | 'terminalStatusBar'
   | 'sessionLogAuto'
   | 'terminalNotification'
+  | 'copyOnSelect'
+  | 'multilinePasteConfirm'
 >
 
 const TERMINAL_RUNTIME_CONFIG_KEYS: Array<keyof TerminalRuntimeConfig> = [
@@ -41,7 +43,9 @@ const TERMINAL_RUNTIME_CONFIG_KEYS: Array<keyof TerminalRuntimeConfig> = [
   'customTerminalSchemes',
   'terminalStatusBar',
   'sessionLogAuto',
-  'terminalNotification'
+  'terminalNotification',
+  'copyOnSelect',
+  'multilinePasteConfirm'
 ]
 
 export const DEFAULT_TERMINAL_PADDING = 8

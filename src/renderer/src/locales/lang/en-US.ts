@@ -297,6 +297,8 @@ export default {
     terminalStatusBar: 'Show terminal status bar',
     terminalNotification: 'Notify on bell and long-running commands',
     sessionLogAuto: 'Record session logs automatically',
+    copyOnSelect: 'Copy on select',
+    multilinePasteConfirm: 'Confirm before pasting multiple lines',
     mouseEvent: 'Mouse Event',
     middleMouseEvent: 'Middle Mouse Event',
     rightMouseEvent: 'Right Mouse Event',
@@ -1690,6 +1692,13 @@ export default {
     connectingTo: 'Connecting to {ip}',
     welcomeMessage: '{username}, Welcome to use Chaterm',
     reconnecting: 'Reconnecting...',
+    scrollToBottom: 'Scroll to bottom',
+    pasteConfirm: {
+      title: 'Paste multiple lines?',
+      description: 'You are about to paste {count} lines. Line breaks may run commands immediately.',
+      truncated: 'Showing the first {max} lines only',
+      dontAskAgain: "Don't ask again"
+    },
     autoReconnect: {
       tag: 'AutoReconnect',
       networkIssue: 'network issue',

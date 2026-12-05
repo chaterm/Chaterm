@@ -163,7 +163,7 @@
             </a-select>
             <a-button
               size="small"
-              class="terminal-scheme-import"
+              class="setting-button terminal-scheme-import"
               @click="schemeFileInput?.click()"
             >
               {{ $t('user.terminalColorSchemeImport') }}
@@ -171,7 +171,7 @@
             <a-button
               v-if="isCustomSchemeSelected"
               size="small"
-              class="terminal-scheme-remove"
+              class="setting-button terminal-scheme-remove"
               @click="removeSelectedScheme"
             >
               {{ $t('user.terminalColorSchemeRemove') }}
@@ -216,6 +216,15 @@
           />
         </a-form-item>
         <a-form-item
+          :label="$t('user.copyOnSelect')"
+          class="user_my-ant-form-item"
+        >
+          <a-switch
+            v-model:checked="userConfig.copyOnSelect"
+            class="user_my-ant-form-item-content"
+          />
+        </a-form-item>
+        <a-form-item
           :label="$t('user.terminalNotification')"
           class="user_my-ant-form-item"
         >
@@ -230,6 +239,15 @@
         >
           <a-switch
             v-model:checked="userConfig.sessionLogAuto"
+            class="user_my-ant-form-item-content"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('user.multilinePasteConfirm')"
+          class="user_my-ant-form-item"
+        >
+          <a-switch
+            v-model:checked="userConfig.multilinePasteConfirm"
             class="user_my-ant-form-item-content"
           />
         </a-form-item>
@@ -520,7 +538,12 @@ import { notification } from 'ant-design-vue'
 import { userConfigStore, remoteApplyGuard } from '@/services/userConfigStoreService'
 import { useI18n } from 'vue-i18n'
 import eventBus from '@/utils/eventBus'
-import { MAX_TERMINAL_PADDING, resolveTerminalPadding } from '@/utils/terminalRuntimeConfig'
+import {
+  MAX_TERMINAL_PADDING,
+  resolveTerminalPadding,
+  TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT,
+  type TerminalRuntimeConfig
+} from '@/utils/terminalRuntimeConfig'
 import { BUILTIN_TERMINAL_SCHEMES, parseItermColors, type CustomTerminalScheme } from '@/themes/terminalSchemes'
 
 const logger = createRendererLogger('settings.terminal')
@@ -566,6 +589,8 @@ const userConfig = ref<{
   terminalStatusBar: boolean
   sessionLogAuto: boolean
   terminalNotification: boolean
+  copyOnSelect: boolean
+  multilinePasteConfirm: boolean
   middleMouseEvent: string
   rightMouseEvent: string
   terminalType: string
@@ -590,6 +615,8 @@ const userConfig = ref<{
   terminalStatusBar: true,
   sessionLogAuto: false,
   terminalNotification: true,
+  copyOnSelect: true,
+  multilinePasteConfirm: true,
   middleMouseEvent: 'paste',
   rightMouseEvent: 'contextMenu',
   terminalType: 'xterm-256color',
@@ -762,6 +789,8 @@ const loadSavedConfig = async () => {
         terminalStatusBar: savedConfig.terminalStatusBar !== false,
         sessionLogAuto: savedConfig.sessionLogAuto === true,
         terminalNotification: savedConfig.terminalNotification !== false,
+        copyOnSelect: savedConfig.copyOnSelect !== false,
+        multilinePasteConfirm: savedConfig.multilinePasteConfirm !== false,
         sshProxyConfigs: (savedConfig.sshProxyConfigs || []) as ProxyConfig[]
       }
     } else {
@@ -1036,6 +1065,8 @@ const saveConfig = async () => {
       terminalStatusBar: userConfig.value.terminalStatusBar,
       sessionLogAuto: userConfig.value.sessionLogAuto,
       terminalNotification: userConfig.value.terminalNotification,
+      copyOnSelect: userConfig.value.copyOnSelect,
+      multilinePasteConfirm: userConfig.value.multilinePasteConfirm,
       middleMouseEvent: userConfig.value.middleMouseEvent,
       rightMouseEvent: userConfig.value.rightMouseEvent,
       terminalType: userConfig.value.terminalType,
@@ -1073,15 +1104,25 @@ const handleOpenAddProxyConfigModal = () => {
   handleProxyConfigAdd()
 }
 
+// The paste dialog's "don't ask again" turns this setting off from the terminal.
+// Mirror it here so a later save from this page does not turn it back on.
+const handleTerminalRuntimeConfigChanged = (changed: Partial<TerminalRuntimeConfig>) => {
+  if (typeof changed?.multilinePasteConfirm === 'boolean') {
+    userConfig.value.multilinePasteConfirm = changed.multilinePasteConfirm
+  }
+}
+
 onMounted(async () => {
   await loadSavedConfig()
   eventBus.on('userConfigSyncApplied', reloadConfigOnSync)
   eventBus.on('openAddProxyConfigModal', handleOpenAddProxyConfigModal)
+  eventBus.on(TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT, handleTerminalRuntimeConfigChanged)
 })
 
 onBeforeUnmount(() => {
   eventBus.off('userConfigSyncApplied', reloadConfigOnSync)
   eventBus.off('openAddProxyConfigModal', handleOpenAddProxyConfigModal)
+  eventBus.off(TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT, handleTerminalRuntimeConfigChanged)
 })
 </script>
 
@@ -1269,6 +1310,11 @@ onBeforeUnmount(() => {
 
 .terminal-scheme-row > * {
   flex: none;
+}
+
+/* The shared setting-button style has a fixed width meant for a two-character label. */
+.terminal-scheme-row .setting-button {
+  width: auto;
 }
 
 .divider-container {

@@ -297,6 +297,8 @@ export default {
     terminalStatusBar: '터미널 상태 표시줄 표시',
     terminalNotification: '벨 및 장시간 명령 완료 시 알림',
     sessionLogAuto: '세션 로그 자동 기록',
+    copyOnSelect: '선택 시 자동 복사',
+    multilinePasteConfirm: '여러 줄 붙여넣기 전 확인',
     mouseEvent: '마우스 이벤트',
     middleMouseEvent: '마우스 중간 버튼 이벤트',
     rightMouseEvent: '마우스 오른쪽 버튼 이벤트',
@@ -1674,6 +1676,13 @@ export default {
     connectingTo: '{ip}에 연결 중...',
     welcomeMessage: '{username}, Chaterm 사용을 환영합니다',
     reconnecting: '연결 재시도 중...',
+    scrollToBottom: '맨 아래로 이동',
+    pasteConfirm: {
+      title: '여러 줄을 붙여넣으시겠습니까?',
+      description: '{count}줄을 붙여넣으려고 합니다. 줄바꿈으로 인해 명령이 즉시 실행될 수 있습니다.',
+      truncated: '처음 {max}줄만 표시합니다',
+      dontAskAgain: '다시 묻지 않기'
+    },
     terminalConnectionError: '연결 오류. 터미널 서버가 실행 중인지 확인해주세요.',
     autoReconnect: {
       tag: '자동 재연결',

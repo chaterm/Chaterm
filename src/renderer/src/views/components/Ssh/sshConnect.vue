@@ -16,11 +16,17 @@
       :search-addon="searchAddon"
       @close-search="closeSearch"
     />
+    <ReconnectBanner
+      v-if="reconnectBanner"
+      :state="reconnectBanner"
+      @reconnect="manualReconnect"
+    />
     <div
       ref="terminalElement"
       class="terminal"
       @contextmenu="handleRightClick"
       @mousedown="handleMouseDown"
+      @paste.capture="handleNativePaste"
     >
     </div>
     <TerminalStatusBar
@@ -35,6 +41,18 @@
       :recording="sessionLog.isRecording.value"
       :log-file-path="sessionLog.filePath.value"
       @reveal-log="revealSessionLog"
+    />
+    <ScrollToBottomButton
+      v-if="isScrolledUp"
+      :has-new-output="hasNewOutputWhileScrolledUp"
+      @scroll="scrollTerminalToBottom"
+    />
+    <PasteConfirm
+      :open="!!pendingPaste"
+      :text="pendingPaste?.text ?? ''"
+      :get-container="getContainerFunc"
+      @confirm="confirmPendingPaste"
+      @cancel="cancelPendingPaste"
     />
     <ZmodemProgress
       v-model:visible="progressModalVisible"
@@ -122,6 +140,9 @@ import { ensureTransferListener } from '@views/components/Files/fileTransfer'
 
 import SearchComp from './components/searchComp.vue'
 import TerminalStatusBar from './components/terminalStatusBar.vue'
+import ReconnectBanner from './components/reconnectBanner.vue'
+import ScrollToBottomButton from './components/scrollToBottomButton.vue'
+import PasteConfirm from './components/pasteConfirm.vue'
 
 import type { IBufferLine, ILink, ILinkProvider } from '@xterm/xterm'
 import { IDisposable, Terminal } from '@xterm/xterm'
@@ -173,6 +194,8 @@ import { shouldAutoScrollAfterTerminalStateUpdate, shouldAutoScrollAfterTerminal
 import { alignPromptRedraw, createPtyResizeSync, type CursorAnchor, fitAndClearStaleSelection, fitKeepingCursorInLine } from './utils/terminalResize'
 import { LocalEchoController } from './utils/localEcho'
 import { resolveAliasExpansion, shouldSuppressCtrlVAfterNativePaste } from './utils/terminalInput'
+import { shouldConfirmPaste } from './utils/terminalPaste'
+import type { ReconnectBannerState } from './utils/reconnectBanner'
 import {
   applyTerminalRuntimeConfig,
   buildTerminalContainerStyle,
@@ -244,7 +267,6 @@ watch(isTransparent, () => {
     terminal.value.options.theme = resolveTerminalTheme(terminalThemeId)
   }
 })
-let viewportScrollbarHideTimer: number | null = null
 let registerInstanceTimer: ReturnType<typeof setTimeout> | null = null
 
 // Coalesced scrollToBottom: uses requestAnimationFrame for smooth alignment with browser repaint
@@ -273,26 +295,35 @@ const scheduleScrollToBottomAndFocus = () => {
   scheduleScrollToBottom({ force: true })
 }
 
-const showTerminalScrollbarTemporarily = () => {
-  const container = terminalContainer.value
-  if (!container) return
-
-  container.classList.add('scrollbar-visible')
-
-  if (viewportScrollbarHideTimer) {
-    window.clearTimeout(viewportScrollbarHideTimer)
-  }
-
-  viewportScrollbarHideTimer = window.setTimeout(() => {
-    container.classList.remove('scrollbar-visible')
-    viewportScrollbarHideTimer = null
-  }, 2000)
+const isScrolledUp = ref(false)
+const hasNewOutputWhileScrolledUp = ref(false)
+const scrollTerminalToBottom = () => {
+  isScrolledUp.value = false
+  hasNewOutputWhileScrolledUp.value = false
+  scheduleScrollToBottomAndFocus()
 }
 
 const handleViewportScroll = () => {
-  terminalWriteQueue?.setPaused(!shouldAutoScrollAfterTerminalWrite(terminal.value))
+  const scrolledUp = !shouldAutoScrollAfterTerminalWrite(terminal.value)
+  terminalWriteQueue?.setPaused(scrolledUp)
+  isScrolledUp.value = scrolledUp
+  if (!scrolledUp) {
+    hasNewOutputWhileScrolledUp.value = false
+  }
   updateSelectionButtonPosition()
-  showTerminalScrollbarTemporarily()
+}
+
+// xterm 6 scrolls through its own scrollable element instead of a native scroll
+// container, so the viewport never emits a DOM scroll event; Terminal.onScroll
+// is the signal. It also fires once per line of output, so the handler runs at
+// most once per frame.
+let viewportScrollFrame: number | null = null
+const scheduleViewportScrollUpdate = () => {
+  if (viewportScrollFrame !== null) return
+  viewportScrollFrame = requestAnimationFrame(() => {
+    viewportScrollFrame = null
+    handleViewportScroll()
+  })
 }
 
 const getContainerFunc = () => {
@@ -390,6 +421,72 @@ export interface sshConnectData {
   forkFromConnectionId?: string
 }
 
+// A paste held back until the user confirms it in the dialog.
+const pendingPaste = ref<{ text: string; send: (text: string) => void } | null>(null)
+
+// The buffer type is read from xterm itself: terminalMode is a heuristic over
+// the output stream and is not maintained for local shells.
+const needsPasteConfirm = (text: string): boolean =>
+  shouldConfirmPaste(text, {
+    enabled: config?.multilinePasteConfirm !== false,
+    isAlternateScreen: terminal.value?.buffer.active.type === 'alternate'
+  })
+
+const pasteWithConfirm = (text: string, send: (text: string) => void) => {
+  if (needsPasteConfirm(text)) {
+    pendingPaste.value = { text, send }
+    return
+  }
+  send(text)
+}
+
+// Used by the context menu and mouse-button pastes.
+const pasteToShell = (text: string) => {
+  pasteFlag.value = true
+  sendDataAutoSwitchTerminal(text)
+  terminal.value?.focus()
+}
+
+const confirmPendingPaste = (dontAskAgain: boolean) => {
+  const pending = pendingPaste.value
+  pendingPaste.value = null
+  if (!pending) return
+  if (dontAskAgain) {
+    config.multilinePasteConfirm = false
+    serviceUserConfig.saveConfig({ multilinePasteConfirm: false }).catch((error) => {
+      logger.error('Failed to save paste confirmation setting', { error: error })
+    })
+  }
+  pending.send(pending.text)
+  terminal.value?.focus()
+}
+
+const cancelPendingPaste = () => {
+  pendingPaste.value = null
+  terminal.value?.focus()
+}
+
+// Keyboard paste. This runs in the capture phase on the terminal container, so
+// it sees the event before xterm's own listener on the helper textarea. A paste
+// that needs confirmation is stopped here and replayed through Terminal.paste,
+// which applies the same line-ending and bracketed-paste handling.
+const handleNativePaste = (event: ClipboardEvent) => {
+  const text = event.clipboardData?.getData('text/plain') ?? ''
+  if (!needsPasteConfirm(text)) return
+  event.preventDefault()
+  event.stopPropagation()
+  // The textarea's own paste listener no longer sees this event, so record the
+  // paste here to keep the Ctrl+V that came with it from pasting a second time.
+  lastNativePasteAt = Date.now()
+  pendingPaste.value = {
+    text,
+    send: (confirmedText) => {
+      pasteFlag.value = true
+      terminal.value?.paste(confirmedText)
+    }
+  }
+}
+
 const handleRightClick = (event) => {
   event.preventDefault()
 
@@ -398,12 +495,10 @@ const handleRightClick = (event) => {
       if (startStr.value == '') {
         startStr.value = beginStr.value
       }
-      pasteFlag.value = true
       navigator.clipboard
         .readText()
         .then((text) => {
-          sendDataAutoSwitchTerminal(text)
-          terminal.value?.focus()
+          pasteWithConfirm(text, pasteToShell)
         })
         .catch(() => {
           logger.warn('Clipboard read failed')
@@ -428,12 +523,10 @@ const handleMouseDown = (event) => {
         if (startStr.value == '') {
           startStr.value = beginStr.value
         }
-        pasteFlag.value = true
         navigator.clipboard
           .readText()
           .then((text) => {
-            sendDataAutoSwitchTerminal(text)
-            terminal.value?.focus()
+            pasteWithConfirm(text, pasteToShell)
           })
           .catch(() => {
             logger.warn('Clipboard read failed')
@@ -459,6 +552,14 @@ const setRef = (el, key) => {
   }
 }
 const isConnected = ref(false)
+// Shown over the terminal while the session is down, so reconnect progress
+// does not pile up in the scrollback.
+const reconnectBanner = ref<ReconnectBannerState | null>(null)
+watch(isConnected, (connected) => {
+  if (connected) {
+    reconnectBanner.value = null
+  }
+})
 // Auto reconnect state used when a session is interrupted by network failure.
 const manualDisconnectRequested = ref(false)
 const disconnectedByNetwork = ref(false)
@@ -483,6 +584,14 @@ const traceAiSuggest = (message: string, meta?: Record<string, unknown>) => {
 const connectionHasSudo = ref(false)
 const connectionSftpAvailable = ref(false)
 const cleanupListeners = ref<Array<() => void>>([])
+// Listeners of the current shell session. They are kept apart from
+// cleanupListeners, which holds cleanups for the lifetime of the component: a
+// manual disconnect must drop the session's listeners without also tearing down
+// the write queue and event handlers that the next connect still relies on.
+const sessionListeners: Array<() => void> = []
+const releaseSessionListeners = () => {
+  sessionListeners.splice(0).forEach((cleanup) => cleanup())
+}
 const terminalElement = ref<HTMLDivElement | undefined>(undefined)
 const terminalContainer = ref<HTMLDivElement | null>(null)
 const contextmenu = ref()
@@ -1113,7 +1222,7 @@ onMounted(async () => {
       // overwrite the clipboard on every click in the terminal. Drag and
       // double/triple click still copy. copyText is set either way, so the
       // Chat to AI button works for block selections too.
-      if (!applyingBlockSelection && copyText.value.trim()) {
+      if (config?.copyOnSelect !== false && !applyingBlockSelection && copyText.value.trim()) {
         navigator.clipboard.writeText(copyText.value.trim()).catch(() => {
           logger.warn('Failed to copy to clipboard')
         })
@@ -1121,12 +1230,10 @@ onMounted(async () => {
     }
     updateSelectionButtonPosition()
   })
-  nextTick(() => {
-    const viewport = terminalElement.value?.querySelector('.xterm-viewport')
-    if (viewport) {
-      viewport.addEventListener('scroll', handleViewportScroll, { passive: true })
-    }
-  })
+  termInstance.onScroll(scheduleViewportScrollUpdate)
+  // Entering or leaving the alternate screen changes the scroll position
+  // without a scroll event.
+  termInstance.buffer.onBufferChange(scheduleViewportScrollUpdate)
 
   perfMark('chaterm/terminal/willLoadAddons')
   fitAddon.value = new FitAddon()
@@ -1335,6 +1442,9 @@ onMounted(async () => {
     const currentIsUserCall = options?.isUserCall ?? false
     const updateStateAfterWrite = options?.updateStateAfterWrite === true
     userInputFlag.value = currentIsUserCall
+    if (!currentIsUserCall && isScrolledUp.value) {
+      hasNewOutputWhileScrolledUp.value = true
+    }
 
     // An inline image has to reach xterm unmodified and complete, so its
     // chunks skip keyword highlighting and may not be dropped under load.
@@ -1717,6 +1827,7 @@ onBeforeUnmount(() => {
   currentCommandMarker.value = null
   currentCommandTabId.value = undefined
 
+  releaseSessionListeners()
   cleanupListeners.value.forEach((cleanup) => cleanup())
   cleanupListeners.value = []
 
@@ -1738,14 +1849,9 @@ onBeforeUnmount(() => {
 
   cancelCurrentConnection()
 
-  const viewport = terminalElement.value?.querySelector('.xterm-viewport')
-  if (viewport) {
-    viewport.removeEventListener('scroll', handleViewportScroll)
-  }
-
-  if (viewportScrollbarHideTimer) {
-    window.clearTimeout(viewportScrollbarHideTimer)
-    viewportScrollbarHideTimer = null
+  if (viewportScrollFrame !== null) {
+    cancelAnimationFrame(viewportScrollFrame)
+    viewportScrollFrame = null
   }
 
   // Cleanup AI suggestion state
@@ -2039,14 +2145,20 @@ const getAutoReconnectMessage = (key: string, params?: Record<string, unknown>) 
   return t(`ssh.autoReconnect.${key}`, params || {})
 }
 
-// Mirror reconnect progress to app logger and terminal output.
-const writeAutoReconnectLog = (text: string) => {
-  const tag = getAutoReconnectMessage('tag')
+// Reconnect progress goes to the app logger; the banner shows the live state.
+const logAutoReconnect = (text: string) => {
   logger.info('Auto reconnect trace', {
     event: 'ssh.auto-reconnect.trace',
     connectionId: connectionId.value,
     message: text
   })
+}
+
+// Only the disconnect itself is written to the terminal, as a record of when
+// and why the session dropped.
+const writeAutoReconnectLog = (text: string) => {
+  const tag = getAutoReconnectMessage('tag')
+  logAutoReconnect(text)
   cusWrite?.(`\r\n[${tag}] ${text}\r\n`, { isUserCall: true })
 }
 
@@ -2072,6 +2184,17 @@ const prepareManualReconnectAttempt = () => {
   clearAutoReconnectTimer()
   autoReconnectInProgress.value = false
   autoReconnectAttempts.value = 0
+}
+
+// Shared by the Enter key, the context menu and the banner button.
+const manualReconnect = async () => {
+  if (connectInProgress.value) return
+  prepareManualReconnectAttempt()
+  reconnectBanner.value = { status: 'connecting' }
+  const success = await connectSSH()
+  if (!success) {
+    reconnectBanner.value = { status: 'disconnected' }
+  }
 }
 
 // Central retry scheduler: gate by state, retry with backoff, stop after max attempts.
@@ -2109,16 +2232,18 @@ const scheduleAutoReconnect = (delayMs = 0) => {
 
     if (!navigator.onLine) {
       waitingForNetworkRestore.value = true
-      writeAutoReconnectLog(getAutoReconnectMessage('networkOfflineWaitingRestoration'))
+      logAutoReconnect(getAutoReconnectMessage('networkOfflineWaitingRestoration'))
+      reconnectBanner.value = { status: 'offline' }
       return
     }
 
     if (autoReconnectAttempts.value >= AUTO_RECONNECT_MAX_ATTEMPTS) {
-      writeAutoReconnectLog(
+      logAutoReconnect(
         getAutoReconnectMessage('stoppedAfterMaxAttempts', {
           max: AUTO_RECONNECT_MAX_ATTEMPTS
         })
       )
+      reconnectBanner.value = { status: 'failed', max: AUTO_RECONNECT_MAX_ATTEMPTS }
       disconnectedByNetwork.value = false
       autoReconnectInProgress.value = false
       waitingForNetworkRestore.value = false
@@ -2128,18 +2253,19 @@ const scheduleAutoReconnect = (delayMs = 0) => {
     autoReconnectInProgress.value = true
     autoReconnectAttempts.value += 1
     const currentAttempt = autoReconnectAttempts.value
-    writeAutoReconnectLog(
+    logAutoReconnect(
       getAutoReconnectMessage('attemptProgress', {
         current: currentAttempt,
         max: AUTO_RECONNECT_MAX_ATTEMPTS
       })
     )
+    reconnectBanner.value = { status: 'attempting', current: currentAttempt, max: AUTO_RECONNECT_MAX_ATTEMPTS }
 
     const success = await connectSSH({ isAutoReconnect: true })
     autoReconnectInProgress.value = false
 
     if (success) {
-      writeAutoReconnectLog(
+      logAutoReconnect(
         getAutoReconnectMessage('connectedOnAttempt', {
           current: currentAttempt,
           max: AUTO_RECONNECT_MAX_ATTEMPTS
@@ -2149,7 +2275,7 @@ const scheduleAutoReconnect = (delayMs = 0) => {
       return
     }
 
-    writeAutoReconnectLog(
+    logAutoReconnect(
       getAutoReconnectMessage('attemptFailed', {
         current: currentAttempt,
         max: AUTO_RECONNECT_MAX_ATTEMPTS
@@ -2157,22 +2283,25 @@ const scheduleAutoReconnect = (delayMs = 0) => {
     )
 
     if (currentAttempt >= AUTO_RECONNECT_MAX_ATTEMPTS) {
-      writeAutoReconnectLog(
+      logAutoReconnect(
         getAutoReconnectMessage('stoppedAfterMaxAttempts', {
           max: AUTO_RECONNECT_MAX_ATTEMPTS
         })
       )
+      reconnectBanner.value = { status: 'failed', max: AUTO_RECONNECT_MAX_ATTEMPTS }
       disconnectedByNetwork.value = false
       waitingForNetworkRestore.value = false
       return
     }
 
     const nextDelay = AUTO_RECONNECT_BASE_DELAY_MS * currentAttempt
-    writeAutoReconnectLog(
+    const retrySeconds = Math.ceil(nextDelay / 1000)
+    logAutoReconnect(
       getAutoReconnectMessage('retryingInSeconds', {
-        seconds: Math.ceil(nextDelay / 1000)
+        seconds: retrySeconds
       })
     )
+    reconnectBanner.value = { status: 'waitingRetry', seconds: retrySeconds }
     scheduleAutoReconnect(nextDelay)
   }, delayMs)
 }
@@ -2197,7 +2326,7 @@ const handleBrowserOnline = () => {
   })
 
   if (disconnectedByNetwork.value && !manualDisconnectRequested.value && !isConnected.value) {
-    writeAutoReconnectLog(getAutoReconnectMessage('networkRestoredStartReconnect'))
+    logAutoReconnect(getAutoReconnectMessage('networkRestoredStartReconnect'))
     scheduleAutoReconnect(0)
   }
 }
@@ -2224,20 +2353,6 @@ const connectSSH = async (_opts?: { isAutoReconnect?: boolean }) => {
       connectionId: connectionId.value,
       isAutoReconnect: _opts?.isAutoReconnect === true
     })
-
-    if (terminal.value) {
-      const textarea = terminal.value.element?.querySelector('.xterm-helper-textarea') as HTMLTextAreaElement | null
-      if (textarea) {
-        if (textareaCompositionListener) {
-          textarea.removeEventListener('compositionend', textareaCompositionListener)
-          textareaCompositionListener = null
-        }
-        if (textareaPasteListener) {
-          textarea.removeEventListener('paste', textareaPasteListener, true)
-          textareaPasteListener = null
-        }
-      }
-    }
 
     try {
       const skipAssetLookup = shouldSkipAssetLookup(props.connectData)
@@ -2595,7 +2710,7 @@ const startShell = async () => {
             date: new Date().toDateString()
           }) + '\r\n'
         )
-        cusWrite?.('\r\n' + t('ssh.pressEnterToReconnect') + '\r\n', { isUserCall: true })
+        reconnectBanner.value = { status: 'disconnected' }
 
         // Manual disconnect should not trigger automatic reconnect.
         if (manualDisconnectRequested.value) {
@@ -2632,11 +2747,12 @@ const startShell = async () => {
         if (navigator.onLine) {
           scheduleAutoReconnect(0)
         } else {
-          writeAutoReconnectLog(getAutoReconnectMessage('networkOfflineWaitingReconnect'))
+          logAutoReconnect(getAutoReconnectMessage('networkOfflineWaitingReconnect'))
+          reconnectBanner.value = { status: 'offline' }
         }
       })
 
-      cleanupListeners.value.push(removeDataListener, removeErrorListener, removeCloseListener)
+      sessionListeners.push(removeDataListener, removeErrorListener, removeCloseListener)
     } else {
       terminal.value?.writeln(
         JSON.stringify({
@@ -2695,19 +2811,6 @@ const connectLocalSSH = async () => {
   if (termOnBinary) {
     termOnBinary?.dispose()
     termOnBinary = null
-  }
-  if (terminal.value) {
-    const textarea = terminal.value.element?.querySelector('.xterm-helper-textarea') as HTMLTextAreaElement | null
-    if (textarea) {
-      if (textareaCompositionListener) {
-        textarea.removeEventListener('compositionend', textareaCompositionListener)
-        textareaCompositionListener = null
-      }
-      if (textareaPasteListener) {
-        textarea.removeEventListener('paste', textareaPasteListener, true)
-        textareaPasteListener = null
-      }
-    }
   }
 
   connectionId.value = `localhost@127.0.0.1:local:${props.currentConnectionId}`
@@ -2833,9 +2936,9 @@ const startLocalShell = async () => {
   })
 
   if (removeErrorListener) {
-    cleanupListeners.value.push(removeDataListener, removeErrorListener, removeCloseListener)
+    sessionListeners.push(removeDataListener, removeErrorListener, removeCloseListener)
   } else {
-    cleanupListeners.value.push(removeDataListener, removeCloseListener)
+    sessionListeners.push(removeDataListener, removeCloseListener)
   }
 }
 
@@ -3256,17 +3359,17 @@ const setupTerminalInput = () => {
         navigator.clipboard
           .readText()
           .then((text) => {
-            sendData(text)
-            // Ensure scroll to bottom after paste
-            scheduleScrollToBottomAndFocus()
+            pasteWithConfirm(text, (confirmedText) => {
+              sendData(confirmedText)
+              // Ensure scroll to bottom after paste
+              scheduleScrollToBottomAndFocus()
+            })
           })
           .catch(() => {})
       }
     } else if (data == '\r') {
       if (!isConnected.value) {
-        prepareManualReconnectAttempt()
-        cusWrite?.('\r\n' + t('ssh.reconnecting') + '\r\n', { isUserCall: true })
-        connectSSH()
+        manualReconnect()
         return
       }
       const cmd = terminalState.value.content
@@ -4981,12 +5084,13 @@ const highlightSyntax = (allData: any, userConfig?: SyntaxHighlightConfig) => {
 
   if (!arg) {
     if (buf) {
-      cusWrite?.(buf, { isUserCall: true })
-      setTimeout(() => {
-        const row = cursorPosition.row + 1
-        const col = cursorPosition.col + 1
-        cusWrite?.(`\x1b[${row};${col}H`, { isUserCall: true })
-      })
+      // The cursor is put back in the same write. Restoring it from a timer let
+      // the restore land after the command's output when Enter followed
+      // quickly, which moved the cursor back up onto the command line and had
+      // the next prompt drawn over the output.
+      const row = cursorPosition.row + 1
+      const col = cursorPosition.col + 1
+      cusWrite?.(`${buf}\x1b[${row};${col}H`, { isUserCall: true })
     }
     return
   }
@@ -5675,11 +5779,10 @@ const disconnectSSH = async () => {
   try {
     const result = await api.disconnect({ id: connectionId.value })
     if (result.status === 'success') {
-      cleanupListeners.value.forEach((cleanup) => cleanup())
-      cleanupListeners.value = []
+      releaseSessionListeners()
       isConnected.value = false
-      cusWrite?.('\r\n' + t('ssh.disconnected'), { isUserCall: true })
-      cusWrite?.('\r\n' + t('ssh.pressEnterToReconnect') + '\r\n', { isUserCall: true })
+      cusWrite?.('\r\n' + t('ssh.disconnected') + '\r\n', { isUserCall: true })
+      reconnectBanner.value = { status: 'disconnected' }
     } else {
       cusWrite?.('\r\n' + t('ssh.disconnectError', { message: result.message }), { isUserCall: true })
     }
@@ -5696,10 +5799,8 @@ const contextAct = (action) => {
       if (startStr.value == '') {
         startStr.value = beginStr.value
       }
-      pasteFlag.value = true
       navigator.clipboard.readText().then((text) => {
-        sendDataAutoSwitchTerminal(text)
-        terminal.value?.focus()
+        pasteWithConfirm(text, pasteToShell)
       })
       break
     case 'disconnect':
@@ -5708,7 +5809,7 @@ const contextAct = (action) => {
       })
       break
     case 'reconnect':
-      connectSSH()
+      manualReconnect()
       break
     case 'newTerminal':
       emit('createNewTerm', props.serverInfo)
@@ -6620,6 +6721,11 @@ const createCtrlLinkProvider = (term: Terminal): ILinkProvider => {
       min-height: 0;
       height: auto;
     }
+
+    // Keep the scroll-to-bottom button clear of the 23px status bar.
+    > .scroll-to-bottom-button {
+      bottom: 39px;
+    }
   }
 
   &.transparent-bg {
@@ -6681,23 +6787,6 @@ const createCtrlLinkProvider = (term: Terminal): ILinkProvider => {
 .terminal .xterm-viewport {
   scrollbar-width: thin !important;
   scrollbar-color: transparent transparent !important;
-}
-
-/* Show scrollbar only while content is scrolling (hide after 2s of no scrolling) */
-.terminal-container.scrollbar-visible .terminal ::-webkit-scrollbar-thumb {
-  background-color: var(--border-color-light);
-}
-
-.terminal-container.scrollbar-visible .terminal ::-webkit-scrollbar-thumb:hover {
-  background-color: var(--text-color-tertiary);
-}
-
-.terminal-container.scrollbar-visible .terminal {
-  scrollbar-color: var(--border-color-light) transparent;
-}
-
-.terminal-container.scrollbar-visible .terminal .xterm-viewport {
-  scrollbar-color: var(--border-color-light) transparent !important;
 }
 
 .select-button {

@@ -297,6 +297,8 @@ export default {
     terminalStatusBar: 'Terminal-Statusleiste anzeigen',
     terminalNotification: 'Bei Signalton und lang laufenden Befehlen benachrichtigen',
     sessionLogAuto: 'Sitzungsprotokolle automatisch aufzeichnen',
+    copyOnSelect: 'Beim Markieren automatisch kopieren',
+    multilinePasteConfirm: 'Vor dem Einfügen mehrerer Zeilen bestätigen',
     mouseEvent: 'Maus-Ereignis',
     middleMouseEvent: 'Mittlere Maus-Ereignis',
     rightMouseEvent: 'Rechte Maus-Ereignis',
@@ -1699,6 +1701,13 @@ export default {
     connectingTo: 'Verbindung zu {ip}',
     welcomeMessage: '{username}, Willkommen bei Chaterm',
     reconnecting: 'Erneut verbinden...',
+    scrollToBottom: 'Zum Ende scrollen',
+    pasteConfirm: {
+      title: 'Mehrere Zeilen einfügen?',
+      description: 'Sie sind dabei, {count} Zeilen einzufügen. Zeilenumbrüche können Befehle sofort ausführen.',
+      truncated: 'Es werden nur die ersten {max} Zeilen angezeigt',
+      dontAskAgain: 'Nicht mehr fragen'
+    },
     terminalConnectionError: 'Verbindungsfehler. Bitte prüfen Sie, ob der Terminal-Server läuft.',
     autoReconnect: {
       tag: 'Auto-Neuverbindung',

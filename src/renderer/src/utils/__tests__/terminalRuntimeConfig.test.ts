@@ -83,6 +83,13 @@ describe('terminalRuntimeConfig', () => {
     })
   })
 
+  it('treats the copy and paste switches as runtime config', () => {
+    expect(
+      diffTerminalRuntimeConfig({ copyOnSelect: true, multilinePasteConfirm: true }, { copyOnSelect: false, multilinePasteConfirm: true })
+    ).toEqual({ copyOnSelect: false })
+    expect(pickTerminalRuntimeConfig({ theme: 'dark', multilinePasteConfirm: false })).toEqual({ multilinePasteConfirm: false })
+  })
+
   it('reports whether a payload contains runtime terminal config', () => {
     expect(hasTerminalRuntimeConfig({})).toBe(false)
     expect(hasTerminalRuntimeConfig({ scrollBack: 4000 })).toBe(true)
