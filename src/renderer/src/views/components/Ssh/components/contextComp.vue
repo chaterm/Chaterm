@@ -331,7 +331,7 @@ onMounted(async () => {
   color: var(--text-color) !important;
   border-radius: 6px !important;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 400;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
   position: relative;
   user-select: none;
@@ -357,7 +357,6 @@ onMounted(async () => {
   background-color: var(--shortcut-bg-color, rgba(0, 0, 0, 0.1));
   padding: 2px 6px;
   border-radius: 4px;
-  font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
   font-weight: 400;
   opacity: 0.8;
 }
@@ -371,7 +370,7 @@ onMounted(async () => {
     color: var(--text-color) !important;
     border-radius: 6px !important;
     font-size: 13px;
-    font-weight: 500;
+    font-weight: 400;
     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
     position: relative;
     user-select: none;

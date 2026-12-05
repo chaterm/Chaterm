@@ -76,7 +76,7 @@ describe('terminalRuntimeConfig', () => {
     expect(terminal.options).toEqual({
       scrollback: 8000,
       fontSize: 15,
-      fontFamily: 'Monaco, Menlo, "Courier New", Consolas, Courier, monospace',
+      fontFamily: 'Monaco, Menlo, "Courier New", Consolas, Courier, "PingFang SC", "Microsoft YaHei", monospace',
       cursorStyle: 'underline',
       cursorBlink: false,
       lineHeight: 1.4
