@@ -265,7 +265,8 @@ const formData = reactive<AssetFormData>({
   asset_type: 'person',
   needProxy: false,
   proxyName: '',
-  jumpHostUuid: ''
+  jumpHostUuid: '',
+  colorTag: ''
 })
 
 const resetForm = () => {
@@ -281,7 +282,8 @@ const resetForm = () => {
     asset_type: 'person',
     needProxy: false,
     proxyName: '',
-    jumpHostUuid: ''
+    jumpHostUuid: '',
+    colorTag: ''
   })
 }
 
@@ -355,7 +357,8 @@ const handleAssetEdit = (asset: AssetNode) => {
     asset_type: asset.asset_type || 'person',
     needProxy: asset.needProxy || false,
     proxyName: asset.proxyName || '',
-    jumpHostUuid: asset.jumpHostUuid || ''
+    jumpHostUuid: asset.jumpHostUuid || '',
+    colorTag: asset.colorTag || ''
   })
 
   getAssetGroup()
@@ -392,7 +395,8 @@ const handleAssetClone = (asset: AssetNode) => {
     asset_type: asset.asset_type || 'person',
     needProxy: asset.needProxy || false,
     proxyName: asset.proxyName || '',
-    jumpHostUuid: asset.jumpHostUuid || ''
+    jumpHostUuid: asset.jumpHostUuid || '',
+    colorTag: asset.colorTag || ''
   })
 
   getAssetGroup()
@@ -1527,7 +1531,8 @@ const handleCreateAsset = async (data: AssetFormData) => {
       asset_type: data.asset_type,
       needProxy: data.needProxy,
       proxyName: data.proxyName,
-      jumpHostUuid: data.jumpHostUuid || ''
+      jumpHostUuid: data.jumpHostUuid || '',
+      colorTag: data.colorTag || ''
     }
 
     const api = window.api as any
@@ -1576,7 +1581,8 @@ const handleSaveAsset = async (data: AssetFormData) => {
       asset_type: data.asset_type,
       needProxy: data.needProxy,
       proxyName: data.proxyName,
-      jumpHostUuid: data.jumpHostUuid || ''
+      jumpHostUuid: data.jumpHostUuid || '',
+      colorTag: data.colorTag || ''
     }
 
     const api = window.api as any

@@ -43,6 +43,7 @@
             :is-active="isActive"
             @close-tab-in-term="closeTab"
             @create-new-term="createNewTerm"
+            @terminal-activity="handleTerminalActivity"
           />
         </template>
         <template v-else-if="localTab.type === 'k8s'">
@@ -58,6 +59,7 @@
         <template v-else>
           <UserInfo v-if="localTab.content === 'userInfo'" />
           <UserConfig v-if="localTab.content === 'userConfig'" />
+          <NotificationConfig v-if="localTab.content === 'notificationConfig'" />
           <Files v-if="localTab.content === 'files'" />
           <KnowledgeCenterEditor
             v-if="localTab.content === 'KnowledgeCenterEditor' && localTab.props"
@@ -66,6 +68,14 @@
             :end-line="localTab.props.endLine"
             :jump-token="localTab.props.jumpToken"
             :mode="localTab.mode"
+          />
+          <SkillDetail
+            v-if="localTab.content === 'skillDetail' && localTab.props"
+            :skill-name="localTab.props.itemId || ''"
+          />
+          <ScheduledTaskDetail
+            v-if="localTab.content === 'scheduledTaskDetail' && localTab.props"
+            :task-id="localTab.props.itemId || ''"
           />
           <Kubernetes v-if="localTab.content === 'kubernetes'" />
           <K8sClusterConfig v-if="localTab.content === 'k8sClusterConfig'" />
@@ -104,6 +114,7 @@ import { userConfigStore } from '@/store/userConfigStore'
 import 'splitpanes/dist/splitpanes.css'
 import UserInfo from '@views/components/LeftTab/config/userInfo.vue'
 import UserConfig from '@views/components/LeftTab/config/userConfig.vue'
+import NotificationConfig from '@views/components/Notification/NotificationConfig.vue'
 import AssetConfig from '@views/components/LeftTab/config/assetConfig.vue'
 import AliasConfig from '@views/components/Extensions/aliasConfig.vue'
 import jumpserverSupport from '@views/components/Extensions/jumpserverSupport.vue'
@@ -112,6 +123,8 @@ import SshConnect from '@views/components/Ssh/sshConnect.vue'
 import K8sConnect from '@views/components/K8s/K8sConnect.vue'
 import Files from '@views/components/Files/index.vue'
 import KnowledgeCenterEditor from '@views/components/Editors/KnowledgeCenterEditor.vue'
+import SkillDetail from '@views/components/Skills/SkillDetail.vue'
+import ScheduledTaskDetail from '@views/components/ScheduledTasks/ScheduledTaskDetail.vue'
 import Kubernetes from '@views/components/Kubernetes/index.vue'
 import K8sClusterConfig from '@views/components/K8s/K8sClusterConfig.vue'
 import McpConfigEditor from '@views/components/Editors/McpConfigEditor.vue'
@@ -122,6 +135,8 @@ import PluginDetail from '@views/components/Extensions/pluginDetail.vue'
 import AssetManagement from '@views/components/LeftTab/config/assetManagement.vue'
 import OnboardingGuide from '@/components/global/onboarding/OnboardingGuide.vue'
 import type { IDockviewPanelProps } from 'dockview-vue'
+import { useI18n } from 'vue-i18n'
+import { createTabActivityIndicator, formatDuration, type TerminalActivity } from '@views/components/Ssh/utils/terminalActivity'
 
 interface TabItem {
   id: string
@@ -141,6 +156,8 @@ interface TabItem {
     endLine?: number
     jumpToken?: number | string
     organizationUuid?: string
+    // Skill name or scheduled task id shown by a detail tab; empty for a new item
+    itemId?: string
   }
   mode?: 'editor' | 'preview'
   closeCurrentPanel?: (panelId?: string) => void
@@ -297,6 +314,25 @@ const hideContextMenu = () => {
 }
 
 let dimensionsDisposable: { dispose: () => void } | null = null
+let visibilityDisposable: { dispose: () => void } | null = null
+
+const { t } = useI18n()
+
+// Bell and long-command hints for a terminal the user is not looking at.
+const tabActivity = createTabActivityIndicator({
+  getTabElement: () => props.params?.containerApi?.getPanel(props.params.api.id)?.view?.tab?.element,
+  isPanelVisible: () => props.params?.api?.isVisible !== false
+})
+
+const handleTerminalActivity = (activity: TerminalActivity) => {
+  const body =
+    activity.kind === 'bell'
+      ? t('term.bellReceived')
+      : t('term.commandFinished', { command: activity.command.slice(0, 80), duration: formatDuration(activity.durationMs) })
+  tabActivity.report(localTab.value?.title || '', body)
+}
+
+const clearTabActivity = () => tabActivity.clear()
 
 watch(
   () => [isActive.value, localTab.value?.id],
@@ -332,11 +368,17 @@ onMounted(() => {
   if (disposable && typeof disposable.dispose === 'function') {
     dimensionsDisposable = disposable
   }
+
+  visibilityDisposable = props.params?.api?.onDidVisibilityChange?.(clearTabActivity) ?? null
+  window.addEventListener('focus', clearTabActivity)
 })
 
 onBeforeUnmount(() => {
   dimensionsDisposable?.dispose()
   dimensionsDisposable = null
+  visibilityDisposable?.dispose()
+  visibilityDisposable = null
+  window.removeEventListener('focus', clearTabActivity)
 })
 
 defineExpose({
@@ -475,5 +517,19 @@ defineExpose({
 .tab-title-input:focus {
   border-color: #007acc;
   box-shadow: 0 0 0 1px #007acc;
+}
+</style>
+
+<style>
+/* Dot on a Dockview tab header whose terminal rang the bell or finished a long command in the background. */
+.dv-default-tab.has-terminal-activity .dv-default-tab-content::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #faad14;
+  vertical-align: middle;
 }
 </style>

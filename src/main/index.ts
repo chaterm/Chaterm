@@ -30,8 +30,9 @@ import { migrateCnUserDataOnFirstLaunch } from './storage/editionDataMigration'
 // Set environment variables
 process.env.IS_DEV = is.dev ? 'true' : 'false'
 
-import { registerSSHHandlers } from './ssh/sshHandle'
+import { registerSSHHandlers, sshConnections } from './ssh/sshHandle'
 import { registerLocalSSHHandlers } from './ssh/localSSHHandle'
+import { registerSessionLogHandlers, stopAllSessionLogs } from './ssh/sessionLog'
 import { registerRemoteTerminalHandlers } from './ssh/agentHandle'
 import { registerK8sHandlers } from './k8s/k8sHandle'
 import { registerDbAssetHandlers } from './database/dbAssetHandle'
@@ -52,6 +53,9 @@ import { getTaskMetadata, saveTaskTitle, saveTaskFavorite, getTaskList, forkTask
 import { createMainWindow, type WindowCreationResult } from './windowManager'
 import { registerWindowIpcHandlers } from './windowIpc'
 import { registerWindowMenu } from './windowMenu'
+import { confirmQuitWithActiveSessions } from './quitGuard'
+import { registerScheduledTasks } from './agent/services/scheduler/register'
+import { registerNotificationChannels } from './agent/integrations/notifications/webhook'
 import { registerUpdater } from './updater'
 import { setupPluginIpc } from './plugin/pluginIpc'
 import { telemetryService, checkIsFirstLaunch, getMacAddress } from './agent/services/telemetry/TelemetryService'
@@ -558,6 +562,7 @@ app.whenReady().then(async () => {
   mark('chaterm/main/willRegisterSSH')
   registerSSHHandlers()
   registerLocalSSHHandlers()
+  registerSessionLogHandlers()
   registerRemoteTerminalHandlers()
   registerFileSystemHandlers()
   mark('chaterm/main/didRegisterSSH')
@@ -667,6 +672,8 @@ app.whenReady().then(async () => {
     mark('chaterm/main/willCreateController')
     controller = new Controller(messageSender, ensureMcpConfigFileExists)
     mark('chaterm/main/didCreateController')
+    registerScheduledTasks(() => controller)
+    registerNotificationChannels()
   } catch (error) {
     logger.error('Failed to initialize Controller', { error: error })
   }
@@ -758,9 +765,15 @@ app.on('window-all-closed', () => {
 })
 
 // Add the before-quit event listener here or towards the end of the file
-app.on('before-quit', async () => {
+app.on('before-quit', async (event) => {
+  // forceQuit is already set when an update is being installed or the quit was confirmed.
+  if (!forceQuit && !confirmQuitWithActiveSessions({ getActiveSessionCount: () => sshConnections.size, locale: app.getLocale() })) {
+    event.preventDefault()
+    return
+  }
   forceQuit = true
   logger.info('Application is about to quit. Disposing resources...')
+  stopAllSessionLogs()
   try {
     await externalMcpServer.dispose()
   } catch (error) {
@@ -2841,6 +2854,15 @@ ipcMain.handle('get-task-list', async (_event, data?: { workspace?: 'server' | '
   try {
     const list = await getTaskList(data?.workspace)
     return { success: true, data: list }
+  } catch (error) {
+    return { success: false, error: { message: error instanceof Error ? error.message : 'Unknown error' } }
+  }
+})
+
+ipcMain.handle('search-task-messages', async (_event, data?: { query?: unknown }) => {
+  try {
+    const query = typeof data?.query === 'string' ? data.query.slice(0, 200) : ''
+    return { success: true, data: chatermDbService.searchTaskMessages(query) }
   } catch (error) {
     return { success: false, error: { message: error instanceof Error ? error.message : 'Unknown error' } }
   }

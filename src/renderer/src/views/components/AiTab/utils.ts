@@ -192,6 +192,62 @@ export const getImageMediaType = (relPath: string): 'image/jpeg' | 'image/png' |
   }
 }
 
+// Image formats the model providers accept as input
+const SUPPORTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const
+
+export const isSupportedImageType = (mediaType: string): mediaType is (typeof SUPPORTED_IMAGE_TYPES)[number] =>
+  (SUPPORTED_IMAGE_TYPES as readonly string[]).includes(mediaType)
+
+// Models known to reject image input. Chaterm has no capability data for user-configured
+// models, so this lists only well-known text-only families; unknown models get no warning.
+// Each entry excludes the vision variants of the same family (e.g. glm-4.6v, grok-2-vision).
+const TEXT_ONLY_MODEL_PATTERNS = [
+  // OpenAI: legacy chat models, the small o-series and the open-weight models
+  /gpt-3\.5/,
+  /(^|[/:])gpt-4(-0\d{3}|-32k(-0\d{3})?)?$/,
+  /o1-mini|o1-preview|o3-mini/,
+  /gpt-oss/,
+  // Anthropic: only the models before Claude 3
+  /claude-(instant|2)/,
+  // DeepSeek: the legacy chat/reasoner/coder names, the V2/V3/R1 open models and V4-Flash.
+  // V4-Flash-Vision and V4.1 (API name deepseek-flash) accept images.
+  /deepseek-(chat|reasoner|coder|r1|v[23](\.\d)?(?![.\d]))/,
+  /deepseek-v4-flash(?!.*vision)/,
+  // Zhipu: GLM-4.x and GLM-5 up to 5.2. Vision models carry a trailing "v" on the version
+  // (glm-4v, glm-4.6v, glm-5v-turbo), and the series accepts images from GLM-5.3 on.
+  /glm-(4(\.\d+)?|5(\.[12])?)(?![.\d]|v)/,
+  // Moonshot: moonshot-v1 without "vision", and Kimi K2 (K2.5 accepts images)
+  /moonshot-v1(?!.*vision)/,
+  /kimi-k2(?!\.\d)/,
+  // Alibaba: coder models up to Qwen3 and the QwQ reasoning models. Qwen3.5 and later accept
+  // images, and the qwen-plus/max/turbo aliases move between versions, so they are not listed.
+  /qwen(2\.5|3)?-coder|qwq/,
+  // Tencent Hunyuan and MiniMax: text-only unless the name says "vision"
+  /hunyuan(?!.*vision)/,
+  /minimax-m[12](?![.\d])|abab/,
+  // Baidu ERNIE before 4.5, StepFun step-1/step-2 (step-1v, step-1o and step-3 accept images)
+  /ernie-(3\.5|4\.0|speed|lite|tiny)/,
+  /step-[12]-(\d+k|mini|flash)/,
+  // Doubao pro/lite; the vision models have "vision" in the name
+  /doubao-(1[.-]5-)?(pro|lite)(?!.*vision)/,
+  // Mistral: Codestral and the older open models (Devstral 2 accepts images)
+  /codestral|mixtral|mistral-nemo|mistral-7b/,
+  // xAI: Grok 2 and 3 without "vision", and the code model
+  /grok-[23](?!.*vision)|grok-code/,
+  // Open models commonly served through Ollama or LiteLLM
+  /codellama|llama-?[23](?!.*vision)/,
+  /phi-?[34](?!.*(vision|multimodal))/,
+  /gemma-?2/,
+  // Amazon Nova Micro and Cohere Command
+  /nova-micro/,
+  /command-(r|a)(?!.*vision)/
+]
+
+export const isKnownTextOnlyModel = (modelName: string): boolean => {
+  const name = modelName.toLowerCase()
+  return TEXT_ONLY_MODEL_PATTERNS.some((pattern) => pattern.test(name))
+}
+
 const decodeImageToPngBlob = (dataUrl: string): Promise<Blob> => {
   return new Promise((resolve, reject) => {
     const img = new Image()

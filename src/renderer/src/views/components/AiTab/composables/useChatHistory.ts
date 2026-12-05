@@ -13,6 +13,11 @@ interface GroupedHistory {
 }
 
 const PAGE_SIZE = 20
+// Conversation text is searched in the main process once the query is this long.
+const CONTENT_SEARCH_MIN_LENGTH = 2
+const CONTENT_SEARCH_DEBOUNCE_MS = 250
+
+export type HistorySourceFilter = 'all' | 'manual' | 'scheduled'
 
 interface ChatHistoryOptions {
   createNewEmptyTab?: () => Promise<string>
@@ -41,6 +46,15 @@ export function useChatHistory(options?: ChatHistoryOptions) {
   // Whether to show only favorites
   const showOnlyFavorites = ref(false)
 
+  // Filter by what started the chat
+  const historySourceFilter = ref<HistorySourceFilter>('all')
+
+  // Task id -> snippet of the conversation text that matches the current search
+  const contentMatches = ref<Map<string, string>>(new Map())
+
+  // Scheduled task ids whose runs are shown one per row instead of folded
+  const expandedScheduledTaskIds = ref<Set<string>>(new Set())
+
   // Pagination related
   const currentPage = ref(1)
   const isLoadingMore = ref(false)
@@ -64,29 +78,74 @@ export function useChatHistory(options?: ChatHistoryOptions) {
       }
 
       // Search filter
-      const matchesSearch = history.chatTitle.toLowerCase().includes(historySearchValue.value.toLowerCase())
+      const matchesSearch = history.chatTitle.toLowerCase().includes(historySearchValue.value.toLowerCase()) || contentMatches.value.has(history.id)
+
+      const matchesSource = historySourceFilter.value === 'all' || (history.source ?? 'manual') === historySourceFilter.value
 
       // Favorite filter
       const matchesFavorite = !showOnlyFavorites.value || history.isFavorite
 
-      return matchesSearch && matchesFavorite
+      return matchesSearch && matchesFavorite && matchesSource
     })
   })
 
   /**
    * Sorted history list
-   * Sorted by timestamp in descending order
+   * Favorites are pinned to the top; within each part, newest first
    */
   const sortedHistoryList = computed(() => {
-    return [...filteredHistoryList.value].sort((a, b) => (b.ts || 0) - (a.ts || 0))
+    return [...filteredHistoryList.value].sort((a, b) => Number(!!b.isFavorite) - Number(!!a.isFavorite) || (b.ts || 0) - (a.ts || 0))
   })
+
+  /**
+   * Number of runs behind each folded row, keyed by the id of the row that stays visible.
+   * Runs of the same scheduled task collapse into their newest run. Favorites and
+   * search results are never folded, so a pinned or matching run stays reachable.
+   */
+  const foldedRunCounts = computed(() => {
+    const counts = new Map<string, number>()
+    if (historySearchValue.value) return counts
+    const headByScheduledTask = new Map<string, string>()
+    for (const item of sortedHistoryList.value) {
+      if (!item.scheduledTaskId || item.isFavorite) continue
+      const headId = headByScheduledTask.get(item.scheduledTaskId)
+      if (headId) {
+        counts.set(headId, counts.get(headId)! + 1)
+      } else {
+        headByScheduledTask.set(item.scheduledTaskId, item.id)
+        counts.set(item.id, 1)
+      }
+    }
+    return counts
+  })
+
+  /**
+   * Sorted list with the older runs of each collapsed scheduled task removed
+   */
+  const foldedHistoryList = computed(() => {
+    if (historySearchValue.value) return sortedHistoryList.value
+    return sortedHistoryList.value.filter(
+      (item) =>
+        !item.scheduledTaskId || item.isFavorite || foldedRunCounts.value.has(item.id) || expandedScheduledTaskIds.value.has(item.scheduledTaskId)
+    )
+  })
+
+  // The source filter is only useful once a scheduled task has produced a chat
+  const hasScheduledHistory = computed(() => historyList.value.some((item) => item.source === 'scheduled'))
+
+  const toggleScheduledRuns = (history: HistoryItem) => {
+    if (!history.scheduledTaskId) return
+    const next = new Set(expandedScheduledTaskIds.value)
+    if (!next.delete(history.scheduledTaskId)) next.add(history.scheduledTaskId)
+    expandedScheduledTaskIds.value = next
+  }
 
   /**
    * Paginated history list
    */
   const paginatedHistoryList = computed(() => {
     const totalToShow = currentPage.value * PAGE_SIZE
-    return sortedHistoryList.value.slice(0, totalToShow)
+    return foldedHistoryList.value.slice(0, totalToShow)
   })
 
   /**
@@ -98,7 +157,7 @@ export function useChatHistory(options?: ChatHistoryOptions) {
 
     paginatedHistoryList.value.forEach((item) => {
       const ts = item.ts || Date.now()
-      const dateLabel = getDateLabel(ts, t)
+      const dateLabel = item.isFavorite ? t('ai.favorite') : getDateLabel(ts, t)
 
       if (!groups.has(dateLabel)) {
         groups.set(dateLabel, [])
@@ -107,8 +166,6 @@ export function useChatHistory(options?: ChatHistoryOptions) {
     })
 
     groups.forEach((items, dateLabel) => {
-      // Sort items within each group by timestamp in descending order
-      items.sort((a, b) => (b.ts || 0) - (a.ts || 0))
       result.push({ dateLabel, items })
     })
 
@@ -120,7 +177,7 @@ export function useChatHistory(options?: ChatHistoryOptions) {
    */
   const hasMoreHistory = computed(() => {
     const displayedCount = currentPage.value * PAGE_SIZE
-    return displayedCount < sortedHistoryList.value.length
+    return displayedCount < foldedHistoryList.value.length
   })
 
   /**
@@ -304,7 +361,10 @@ export function useChatHistory(options?: ChatHistoryOptions) {
         isFavorite: item.favorite,
         ts: item.updatedAt,
         workspace: item.workspace,
-        dbContext: item.dbContext
+        dbContext: item.dbContext,
+        source: item.source,
+        scheduledTaskId: item.scheduledTaskId,
+        scheduledTaskName: item.scheduledTaskName
       }))
     } catch (err) {
       logger.error('Failed to load history list', { error: err })
@@ -325,13 +385,34 @@ export function useChatHistory(options?: ChatHistoryOptions) {
     }
   }
 
-  // Watch search value changes, reset pagination
-  watch(historySearchValue, () => {
+  let contentSearchTimer: ReturnType<typeof setTimeout> | undefined
+
+  /**
+   * Search the conversation text of all chats for the current search value
+   */
+  const searchHistoryContent = async (query: string) => {
+    try {
+      const result = await window.api.searchTaskMessages(query)
+      // Drop the answer when the search value changed while the request was running
+      if (query !== historySearchValue.value.trim()) return
+      contentMatches.value = new Map((result.data ?? []).map((match) => [match.taskId, match.snippet]))
+    } catch (err) {
+      logger.error('Failed to search history content', { error: err })
+    }
+  }
+
+  // Watch search value changes: reset pagination and search conversation text
+  watch(historySearchValue, (value) => {
     currentPage.value = 1
+    clearTimeout(contentSearchTimer)
+    contentMatches.value = new Map()
+    const query = value.trim()
+    if (query.length < CONTENT_SEARCH_MIN_LENGTH) return
+    contentSearchTimer = setTimeout(() => searchHistoryContent(query), CONTENT_SEARCH_DEBOUNCE_MS)
   })
 
-  // Watch favorite filter changes, reset pagination
-  watch(showOnlyFavorites, () => {
+  // Watch filter changes, reset pagination
+  watch([showOnlyFavorites, historySourceFilter], () => {
     currentPage.value = 1
   })
 
@@ -340,6 +421,8 @@ export function useChatHistory(options?: ChatHistoryOptions) {
     historyList,
     historySearchValue,
     showOnlyFavorites,
+    historySourceFilter,
+    contentMatches,
     currentPage,
     isLoadingMore,
     currentEditingId,
@@ -347,6 +430,8 @@ export function useChatHistory(options?: ChatHistoryOptions) {
     // Computed properties
     filteredHistoryList,
     sortedHistoryList,
+    foldedRunCounts,
+    hasScheduledHistory,
     paginatedHistoryList,
     groupedPaginatedHistory,
     hasMoreHistory,
@@ -359,6 +444,7 @@ export function useChatHistory(options?: ChatHistoryOptions) {
     cancelEdit,
     deleteHistory,
     toggleFavorite,
+    toggleScheduledRuns,
     loadHistoryList,
     refreshHistoryList
   }

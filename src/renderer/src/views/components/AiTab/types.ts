@@ -6,6 +6,8 @@ export interface MessageContent {
   title?: string
   question: string
   options?: string[]
+  // The user may pick several options; the answer then holds one chosen option per line
+  multiSelect?: boolean
   selected?: string
   type?: string
   content?: string
@@ -86,6 +88,10 @@ export interface HistoryItem {
     schemaName?: string
     assetName?: string
   }
+  /** 'scheduled' when the chat was started by a scheduled task run. */
+  source?: 'manual' | 'scheduled'
+  scheduledTaskId?: string
+  scheduledTaskName?: string
 }
 
 export interface TaskListItem {
@@ -102,6 +108,10 @@ export interface TaskListItem {
     schemaName?: string
     assetName?: string
   }
+  /** 'scheduled' when the chat was started by a scheduled task run. */
+  source?: 'manual' | 'scheduled'
+  scheduledTaskId?: string
+  scheduledTaskName?: string
 }
 
 export interface ModelOption {

@@ -55,14 +55,19 @@
               v-if="part.chipType === 'doc' || part.chipType === 'chat' || part.chipType === 'skill'"
               class="mention-icon"
             >
-              <img
+              <ChatIcon
                 v-if="part.chipType === 'skill'"
-                :src="skillsIcon"
-                alt=""
+                name="skill"
                 class="mention-icon-svg"
               />
-              <FileTextOutlined v-else-if="part.chipType === 'doc'" />
-              <MessageOutlined v-else />
+              <ChatIcon
+                v-else-if="part.chipType === 'doc'"
+                name="file"
+              />
+              <ChatIcon
+                v-else
+                name="message"
+              />
             </span>
             <span class="mention-label">{{ getChipLabel(part) }}</span>
           </span>
@@ -78,10 +83,9 @@ import { isElementInAiTab } from '@/utils/domUtils'
 import type { ChatMessage, Host } from '../../types'
 import type { ContentPart } from '@shared/WebviewMessage'
 import InputSendContainer from '../InputSendContainer.vue'
-import { FileTextOutlined, MessageOutlined } from '@ant-design/icons-vue'
+import ChatIcon from '../ChatIcon.vue'
 import { getChipLabel } from '../../utils'
 import { useSessionState } from '../../composables/useSessionState'
-import skillsIcon from '@/assets/icons/skills.svg'
 
 interface Props {
   message: ChatMessage
@@ -378,9 +382,7 @@ onUnmounted(() => {
   color: var(--vscode-charts-blue);
 
   .mention-icon-svg {
-    width: 12px;
-    height: 12px;
-    filter: var(--icon-filter);
+    color: var(--text-color);
   }
 }
 

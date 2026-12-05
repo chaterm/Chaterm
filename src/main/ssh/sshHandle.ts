@@ -5,6 +5,7 @@ import { spawn } from 'child_process'
 import { Duplex } from 'stream'
 import * as net from 'net'
 import type { CommandGenerationContext } from '@shared/WebviewMessage'
+import { registerLatencyHandler } from './latency'
 const logger = createLogger('ssh')
 
 function safeAppPath(): string {
@@ -1525,8 +1526,10 @@ export const getSftpConnection = (id: string): any => {
 export const cleanSftpConnection = (id) => {
   // Clean up SFTP
   if (sftpConnections.get(id)) {
+    // The record also exists when SFTP failed to initialise for this session
+    // (the server has no SFTP subsystem); there is no channel to end then.
     const sftp = getSftpConnection(id)
-    sftp.end()
+    sftp?.end()
     sftpConnections.delete(id)
     // if (sshConnections.get(id + '-second')) {
     //   const connSec = sshConnections.get(id + '-second')
@@ -2606,6 +2609,8 @@ export const registerSSHHandlers = () => {
       })
     })
   })
+  registerLatencyHandler((id) => sshConnections.get(id) ?? jumpserverConnections.get(id)?.conn)
+
   ipcMain.handle('ssh:cwd:get', async (_event, { id }: { id: string }) => {
     const isJump = jumpserverConnections.has(id)
     const shellPid = isJump ? jumpserverSessionPids.get(id) : sshSessionPids.get(id)

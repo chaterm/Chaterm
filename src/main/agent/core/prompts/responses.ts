@@ -42,7 +42,11 @@ Output a structured summary with clear sections. Be concise but retain all actio
   condense: () =>
     `The user has accepted the condensed conversation summary you generated. This summary covers important details of the historical conversation with the user which has been truncated.\n<explicit_instructions type="condense_response">It's crucial that you respond by ONLY asking the user what you should work on next. You should NOT take any initiative or make any assumptions about continuing with work. For example you should NOT suggest file changes or attempt to read any files.\nWhen asking the user what you should work on next, you can reference information in the summary which was just generated. However, you should NOT reference information outside of what's contained in the summary for this response. Keep this response CONCISE.</explicit_instructions>`,
 
-  toolDenied: () => `The user denied this operation.`,
+  toolDenied: (toolName?: string) =>
+    `The user denied this operation${toolName ? ` (tool: ${toolName})` : ''}. This is the user's decision, not a tool error. Do not retry the same call. Follow any feedback the user gives; otherwise propose an alternative or ask how they want to proceed.`,
+
+  modeSwitched: (from: string, to: string) =>
+    `[MODE SWITCH] The user switched the conversation from ${from} mode to ${to} mode. Follow the rules and tool availability of ${to} mode from now on.`,
 
   questionSkipped: () =>
     `The user skipped this question. Do not ask the same question again; continue with your best judgment, and only ask again if you are truly blocked.`,
@@ -63,6 +67,13 @@ If you have completed the user's task, use the attempt_completion tool.
 If you require additional information from the user, use the ask_followup_question tool.
 Otherwise, if you have not completed the task and do not need additional information, then proceed with the next step of the task.
 (This is an automated message, so do not respond to it conversationally.)`,
+
+  outputTruncated: () =>
+    `[ERROR] Your previous response was cut off because it reached the output token limit. Any tool call that was cut off was not executed. Continue from where you stopped and be concise: keep explanations short and split large outputs, such as long file contents, into several smaller steps.
+(This is an automated message, so do not respond to it conversationally.)`,
+
+  repeatedToolCall: () =>
+    `This exact tool call has been made 5 times in a row, so it was not executed again. Do not repeat it. The user is being asked how to proceed.`,
 
   tooManyMistakes: (feedback?: string) =>
     `You seem to be having trouble proceeding. The user has provided the following feedback to help guide you:\n<feedback>\n${feedback}\n</feedback>`,
@@ -251,7 +262,10 @@ export const formatResponseCN = {
   condense: () =>
     `用户已接受你生成的压缩对话摘要。该摘要涵盖了已被截断的历史对话中的重要细节。\n<explicit_instructions type="condense_response">至关重要的是，你只需询问用户下一步想要处理什么。你不应该主动采取任何行动或对继续工作做出任何假设。例如，你不应该建议文件更改或尝试读取任何文件。\n在询问用户下一步工作时，你可以引用刚刚生成的摘要中的信息。但在此回复中，你不应该引用摘要之外的信息。保持此回复简洁。</explicit_instructions>`,
 
-  toolDenied: () => `用户拒绝了此操作。`,
+  toolDenied: (toolName?: string) =>
+    `用户拒绝了此操作${toolName ? `（工具：${toolName}）` : ''}。这是用户的决定，不是工具错误。不要重试同一调用。如果用户给出了反馈，请按反馈处理；否则提出替代方案或询问用户希望如何继续。`,
+
+  modeSwitched: (from: string, to: string) => `[模式切换] 用户已将对话从 ${from} 模式切换到 ${to} 模式。此后请遵循 ${to} 模式的规则和可用工具。`,
 
   questionSkipped: () => `用户跳过了这个问题。不要再重复提出同一个问题，请根据你的最佳判断继续；只有确实无法继续时才再次询问。`,
 
@@ -271,6 +285,12 @@ ${toolUseInstructionsReminderCN}
 如果你需要用户提供更多信息，请使用 ask_followup_question 工具。
 否则，如果你尚未完成任务且不需要额外信息，请继续执行任务的下一步。
 （这是一条自动消息，请不要以对话方式回复。）`,
+
+  outputTruncated: () =>
+    `[错误] 你的上一次回复达到了输出 token 上限而被截断，被截断的工具调用没有执行。请从中断处继续，并保持简洁：缩短说明，把较大的输出（例如很长的文件内容）拆成多个较小的步骤。
+（这是一条自动消息，请不要以对话方式回复。）`,
+
+  repeatedToolCall: () => `完全相同的工具调用已经连续出现 5 次，因此没有再次执行。不要再重复它，系统正在询问用户如何继续。`,
 
   tooManyMistakes: (feedback?: string) => `你似乎在继续执行时遇到了困难。用户提供了以下反馈来帮助指导你：\n<feedback>\n${feedback}\n</feedback>`,
 

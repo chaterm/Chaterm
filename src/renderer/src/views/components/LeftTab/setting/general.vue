@@ -154,6 +154,16 @@
                   @change="changeBackgroundBrightness"
                 />
               </div>
+              <div class="slider-item">
+                <span class="slider-label">{{ $t('user.backgroundBlur') }}</span>
+                <a-slider
+                  v-model:value="userConfig.background.blur"
+                  :min="0"
+                  :max="20"
+                  :step="1"
+                  @change="changeBackgroundBlur"
+                />
+              </div>
             </div>
           </div>
         </a-form-item>
@@ -348,7 +358,7 @@ import { applyThemeToDocument } from '@/themes/applyTheme'
 import type { ThemeId } from '../../../../../../shared/themes/types'
 import { useI18n } from 'vue-i18n'
 import { convertFileLocalResourceSrc } from '@/utils/convertFileLocalResourceSrc'
-import { getSystemBackgroundIndex, getSystemBackgroundKey } from '@/utils/systemBackground'
+import { getSystemBackgroundIndex, getSystemBackgroundKey, getSystemBackgroundTuning } from '@/utils/systemBackground'
 import { resolveAppliedLanguage } from '@/utils/languageUtils'
 
 const logger = createRendererLogger('settings.general')
@@ -366,6 +376,7 @@ const userConfig = ref({
     image: '',
     opacity: 0.05,
     brightness: 0.9,
+    blur: 0,
     mode: 'none'
   }
 })
@@ -498,6 +509,7 @@ const loadSavedConfig = async () => {
           image: '',
           opacity: 0.8,
           brightness: 1.0,
+          blur: 0,
           mode: 'none'
         },
         watermark: (savedConfig.watermark || 'open') as 'open' | 'close'
@@ -650,6 +662,7 @@ const setupSystemThemeListener = () => {
         // System theme changed, update application theme
         const preset = resolveThemePreset('auto' as ThemeId, getSystemTheme() as 'dark' | 'light')
         applyThemeToDocument(preset)
+        applySystemBackgroundTuning(preset.appearance)
         eventBus.emit('updateTheme', {
           themeId: 'auto',
           appearance: preset.appearance,
@@ -671,6 +684,7 @@ const setupSystemThemeListener = () => {
         if (currentTheme !== newSystemTheme) {
           const preset = resolveThemePreset('auto' as ThemeId, newSystemTheme as 'dark' | 'light')
           applyThemeToDocument(preset)
+          applySystemBackgroundTuning(preset.appearance)
           eventBus.emit('updateTheme', {
             themeId: 'auto',
             appearance: preset.appearance,
@@ -687,6 +701,7 @@ const changeTheme = async () => {
   try {
     const preset = resolveThemePreset(userConfig.value.theme as ThemeId, getSystemTheme() as 'dark' | 'light')
     applyThemeToDocument(preset)
+    applySystemBackgroundTuning(preset.appearance)
     eventBus.emit('updateTheme', {
       themeId: userConfig.value.theme,
       appearance: preset.appearance,
@@ -737,12 +752,25 @@ const getSystemBgUrl = (index: number): string => {
   return new URL(`../../../../assets/backgroup/wall-${index}.jpg`, import.meta.url).href
 }
 
+// Built-in backgrounds get an opacity and brightness tuned for the image and the
+// theme appearance. Custom images keep whatever the user set.
+const applySystemBackgroundTuning = (appearance: 'dark' | 'light') => {
+  const index = getSystemBackgroundIndex(userConfig.value.background.image)
+  if (userConfig.value.background.mode !== 'image' || index === null) return
+  const tuning = getSystemBackgroundTuning(index, appearance)
+  userConfig.value.background.opacity = tuning.opacity
+  userConfig.value.background.brightness = tuning.brightness
+  configStore().updateBackgroundOpacity(tuning.opacity)
+  configStore().updateBackgroundBrightness(tuning.brightness)
+}
+
 const selectSystemBackground = async (index: number) => {
   userConfig.value.background.mode = 'image'
   // Store the stable key, not the asset URL: the URL depends on the install path and build hash.
   userConfig.value.background.image = getSystemBackgroundKey(index)
   configStore().updateBackgroundMode('image')
   configStore().updateBackgroundImage(userConfig.value.background.image)
+  applySystemBackgroundTuning(resolveThemePreset(userConfig.value.theme as ThemeId, getSystemTheme() as 'dark' | 'light').appearance)
   await saveConfig()
 }
 
@@ -819,6 +847,11 @@ const changeBackgroundBrightness = async () => {
   await saveConfig()
 }
 
+const changeBackgroundBlur = async () => {
+  configStore().updateBackgroundBlur(userConfig.value.background.blur)
+  await saveConfig()
+}
+
 const openOnboardingGuide = () => {
   eventBus.emit('open-user-tab', 'onboardingGuide')
 }
@@ -847,7 +880,7 @@ const saveEditorConfig = async () => {
   background-color: var(--bg-color) !important;
   border-radius: 6px;
   padding: 4px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+  box-shadow: none;
   color: var(--text-color);
 }
 

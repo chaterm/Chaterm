@@ -16,11 +16,9 @@
         </div>
       </template>
       <template v-else>
-        <img
-          src="@/assets/icons/voice.svg"
-          alt="voice"
-          class="action-icon"
-          style="width: 14px; height: 14px"
+        <ChatIcon
+          name="mic"
+          style="font-size: 14px"
         />
       </template>
     </a-button>
@@ -31,6 +29,7 @@
 import { ref, onUnmounted } from 'vue'
 import { notification } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
+import ChatIcon from '../ChatIcon.vue'
 import { voiceToText } from '@renderer/api/speech/speech'
 
 const logger = createRendererLogger('ai.voice')
@@ -432,22 +431,6 @@ defineExpose({
 
 .custom-round-button[disabled]:hover {
   transform: none;
-}
-
-/* Ensure icon styles are correct */
-.custom-round-button img {
-  filter: brightness(1) contrast(1);
-  opacity: 1;
-}
-
-.custom-round-button .action-icon {
-  .theme-dark & {
-    filter: none;
-  }
-  .theme-light & {
-    filter: brightness(0) saturate(100%);
-    opacity: 0.6;
-  }
 }
 
 /* Ensure button is properly aligned in container */

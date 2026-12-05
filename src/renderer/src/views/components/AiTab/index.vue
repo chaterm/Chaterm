@@ -31,7 +31,8 @@
           >
             {{ tab.title }}
           </span>
-          <CloseOutlined
+          <ChatIcon
+            name="close"
             class="tab-close-icon"
             @click.stop="handleTabRemove(tab.id)"
           />
@@ -156,8 +157,22 @@
                     @truncate-and-send="handleTruncateAndSend"
                   />
 
+                  <!-- A finished run folds its process into one line; click to unfold -->
+                  <button
+                    v-if="getRunSummary(tab, pair, pairIndex)"
+                    type="button"
+                    class="run-summary-toggle"
+                    :class="{ 'is-expanded': isRunExpanded(pair) }"
+                    @click="toggleRun(pair)"
+                  >
+                    <ChatIcon
+                      name="chevronRight"
+                      class="run-summary-arrow"
+                    />
+                    <span>{{ formatRunSummary(getRunSummary(tab, pair, pairIndex)!) }}</span>
+                  </button>
                   <template
-                    v-for="{ message, historyIndex } in pair.assistants"
+                    v-for="{ message, historyIndex } in visibleAssistants(pair, isRunFolded(tab, pair, pairIndex))"
                     :key="message.id"
                   >
                     <!-- Context truncation notice - standalone system message -->
@@ -168,11 +183,28 @@
                     >
                       <span class="context-truncated-line" />
                       <span class="context-truncated-content">
-                        <CompressOutlined class="context-truncated-icon" />
+                        <ChatIcon
+                          name="compress"
+                          class="context-truncated-icon"
+                        />
                         <span>{{ getContextTruncationNotice(message) }}</span>
                       </span>
                       <span class="context-truncated-line" />
                     </div>
+                    <!-- File written by the agent - shows the path, line counts and an expandable diff -->
+                    <FileChangeCard
+                      v-else-if="message.say === 'file_changed' && parseFileChange(message.content)"
+                      :change="parseFileChange(message.content)!"
+                      :revertible="message.ts !== undefined"
+                      :disabled="tab.session.responseLoading"
+                      @revert="revertFileChange(tab.id, message.ts!)"
+                    />
+                    <!-- Subagents started by the agent - one expandable row per host -->
+                    <SubagentsCard
+                      v-else-if="message.say === 'subagents' && parseSubagents(message.content)"
+                      :agents="parseSubagents(message.content)!"
+                      @open="openSubagentConversation"
+                    />
                     <div
                       v-else
                       class="assistant-message-container"
@@ -190,7 +222,7 @@
                         class="message-header"
                       >
                         <div class="message-title">
-                          <CheckCircleFilled style="color: #52c41a; margin-right: 4px" />
+                          <CheckCircleFilled class="message-title-icon" />
                           {{ $t('ai.taskCompleted') }}
                         </div>
                         <div class="message-feedback">
@@ -201,37 +233,29 @@
                             @click="handleCopyCompletion(message)"
                           >
                             <template #icon>
-                              <CopyOutlined />
+                              <ChatIcon name="copy" />
                             </template>
                           </a-button>
                           <a-button
                             type="text"
                             class="feedback-btn like-btn"
+                            :class="{ active: message.ts && getMessageFeedback(message.ts) === 'like' }"
                             size="small"
                             @click="handleFeedback(message, 'like')"
                           >
                             <template #icon>
-                              <LikeOutlined
-                                :style="{
-                                  color: message.ts && getMessageFeedback(message.ts) === 'like' ? '#52c41a' : '',
-                                  opacity: message.ts && getMessageFeedback(message.ts) === 'like' ? 1 : ''
-                                }"
-                              />
+                              <ChatIcon name="like" />
                             </template>
                           </a-button>
                           <a-button
                             type="text"
                             class="feedback-btn dislike-btn"
+                            :class="{ active: message.ts && getMessageFeedback(message.ts) === 'dislike' }"
                             size="small"
                             @click="handleFeedback(message, 'dislike')"
                           >
                             <template #icon>
-                              <DislikeOutlined
-                                :style="{
-                                  color: message.ts && getMessageFeedback(message.ts) === 'dislike' ? '#ff4d4f' : '',
-                                  opacity: message.ts && getMessageFeedback(message.ts) === 'dislike' ? 1 : ''
-                                }"
-                              />
+                              <ChatIcon name="dislike" />
                             </template>
                           </a-button>
                           <a-tooltip :title="$t('ai.summarizeToKnowledge')">
@@ -242,7 +266,7 @@
                               @click="handleSummarizeToKnowledge(message)"
                             >
                               <template #icon>
-                                <BookOutlined />
+                                <ChatIcon name="knowledge" />
                               </template>
                             </a-button>
                           </a-tooltip>
@@ -254,11 +278,7 @@
                               @click="handleSummarizeToSkill(message)"
                             >
                               <template #icon>
-                                <img
-                                  :src="skillsIcon"
-                                  alt="skills"
-                                  class="custom-icon"
-                                />
+                                <ChatIcon name="skill" />
                               </template>
                             </a-button>
                           </a-tooltip>
@@ -271,7 +291,7 @@
                               @click="handleForkConversation(tab, message)"
                             >
                               <template #icon>
-                                <BranchesOutlined />
+                                <ChatIcon name="fork" />
                               </template>
                             </a-button>
                           </a-tooltip>
@@ -323,6 +343,10 @@
                       <DbQueryResultCard
                         v-else-if="shouldRenderDbQueryResultCard(parseDbQueryResult(message))"
                         :result="parseDbQueryResult(message)!"
+                      />
+                      <ToolResultImages
+                        v-if="message.say === 'command_output'"
+                        :parts="message.contentParts"
                       />
 
                       <div
@@ -381,7 +405,7 @@
                               @click="handleRejectContent"
                             >
                               <template #icon>
-                                <CloseOutlined />
+                                <ChatIcon name="close" />
                               </template>
                               {{ $t('ai.reject') }}
                             </a-button>
@@ -393,7 +417,7 @@
                               @click="handleApproveAndAutoApprove"
                             >
                               <template #icon>
-                                <CheckCircleOutlined />
+                                <ChatIcon name="checkCircle" />
                               </template>
                               {{ $t('ai.addAutoApprove') }}
                             </a-button>
@@ -409,7 +433,7 @@
                                 @click="handleApproveAndAutoApproveReadOnly"
                               >
                                 <template #icon>
-                                  <ThunderboltOutlined />
+                                  <ChatIcon name="bolt" />
                                 </template>
                                 {{ $t('ai.autoApproveReadOnly') }}
                               </a-button>
@@ -422,7 +446,7 @@
                               @click="handleApproveCommand"
                             >
                               <template #icon>
-                                <PlayCircleOutlined />
+                                <ChatIcon name="play" />
                               </template>
                               {{ message.ask === 'mcp_tool_call' ? $t('ai.approve') : $t('ai.run') }}
                             </a-button>
@@ -445,7 +469,7 @@
                               @click="handleCopyContent"
                             >
                               <template #icon>
-                                <CopyOutlined />
+                                <ChatIcon name="copy" />
                               </template>
                               {{ $t('ai.copy') }}
                             </a-button>
@@ -456,7 +480,7 @@
                               @click="handleApplyCommand"
                             >
                               <template #icon>
-                                <PlayCircleOutlined />
+                                <ChatIcon name="play" />
                               </template>
                               {{ $t('ai.run') }}
                             </a-button>
@@ -480,7 +504,7 @@
                               @click="handleRejectContent"
                             >
                               <template #icon>
-                                <CloseOutlined />
+                                <ChatIcon name="close" />
                               </template>
                               {{ $t('ai.reject') }}
                             </a-button>
@@ -491,7 +515,7 @@
                               @click="handleApproveAndAutoApprove"
                             >
                               <template #icon>
-                                <CheckCircleOutlined />
+                                <ChatIcon name="checkCircle" />
                               </template>
                               {{ $t('ai.addAutoApprove') }}
                             </a-button>
@@ -503,7 +527,7 @@
                               @click="handleApproveCommand"
                             >
                               <template #icon>
-                                <PlayCircleOutlined />
+                                <ChatIcon name="play" />
                               </template>
                               {{ $t('ai.approve') }}
                             </a-button>
@@ -526,6 +550,7 @@
           </div>
         </div>
         <div class="bottom-container">
+          <FileChangesSummary :changes="collectFileChanges(tab.session.chatHistory)" />
           <div
             v-if="currentTab?.session.showRetryButton"
             class="bottom-buttons"
@@ -537,7 +562,7 @@
               @click="handleRetry"
             >
               <template #icon>
-                <ReloadOutlined />
+                <ChatIcon name="reload" />
               </template>
               {{ $t('ai.retry') }}
             </a-button>
@@ -601,12 +626,18 @@
             :last-output-at="getCommandInputBarProps(tab.id)?.lastOutputAt ?? null"
             :force-visible="getCommandInputBarProps(tab.id)?.forceVisible ?? false"
             :submit-input="(commandId: string, input: string) => submitInteraction(commandId, input, true, 'freeform')"
+            :can-background="getCommandInputBarProps(tab.id)?.canBackground ?? false"
+            :background="backgroundCommand"
             @cancel="cancelInteraction"
           />
           <FollowupOptions
             v-if="getPendingFollowup(tab.id)"
             :key="getPendingFollowup(tab.id)?.id"
             :message="getPendingFollowup(tab.id)!"
+          />
+          <BackgroundCommandsPanel
+            :commands="tab.session.backgroundCommands"
+            @stop="(id: string) => stopBackgroundCommand(tab.id, id)"
           />
           <MessageQueuePanel
             :items="tab.session.messageQueue"
@@ -635,10 +666,7 @@
           data-testid="new-tab-button"
           @click="createNewEmptyTab"
         >
-          <img
-            :src="plusIcon"
-            alt="plus"
-          />
+          <ChatIcon name="plus" />
         </a-button>
         <a-dropdown
           :trigger="['click']"
@@ -649,10 +677,7 @@
             class="action-icon-btn"
             @click="refreshHistoryList"
           >
-            <img
-              :src="historyIcon"
-              alt="history"
-            />
+            <ChatIcon name="history" />
           </a-button>
           <template #overlay>
             <a-menu class="history-dropdown-menu">
@@ -665,7 +690,10 @@
                   allow-clear
                 >
                   <template #prefix>
-                    <SearchOutlined style="color: #666" />
+                    <ChatIcon
+                      name="search"
+                      style="color: #666"
+                    />
                   </template>
                 </a-input>
                 <a-tooltip :title="$t('ai.favorites')">
@@ -676,17 +704,36 @@
                     @click="showOnlyFavorites = !showOnlyFavorites"
                   >
                     <template #icon>
-                      <StarFilled
+                      <ChatIcon
                         v-if="showOnlyFavorites"
+                        name="star"
+                        filled
                         style="color: #faad14"
                       />
-                      <StarOutlined
+                      <ChatIcon
                         v-else
+                        name="star"
                         class="star-outline-icon"
                       />
                     </template>
                   </a-button>
                 </a-tooltip>
+              </div>
+              <div
+                v-if="hasScheduledHistory"
+                class="history-source-filter"
+              >
+                <button
+                  v-for="source in historySourceOptions"
+                  :key="source"
+                  type="button"
+                  class="history-source-option"
+                  :class="{ active: historySourceFilter === source }"
+                  :data-testid="`history-source-${source}`"
+                  @click.stop="historySourceFilter = source"
+                >
+                  {{ $t(`ai.historySource.${source}`) }}
+                </button>
               </div>
               <div class="history-virtual-list-container">
                 <template
@@ -698,7 +745,11 @@
                     :class="{ 'favorite-header': group.dateLabel === favoriteLabel }"
                   >
                     <template v-if="group.dateLabel === favoriteLabel">
-                      <StarFilled style="color: #faad14; font-size: 12px" />
+                      <ChatIcon
+                        name="star"
+                        filled
+                        style="color: #faad14; font-size: 12px"
+                      />
                       <span>{{ $t('ai.favorite') }}</span>
                     </template>
                     <template v-else>
@@ -717,7 +768,21 @@
                         v-if="!history.isEditing"
                         class="history-title"
                       >
+                        <span
+                          v-if="(foldedRunCounts.get(history.id) ?? 0) > 1"
+                          class="history-run-count"
+                          data-testid="history-run-count"
+                          @click.stop="toggleScheduledRuns(history)"
+                        >
+                          {{ $t('ai.historyRunCount', { count: foldedRunCounts.get(history.id) }) }}
+                        </span>
                         {{ history.chatTitle }}
+                        <div
+                          v-if="contentMatches.get(history.id)"
+                          class="history-snippet"
+                        >
+                          {{ contentMatches.get(history.id) }}
+                        </div>
                       </div>
                       <a-input
                         v-else
@@ -737,10 +802,17 @@
                           >
                             <template #icon>
                               <template v-if="history.isFavorite">
-                                <StarFilled style="color: #faad14" />
+                                <ChatIcon
+                                  name="star"
+                                  filled
+                                  style="color: #faad14"
+                                />
                               </template>
                               <template v-else>
-                                <StarOutlined style="color: #999999" />
+                                <ChatIcon
+                                  name="star"
+                                  style="color: #999999"
+                                />
                               </template>
                             </template>
                           </a-button>
@@ -750,7 +822,10 @@
                             @click.stop="editHistory(history)"
                           >
                             <template #icon>
-                              <EditOutlined style="color: #999999" />
+                              <ChatIcon
+                                name="edit"
+                                style="color: #999999"
+                              />
                             </template>
                           </a-button>
                           <a-button
@@ -759,7 +834,10 @@
                             @click.stop="deleteHistory(history)"
                           >
                             <template #icon>
-                              <DeleteOutlined style="color: #999999" />
+                              <ChatIcon
+                                name="trash"
+                                style="color: #999999"
+                              />
                             </template>
                           </a-button>
                         </template>
@@ -770,7 +848,10 @@
                             @click.stop="saveHistoryTitle(history)"
                           >
                             <template #icon>
-                              <CheckOutlined style="color: #999999" />
+                              <ChatIcon
+                                name="check"
+                                style="color: #999999"
+                              />
                             </template>
                           </a-button>
                           <a-button
@@ -779,7 +860,10 @@
                             @click.stop.prevent="cancelEdit(history)"
                           >
                             <template #icon>
-                              <CloseOutlined style="color: #999999" />
+                              <ChatIcon
+                                name="close"
+                                style="color: #999999"
+                              />
                             </template>
                           </a-button>
                         </template>
@@ -804,7 +888,7 @@
             type="text"
             class="action-icon-btn"
           >
-            <EllipsisOutlined />
+            <ChatIcon name="more" />
           </a-button>
           <template #overlay>
             <a-menu>
@@ -812,7 +896,10 @@
                 key="export"
                 @click="exportChat"
               >
-                <ExportOutlined style="font-size: 12px" />
+                <ChatIcon
+                  name="export"
+                  style="font-size: 12px"
+                />
                 <span style="margin-left: 8px; font-size: 12px">{{ $t('ai.exportChat') }}</span>
               </a-menu-item>
             </a-menu>
@@ -846,14 +933,15 @@ import { notification } from 'ant-design-vue'
 import { useAutoScroll } from './composables/useAutoScroll'
 import { useAiChatSearch } from './composables/useAiChatSearch'
 import { useChatNavRail } from './composables/useChatNavRail'
-import { useChatHistory } from './composables/useChatHistory'
+import { useChatHistory, type HistorySourceFilter } from './composables/useChatHistory'
 import { useChatMessages } from './composables/useChatMessages'
 import { useCommandInteraction } from './composables/useCommandInteraction'
 import { useEventBusListeners } from './composables/useEventBusListeners'
 import { useHostState } from './composables/useHostState'
 import { useMessageOptions } from './composables/useMessageOptions'
 import { useModelConfiguration } from './composables/useModelConfiguration'
-import { useSessionState, type ChatTab } from './composables/useSessionState'
+import { useSessionState, type ChatTab, type UserAssistantPair } from './composables/useSessionState'
+import { splitDuration, summarizeRun, visibleAssistants, type RunSummary } from './runSummary'
 import { useStateSnapshot } from './composables/useStateSnapshot'
 import { useTabManagement } from './composables/useTabManagement'
 import { useTodo } from './composables/useTodo'
@@ -867,47 +955,32 @@ import DatabasePicker from '@views/components/Database/components/DatabasePicker
 import SchemaPicker from '@views/components/Database/components/SchemaPicker.vue'
 import InputSendContainer from './components/InputSendContainer.vue'
 import MessageQueuePanel from './components/MessageQueuePanel.vue'
+import BackgroundCommandsPanel from './components/BackgroundCommandsPanel.vue'
 import AiChatSearchBar from './components/AiChatSearchBar.vue'
 import ChatNavRail from './components/ChatNavRail.vue'
 import MarkdownRenderer from './components/format/markdownRenderer.vue'
 import DbQueryResultCard from './components/DbQueryResultCard.vue'
+import ToolResultImages from './components/ToolResultImages.vue'
+import FileChangeCard from './components/FileChangeCard.vue'
+import SubagentsCard from './components/SubagentsCard.vue'
+import ChatIcon from './components/ChatIcon.vue'
+import { parseSubagents } from './subagents'
+import type { SubagentInfo } from '@shared/ExtensionMessage'
+import FileChangesSummary from './components/FileChangesSummary.vue'
+import { collectFileChanges, parseFileChange } from './fileChanges'
 import TodoInlineDisplay from './components/todo/TodoInlineDisplay.vue'
 import UserMessage from './components/message/UserMessage.vue'
 import FollowupOptions from './components/FollowupOptions.vue'
 import CommandInteractionInput from '@/components/agent/CommandInteractionInput.vue'
 import CommandInputBar from '@/components/agent/CommandInputBar.vue'
 import { useInteractiveInput } from '@/composables/useInteractiveInput'
-import {
-  CheckCircleFilled,
-  CheckCircleOutlined,
-  CheckOutlined,
-  CloseOutlined,
-  CompressOutlined,
-  CopyOutlined,
-  DeleteOutlined,
-  DislikeOutlined,
-  EditOutlined,
-  EllipsisOutlined,
-  ExportOutlined,
-  BookOutlined,
-  BranchesOutlined,
-  LikeOutlined,
-  PlayCircleOutlined,
-  ReloadOutlined,
-  SearchOutlined,
-  StarFilled,
-  StarOutlined,
-  ThunderboltOutlined
-} from '@ant-design/icons-vue'
+import { CheckCircleFilled } from '@ant-design/icons-vue'
 import { isFocusInAiTab } from '@/utils/domUtils'
 import { getGlobalState } from '@renderer/agent/storage/state'
 import type { ChatMessage, MessageContent } from './types'
 import i18n from '@/locales'
 import eventBus from '@/utils/eventBus'
 import { mark } from '@/utils/perf'
-import historyIcon from '@/assets/icons/history.svg'
-import plusIcon from '@/assets/icons/plus.svg'
-import skillsIcon from '@/assets/icons/skills.svg'
 
 interface TabInfo {
   id: string
@@ -1060,6 +1133,36 @@ const {
 const { isOptionAnswered } = useMessageOptions()
 
 // The newest message of a tab, when it is a follow-up question with options still waiting for an answer
+// Runs the user unfolded again, keyed by the first message of the run
+const expandedRuns = ref(new Set<string>())
+
+const getRunKey = (pair: UserAssistantPair): string => pair.user?.message.id ?? pair.assistants[0].message.id
+
+const getRunSummary = (tab: ChatTab, pair: UserAssistantPair, pairIndex: number): RunSummary | null => {
+  const isLastPair = pairIndex === getTabUserAssistantPairs(tab.id).length - 1
+  // The latest run counts as finished only once the agent reported completion
+  const finished = !isLastPair || (!tab.session.responseLoading && pair.assistants.at(-1)?.message.say === 'completion_result')
+  return finished ? summarizeRun(pair) : null
+}
+
+const isRunExpanded = (pair: UserAssistantPair): boolean => expandedRuns.value.has(getRunKey(pair))
+
+// Search only sees rendered messages, so nothing stays folded while the search bar is open
+const isRunFolded = (tab: ChatTab, pair: UserAssistantPair, pairIndex: number): boolean => {
+  return !isAiChatSearchOpen.value && !isRunExpanded(pair) && !!getRunSummary(tab, pair, pairIndex)
+}
+
+const toggleRun = (pair: UserAssistantPair) => {
+  const key = getRunKey(pair)
+  if (!expandedRuns.value.delete(key)) expandedRuns.value.add(key)
+}
+
+const formatRunSummary = (summary: RunSummary): string => {
+  const { minutes, seconds } = splitDuration(summary.durationMs)
+  const duration = minutes > 0 ? t('ai.runDurationMinutes', { minutes, seconds }) : t('ai.runDurationSeconds', { seconds })
+  return t('ai.runSummary', { duration, count: summary.toolCalls })
+}
+
 const getPendingFollowup = (tabId: string): ChatMessage | undefined => {
   const message = chatTabs.value.find((t) => t.id === tabId)?.session.chatHistory.at(-1)
   if (message?.ask !== 'followup' || typeof message.content !== 'object' || isOptionAnswered(message)) return undefined
@@ -1071,6 +1174,8 @@ const {
   markdownRendererRefs,
   sendMessage,
   sendMessageWithContent,
+  revertFileChange,
+  stopBackgroundCommand,
   messageQueue,
   setMarkdownRendererRef,
   formatParamValue,
@@ -1151,6 +1256,11 @@ const handleCopyCompletion = async (message: ChatMessage) => {
   }
 }
 
+// Open the full conversation of a subagent in a tab of its own.
+const openSubagentConversation = async (agent: SubagentInfo) => {
+  await restoreHistoryTab({ id: agent.taskId, chatTitle: agent.host, chatContent: [] }, { forceNewTab: true })
+}
+
 const handleForkConversation = async (tab: ChatTab, message: ChatMessage) => {
   if (typeof message.ts !== 'number' || forkingMessageId.value) return
   forkingMessageId.value = message.id
@@ -1188,6 +1298,7 @@ const {
   getRunningCommandForTab,
   submitInteraction,
   cancelInteraction,
+  backgroundCommand,
   dismissInteraction,
   suppressInteraction,
   unsuppressInteraction,
@@ -1209,7 +1320,8 @@ const getCommandInputBarProps = (tabId: string) => {
     commandId: running?.commandId ?? state!.commandId,
     startedAt: running?.startedAt ?? 0,
     lastOutputAt: running?.lastOutputAt ?? null,
-    forceVisible: freeformVisible
+    forceVisible: freeformVisible,
+    canBackground: running?.canBackground ?? false
   }
 }
 
@@ -1285,6 +1397,10 @@ const handleTabDragStart = (e: DragEvent, tab: { id: string; title: string }) =>
 const {
   historySearchValue,
   showOnlyFavorites,
+  historySourceFilter,
+  contentMatches,
+  foldedRunCounts,
+  hasScheduledHistory,
   isLoadingMore,
   groupedPaginatedHistory,
   hasMoreHistory,
@@ -1295,6 +1411,7 @@ const {
   cancelEdit,
   deleteHistory,
   toggleFavorite,
+  toggleScheduledRuns,
   loadHistoryList,
   refreshHistoryList
 } = useChatHistory({ createNewEmptyTab, renameTab, workspace: props.workspace })
@@ -1302,6 +1419,7 @@ const {
 // i18n
 const { t } = i18n.global
 const favoriteLabel = computed(() => t('ai.favorite'))
+const historySourceOptions: HistorySourceFilter[] = ['all', 'manual', 'scheduled']
 
 type ContextTruncationStatus = 'compressing' | 'completed'
 

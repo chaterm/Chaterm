@@ -25,6 +25,10 @@
                   v-if="isLockedModel(model.name)"
                   class="locked-model-icon"
                 />
+                <ModelLogo
+                  :model-name="model.name"
+                  :api-provider="model.apiProvider"
+                />
                 <img
                   v-if="model.name.endsWith('-Thinking')"
                   src="@/assets/icons/thinking.svg"
@@ -149,6 +153,8 @@
               <a-input-password
                 v-model:value="liteLlmApiKey"
                 :placeholder="$t('user.liteLlmApiKeyPh')"
+                @focus="keyAtFocus = liteLlmApiKey"
+                @blur="refreshModelsForKey('litellm')"
               />
               <p class="setting-description-no-padding">
                 {{ $t('user.liteLlmApiKeyDescribe') }}
@@ -273,6 +279,8 @@
               <a-input-password
                 v-model:value="openAiApiKey"
                 :placeholder="$t('user.openAiApiKeyPh')"
+                @focus="keyAtFocus = openAiApiKey"
+                @blur="refreshModelsForKey('openai')"
               />
               <p class="setting-description-no-padding">
                 {{ $t('user.openAiApiKeyDescribe') }}
@@ -495,6 +503,8 @@
               <a-input-password
                 v-model:value="deepSeekApiKey"
                 :placeholder="$t('user.deepSeekApiKeyPh')"
+                @focus="keyAtFocus = deepSeekApiKey"
+                @blur="refreshModelsForKey('deepseek')"
               />
               <p class="setting-description-no-padding">
                 {{ $t('user.deepSeekApiKeyDescribe') }}
@@ -581,6 +591,8 @@
               <a-input-password
                 v-model:value="anthropicApiKey"
                 :placeholder="$t('user.anthropicApiKeyPh')"
+                @focus="keyAtFocus = anthropicApiKey"
+                @blur="refreshModelsForKey('anthropic')"
               />
               <p class="setting-description-no-padding">
                 {{ $t('user.anthropicApiKeyDescribe') }}
@@ -717,6 +729,26 @@
               </div>
             </a-form-item>
           </div>
+
+          <div
+            v-if="ollamaModelDetails.length > 0"
+            class="setting-item local-model-details"
+          >
+            <div class="local-model-details-title">{{ $t('user.ollamaInstalledModels') }}</div>
+            <div
+              v-for="detail in ollamaModelDetails"
+              :key="detail.name"
+              class="local-model-detail-row"
+            >
+              <span class="local-model-name">{{ detail.name }}</span>
+              <span class="local-model-meta">{{ formatLocalModelMeta(detail) }}</span>
+              <span
+                v-if="detail.loadedBytes !== undefined"
+                class="local-model-loaded"
+                >{{ $t('user.ollamaModelLoaded', { size: formatBytes(detail.loadedBytes) }) }}</span
+              >
+            </div>
+          </div>
         </a-card>
       </div>
     </div>
@@ -724,13 +756,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { notification } from 'ant-design-vue'
 import { LockOutlined, SettingOutlined } from '@ant-design/icons-vue'
 import { updateGlobalState, getGlobalState, getSecret, storeSecret, getAllExtensionState } from '@renderer/agent/storage/state'
+import { sanitizeSecret } from '@renderer/agent/storage/sanitize-secret'
 import { parseModelEndpointConfigs, type OpenAiApiFormat, type OpenAiModelConfig } from '@renderer/agent/storage/shared'
 import type { SecretKey } from '@renderer/agent/storage/state-keys'
+import type { LocalModelDetail } from '@shared/api'
 import eventBus from '@/utils/eventBus'
+import ModelLogo from '@views/components/AiTab/components/ModelLogo.vue'
 import i18n from '@/locales'
 import { getUser } from '@api/user/user'
 import {
@@ -846,6 +881,7 @@ const fetchLoadingBedrock = ref(false)
 const liteLlmModels = ref<string[]>([])
 const openAiModels = ref<string[]>([])
 const ollamaModels = ref<string[]>([])
+const ollamaModelDetails = ref<LocalModelDetail[]>([])
 const anthropicModels = ref<string[]>([])
 const deepSeekModels = ref<string[]>([])
 const bedrockModels = ref<string[]>([])
@@ -1379,7 +1415,39 @@ const handleCheck = async (provider: string): Promise<void> => {
   }
 }
 
-const handleFetchModels = async (provider: string) => {
+const formatBytes = (bytes: number): string => {
+  const gigabytes = bytes / 1024 ** 3
+  return gigabytes >= 1 ? `${gigabytes.toFixed(1)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`
+}
+
+// Parameter count, quantization and size on disk, skipping whatever the server did not report.
+const formatLocalModelMeta = (detail: LocalModelDetail): string => {
+  return [detail.parameterSize, detail.quantization, detail.sizeBytes > 0 ? formatBytes(detail.sizeBytes) : undefined].filter(Boolean).join(' · ')
+}
+
+// Credential fields: drop invisible characters as soon as they are typed or pasted,
+// so checking, listing models and saving all use the same clean value.
+const credentialRefs = [liteLlmApiKey, deepSeekApiKey, anthropicApiKey, openAiApiKey, awsAccessKey, awsSecretKey, awsSessionToken]
+credentialRefs.forEach((credential) =>
+  watch(credential, (value) => {
+    const clean = sanitizeSecret(value ?? '')
+    if (clean !== value) credential.value = clean
+  })
+)
+
+// Value of the API key field when it received focus
+const keyAtFocus = ref('')
+
+// After the user changes an API key, list the provider's models with it. A rejected key
+// is reported right away with the provider's reason instead of on the first chat request.
+const refreshModelsForKey = async (provider: 'litellm' | 'openai' | 'deepseek' | 'anthropic') => {
+  const key = { litellm: liteLlmApiKey, openai: openAiApiKey, deepseek: deepSeekApiKey, anthropic: anthropicApiKey }[provider].value
+  if (!key || key === keyAtFocus.value) return
+  if ((provider === 'litellm' && !liteLlmBaseUrl.value) || (provider === 'openai' && !openAiBaseUrl.value)) return
+  await handleFetchModels(provider, true)
+}
+
+const handleFetchModels = async (provider: string, quietOnSuccess = false) => {
   let fetchOptions: Record<string, unknown> = {}
 
   switch (provider) {
@@ -1441,7 +1509,7 @@ const handleFetchModels = async (provider: string) => {
   try {
     const result = await (
       window.api as unknown as {
-        fetchProviderModels: (config: unknown) => Promise<{ models: string[]; error?: string }>
+        fetchProviderModels: (config: unknown) => Promise<{ models: string[]; error?: string; details?: LocalModelDetail[] }>
       }
     ).fetchProviderModels(fetchOptions)
 
@@ -1454,14 +1522,18 @@ const handleFetchModels = async (provider: string) => {
     } else {
       if (provider === 'litellm') liteLlmModels.value = result.models
       else if (provider === 'openai') openAiModels.value = result.models
-      else if (provider === 'ollama') ollamaModels.value = result.models
-      else if (provider === 'anthropic') anthropicModels.value = result.models
+      else if (provider === 'ollama') {
+        ollamaModels.value = result.models
+        ollamaModelDetails.value = result.details ?? []
+      } else if (provider === 'anthropic') anthropicModels.value = result.models
       else if (provider === 'deepseek') deepSeekModels.value = result.models
       else if (provider === 'bedrock') bedrockModels.value = result.models
-      notification.success({
-        message: t('user.fetchModelsSuccessMessage', { count: result.models.length }),
-        duration: 3
-      })
+      if (!quietOnSuccess) {
+        notification.success({
+          message: t('user.fetchModelsSuccessMessage', { count: result.models.length }),
+          duration: 3
+        })
+      }
     }
   } catch (error) {
     notification.error({
@@ -1929,6 +2001,35 @@ const handleSave = async (provider) => {
   font-size: 12px;
   color: var(--text-color);
   padding-left: 22px;
+}
+
+.local-model-details {
+  .local-model-details-title {
+    margin-bottom: 4px;
+    color: var(--text-color-secondary);
+    font-size: 12px;
+  }
+
+  .local-model-detail-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 0;
+    font-size: 12px;
+  }
+
+  .local-model-name {
+    color: var(--text-color);
+  }
+
+  .local-model-meta,
+  .local-model-loaded {
+    color: var(--text-color-secondary);
+  }
+
+  .local-model-loaded {
+    margin-left: auto;
+  }
 }
 
 .setting-description-no-padding {

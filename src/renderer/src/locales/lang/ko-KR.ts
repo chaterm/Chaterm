@@ -141,7 +141,33 @@ export default {
     welcome: 'Chaterm 사용을 환영합니다',
     searchPlaceholder: '터미널 내용 검색...',
     searchPrevious: '이전 (Shift+Enter)',
-    searchNext: '다음 (Enter)'
+    searchNext: '다음 (Enter)',
+    searchCaseSensitive: '대소문자 구분',
+    searchWholeWord: '단어 단위로 일치',
+    searchRegex: '정규식 사용',
+    selectAll: '모두 선택',
+    explainSelection: 'AI로 선택 내용 설명',
+    explainSelectionPrompt: '다음 터미널 출력을 설명해 주세요:',
+    saveSelectionAsSnippet: '선택 내용을 빠른 명령으로 저장',
+    downloadSelectedPath: '선택한 경로 다운로드',
+    exportScrollback: '스크롤백을 파일로 내보내기',
+    exportScrollbackSuccess: '스크롤백을 내보냈습니다',
+    exportScrollbackFailed: '스크롤백 내보내기에 실패했습니다',
+    startSessionLog: '세션 로그 기록 시작',
+    stopSessionLog: '세션 로그 기록 중지',
+    sessionLogStarted: '세션 로그 기록을 시작했습니다: {path}',
+    sessionLogStopped: '세션 로그를 저장했습니다: {path}',
+    sessionLogFailed: '세션 로그 기록을 시작하지 못했습니다',
+    snippetSaved: '빠른 명령으로 저장했습니다',
+    snippetSaveFailed: '빠른 명령 저장에 실패했습니다',
+    statusConnected: '연결됨',
+    statusDisconnected: '연결 끊김',
+    statusRecording: '기록 중',
+    statusLatency: '연결 지연 시간',
+    statusEncoding: '인코딩',
+    statusSize: '터미널 크기(열 x 행)',
+    bellReceived: '터미널 벨',
+    commandFinished: '명령이 완료되었습니다({duration}): {command}'
   },
   login: {
     enterprise: '기업',
@@ -260,7 +286,19 @@ export default {
     cursorStyleUnderline: '밑줄',
     cursorBlink: '커서 깜박임',
     lineHeight: '줄 높이',
+    terminalPadding: '터미널 여백',
+    terminalColorScheme: '터미널 색 구성표',
+    terminalColorSchemeFollowApp: '앱 테마 따르기',
+    terminalColorSchemeImport: 'iTerm2 색상 가져오기',
+    terminalColorSchemeRemove: '이 색 구성표 삭제',
+    terminalColorSchemeImportFailed: '가져오기 실패: 올바른 iTerm2 색 구성표 파일이 아닙니다',
+    contrastProtection: '대비 보호',
     localEcho: '로컬 에코 활성화',
+    terminalStatusBar: '터미널 상태 표시줄 표시',
+    terminalNotification: '벨 및 장시간 명령 완료 시 알림',
+    sessionLogAuto: '세션 로그 자동 기록',
+    copyOnSelect: '선택 시 자동 복사',
+    multilinePasteConfirm: '여러 줄 붙여넣기 전 확인',
     mouseEvent: '마우스 이벤트',
     middleMouseEvent: '마우스 중간 버튼 이벤트',
     rightMouseEvent: '마우스 오른쪽 버튼 이벤트',
@@ -500,6 +538,8 @@ export default {
     ollamaBaseUrl: 'Ollama 기본 URL',
     ollamaBaseUrlPh: '기본 URL을 입력해주세요',
     ollamaBaseUrlDescribe: 'Ollama 서비스의 기본 URL, 기본값은 http://localhost:11434',
+    ollamaInstalledModels: '설치된 모델',
+    ollamaModelLoaded: '메모리 사용량: {size}',
     checkModelConfigFailMessage: '필요한 모델 설정이 없습니다',
     checkModelConfigFailDescription: '필요한 모델 설정을 입력해주세요, 설정 -> 모델 -> 모델 추가 -> API 설정',
     noAvailableModelMessage: '사용 가능한 모델이 없습니다',
@@ -572,6 +612,7 @@ export default {
     backgroundCustomUpload: '사용자 정의 업로드 (JPG, PNG, WebP, GIF)',
     backgroundOpacity: '투명도',
     backgroundBrightness: '밝기',
+    backgroundBlur: '흐림',
     saveBackgroundFailed: '배경 이미지 저장 실패'
   },
   extensions: {
@@ -916,6 +957,8 @@ export default {
     validationPasswordCredentialRequired: '비밀번호 자격 증명은 비워둘 수 없습니다',
     validationPasswordCredentialUsernameRequired: '비밀번호 자격 증명에 사용자 이름이 없습니다. 자격 증명 관리에서 업데이트해주세요.',
     pleaseInputAlias: '예: 프로덕션 DB',
+    colorTag: '색상 태그',
+    colorTagNone: '없음',
     pleaseSelectGroup: '그룹 선택 또는 새로 만들기',
     newGroup: '새 그룹',
     newGroupPlaceholder: '그룹 이름을 입력하고 Enter 키를 누르세요',
@@ -1097,6 +1140,9 @@ export default {
     importSuccessNeedPassword: '{count}개의 세션을 성공적으로 가져왔습니다, 필요한 경우 수동으로 비밀번호를 설정해주세요'
   },
   ai: {
+    reasoningEffort: '추론 강도',
+    outputSpeed: '속도',
+    fastMode: '빠름',
     today: '오늘',
     yesterday: '어제',
     favorite: '즐겨찾기',
@@ -1146,12 +1192,22 @@ export default {
     addHost: '호스트 추가',
     processing: '처리 중...',
     queuedMessages: '대기 중 · {count}',
+    backgroundCommands: '백그라운드 명령 · {count}',
+    backgroundCommandStop: '중지',
     queueSendNow: '지금 보내기',
     queueRemove: '대기 중인 메시지 삭제',
     queueMore: '더 보기',
     queueEdit: '편집',
     queueDragHandle: '드래그하여 순서 변경',
-    searchHistoryPH: '입력해주세요',
+    searchHistoryPH: '제목 및 대화 내용 검색',
+    historySource: {
+      all: '전체',
+      manual: '수동',
+      scheduled: '예약 작업'
+    },
+    historyRunCount: '{count}회 실행',
+    toolResultImage: '도구가 반환한 이미지',
+    modelNoImageSupport: '선택한 모델이 이미지 입력을 지원하지 않을 수 있습니다. 이미지가 무시되거나 요청이 실패할 수 있습니다',
     loading: '로딩 중...',
     loadMore: '더 로드',
     historyLoadHint: '더 이전 메시지가 있습니다. 위로 스크롤하면 계속 불러올 수 있습니다.',
@@ -1164,6 +1220,10 @@ export default {
     forkConversationFailed: '분기된 대화 생성에 실패했습니다',
     retry: '다시 시도',
     taskCompleted: '작업 완료',
+    runSummary: '소요 시간 {duration}, 도구 호출 {count}회',
+    runDurationMinutes: '{minutes}분 {seconds}초',
+    runDurationSeconds: '{seconds}초',
+    sessionCost: '누적 비용: {cost}',
     kbSearchProgressRunning: '지식 베이스 검색 중 · {seconds}초',
     kbSearchProgressCompleted: '지식 베이스 검색 완료 · {seconds}초',
     kbSearchProgressFailed: '지식 베이스 검색 실패 · {seconds}초',
@@ -1300,7 +1360,31 @@ export default {
     addSelected: '선택 추가({count})',
     switchNotSupportAgent: '네트워크 장치는 Agent 모드를 지원하지 않습니다. Command 모드로 자동 전환되었습니다',
     contextTruncating: '컨텍스트 정보를 자동으로 압축하는 중입니다',
-    contextTruncated: '컨텍스트 정보가 자동으로 압축되었습니다'
+    contextTruncated: '컨텍스트 정보가 자동으로 압축되었습니다',
+    fileChangeNew: '새 파일',
+    fileChangeNoDiff: '변경 내용을 표시할 수 없습니다',
+    fileChangesSummary: '파일 변경 {count}건',
+    fileChangeRevert: '실행 취소',
+    fileChangeRevertConfirm: '이 파일을 쓰기 전 내용으로 복원할까요?',
+    fileChangeReverted: '취소됨',
+    fileChangeRevertError: {
+      conflict: '쓰기 이후 파일이 변경되어 복원하지 않았습니다.',
+      failed: '파일을 복원하지 못했습니다.',
+      busy: '에이전트 작업이 끝난 뒤 다시 시도하세요.',
+      unavailable: '이 변경은 더 이상 취소할 수 없습니다.'
+    },
+    subagentsTitle: '하위 에이전트 {count}개',
+    subagentStatus: {
+      running: '실행 중',
+      success: '완료',
+      failed: '실패',
+      timeout: '시간 초과',
+      cancelled: '중지됨'
+    },
+    subagentLoading: '불러오는 중...',
+    subagentNoSteps: '아직 표시할 내용이 없습니다',
+    subagentLoadFailed: '단계를 불러오지 못했습니다',
+    subagentOpenConversation: '전체 대화 열기'
   },
   keyChain: {
     keyChain: '키체인',
@@ -1592,6 +1676,13 @@ export default {
     connectingTo: '{ip}에 연결 중...',
     welcomeMessage: '{username}, Chaterm 사용을 환영합니다',
     reconnecting: '연결 재시도 중...',
+    scrollToBottom: '맨 아래로 이동',
+    pasteConfirm: {
+      title: '여러 줄을 붙여넣으시겠습니까?',
+      description: '{count}줄을 붙여넣으려고 합니다. 줄바꿈으로 인해 명령이 즉시 실행될 수 있습니다.',
+      truncated: '처음 {max}줄만 표시합니다',
+      dontAskAgain: '다시 묻지 않기'
+    },
     terminalConnectionError: '연결 오류. 터미널 서버가 실행 중인지 확인해주세요.',
     autoReconnect: {
       tag: '자동 재연결',
@@ -1724,6 +1815,127 @@ export default {
     seconds: '초',
     milliseconds: '밀리초'
   },
+  notification: {
+    title: '알림',
+    description:
+      'WeCom, DingTalk 또는 Feishu 그룹 로봇 Webhook으로 예약 작업과 AI 작업 알림을 받습니다. 로봇이 키워드 검사를 사용하면 키워드를 Chaterm으로 설정하세요.',
+    add: '알림 채널 추가',
+    edit: '알림 채널 편집',
+    empty: '알림 채널이 없습니다',
+    type: '유형',
+    types: {
+      wecom: 'WeCom',
+      dingtalk: 'DingTalk',
+      feishu: 'Feishu'
+    },
+    name: '이름',
+    namePlaceholder: '예: 운영 알림 그룹',
+    webhookUrl: 'Webhook 주소',
+    secret: '서명 시크릿',
+    secretPlaceholder: '로봇이 서명을 사용하지 않으면 비워 두세요',
+    events: '알림 이벤트',
+    event: {
+      scheduledTask: '예약 작업 실행 종료',
+      aiTaskCompleted: 'AI 작업 완료',
+      aiApprovalRequired: 'AI 작업 승인 대기'
+    },
+    noEvents: '선택된 이벤트 없음',
+    test: '테스트 전송',
+    testSent: '테스트 메시지를 보냈습니다',
+    deleteConfirm: '알림 채널 "{name}"을(를) 삭제하시겠습니까?',
+    operationFailed: '작업 실패'
+  },
+  scheduledTask: {
+    title: '예약 작업',
+    description: '일정에 따라 Agent 작업을 실행합니다. 작업은 Chaterm이 열려 있을 때만 실행되며, 닫혀 있는 동안 놓친 실행은 건너뜁니다.',
+    add: '새 작업',
+    empty: '예약 작업이 없습니다',
+    name: '이름',
+    prompt: '프롬프트',
+    promptPlaceholder: 'Agent가 할 일. 예: 디스크 사용량을 확인하고 80%를 넘는 항목을 보고',
+    hosts: '호스트',
+    hostsPlaceholder: '호스트 선택',
+    schedule: '실행 주기',
+    minute: '분',
+    enabled: '사용',
+    runHistory: '실행 기록',
+    noRuns: '아직 실행 기록이 없습니다',
+    model: '모델',
+    modelDefault: '기본 모델',
+    timeout: '실행 제한 시간(분)',
+    cronPlaceholder: '분 시 일 월 요일, 예: 0 8 * * 1-5',
+    allowWrites: '쓰기 작업 허용',
+    allowWritesDescription: '끄면 읽기 전용 명령만 실행합니다. 그 외 명령은 거부되고 실행 결과에 기록됩니다.',
+    allowWritesConfirmTitle: '이 작업이 호스트를 변경하도록 허용할까요?',
+    allowWritesConfirmContent:
+      '허용하면 이 작업은 승인할 사람이 없는 상태에서 선택한 호스트를 변경하는 명령을 실행합니다. 보안 정책이 위험하다고 표시한 명령은 계속 거부됩니다. 완전히 신뢰하는 프롬프트에만 켜세요.',
+    allowWritesConfirmOk: '쓰기 허용',
+    writesAllowedTag: '쓰기 허용됨',
+    readOnlyTag: '읽기 전용',
+    runNow: '지금 실행',
+    deleteConfirm: '예약 작업 "{name}"을(를) 삭제할까요?',
+    nextRun: '다음 실행',
+    lastRun: '마지막 실행',
+    neverRun: '아직 실행되지 않음',
+    blockedCommands: '명령 {count}개 거부됨',
+    runStarted: '실행을 시작했습니다',
+    operationFailed: '작업 실패',
+    templates: {
+      title: '템플릿으로 시작',
+      systemHealth: {
+        name: '시스템 상태 점검',
+        prompt:
+          'CPU 부하, 메모리와 swap 사용률, 디스크 사용률, 가동 시간을 확인하세요. 간단히 요약하고, 부하가 CPU 코어 수보다 높거나 메모리 사용률이 90%를 넘거나 디스크 사용률이 80%를 넘는 등 비정상적인 값을 표시하세요.'
+      },
+      diskUsage: {
+        name: '디스크 공간 점검',
+        prompt:
+          '마운트된 모든 파일 시스템의 디스크 공간과 inode 사용률을 확인하세요. 사용률이 80%를 넘는 파일 시스템은 공간을 가장 많이 차지하는 디렉터리와 파일을 나열하세요.'
+      },
+      serviceStatus: {
+        name: '서비스 상태 점검',
+        prompt:
+          'failed 상태인 systemd 유닛을 나열하고, 이 호스트의 주요 서비스가 실행 중이며 포트가 열려 있는지 확인하세요. 중단된 서비스는 최근 로그 몇 줄을 함께 보여 주세요.'
+      },
+      securityAudit: {
+        name: '로그인 보안 감사',
+        prompt:
+          '최근 24시간의 로그인을 검토하세요. 출발지 IP별 SSH 로그인 실패, 평소와 다른 주소에서의 로그인 성공, sudo 사용, 생성되거나 변경된 사용자 계정이 대상입니다. 의심스러운 점을 보고하세요.'
+      },
+      logErrors: {
+        name: '시스템 로그 점검',
+        prompt:
+          '최근 24시간의 시스템 로그와 커널 로그에서 오류를 찾으세요. OOM으로 인한 프로세스 종료, 디스크 또는 파일 시스템 오류, 서비스 충돌과 재시작이 대상입니다. 문제 유형별로 횟수와 예시 로그 한 줄을 요약하세요.'
+      },
+      certExpiry: {
+        name: '인증서 만료 점검',
+        prompt:
+          '이 호스트의 웹 서비스가 사용하는 TLS 인증서를 찾아 만료일을 확인하세요. 30일 이내에 만료되는 인증서를 경로, 도메인, 남은 일수와 함께 나열하세요.'
+      }
+    },
+    kind: {
+      once: '한 번만',
+      hourly: '매시간',
+      daily: '매일',
+      weekly: '매주',
+      cron: 'Cron 표현식'
+    },
+    weekday: {
+      0: '일요일',
+      1: '월요일',
+      2: '화요일',
+      3: '수요일',
+      4: '목요일',
+      5: '금요일',
+      6: '토요일'
+    },
+    status: {
+      running: '실행 중',
+      success: '성공',
+      failed: '실패',
+      timeout: '시간 초과'
+    }
+  },
   mcp: {
     installInstructions: '설치 안내',
     copyInstallInstructions: '설치 안내 복사',
@@ -1773,6 +1985,7 @@ export default {
     restartSuccess: '재시작 성공',
     restartFailed: '재시작 실패',
     noTools: '도구 없음',
+    readOnly: '읽기 전용',
     noResources: '리소스 없음',
     toolDescription: '도구 설명',
     autoApproveHelp: '자동 승인된 도구는 사용자 확인 없이 실행됩니다'
@@ -1909,6 +2122,8 @@ export default {
     manualInput: '수동',
     tuiNoticeNoAutoCancel: '전체 화면 프로그램이 감지되었습니다. 터미널에서 직접 상호작용하세요',
     cancelTip: 'Ctrl+C 전송',
+    background: '백그라운드로',
+    backgroundTip: '이 명령을 기다리지 않고 AI가 계속 진행합니다. 명령은 계속 실행됩니다',
     exitKeyTip: '종료 키 전송: {key}'
   },
   k8s: {

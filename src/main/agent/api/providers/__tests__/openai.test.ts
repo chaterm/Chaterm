@@ -3,6 +3,7 @@ import { connect, type AddressInfo } from 'node:net'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { parseAssistantMessageV2 } from '../../../core/assistant-message'
 import { buildApiHandler } from '../../index'
 import type { ApiStreamChunk } from '../../transform/stream'
 import { closeAllDispatchers } from '../proxy/index'
@@ -10,6 +11,7 @@ import { closeAllDispatchers } from '../proxy/index'
 type RecordedRequest = {
   url?: string
   headers: IncomingHttpHeaders
+  body: string
 }
 
 type RelayResponse = { status: number; body: string; contentType: string }
@@ -35,8 +37,12 @@ async function listen(server: Server): Promise<string> {
 async function startRelay(respond?: () => RelayResponse) {
   const requests: RecordedRequest[] = []
   const server = createServer((request, response) => {
-    requests.push({ url: request.url, headers: request.headers })
-    request.resume()
+    const recorded: RecordedRequest = { url: request.url, headers: request.headers, body: '' }
+    requests.push(recorded)
+    request.setEncoding('utf8')
+    request.on('data', (chunk: string) => {
+      recorded.body += chunk
+    })
     request.on('end', () => {
       const custom = respond?.()
       response.writeHead(custom?.status ?? 200, { 'content-type': custom?.contentType ?? 'application/json' })
@@ -206,6 +212,173 @@ describe('OpenAI compatible provider', () => {
       { type: 'reasoning', reasoning: 'because' },
       { type: 'usage', inputTokens: 11, outputTokens: 3 }
     ])
+  })
+
+  describe('native tool calling', () => {
+    const TOOL_CALL_SSE = sseBody([
+      { choices: [{ index: 0, delta: { content: 'Checking.' } }] },
+      {
+        choices: [
+          { index: 0, delta: { tool_calls: [{ index: 0, id: 'call_1', function: { name: 'execute_command', arguments: '{"command":"ls' } }] } }
+        ]
+      },
+      { choices: [{ index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: ' -la","ip":"10.0.0.1"}' } }] } }] },
+      { choices: [{ index: 0, delta: { tool_calls: [{ index: 1, id: 'call_2', function: { name: 'execute_command', arguments: '{}' } }] } }] },
+      { choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] }
+    ])
+    const TEXT_SSE = sseBody([{ choices: [{ index: 0, delta: { content: 'ok' } }] }])
+    const sseResponse = (body: string): RelayResponse => ({ status: 200, contentType: 'text/event-stream', body })
+    const badRequest = (message: string): RelayResponse => ({
+      status: 400,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: { message } })
+    })
+
+    const nativeHandler = (baseUrl: string, options: Record<string, unknown> = {}) =>
+      buildApiHandler({
+        apiProvider: 'openai',
+        needProxy: false,
+        openAiBaseUrl: baseUrl,
+        openAiApiKey: 'openai-provider-test-key',
+        openAiModelId: 'relay-openai-model',
+        useNativeTools: true,
+        ...options
+      })
+
+    const collect = async (handler: ReturnType<typeof buildApiHandler>) => {
+      const chunks: ApiStreamChunk[] = []
+      for await (const chunk of handler.createMessage('system', [{ role: 'user', content: 'hi' }])) {
+        chunks.push(chunk)
+      }
+      return chunks
+    }
+
+    it('offers the tools and bridges the first streamed call into XML after the text', async () => {
+      const { baseUrl, requests } = await startRelay(() => sseResponse(TOOL_CALL_SSE))
+
+      const chunks = await collect(nativeHandler(baseUrl))
+
+      const body = JSON.parse(requests[0].body)
+      expect(body.tools.length).toBeGreaterThan(0)
+      expect(body).not.toHaveProperty('tool_choice')
+      expect(body.messages[0].content).toContain('Native tool calling')
+
+      expect(chunks[0]).toEqual({ type: 'text', text: 'Checking.' })
+      const bridged = chunks.at(-1) as { type: string; text: string; nativeToolCall?: boolean }
+      expect(bridged.nativeToolCall).toBe(true)
+      expect(parseAssistantMessageV2(bridged.text, { nativeToolCall: true })).toEqual([
+        { type: 'tool_use', name: 'execute_command', params: { command: 'ls -la', ip: '10.0.0.1' }, partial: false }
+      ])
+    })
+
+    it('sends no tools outside agent mode or for models that need the R1 format', async () => {
+      const { baseUrl, requests } = await startRelay(() => sseResponse(TEXT_SSE))
+
+      await collect(nativeHandler(baseUrl, { useNativeTools: false }))
+      await collect(nativeHandler(baseUrl, { openAiModelInfo: { supportsPromptCache: false, isR1FormatRequired: true } }))
+
+      for (const request of requests) {
+        const body = JSON.parse(request.body)
+        expect(body).not.toHaveProperty('tools')
+        expect(JSON.stringify(body.messages)).not.toContain('Native tool calling')
+      }
+      expect(JSON.parse(requests[1].body).messages[0].role).toBe('user')
+    })
+
+    it('falls back to XML tool calls for an endpoint that rejects tools, and remembers it', async () => {
+      let call = 0
+      const { baseUrl, requests } = await startRelay(() => (call++ === 0 ? badRequest('tools is not supported') : sseResponse(TEXT_SSE)))
+      const handler = nativeHandler(baseUrl)
+
+      expect(await collect(handler)).toEqual([{ type: 'text', text: 'ok' }])
+      await collect(handler)
+
+      const bodies = requests.map((request) => JSON.parse(request.body))
+      expect(bodies).toHaveLength(3)
+      expect(bodies[0]).toHaveProperty('tools')
+      expect(bodies[1]).not.toHaveProperty('tools')
+      expect(bodies[1].messages[0].content).toBe('system')
+      expect(bodies[2]).not.toHaveProperty('tools')
+    })
+
+    it('keeps offering tools when the request fails without them as well', async () => {
+      let call = 0
+      const { baseUrl, requests } = await startRelay(() => (call++ < 2 ? badRequest('model not found') : sseResponse(TEXT_SSE)))
+      const handler = nativeHandler(baseUrl)
+
+      await expect(collect(handler)).rejects.toThrow('model not found')
+      await collect(handler)
+
+      const bodies = requests.map((request) => JSON.parse(request.body))
+      expect(bodies).toHaveLength(3)
+      expect(bodies[2]).toHaveProperty('tools')
+    })
+
+    it('does not blame the tools for a context overflow', async () => {
+      const { baseUrl, requests } = await startRelay(() => badRequest("This model's maximum context length is 8192 tokens"))
+
+      await expect(collect(nativeHandler(baseUrl))).rejects.toThrow('maximum context length')
+      expect(requests).toHaveLength(1)
+    })
+  })
+
+  it.each([
+    ['gpt-6-sol', 'max_completion_tokens', 'max_tokens'],
+    ['o3-mini', 'max_completion_tokens', 'max_tokens'],
+    ['relay-openai-model', 'max_tokens', 'max_completion_tokens']
+  ])('sends the output limit of %s as %s', async (modelId, expectedField, absentField) => {
+    const { baseUrl, requests } = await startRelay(() => ({
+      status: 200,
+      contentType: 'text/event-stream',
+      body: sseBody([{ choices: [{ index: 0, delta: { content: 'ok' } }] }])
+    }))
+
+    const handler = buildApiHandler({
+      apiProvider: 'openai',
+      needProxy: false,
+      openAiBaseUrl: baseUrl,
+      openAiApiKey: 'openai-provider-test-key',
+      openAiModelId: modelId,
+      openAiModelInfo: { supportsPromptCache: false, maxTokens: 4096 }
+    })
+
+    for await (const _chunk of handler.createMessage('system', [{ role: 'user', content: 'hi' }])) {
+      // Drain the stream so the request is sent.
+    }
+    await expect(handler.validateApiKey()).resolves.toEqual({ isValid: true })
+
+    const [streamBody, validationBody] = requests.map((request) => JSON.parse(request.body))
+    expect(streamBody[expectedField]).toBe(4096)
+    expect(streamBody).not.toHaveProperty(absentField)
+    expect(validationBody[expectedField]).toBe(16)
+    expect(validationBody).not.toHaveProperty(absentField)
+  })
+
+  it.each([
+    ['high', 'high'],
+    ['unsupported', 'medium'],
+    [undefined, 'medium']
+  ])('sends reasoning effort %s from settings as %s for o-series models', async (configured, sent) => {
+    const { baseUrl, requests } = await startRelay(() => ({
+      status: 200,
+      contentType: 'text/event-stream',
+      body: sseBody([{ choices: [{ index: 0, delta: { content: 'ok' } }] }])
+    }))
+
+    const handler = buildApiHandler({
+      apiProvider: 'openai',
+      needProxy: false,
+      openAiBaseUrl: baseUrl,
+      openAiApiKey: 'openai-provider-test-key',
+      openAiModelId: 'o3-mini',
+      reasoningEffort: configured
+    })
+
+    for await (const _chunk of handler.createMessage('system', [{ role: 'user', content: 'hi' }])) {
+      // Drain the stream so the request is sent.
+    }
+
+    expect(JSON.parse(requests[0].body).reasoning_effort).toBe(sent)
   })
 
   it('exposes configured context and output limits for custom models', () => {

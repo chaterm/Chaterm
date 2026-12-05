@@ -2736,6 +2736,8 @@ onUnmounted(() => {
     padding: 4px;
 
     .transparent-Input {
+      height: 28px;
+      border-radius: 6px;
       background-color: var(--bg-color-secondary) !important;
       border: 1px solid var(--border-color) !important;
 
@@ -2765,7 +2767,7 @@ onUnmounted(() => {
   }
 }
 .tree-container {
-  margin-top: 8px;
+  margin-top: 4px;
   overflow: hidden;
   border-radius: 2px;
   background-color: transparent;
@@ -2908,7 +2910,8 @@ onUnmounted(() => {
     overflow: hidden;
     cursor: pointer;
     border-radius: 4px;
-    padding: 2px 4px;
+    padding: 0 4px;
+    font-size: 13px;
     transition: all 0.2s ease;
     border: 1px solid transparent;
 
@@ -3130,10 +3133,15 @@ onUnmounted(() => {
   }
 }
 .workspace-button {
+  flex-shrink: 0;
   font-size: 14px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
   display: flex;
   align-items: center;
+  justify-content: center;
   background-color: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.08);
 
@@ -3409,18 +3417,27 @@ onUnmounted(() => {
 /* Workspace tabs container */
 .workspace-tabs-container {
   width: 100%;
-  margin-bottom: 12px;
+  padding: 4px 4px 0;
+  margin-bottom: 2px;
 }
 
 /* Workspace tabs styling */
 .workspace-tabs {
   width: 100%;
 
+  // The two workspaces are shown as one segmented control: a rounded track with the
+  // selected segment raised.
   :deep(.ant-tabs-nav) {
     margin-bottom: 0;
-    background-color: transparent;
+    padding: 2px;
+    background-color: var(--bg-color-secondary);
     width: 100%;
-    border-bottom: 1px solid var(--border-color);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+
+    &::before {
+      display: none;
+    }
   }
 
   :deep(.ant-tabs-nav-wrap) {
@@ -3435,12 +3452,11 @@ onUnmounted(() => {
 
   :deep(.ant-tabs-tab) {
     flex: 1;
-    background-color: rgba(255, 255, 255, 0.06);
+    background-color: transparent;
     border: none;
-    border-radius: 6px 6px 0 0;
-    margin: 0 2px;
-    margin-bottom: -1px;
-    padding: 6px 16px;
+    border-radius: 6px;
+    margin: 0;
+    padding: 0 8px;
     color: var(--text-color-secondary);
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     text-align: center;
@@ -3448,14 +3464,13 @@ onUnmounted(() => {
     font-weight: 400;
     position: relative;
     overflow: hidden;
-    height: 32px;
+    height: 26px;
     display: flex;
     align-items: center;
     justify-content: center;
 
     &:hover {
       color: var(--text-color) !important;
-      background-color: var(--hover-bg-color);
     }
 
     &:active {
@@ -3464,15 +3479,11 @@ onUnmounted(() => {
   }
 
   :deep(.ant-tabs-tab-active) {
-    background-color: var(--bg-color);
-    border: 1px solid var(--border-color);
-    border-bottom-color: var(--bg-color);
-    color: #1890ff;
+    background-color: var(--active-bg-color);
     font-weight: 500;
 
-    &:hover {
-      background-color: var(--bg-color);
-      color: #1890ff;
+    .ant-tabs-tab-btn {
+      color: var(--text-color) !important;
     }
   }
 
@@ -3494,14 +3505,14 @@ onUnmounted(() => {
   // nav bar and shifts everything below down by ~7px for one frame. Cap its
   // height so it can never stretch the flex line.
   :deep(.ant-tabs-nav-operations) {
-    height: 31px;
-    max-height: 31px;
+    height: 26px;
+    max-height: 26px;
     align-self: flex-start;
   }
 
   :deep(.ant-tabs-nav-more) {
-    height: 31px;
-    max-height: 31px;
+    height: 26px;
+    max-height: 26px;
     padding: 0 8px;
   }
 }

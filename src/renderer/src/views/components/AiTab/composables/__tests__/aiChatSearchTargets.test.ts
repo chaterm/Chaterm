@@ -280,7 +280,7 @@ describe('aiChatSearchTargets', () => {
 
     it('opens a folded output through its title section', () => {
       const target = build(
-        '<div class="terminal-output-container"><div class="terminal-output-header"><div class="output-title-section"><span class="anticon-caret-right"></span></div></div><span class="target"></span></div>'
+        '<div class="terminal-output-container"><div class="terminal-output-header"><div class="output-title-section"><svg class="chat-icon" data-icon="chevronRight"></svg></div></div><span class="target"></span></div>'
       )
       const click = vi.fn()
       root.querySelector('.output-title-section')!.addEventListener('click', click)
@@ -299,7 +299,7 @@ describe('aiChatSearchTargets', () => {
 
     it('opens a folded command output through its header', () => {
       const target = build(
-        '<div class="command-output-container"><div class="command-output-header"><span class="anticon-caret-right"></span></div><span class="target"></span></div>'
+        '<div class="command-output-container"><div class="command-output-header"><svg class="chat-icon" data-icon="chevronRight"></svg></div><span class="target"></span></div>'
       )
       const click = vi.fn()
       root.querySelector('.command-output-header')!.addEventListener('click', click)

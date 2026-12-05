@@ -740,6 +740,20 @@ export function useChatMessages(
       ) {
         session.responseLoading = false
       }
+    } else if (message?.type === 'subagentsUpdated') {
+      const target = session.chatHistory.find((item) => item.say === 'subagents' && item.ts === message.messageTs)
+      if (target && message.text) {
+        target.content = message.text
+      }
+    } else if (message?.type === 'fileChangeReverted') {
+      const target = session.chatHistory.find((item) => item.say === 'file_changed' && item.ts === message.messageTs)
+      if (message.error || !message.text || !target) {
+        notification.error({ message: t(`ai.fileChangeRevertError.${message.error ?? 'failed'}`), duration: 5 })
+      } else {
+        target.content = message.text
+      }
+    } else if (message?.type === 'backgroundCommandsUpdated') {
+      session.backgroundCommands = message.backgroundCommands ?? []
     } else if (message?.type === 'userMessageInjected') {
       if (message.queuedMessageId) {
         messageQueue.handleInjected(targetTabId, message.queuedMessageId)
@@ -940,10 +954,28 @@ export function useChatMessages(
     await sendMessageWithContent('/summary-to-skill', 'send', undefined, undefined, [commandChipPart])
   }
 
+  /** Ask the main process to undo one write_to_file edit. The outcome arrives as `fileChangeReverted`. */
+  const revertFileChange = async (tabId: string, messageTs: number) => {
+    const hosts = (chatTabs.value.find((tab) => tab.id === tabId)?.hosts ?? []).map((h) => ({
+      host: h.host,
+      uuid: h.uuid,
+      connection: h.connection,
+      ...(h.assetType ? { assetType: h.assetType } : {})
+    }))
+    await window.api.sendToMain({ type: 'revertFileChange', tabId, taskId: tabId, messageTs, hosts })
+  }
+
+  /** Ask the main process to stop one background command. The updated list arrives as `backgroundCommandsUpdated`. */
+  const stopBackgroundCommand = async (tabId: string, backgroundCommandId: string) => {
+    await window.api.sendToMain({ type: 'stopBackgroundCommand', tabId, taskId: tabId, backgroundCommandId })
+  }
+
   return {
     markdownRendererRefs,
     isCurrentChatMessage,
     sendMessageToMain,
+    revertFileChange,
+    stopBackgroundCommand,
     sendMessage,
     sendMessageWithContent,
     messageQueue,

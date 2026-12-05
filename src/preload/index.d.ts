@@ -5,6 +5,8 @@ import type { DbAiApi } from '../shared/db-ai-types'
 import type { BatchDeleteAssetsResult } from '../shared/asset-types'
 import type { SftpDownloadFileArgs } from '../shared/sftp-types'
 import type { ExternalMcpStatus } from '../shared/external-mcp'
+import type { ScheduledTask, ScheduledTaskInput, ScheduledTaskRun } from '../main/agent/shared/scheduled-task'
+import type { NotificationChannel, NotificationChannelInput } from '../main/agent/shared/notification-channel'
 
 interface FigSuggestion {
   text: string
@@ -227,6 +229,8 @@ export interface CommandActivity {
   lastOutputAt: number | null
   /** False once the command has ended */
   running: boolean
+  /** Whether the command can be moved to the background */
+  canBackground?: boolean
 }
 
 /**
@@ -484,6 +488,11 @@ interface ApiType {
   disconnect: (params: any) => Promise<any>
   selectPrivateKey: () => Promise<any>
   onShellData: (id: string, callback: (data: any) => void) => () => void
+  getSshLatency: (payload: { id: string }) => Promise<{ success: boolean; latencyMs: number | null }>
+  startSessionLog: (payload: { id: string; label: string }) => Promise<{ success: boolean; filePath?: string; error?: string }>
+  writeSessionLog: (payload: { id: string; data: string }) => void
+  stopSessionLog: (payload: { id: string }) => Promise<{ success: boolean; filePath: string | null }>
+  revealSessionLog: (payload: { filePath: string }) => Promise<{ success: boolean }>
   onShellError: (id: string, callback: (data: any) => void) => () => void
   onShellClose: (
     id: string,
@@ -575,6 +584,15 @@ interface ApiType {
   getMcpToolState: (serverName: string, toolName: string) => Promise<any>
   setMcpToolState: (serverName: string, toolName: string, enabled: boolean) => Promise<void>
   getAllMcpToolStates: () => Promise<Record<string, boolean>>
+  listScheduledTasks: () => Promise<ScheduledTask[]>
+  saveScheduledTask: (input: ScheduledTaskInput, id?: string) => Promise<string>
+  deleteScheduledTask: (id: string) => Promise<void>
+  runScheduledTaskNow: (id: string) => Promise<void>
+  listScheduledTaskRuns: (id: string) => Promise<ScheduledTaskRun[]>
+  listNotificationChannels: () => Promise<NotificationChannel[]>
+  saveNotificationChannel: (input: NotificationChannelInput, id?: string) => Promise<NotificationChannel>
+  deleteNotificationChannel: (id: string) => Promise<void>
+  testNotificationChannel: (input: NotificationChannelInput) => Promise<void>
   setMcpToolAutoApprove: (serverName: string, toolName: string, autoApprove: boolean) => Promise<void>
   onMcpStatusUpdate: (callback: (servers: any[]) => void) => () => void
   onMcpServerUpdate: (callback: (server: any) => void) => () => void
@@ -664,7 +682,15 @@ interface ApiType {
         schemaName?: string
         assetName?: string
       }
+      source?: 'manual' | 'scheduled'
+      scheduledTaskId?: string
+      scheduledTaskName?: string
     }>
+    error?: { message: string }
+  }>
+  searchTaskMessages: (query: string) => Promise<{
+    success: boolean
+    data?: Array<{ taskId: string; snippet: string }>
     error?: { message: string }
   }>
   getUserHosts: (search: string, limit?: number) => Promise<any>
@@ -1192,6 +1218,11 @@ interface ApiType {
    * Cancel interaction (sends Ctrl+C)
    */
   cancelInteraction: (commandId: string) => Promise<InteractionSubmitResult>
+
+  /**
+   * Move a running command to the background so the agent continues without waiting for it
+   */
+  backgroundCommand: (commandId: string) => Promise<InteractionSubmitResult>
 
   /**
    * Dismiss interaction (close UI but continue detection)

@@ -221,7 +221,7 @@ describe('RemoteTerminalProcess marker-based execution', () => {
     const { RemoteTerminalProcess } = await loadModule()
     const stream = createShellStream()
     const proc = new RemoteTerminalProcess()
-    const status = { commandId: 'cmd-1', taskId: 'task-1', startedAt: 10_000 }
+    const status = { commandId: 'cmd-1', taskId: 'task-1', startedAt: 10_000, canBackground: false }
 
     proc.enableInteractionDetection('task-1', 'sleep 5')
     expect(mocks.broadcastCommandActivity).toHaveBeenLastCalledWith({ ...status, lastOutputAt: null, running: true })

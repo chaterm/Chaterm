@@ -33,7 +33,11 @@
                 v-if="isFocused(todo)"
                 class="focus-badge"
               >
-                <ThunderboltFilled class="focus-badge-icon" />
+                <ChatIcon
+                  name="bolt"
+                  filled
+                  class="focus-badge-icon"
+                />
               </span>
             </span>
             <div
@@ -53,7 +57,7 @@
             :key="subtask.id"
             class="subtask-item"
           >
-            <MinusOutlined />
+            <ChatIcon name="minus" />
             <div class="subtask-text-container">
               <span>{{ subtask.content }}</span>
               <div
@@ -72,7 +76,8 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { LoadingOutlined, BorderOutlined, MinusOutlined, ThunderboltFilled, CheckOutlined } from '@ant-design/icons-vue'
+import { LoadingOutlined, BorderOutlined, CheckOutlined } from '@ant-design/icons-vue'
+import ChatIcon from '../ChatIcon.vue'
 import type { Todo } from '../../../../../types/todo'
 
 interface Props {

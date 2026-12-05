@@ -202,3 +202,43 @@ describe('agent JumpServer connection through a jump host', () => {
     await expect(pending).rejects.toThrow('handshake failed')
   })
 })
+
+describe('agent JumpServer connection to an asset sharing its IP with another asset', () => {
+  beforeEach(() => {
+    mocks.globalJumpserverConnections.clear()
+    jumpserverConnections.clear()
+  })
+
+  it('selects the asset by name when JumpServer lists several assets for the IP', async () => {
+    const { EventEmitter } = await import('events')
+    const stream: any = new EventEmitter()
+    stream.stderr = new EventEmitter()
+    stream.write = vi.fn()
+    stream.end = vi.fn()
+    const sharedConn = { shell: vi.fn((cb: (err: Error | undefined, stream: any) => void) => cb(undefined, stream)) }
+    mocks.globalJumpserverConnections.set('terminal-session', { conn: sharedConn, jumpserverUuid: 'bastion-uuid' })
+
+    const pending = handleJumpServerConnection({ ...baseInfo, targetHostname: 'host-5' })
+    await vi.waitFor(() => expect(sharedConn.shell).toHaveBeenCalled())
+
+    stream.emit('data', Buffer.from('Opt> '))
+    expect(stream.write).toHaveBeenLastCalledWith('172.16.0.5\r')
+
+    stream.emit(
+      'data',
+      Buffer.from(
+        [
+          '  ID | NAME    | ADDRESS    | PLATFORM | ORGANIZATION | COMMENT',
+          '-----+---------+------------+----------+--------------+--------',
+          '  1  | mysql-5 | 172.16.0.5 | MySQL    | Default      |',
+          '  2  | host-5  | 172.16.0.5 | Linux    | Default      |',
+          '[Host]> '
+        ].join('\r\n')
+      )
+    )
+    expect(stream.write).toHaveBeenLastCalledWith('2\r')
+
+    stream.emit('data', Buffer.from('Last login: today\r\n'))
+    await expect(pending).resolves.toMatchObject({ status: 'connected' })
+  })
+})

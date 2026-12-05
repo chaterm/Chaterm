@@ -279,6 +279,62 @@ describe('AssetForm Validation', () => {
     })
   })
 
+  describe('color tag', () => {
+    const validPersonalAsset = {
+      ip: '192.168.1.1',
+      port: 22,
+      username: 'root',
+      password: 'pass123',
+      asset_type: 'person',
+      auth_type: 'password'
+    }
+
+    // Native click, for the same jsdom reason as clickSubmit.
+    const clickColorTag = async (w: VueWrapper<any>, selector: string) => {
+      ;(w.find(selector).element as HTMLElement).click()
+      await nextTick()
+    }
+
+    it('submits the chosen color tag', async () => {
+      wrapper = createWrapper({ initialData: validPersonalAsset })
+      await nextTick()
+
+      await clickColorTag(wrapper, '.color-tag-item[data-color-tag="red"]')
+      await clickSubmit(wrapper)
+
+      expect(wrapper.emitted('submit')![0][0]).toMatchObject({ colorTag: 'red' })
+    })
+
+    it('shows the existing tag as selected and clears it with the none option', async () => {
+      wrapper = createWrapper({ isEditMode: true, initialData: { ...validPersonalAsset, colorTag: 'green' } })
+      await nextTick()
+
+      expect(wrapper.find('.color-tag-item[data-color-tag="green"]').classes()).toContain('active')
+      expect(wrapper.find('.color-tag-item--none').classes()).not.toContain('active')
+
+      await clickColorTag(wrapper, '.color-tag-item--none')
+      await clickSubmit(wrapper)
+
+      expect(wrapper.find('.color-tag-item--none').classes()).toContain('active')
+      expect(wrapper.emitted('submit')![0][0]).toMatchObject({ colorTag: '' })
+    })
+
+    it('submits no tag by default', async () => {
+      wrapper = createWrapper({ initialData: validPersonalAsset })
+      await nextTick()
+      await clickSubmit(wrapper)
+
+      expect(wrapper.emitted('submit')![0][0]).toMatchObject({ colorTag: '' })
+    })
+
+    it('is not offered for organization assets', async () => {
+      wrapper = createWrapper({ initialData: { ...validPersonalAsset, asset_type: 'organization' } })
+      await nextTick()
+
+      expect(wrapper.find('.color-tag-group').exists()).toBe(false)
+    })
+  })
+
   describe('validation error display', () => {
     it('should show validation error for empty IP on submit', async () => {
       wrapper = createWrapper({

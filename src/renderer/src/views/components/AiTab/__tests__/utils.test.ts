@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { copyImageToClipboard, formatTokenCount } from '../utils'
+import { copyImageToClipboard, formatTokenCount, isKnownTextOnlyModel, isSupportedImageType } from '../utils'
 
 describe('formatTokenCount', () => {
   it('formats million-token context windows with M units', () => {
@@ -121,5 +121,102 @@ describe('copyImageToClipboard', () => {
     lastImage.onload?.()
     await assertion
     await pending
+  })
+})
+
+describe('image input checks', () => {
+  it('accepts only the image formats the providers take', () => {
+    expect(['image/jpeg', 'image/png', 'image/gif', 'image/webp'].every(isSupportedImageType)).toBe(true)
+    expect(isSupportedImageType('image/bmp')).toBe(false)
+    expect(isSupportedImageType('image/svg+xml')).toBe(false)
+  })
+
+  it.each([
+    'deepseek-chat',
+    'deepseek-reasoner',
+    'deepseek-r1:8b',
+    'deepseek-v3.2',
+    'deepseek-v4-flash',
+    'GPT-3.5-turbo',
+    'gpt-4',
+    'openai/gpt-4-0613',
+    'o3-mini',
+    'gpt-oss-120b',
+    'claude-2.1',
+    'glm-4-plus',
+    'glm-4.6',
+    'glm-4.7-flash',
+    'glm-5',
+    'glm-5.2',
+    'moonshot-v1-32k',
+    'kimi-k2-0905-preview',
+    'qwen3-coder-plus',
+    'qwq-32b',
+    'hunyuan-turbos-latest',
+    'MiniMax-M2',
+    'ernie-4.0-8k',
+    'step-2-16k',
+    'doubao-1.5-pro-32k',
+    'codestral-latest',
+    'grok-3-mini',
+    'grok-code-fast-1',
+    'llama3.1:8b',
+    'llama-3.3-70b-versatile',
+    'phi-4',
+    'gemma2:9b',
+    'amazon.nova-micro-v1:0',
+    'command-r-plus'
+  ])('flags the text-only model %s', (model) => {
+    expect(isKnownTextOnlyModel(model)).toBe(true)
+  })
+
+  it.each([
+    'claude-sonnet-5-5',
+    'claude-3-5-sonnet-20241022',
+    'gpt-4o',
+    'gpt-4-turbo',
+    'gpt-4.1',
+    'gpt-5.6',
+    'o1',
+    'o4-mini',
+    'gemini-2.5-pro',
+    'deepseek-vl2',
+    'deepseek-ocr',
+    'deepseek-v4-flash-vision-exp',
+    'deepseek-flash',
+    'deepseek-v4.1-flash',
+    'deepseek-v4-pro',
+    'glm-4v-plus',
+    'glm-4.6v',
+    'glm-5v-turbo',
+    'glm-5.3-flash',
+    'glm-5.4',
+    'moonshot-v1-8k-vision-preview',
+    'kimi-k2.5',
+    'qwen-vl-max',
+    'qwen3-vl-plus',
+    'qwen3.5-coder',
+    'qwen3.7-plus',
+    'qwen-turbo',
+    'MiniMax-M2.5',
+    'devstral-latest',
+    'mistral-large-latest',
+    'hunyuan-turbos-vision',
+    'ernie-4.5-turbo-vl',
+    'step-1v-8k',
+    'step-3',
+    'doubao-1.5-vision-pro-32k',
+    'doubao-seed-1.6',
+    'pixtral-large-latest',
+    'grok-2-vision-1212',
+    'grok-4',
+    'llama3.2-vision',
+    'llama-4-maverick',
+    'phi-4-multimodal-instruct',
+    'gemma3:12b',
+    'nova-pro',
+    'my-custom-model'
+  ])('does not flag %s', (model) => {
+    expect(isKnownTextOnlyModel(model)).toBe(false)
   })
 })

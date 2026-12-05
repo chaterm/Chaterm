@@ -31,6 +31,28 @@ describe('applyThemeToDocument', () => {
     expect(document.documentElement.style.getPropertyValue('--text-color')).toMatch(/^#[0-9a-fA-F]{6}$/)
   })
 
+  it('derives borders from the text color and lifts muted text when hasCustomBg is true', () => {
+    applyThemeToDocument(THEME_PRESETS.dark, true)
+    const style = document.documentElement.style
+    expect(style.getPropertyValue('--border-color')).toBe('rgba(224, 224, 224, 0.12)')
+    expect(style.getPropertyValue('--splitter-color')).toBe('rgba(224, 224, 224, 0.12)')
+    expect(style.getPropertyValue('--border-color-light')).toBe('rgba(224, 224, 224, 0.2)')
+    expect(style.getPropertyValue('--text-color-tertiary')).toBe('#999999')
+    expect(style.getPropertyValue('--text-color-quaternary')).toBe('#848484')
+  })
+
+  it('keeps preset borders and muted text without a custom background', () => {
+    applyThemeToDocument(THEME_PRESETS.light, false)
+    expect(document.documentElement.style.getPropertyValue('--border-color')).toBe('#e2e8f0')
+    expect(document.documentElement.style.getPropertyValue('--text-color-tertiary')).toBe('#94a3b8')
+  })
+
+  it('leaves non-hex border tokens untouched when hasCustomBg is true', () => {
+    const preset = THEME_PRESETS.dark
+    applyThemeToDocument({ ...preset, uiTokens: { ...preset.uiTokens, '--border-color': 'transparent' } }, true)
+    expect(document.documentElement.style.getPropertyValue('--border-color')).toBe('transparent')
+  })
+
   it('mirrors translucent bg vars onto <body> so body.has-custom-bg selectors do not win', () => {
     applyThemeToDocument(THEME_PRESETS['kanagawa-wave'], true)
     const bodyBg = document.body.style.getPropertyValue('--bg-color')

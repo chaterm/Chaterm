@@ -141,7 +141,33 @@ export default {
     welcome: 'مرحبا بك في استخدام Chaterm',
     searchPlaceholder: 'بحث في محتوى التبويب...',
     searchPrevious: 'السابق (Shift+Enter)',
-    searchNext: 'التالي (Enter)'
+    searchNext: 'التالي (Enter)',
+    searchCaseSensitive: 'مطابقة حالة الأحرف',
+    searchWholeWord: 'مطابقة الكلمة كاملة',
+    searchRegex: 'استخدام تعبير نمطي',
+    selectAll: 'تحديد الكل',
+    explainSelection: 'شرح التحديد بالذكاء الاصطناعي',
+    explainSelectionPrompt: 'اشرح مخرجات الطرفية التالية:',
+    saveSelectionAsSnippet: 'حفظ التحديد كأمر سريع',
+    downloadSelectedPath: 'تنزيل المسار المحدد',
+    exportScrollback: 'تصدير سجل التمرير إلى ملف',
+    exportScrollbackSuccess: 'تم تصدير سجل التمرير',
+    exportScrollbackFailed: 'فشل تصدير سجل التمرير',
+    startSessionLog: 'بدء تسجيل الجلسة',
+    stopSessionLog: 'إيقاف تسجيل الجلسة',
+    sessionLogStarted: 'بدأ تسجيل الجلسة: {path}',
+    sessionLogStopped: 'تم حفظ سجل الجلسة: {path}',
+    sessionLogFailed: 'تعذر بدء تسجيل الجلسة',
+    snippetSaved: 'تم الحفظ كأمر سريع',
+    snippetSaveFailed: 'فشل حفظ الأمر السريع',
+    statusConnected: 'متصل',
+    statusDisconnected: 'غير متصل',
+    statusRecording: 'جارٍ التسجيل',
+    statusLatency: 'زمن تأخير الاتصال',
+    statusEncoding: 'الترميز',
+    statusSize: 'حجم الطرفية (أعمدة x صفوف)',
+    bellReceived: 'جرس الطرفية',
+    commandFinished: 'اكتمل الأمر خلال {duration}: {command}'
   },
   login: {
     enterprise: 'المؤسسة',
@@ -260,7 +286,19 @@ export default {
     cursorStyleUnderline: 'تحتية',
     cursorBlink: 'وميض المؤشر',
     lineHeight: 'ارتفاع السطر',
+    terminalPadding: 'الحشو الداخلي للطرفية',
+    terminalColorScheme: 'نظام ألوان الطرفية',
+    terminalColorSchemeFollowApp: 'اتباع سمة التطبيق',
+    terminalColorSchemeImport: 'استيراد ألوان iTerm2',
+    terminalColorSchemeRemove: 'حذف هذا النظام',
+    terminalColorSchemeImportFailed: 'فشل الاستيراد: الملف ليس ملف ألوان iTerm2 صالحًا',
+    contrastProtection: 'حماية التباين',
     localEcho: 'تفعيل الصدى المحلي',
+    terminalStatusBar: 'إظهار شريط حالة الطرفية',
+    terminalNotification: 'التنبيه عند الجرس وانتهاء الأوامر الطويلة',
+    sessionLogAuto: 'تسجيل سجلات الجلسات تلقائيًا',
+    copyOnSelect: 'نسخ تلقائي عند التحديد',
+    multilinePasteConfirm: 'التأكيد قبل لصق عدة أسطر',
     mouseEvent: 'حدث الماوس',
     middleMouseEvent: 'حدث الماوس الأوسط',
     rightMouseEvent: 'حدث الماوس الأيمن',
@@ -503,6 +541,8 @@ export default {
     ollamaBaseUrl: 'URL الأساسي ل Ollama',
     ollamaBaseUrlPh: 'أدخل URL الأساسي',
     ollamaBaseUrlDescribe: 'URL الأساسي ل Ollama service, يتم الافتراضي إلى http://localhost:11434',
+    ollamaInstalledModels: 'النماذج المثبتة',
+    ollamaModelLoaded: 'في الذاكرة: {size}',
     noAvailableModelMessage: 'لا يوجد نماذج متاحة',
     noAvailableModelDescription: 'الرجاء تسجيل الدخول لاستخدام النماذج المدمجة أو تكوين النماذج المتاحة',
     noAvailableModelDescriptionLoggedIn: 'الرجاء تكوين النماذج المتاحة',
@@ -576,6 +616,7 @@ export default {
     backgroundCustomUpload: 'تحميل مخصص (JPG, PNG, WebP, GIF)',
     backgroundOpacity: 'العتمة',
     backgroundBrightness: 'السطوع',
+    backgroundBlur: 'التمويه',
     saveBackgroundFailed: 'فشل حفظ صورة الخلفية'
   },
   extensions: {
@@ -921,6 +962,8 @@ export default {
     validationPasswordCredentialRequired: 'لا يمكن أن تكون بيانات اعتماد كلمة المرور فارغة',
     validationPasswordCredentialUsernameRequired: 'بيانات اعتماد كلمة المرور تفتقد اسم المستخدم. يرجى تحديثها في إدارة بيانات الاعتماد.',
     pleaseInputAlias: 'مثال: قاعدة بيانات الإنتاج',
+    colorTag: 'وسم اللون',
+    colorTagNone: 'بدون',
     pleaseSelectGroup: 'اختر مجموعة أو أنشئ واحدة جديدة',
     newGroup: 'مجموعة جديدة',
     newGroupPlaceholder: 'أدخل اسم المجموعة واضغط Enter',
@@ -1102,6 +1145,9 @@ export default {
     importSuccessNeedPassword: 'تم استيراد {count} جلسة بنجاح, الرجاء تعيين كلمات المرور للجلسات كما هو مطلوب'
   },
   ai: {
+    reasoningEffort: 'قوة الاستدلال',
+    outputSpeed: 'السرعة',
+    fastMode: 'سريع',
     today: 'اليوم',
     yesterday: 'اليوم السابق',
     favorite: 'المفضلة',
@@ -1151,12 +1197,22 @@ export default {
     addHost: 'إضافة المضيف',
     processing: 'جاري التحميل...',
     queuedMessages: 'في قائمة الانتظار · {count}',
+    backgroundCommands: 'أوامر الخلفية · {count}',
+    backgroundCommandStop: 'إيقاف',
     queueSendNow: 'إرسال الآن',
     queueRemove: 'إزالة الرسالة من قائمة الانتظار',
     queueMore: 'المزيد من الإجراءات',
     queueEdit: 'تعديل',
     queueDragHandle: 'اسحب لإعادة الترتيب',
-    searchHistoryPH: 'الرجاء إدخال',
+    searchHistoryPH: 'ابحث في العناوين والرسائل',
+    historySource: {
+      all: 'الكل',
+      manual: 'يدوي',
+      scheduled: 'مجدول'
+    },
+    historyRunCount: '{count} مرات تشغيل',
+    toolResultImage: 'صورة أعادتها الأداة',
+    modelNoImageSupport: 'قد لا يقبل النموذج المحدد الصور؛ قد يتم تجاهلها أو يفشل الطلب',
     loading: 'جاري التحميل...',
     loadMore: 'تحميل المزيد',
     historyLoadHint: 'توجد رسائل أقدم. مرر للأعلى لمتابعة تحميلها.',
@@ -1169,6 +1225,10 @@ export default {
     forkConversationFailed: 'فشل إنشاء المحادثة المتفرعة',
     retry: 'إعادة المحاولة',
     taskCompleted: 'تم إنجاز المهمة',
+    runSummary: 'المدة {duration} · استدعاءات الأدوات: {count}',
+    runDurationMinutes: '{minutes} د {seconds} ث',
+    runDurationSeconds: '{seconds} ث',
+    sessionCost: 'التكلفة الإجمالية: {cost}',
     kbSearchProgressRunning: 'جارٍ البحث في قاعدة المعرفة · {seconds} ث',
     kbSearchProgressCompleted: 'اكتمل البحث في قاعدة المعرفة · {seconds} ث',
     kbSearchProgressFailed: 'فشل البحث في قاعدة المعرفة · {seconds} ث',
@@ -1305,7 +1365,31 @@ export default {
     addSelected: 'إضافة المختار ({count})',
     switchNotSupportAgent: 'الأجهزة الشبكية لا تدعم وضع الذكاء الاصطناعي, تم التبديل تلقائيا إلى وضع الأمر',
     contextTruncating: 'يجري ضغط معلومات السياق تلقائياً',
-    contextTruncated: 'تم ضغط معلومات السياق تلقائياً'
+    contextTruncated: 'تم ضغط معلومات السياق تلقائياً',
+    fileChangeNew: 'جديد',
+    fileChangeNoDiff: 'الفروقات غير متاحة',
+    fileChangesSummary: '{count} تغييرات في الملفات',
+    fileChangeRevert: 'تراجع',
+    fileChangeRevertConfirm: 'هل تريد استعادة محتوى هذا الملف كما كان قبل الكتابة؟',
+    fileChangeReverted: 'تم التراجع',
+    fileChangeRevertError: {
+      conflict: 'تم تعديل الملف بعد الكتابة، لذلك لم تتم استعادته.',
+      failed: 'تعذرت استعادة الملف.',
+      busy: 'انتظر حتى ينتهي الوكيل ثم حاول مرة أخرى.',
+      unavailable: 'لم يعد من الممكن التراجع عن هذا التغيير.'
+    },
+    subagentsTitle: '{count} وكلاء فرعيين',
+    subagentStatus: {
+      running: 'قيد التشغيل',
+      success: 'اكتمل',
+      failed: 'فشل',
+      timeout: 'انتهت المهلة',
+      cancelled: 'تم الإيقاف'
+    },
+    subagentLoading: 'جارٍ التحميل...',
+    subagentNoSteps: 'لا يوجد ما يُعرض بعد',
+    subagentLoadFailed: 'تعذر تحميل الخطوات',
+    subagentOpenConversation: 'فتح المحادثة كاملة'
   },
   keyChain: {
     keyChain: 'مفتاح الكي',
@@ -1597,6 +1681,13 @@ export default {
     connectingTo: 'يتم الاتصال بـ {ip}',
     welcomeMessage: '{username}, مرحبا بك في Chaterm',
     reconnecting: 'جاري الاتصال...',
+    scrollToBottom: 'الانتقال إلى الأسفل',
+    pasteConfirm: {
+      title: 'لصق عدة أسطر؟',
+      description: 'أنت على وشك لصق {count} سطرًا. قد تؤدي فواصل الأسطر إلى تنفيذ الأوامر فورًا.',
+      truncated: 'يتم عرض أول {max} سطرًا فقط',
+      dontAskAgain: 'عدم السؤال مجددًا'
+    },
     terminalConnectionError: 'خطأ في الاتصال. الرجاء التحقق من أن الخادم المحلي يعمل.',
     autoReconnect: {
       tag: 'إعادة الاتصال',
@@ -1731,6 +1822,127 @@ export default {
     seconds: 'ثواني',
     milliseconds: 'ملي ثانية'
   },
+  notification: {
+    title: 'الإشعارات',
+    description:
+      'استقبل إشعارات المهام المجدولة ومهام الذكاء الاصطناعي عبر Webhook لروبوت مجموعة في WeCom أو DingTalk أو Feishu. إذا كان الروبوت يتحقق من كلمة مفتاحية، فاجعل الكلمة المفتاحية Chaterm.',
+    add: 'إضافة قناة',
+    edit: 'تعديل القناة',
+    empty: 'لا توجد قنوات إشعارات بعد',
+    type: 'النوع',
+    types: {
+      wecom: 'WeCom',
+      dingtalk: 'DingTalk',
+      feishu: 'Feishu'
+    },
+    name: 'الاسم',
+    namePlaceholder: 'مثال: مجموعة تنبيهات التشغيل',
+    webhookUrl: 'عنوان Webhook',
+    secret: 'سر التوقيع',
+    secretPlaceholder: 'اتركه فارغًا إذا كان الروبوت لا يستخدم التوقيع',
+    events: 'الأحداث',
+    event: {
+      scheduledTask: 'انتهاء مهمة مجدولة',
+      aiTaskCompleted: 'اكتمال مهمة الذكاء الاصطناعي',
+      aiApprovalRequired: 'مهمة الذكاء الاصطناعي بانتظار الموافقة'
+    },
+    noEvents: 'لم يتم اختيار أحداث',
+    test: 'إرسال اختبار',
+    testSent: 'تم إرسال رسالة الاختبار',
+    deleteConfirm: 'هل تريد حذف قناة الإشعارات "{name}"؟',
+    operationFailed: 'فشلت العملية'
+  },
+  scheduledTask: {
+    title: 'المهام المجدولة',
+    description: 'تشغيل مهمة Agent وفق جدول زمني. تعمل المهام فقط أثناء فتح Chaterm، ولا يتم تعويض التشغيلات الفائتة أثناء إغلاقه.',
+    add: 'مهمة جديدة',
+    empty: 'لا توجد مهام مجدولة',
+    name: 'الاسم',
+    prompt: 'الموجّه',
+    promptPlaceholder: 'ما الذي يجب أن يفعله Agent، مثلاً: فحص استخدام الأقراص والإبلاغ عن كل ما يتجاوز 80%',
+    hosts: 'الخوادم',
+    hostsPlaceholder: 'اختر الخوادم',
+    schedule: 'الجدول الزمني',
+    minute: 'الدقيقة',
+    enabled: 'مفعّلة',
+    runHistory: 'سجل التشغيل',
+    noRuns: 'لا توجد تشغيلات بعد',
+    model: 'النموذج',
+    modelDefault: 'النموذج الافتراضي',
+    timeout: 'المهلة (بالدقائق)',
+    cronPlaceholder: 'دقيقة ساعة يوم شهر يوم-الأسبوع، مثلاً 0 8 * * 1-5',
+    allowWrites: 'السماح بعمليات الكتابة',
+    allowWritesDescription: 'عند الإيقاف: تُنفَّذ أوامر القراءة فقط. كل ما عداها يُرفض ويُدرج في نتيجة التشغيل.',
+    allowWritesConfirmTitle: 'هل تسمح لهذه المهمة بتغيير خوادمك؟',
+    allowWritesConfirmContent:
+      'عند السماح بالكتابة، تنفّذ هذه المهمة أوامر تعدّل الخوادم المحددة دون أن يوافق عليها أحد. الأوامر التي تصنّفها سياسة الأمان على أنها خطيرة تبقى مرفوضة. فعّل هذا الخيار فقط لموجّه تثق به تماماً.',
+    allowWritesConfirmOk: 'السماح بالكتابة',
+    writesAllowedTag: 'الكتابة مسموحة',
+    readOnlyTag: 'للقراءة فقط',
+    runNow: 'تشغيل الآن',
+    deleteConfirm: 'حذف المهمة المجدولة "{name}"؟',
+    nextRun: 'التشغيل التالي',
+    lastRun: 'آخر تشغيل',
+    neverRun: 'لم تُشغَّل بعد',
+    blockedCommands: 'تم رفض {count} أمر',
+    runStarted: 'بدأ التشغيل',
+    operationFailed: 'فشلت العملية',
+    templates: {
+      title: 'البدء من قالب',
+      systemHealth: {
+        name: 'فحص سلامة النظام',
+        prompt:
+          'افحص حمل المعالج واستخدام الذاكرة و swap واستخدام الأقراص ومدة التشغيل. قدّم ملخصًا قصيرًا وأشر إلى أي قيمة غير طبيعية، مثل حمل أعلى من عدد أنوية المعالج أو استخدام للذاكرة يتجاوز 90% أو استخدام للقرص يتجاوز 80%.'
+      },
+      diskUsage: {
+        name: 'فحص مساحة القرص',
+        prompt:
+          'افحص مساحة القرص واستخدام inode في كل نظام ملفات موصول. لكل نظام ملفات يتجاوز استخدامه 80%، اذكر أكبر المجلدات والملفات لتوضيح ما يشغل المساحة.'
+      },
+      serviceStatus: {
+        name: 'فحص حالة الخدمات',
+        prompt:
+          'اذكر وحدات systemd التي في حالة failed وتحقق من أن الخدمات الأساسية على هذا الخادم تعمل وأن منافذها تستمع. لكل خدمة متوقفة، أرفق آخر أسطر من سجلها.'
+      },
+      securityAudit: {
+        name: 'تدقيق أمان تسجيل الدخول',
+        prompt:
+          'راجع عمليات تسجيل الدخول خلال آخر 24 ساعة: محاولات تسجيل الدخول الفاشلة عبر SSH مجمّعة حسب عنوان IP المصدر، وعمليات الدخول الناجحة من عناوين غير معتادة، واستخدام sudo، وحسابات المستخدمين التي أُنشئت أو عُدّلت. أبلغ عن أي شيء مريب.'
+      },
+      logErrors: {
+        name: 'فحص سجلات النظام',
+        prompt:
+          'ابحث عن الأخطاء في سجلات النظام والنواة خلال آخر 24 ساعة: إنهاء العمليات بسبب نفاد الذاكرة (OOM)، وأخطاء القرص أو نظام الملفات، وتعطل الخدمات وإعادة تشغيلها. لخّص كل نوع من المشكلات مع عدد مرات حدوثه وسطر واحد كمثال.'
+      },
+      certExpiry: {
+        name: 'فحص انتهاء صلاحية الشهادات',
+        prompt:
+          'اعثر على شهادات TLS التي تستخدمها خدمات الويب على هذا الخادم وتحقق من تواريخ انتهاء صلاحيتها. اذكر كل شهادة تنتهي صلاحيتها خلال 30 يومًا، مع مسارها ونطاقها وعدد الأيام المتبقية.'
+      }
+    },
+    kind: {
+      once: 'مرة واحدة',
+      hourly: 'كل ساعة',
+      daily: 'كل يوم',
+      weekly: 'كل أسبوع',
+      cron: 'تعبير Cron'
+    },
+    weekday: {
+      0: 'الأحد',
+      1: 'الاثنين',
+      2: 'الثلاثاء',
+      3: 'الأربعاء',
+      4: 'الخميس',
+      5: 'الجمعة',
+      6: 'السبت'
+    },
+    status: {
+      running: 'قيد التشغيل',
+      success: 'نجح',
+      failed: 'فشل',
+      timeout: 'انتهت المهلة'
+    }
+  },
   mcp: {
     installInstructions: 'تعليمات التثبيت',
     copyInstallInstructions: 'نسخ تعليمات التثبيت',
@@ -1780,6 +1992,7 @@ export default {
     restartSuccess: 'تم إعادة التشغيل بنجاح',
     restartFailed: 'فشل إعادة التشغيل',
     noTools: 'لا يوجد أدوات',
+    readOnly: 'للقراءة فقط',
     noResources: 'لا يوجد موارد',
     toolDescription: 'وصف الأداة',
     autoApproveHelp: 'الأدوات الموافق عليها تنفيذ دون الحاجة للتأكيد من المستخدم'
@@ -1916,6 +2129,8 @@ export default {
     manualInput: 'يدوي',
     tuiNoticeNoAutoCancel: 'تم الكشف عن برنامج كامل الشاشة, الرجاء التفاعل مباشرة في الترمينال',
     cancelTip: 'إرسال Ctrl+C',
+    background: 'تشغيل في الخلفية',
+    backgroundTip: 'التوقف عن انتظار هذا الأمر. يستمر في العمل ويتابع الذكاء الاصطناعي',
     exitKeyTip: 'إرسال زر الخروج: {key}'
   },
   k8s: {

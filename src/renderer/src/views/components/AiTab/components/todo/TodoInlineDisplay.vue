@@ -10,14 +10,20 @@
     >
       <div class="todo-header-left">
         <div class="todo-title">
-          <UnorderedListOutlined class="todo-icon" />
+          <ChatIcon
+            name="list"
+            class="todo-icon"
+          />
           <span class="todo-title-text">{{ todoTitle }}</span>
           <!-- Focus Chain indicator -->
           <span
             v-if="hasFocusedTodo"
             class="focus-chain-badge"
           >
-            <ThunderboltOutlined class="focus-icon" />
+            <ChatIcon
+              name="bolt"
+              class="focus-icon"
+            />
             <span class="focus-label">{{ t('ai.focusChain') }}</span>
           </span>
         </div>
@@ -52,12 +58,14 @@
           <span class="progress-text">{{ progressPercent }}%</span>
         </div>
         <div class="todo-controls">
-          <UpOutlined
+          <ChatIcon
             v-if="expanded"
+            name="chevronUp"
             class="expand-icon"
           />
-          <DownOutlined
+          <ChatIcon
             v-else
+            name="chevronDown"
             class="expand-icon"
           />
         </div>
@@ -70,7 +78,10 @@
       class="focus-chain-highlight"
     >
       <div class="focused-task-inline">
-        <ThunderboltOutlined class="focused-icon" />
+        <ChatIcon
+          name="bolt"
+          class="focused-icon"
+        />
         <span class="focused-label">{{ t('ai.currentFocus') }}</span>
         <span class="focused-task-title">{{ focusedTodo.content }}</span>
         <span
@@ -104,7 +115,7 @@
 
 <script setup lang="ts">
 import { ref, computed, defineAsyncComponent, watch } from 'vue'
-import { UnorderedListOutlined, UpOutlined, DownOutlined, ThunderboltOutlined } from '@ant-design/icons-vue'
+import ChatIcon from '../ChatIcon.vue'
 const TodoCompactList = defineAsyncComponent(() => import('./TodoCompactList.vue'))
 import type { Todo, FocusChainState, ContextThresholdLevel } from '../../../../../types/todo'
 import i18n from '@/locales'

@@ -266,6 +266,32 @@ describe('McpComponent', () => {
       expect(wrapper.text()).toContain('Tools (2)')
     })
 
+    it('should show the read-only badge only on tools the server declares read-only', async () => {
+      const mockServers: McpServer[] = [
+        {
+          name: 'test-server',
+          config: '{}',
+          status: 'connected',
+          tools: [
+            { name: 'list_items', readOnly: true },
+            { name: 'delete_item', readOnly: false }
+          ],
+          resources: []
+        }
+      ]
+
+      mockWindowApi.getMcpServers.mockResolvedValue(mockServers)
+
+      const wrapper = createWrapper()
+      await nextTick()
+      await nextTick()
+
+      const toolItems = wrapper.findAll('.tool-item')
+      expect(toolItems).toHaveLength(2)
+      expect(toolItems[0].find('.tool-readonly-badge').exists()).toBe(true)
+      expect(toolItems[1].find('.tool-readonly-badge').exists()).toBe(false)
+    })
+
     it('should display server resources with correct count', async () => {
       const mockServers: McpServer[] = [
         {

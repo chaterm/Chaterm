@@ -29,3 +29,15 @@ export function fixModelHtmlEscaping(text: string): string {
 export function removeInvalidChars(text: string): string {
   return text.replace(/\uFFFD/g, '')
 }
+
+/**
+ * Hide credentials embedded in URLs, e.g. the token in `https://user:token@host/repo.git`.
+ * A password is always hidden. Without a password, the user part is hidden only when it is
+ * long enough to be a token, so `ssh://git@host` stays readable.
+ */
+export function redactUrlCredentials(text: string): string {
+  return text.replace(/\b([a-z][a-z0-9+.-]*:\/\/)([^\s/@:]+)(:[^\s/@]*)?@/gi, (match, scheme: string, user: string, password?: string) => {
+    if (password) return `${scheme}${user}:***@`
+    return user.length >= 20 ? `${scheme}***@` : match
+  })
+}

@@ -198,13 +198,13 @@ onMounted(() => {
   cursor: pointer;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--hover-bg-color);
     transform: translateX(4px);
   }
 
   &:active {
     transform: translateX(2px);
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--active-bg-color);
   }
 
   @media (max-width: 600px) {
@@ -223,21 +223,22 @@ onMounted(() => {
 .key {
   display: inline-block;
   padding: 1px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  // Derived from the theme text color so the keycaps read in light and dark themes alike.
+  background: color-mix(in srgb, var(--text-color) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-color) 16%, transparent);
+  border-bottom-width: 2px;
   border-radius: 4px;
   font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Fira Code', monospace;
   font-size: 12px;
   font-weight: 500;
-  color: #a0a0a0;
+  color: color-mix(in srgb, var(--text-color) 60%, transparent);
   min-width: 24px;
   text-align: center;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
 .shortcut-description {
   font-size: 14px;
-  color: #888888;
+  color: color-mix(in srgb, var(--text-color) 55%, transparent);
   font-weight: 500;
   margin-right: 80px;
 

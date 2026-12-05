@@ -1,6 +1,6 @@
 // src/renderer/src/themes/applyTheme.ts
-import type { ThemePreset } from '../../../shared/themes/types'
-import { hexToRgb } from '../../../shared/themes/colorUtils'
+import type { ThemePreset, UiTokens } from '../../../shared/themes/types'
+import { hexToRgb, mix, rgba } from '../../../shared/themes/colorUtils'
 
 // Only the large-surface background tokens become semi-transparent under
 // has-custom-bg. Text/border/scrollbar/modal/dropdown tokens stay fully
@@ -21,6 +21,33 @@ function isHex(value: string): boolean {
 function toTranslucent(hex: string): string {
   const { r, g, b } = hexToRgb(hex)
   return `rgba(${r}, ${g}, ${b}, var(--custom-opacity, 0.8))`
+}
+
+// Border and muted-text tokens are tuned for solid surfaces: dark themes use
+// near-black borders and light themes near-white ones, which both show up as
+// wrong-colored seams over a photo, and muted text fades into the image.
+// Under has-custom-bg, borders are derived from the text color with a low
+// alpha so they contrast with whatever shows through, and muted text is pulled
+// toward the primary text color.
+const CUSTOM_BG_BORDER_ALPHA: Record<string, number> = {
+  '--border-color': 0.12,
+  '--splitter-color': 0.12,
+  '--border-color-light': 0.2,
+  '--select-border': 0.2,
+  '--card-border': 0.2
+}
+const CUSTOM_BG_TEXT_MIX: Record<string, number> = {
+  '--text-color-tertiary': 0.35,
+  '--text-color-quaternary': 0.45
+}
+
+function customBgTokenValue(cssVar: string, value: string, tokens: UiTokens): string {
+  const text = tokens['--text-color']
+  const bg = tokens['--bg-color']
+  if (!isHex(value) || !isHex(text) || !isHex(bg)) return value
+  if (cssVar in CUSTOM_BG_BORDER_ALPHA) return rgba(text, CUSTOM_BG_BORDER_ALPHA[cssVar])
+  if (cssVar in CUSTOM_BG_TEXT_MIX) return mix(text, bg, CUSTOM_BG_TEXT_MIX[cssVar])
+  return value
 }
 
 export function isCustomBgActive(): boolean {
@@ -59,7 +86,7 @@ export function applyThemeToDocument(preset: ThemePreset, hasCustomBg: boolean =
 
   for (const [cssVar, value] of Object.entries(preset.uiTokens)) {
     const shouldTranslucent = hasCustomBg && translucentSet.has(cssVar) && isHex(value)
-    const finalValue = shouldTranslucent ? toTranslucent(value) : value
+    const finalValue = shouldTranslucent ? toTranslucent(value) : hasCustomBg ? customBgTokenValue(cssVar, value, preset.uiTokens) : value
     root.style.setProperty(cssVar, finalValue)
     // Mirror the translucent ones onto <body> too — the body.has-custom-bg
     // selector in theme.less lives on <body>, so body-level inline styles are

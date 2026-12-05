@@ -76,6 +76,10 @@ export interface TaskListItem {
     schemaName?: string
     assetName?: string
   }
+  /** 'scheduled' when the chat was started by a scheduled task run. */
+  source?: 'manual' | 'scheduled'
+  scheduledTaskId?: string
+  scheduledTaskName?: string
 }
 
 // Helper methods

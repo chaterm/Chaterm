@@ -106,7 +106,7 @@
 
     <div class="bottom-menu">
       <a-tooltip
-        v-for="i in menuTabsData.slice(-2)"
+        v-for="i in menuTabsData.slice(-BOTTOM_MENU_COUNT)"
         :key="i.key"
         :title="$t(i.nameKey)"
         :mouse-enter-delay="1"
@@ -152,8 +152,8 @@
         <div v-else>
           <p
             class="setting_menu"
-            :class="{ active: activeKey === i.key }"
-            @click="menuClick(i.key)"
+            data-testid="notification-entry"
+            @click="notificationConfig"
           >
             <img
               :src="i.icon"
@@ -232,7 +232,11 @@ const kbSearchPolicyEnabled =
   String(import.meta.env.RENDERER_KB_SEARCH_ENABLED || '')
     .trim()
     .toLowerCase() !== 'false'
-const visibleMainMenuTabs = computed(() => menuTabsData.slice(0, -2).filter((tab) => kbSearchPolicyEnabled || tab.key !== 'knowledgecenter'))
+// User, settings and notifications sit at the bottom of the bar.
+const BOTTOM_MENU_COUNT = 3
+const visibleMainMenuTabs = computed(() =>
+  menuTabsData.slice(0, -BOTTOM_MENU_COUNT).filter((tab) => kbSearchPolicyEnabled || tab.key !== 'knowledgecenter')
+)
 
 /** file:// URLs cannot be used in img src in the renderer; map via custom protocol (see main process). */
 const pluginViewIconSrc = (icon: string) => convertFileLocalResourceSrc(icon)
@@ -339,6 +343,11 @@ const userConfig = () => {
   showUserMenu.value = false
 }
 
+const notificationConfig = () => {
+  emit('open-user-tab', 'notificationConfig')
+  showUserMenu.value = false
+}
+
 const files = (key) => {
   emit('open-user-tab', 'files')
   showUserMenu.value = false
@@ -441,7 +450,7 @@ onUnmounted(() => {
 .term_left_tab {
   width: 100%;
   height: 100%;
-  padding: 10px 0;
+  padding: 8px 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -457,17 +466,36 @@ onUnmounted(() => {
 
   .term_menu,
   .setting_menu {
+    position: relative;
     width: 100%;
-    height: 28px;
+    height: 30px;
+    // Ant Design's reset gives every <p> a 1em bottom margin, which spread the icons apart.
+    margin: 0;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    border-radius: 8px;
-    transition: all 0.3s ease;
+    border-radius: 6px;
+    transition: all 0.2s ease;
 
     &:hover {
       background-color: var(--hover-bg-color);
+    }
+
+    &.active {
+      background-color: var(--active-bg-color);
+
+      // Marker on the left edge of the selected item.
+      &::before {
+        content: '';
+        position: absolute;
+        left: -4px;
+        top: 7px;
+        bottom: 7px;
+        width: 2px;
+        border-radius: 0 2px 2px 0;
+        background-color: var(--text-color);
+      }
     }
 
     &:active {
@@ -475,22 +503,21 @@ onUnmounted(() => {
     }
 
     img {
-      width: 20px;
-      height: 20px;
-      transition: all 0.3s ease;
-      opacity: 0.45;
+      width: 18px;
+      height: 18px;
+      transition: opacity 0.2s ease;
+      opacity: 0.55;
       filter: var(--icon-filter);
     }
 
     &:hover img,
     &.active img {
       opacity: 1;
-      transform: scale(1.1);
     }
 
     &.has-avatar img.user-avatar-icon {
-      width: 20px;
-      height: 20px;
+      width: 18px;
+      height: 18px;
       border-radius: 50%;
       object-fit: cover;
       opacity: 1;
@@ -503,17 +530,17 @@ onUnmounted(() => {
 
     .vip-flag {
       position: absolute;
-      bottom: 0;
+      bottom: 2px;
       left: 50%;
       transform: translateX(-50%);
       background: linear-gradient(135deg, #ffd700, #ff8f00);
       color: #000;
-      font-size: 8px;
+      font-size: 6px;
       font-weight: bold;
       line-height: 1;
-      padding: 1px 3px;
-      border-radius: 4px;
-      letter-spacing: 0.4px;
+      padding: 1px 2px;
+      border-radius: 3px;
+      letter-spacing: 0.2px;
       pointer-events: none;
       z-index: 1;
     }
@@ -521,7 +548,7 @@ onUnmounted(() => {
 
   .user-menu {
     position: absolute;
-    bottom: 40px;
+    bottom: 72px;
     left: 40px;
     background: var(--bg-color-secondary);
     border-radius: 8px;

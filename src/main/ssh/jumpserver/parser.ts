@@ -121,6 +121,29 @@ export function parseJumpserverOutput(output: string): ParsedOutput {
 }
 
 /**
+ * Identity of a JumpServer asset. Assets of different kinds (e.g. a host and a database on it)
+ * can share one address, so the address alone is not unique.
+ */
+export function getJumpServerAssetKey(asset: Pick<Asset, 'address' | 'name'>): string {
+  return `${asset.address}||${asset.name}`
+}
+
+/**
+ * When the searched address matches several assets, JumpServer lists them and waits for an ID
+ * instead of connecting. Pick the ID of the asset to connect to from that list.
+ * @returns the asset ID, or null if the output is not a complete list containing the target address
+ */
+export function pickJumpServerAssetId(output: string, targetIp: string, targetHostname?: string): number | null {
+  if (!output.includes('[Host]>')) return null
+
+  const candidates = parseAssets(output).filter((asset) => asset.address === targetIp)
+  if (candidates.length === 0) return null
+
+  const named = targetHostname ? candidates.find((asset) => asset.name === targetHostname) : undefined
+  return (named ?? candidates[0]).id
+}
+
+/**
  * Parse JumpServer user list from output
  * @param output JumpServer shell output containing user table
  * @returns Array of parsed users

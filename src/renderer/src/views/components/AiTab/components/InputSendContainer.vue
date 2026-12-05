@@ -38,11 +38,12 @@
           :data-onboarding-id="item.uuid === 'localhost' || item.host === '127.0.0.1' ? 'ai-localhost-context' : undefined"
         >
           <template #icon>
-            <LaptopOutlined />
+            <ChatIcon name="host" />
           </template>
           {{ item.host }}
-          <CloseOutlined
+          <ChatIcon
             v-if="chatTypeValue === 'agent'"
+            name="close"
             class="tag-delete-btn"
             @click.stop="removeHost(item)"
           />
@@ -104,13 +105,20 @@
                   :aria-label="$t('ai.removeImage')"
                   @click.stop="removeImagePart(index)"
                 >
-                  <CloseOutlined />
+                  <ChatIcon name="close" />
                 </button>
               </a-tooltip>
             </div>
           </div>
         </div>
       </a-image-preview-group>
+      <div
+        v-if="imageParts.length > 0 && selectedModelIsTextOnly"
+        class="image-model-warning"
+        data-testid="ai-image-model-warning"
+      >
+        {{ $t('ai.modelNoImageSupport') }}
+      </div>
       <div class="chat-editable-wrapper">
         <div
           ref="editableRef"
@@ -132,6 +140,42 @@
         ></div>
       </div>
       <div class="input-controls">
+        <a-dropdown
+          :trigger="['click']"
+          placement="topLeft"
+          :disabled="responseLoading"
+        >
+          <a-button
+            :disabled="responseLoading"
+            size="small"
+            class="custom-round-button compact-button attach-button"
+            data-testid="attach-btn"
+            :title="attachButtonTitle"
+            :aria-label="attachButtonTitle"
+          >
+            <ChatIcon name="plus" />
+          </a-button>
+          <template #overlay>
+            <a-menu class="input-attach-menu">
+              <a-menu-item
+                key="image"
+                data-testid="attach-image"
+                @click="handleImageUpload"
+              >
+                <template #icon><ChatIcon name="image" /></template>
+                {{ $t('ai.uploadImage') }}
+              </a-menu-item>
+              <a-menu-item
+                key="file"
+                data-testid="attach-file"
+                @click="handleFileUpload"
+              >
+                <template #icon><ChatIcon name="paperclip" /></template>
+                {{ $t('ai.uploadFile') }}
+              </a-menu-item>
+            </a-menu>
+          </template>
+        </a-dropdown>
         <a-tooltip
           v-if="!isDatabaseWorkspace"
           :title="$t('ai.switchAiModeHint')"
@@ -175,10 +219,13 @@
           </a-select>
         </a-tooltip>
         <a-select
+          ref="modelSelectRef"
           v-model:value="chatAiModelValue"
           v-model:open="modelSelectOpen"
           size="small"
           class="model-select-responsive"
+          :class="{ 'show-selected-logo': showSelectedModelLogo }"
+          :title="chatAiModelValue"
           :style="{ width: `${modelSelectWidthPx}px` }"
           show-search
           :dropdown-match-select-width="false"
@@ -189,6 +236,10 @@
           @change="handleChatAiModelChange"
           @keydown.esc.stop
         >
+          <template #dropdownRender="{ menuNode }">
+            <component :is="menuNode" />
+            <ModelRunOptions :supported="runOptionsSupported" />
+          </template>
           <a-select-option
             v-for="(model, index) in AgentAiModelsOptions"
             :key="model.value"
@@ -198,13 +249,33 @@
               class="model-label select-option-label"
               :data-onboarding-id="index === 0 ? 'ai-model-option' : undefined"
             >
-              <img
+              <ModelLogo
+                :model-name="model.value"
+                :api-provider="model.apiProvider"
+              />
+              <ChatIcon
                 v-if="model.label.endsWith('-Thinking')"
-                src="@/assets/icons/thinking.svg"
-                alt="Thinking"
+                name="thinking"
                 class="thinking-icon"
               />
-              {{ model.label.replace(/-Thinking$/, '') }}
+              <span class="model-name">{{ model.label.replace(/-Thinking$/, '') }}</span>
+              <span
+                v-if="model.value === chatAiModelValue && runOptionsSupported && (selectedEffortLabel || fastMode)"
+                class="model-run-badges"
+                data-testid="model-run-badges"
+              >
+                <span
+                  v-if="selectedEffortLabel"
+                  class="model-run-badge"
+                  >{{ selectedEffortLabel }}</span
+                >
+                <ChatIcon
+                  v-if="fastMode"
+                  name="bolt"
+                  filled
+                  class="model-run-badge-icon"
+                />
+              </span>
             </span>
           </a-select-option>
           <a-select-option
@@ -231,7 +302,10 @@
                 </span>
               </template>
               <span class="model-label locked-label">
-                <LockOutlined class="locked-model-icon" />
+                <ChatIcon
+                  name="lock"
+                  class="locked-model-icon"
+                />
                 {{ name }}
                 <span
                   v-if="showLockedModelUpgradeTag"
@@ -275,36 +349,6 @@
                 />
               </svg>
             </div>
-          </a-tooltip>
-          <a-tooltip :title="$t('ai.uploadImage')">
-            <a-button
-              :disabled="responseLoading"
-              size="small"
-              class="custom-round-button compact-button"
-              @click="handleImageUpload"
-            >
-              <img
-                :src="imageIcon"
-                alt="image"
-                class="action-icon"
-                style="width: 14px; height: 14px"
-              />
-            </a-button>
-          </a-tooltip>
-          <a-tooltip :title="$t('ai.uploadFile')">
-            <a-button
-              :disabled="responseLoading"
-              size="small"
-              class="custom-round-button compact-button"
-              @click="handleFileUpload"
-            >
-              <img
-                :src="uploadIcon"
-                alt="upload"
-                class="action-icon"
-                style="width: 14px; height: 14px"
-              />
-            </a-button>
           </a-tooltip>
           <a-tooltip
             v-if="showVoiceInput"
@@ -357,6 +401,7 @@
 import { computed, ref, watch, provide, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useElementSize } from '@vueuse/core'
 import { message, notification } from 'ant-design-vue'
 import VoiceInput from '../components/voice/voiceInput.vue'
 import ContextSelectPopup from '../components/ContextSelectPopup.vue'
@@ -365,18 +410,20 @@ import { useSessionState } from '../composables/useSessionState'
 import { useContext, contextInjectionKey } from '../composables/useContext'
 import { useCommandSelect, commandSelectInjectionKey } from '../composables/useCommandSelect'
 import { useModelConfiguration } from '../composables/useModelConfiguration'
+import { EFFORT_LEVELS, supportsRunOptions, useModelRunOptions } from '../composables/useModelRunOptions'
+import ModelLogo from './ModelLogo.vue'
+import ModelRunOptions from './ModelRunOptions.vue'
 import { useUserInteractions } from '../composables/useUserInteractions'
 import { parseContextDragPayload, useEditableContent } from '../composables/useEditableContent'
 import { AiTypeOptions } from '../composables/useEventBusListeners'
 import { AI_TAB_DEFAULT_WORKSPACE, type AiTabWorkspace } from '../workspace'
-import { copyImageToClipboard, formatTokenCount, getImageMediaType } from '../utils'
+import { copyImageToClipboard, formatTokenCount, getImageMediaType, isKnownTextOnlyModel, isSupportedImageType } from '../utils'
 import eventBus from '@/utils/eventBus'
 import type { ChatermApiReqInfo, ChatermMessage as StateChatermMessage } from '@shared/ExtensionMessage'
 import type { ContentPart, ContextDocRef, ContextPastChatRef, ContextCommandRef, ContextSkillRef, ImageContentPart } from '@shared/WebviewMessage'
 import type { HistoryItem, Host } from '../types'
-import { CloseOutlined, CopyOutlined, LaptopOutlined, LockOutlined } from '@ant-design/icons-vue'
-import uploadIcon from '@/assets/icons/upload.svg'
-import imageIcon from '@/assets/icons/image.svg'
+import { CopyOutlined } from '@ant-design/icons-vue'
+import ChatIcon from './ChatIcon.vue'
 import sendIcon from '@/assets/icons/send.svg'
 import stopIcon from '@/assets/icons/stop.svg'
 import { getAccountCenterUrl, getDeployStatus } from '@/utils/edition'
@@ -475,26 +522,33 @@ const resolveContextUsageFromMessages = (messages: Array<{ say?: string; text?: 
   return null
 }
 
+// Accumulated API cost of the conversation, summed over every request record.
+const sumApiCost = (messages: Array<{ say?: string; text?: unknown; content?: unknown }>): number => {
+  return messages.reduce((total, msg) => {
+    if (msg.say !== 'api_req_started' && msg.say !== 'deleted_api_reqs') return total
+    const cost = parseApiReqInfo(msg.text ?? msg.content)?.cost
+    return typeof cost === 'number' ? total + cost : total
+  }, 0)
+}
+
 // Context usage computed from latest api_req_started message.
 // Use the cached lastStateChatermMessages which persists across partialMessage updates,
 // then try current state, and finally fallback to chatHistory.
 const contextUsage = computed(() => {
-  // Prefer cached state chatermMessages (stable across partialMessage overwrites)
-  const cachedMessages = (currentTab.value?.session.lastStateChatermMessages ?? []) as StateChatermMessage[]
-  const cachedUsage = resolveContextUsageFromMessages(cachedMessages)
-  if (cachedUsage) return cachedUsage
+  const sources = [
+    // Prefer cached state chatermMessages (stable across partialMessage overwrites)
+    (currentTab.value?.session.lastStateChatermMessages ?? []) as StateChatermMessage[],
+    // Try current lastStreamMessage state (for initial load before any state is cached)
+    (currentTab.value?.session.lastStreamMessage?.state?.chatermMessages ?? []) as StateChatermMessage[],
+    // Fallback to local chat history (restored tabs)
+    currentTab.value?.session.chatHistory ?? []
+  ]
+  for (const messages of sources) {
+    const usage = resolveContextUsageFromMessages(messages)
+    if (usage) return { ...usage, cost: sumApiCost(messages) }
+  }
 
-  // Try current lastStreamMessage state (for initial load before any state is cached)
-  const stateMessages = (currentTab.value?.session.lastStreamMessage?.state?.chatermMessages ?? []) as StateChatermMessage[]
-  const stateUsage = resolveContextUsageFromMessages(stateMessages)
-  if (stateUsage) return stateUsage
-
-  // Fallback to local chat history (restored tabs)
-  const history = currentTab.value?.session.chatHistory ?? []
-  const historyUsage = resolveContextUsageFromMessages(history)
-  if (historyUsage) return historyUsage
-
-  return { used: 0, contextWindow: 0, percent: 0 }
+  return { used: 0, contextWindow: 0, percent: 0, cost: 0 }
 })
 
 const contextUsageColor = computed(() => {
@@ -509,8 +563,10 @@ const contextUsageTrackColor = computed(() => {
 })
 
 const contextUsageTooltip = computed(() => {
-  const { used, contextWindow, percent } = contextUsage.value
-  return `${percent}% - ${formatTokenCount(used)} / ${formatTokenCount(contextWindow)} context used`
+  const { used, contextWindow, percent, cost } = contextUsage.value
+  const usage = `${percent}% - ${formatTokenCount(used)} / ${formatTokenCount(contextWindow)} context used`
+  // Sub-dollar totals keep four decimals so a few cents of usage do not round to zero
+  return cost > 0 ? `${usage} · ${t('ai.sessionCost', { cost: `$${cost.toFixed(cost < 1 ? 4 : 2)}` })}` : usage
 })
 
 // Local hosts state for edit mode
@@ -712,6 +768,7 @@ const {
 })
 
 const imageParts = computed(() => inputParts.value.filter((part): part is ImageContentPart => part.type === 'image'))
+const selectedModelIsTextOnly = computed(() => isKnownTextOnlyModel(String(chatAiModelValue.value ?? '')))
 
 // The preview mounts into a dedicated host so its toolbar can be styled and
 // extended without touching image previews elsewhere in the app.
@@ -757,7 +814,16 @@ const resolveKbAbsPath = async (relPath: string): Promise<string> => {
 
 const handleEditableDrop = async (e: DragEvent) => {
   const dragPayload = parseContextDragPayload(e.dataTransfer)
-  if (!dragPayload) return
+  if (!dragPayload) {
+    // Files dragged in from the operating system
+    const files = Array.from(e.dataTransfer?.files ?? [])
+    if (files.length === 0) return
+    e.preventDefault()
+    editableRef.value?.focus()
+    saveSelection()
+    await handleDroppedFiles(files)
+    return
+  }
 
   e.preventDefault()
   editableRef.value?.focus()
@@ -772,8 +838,12 @@ const handleEditableDrop = async (e: DragEvent) => {
 
   if (dragPayload.contextType === 'image') {
     try {
-      const res = await window.api.kbReadFile(dragPayload.relPath, 'base64')
       const mediaType = getImageMediaType(dragPayload.relPath)
+      if (!isSupportedImageType(mediaType)) {
+        notification.warning({ message: t('ai.imageUploadFailed'), description: t('ai.unsupportedImageType'), duration: 3 })
+        return
+      }
+      const res = await window.api.kbReadFile(dragPayload.relPath, 'base64')
       appendImagePart({
         type: 'image',
         mediaType,
@@ -937,8 +1007,8 @@ const hasAnyContext = computed(() => {
 const { AgentAiModelsOptions, lockedModels, budgetResetAt, showLockedModelUpgradeTag, hasAvailableModels, handleChatAiModelChange } =
   useModelConfiguration()
 
-/** Horizontal padding, arrow, and borders for Ant Design small Select (matches ~12px label). */
-const SELECT_CHROME_PX = 48
+/** Horizontal padding and arrow of the selects in the input controls (see the .input-controls select styles). */
+const SELECT_CHROME_PX = 32
 /** Extra width when the Thinking icon is shown in the selector (icon + margin). */
 const THINKING_ICON_SELECT_EXTRA_PX = 22
 /** Padding, scrollbars, and option chrome for dropdown list rows (beyond label text). */
@@ -947,6 +1017,21 @@ const DROPDOWN_ROW_CHROME_PX = 52
 const LOCK_ROW_ICON_EXTRA_PX = 22
 /** VIP tag width when shown in locked rows. */
 const VIP_TAG_ROW_EXTRA_PX = 36
+/** Narrowest model dropdown that fits the reasoning effort row in its footer. */
+const MODEL_DROPDOWN_MIN_WIDTH_PX = 300
+/** Vendor logo + margin in front of a model name. */
+const MODEL_LOGO_EXTRA_PX = 20
+/** Gap, horizontal padding and the 10px font scale of the effort badge in the selector. */
+const EFFORT_BADGE_CHROME_PX = 10
+const EFFORT_BADGE_FONT_SCALE = 10 / 12
+/** Fast mode icon + gap in the selector. */
+const FAST_BADGE_EXTRA_PX = 14
+
+const { effort, fastMode } = useModelRunOptions()
+const attachButtonTitle = computed(() => `${t('ai.uploadImage')} / ${t('ai.uploadFile')}`)
+const selectedModelOption = computed(() => AgentAiModelsOptions.value.find((m) => m.value === chatAiModelValue.value))
+const runOptionsSupported = computed(() => supportsRunOptions(selectedModelOption.value?.apiProvider))
+const selectedEffortLabel = computed(() => EFFORT_LEVELS.find((level) => level.value === effort.value)?.label)
 
 function measureUiTextWidthPx(text: string): number {
   if (!text) return 0
@@ -962,18 +1047,31 @@ const modeSelectWidthPx = computed(() => {
   const opt = AiTypeOptions.find((o) => o.value === chatTypeValue.value)
   const label = opt?.label ?? ''
   const w = Math.ceil(measureUiTextWidthPx(label)) + SELECT_CHROME_PX
-  return Math.min(Math.max(w, 72), 160)
+  return Math.min(Math.max(w, 56), 160)
 })
 
-const modelSelectWidthPx = computed(() => {
-  const v = chatAiModelValue.value
-  const opt = AgentAiModelsOptions.value.find((m) => m.value === v)
-  const raw = opt?.label ?? String(v ?? '')
+/** Width the selector needs for the full model name and badges, without the vendor logo. */
+const modelSelectContentWidthPx = computed(() => {
+  const raw = selectedModelOption.value?.label ?? String(chatAiModelValue.value ?? '')
   const display = raw.replace(/-Thinking$/, '')
   const thinkingExtra = raw.endsWith('-Thinking') ? THINKING_ICON_SELECT_EXTRA_PX : 0
-  const w = Math.ceil(measureUiTextWidthPx(display)) + SELECT_CHROME_PX + thinkingExtra
-  return Math.min(Math.max(w, 88), 360)
+  let badgesExtra = 0
+  if (runOptionsSupported.value) {
+    if (selectedEffortLabel.value) {
+      badgesExtra += Math.ceil(measureUiTextWidthPx(selectedEffortLabel.value) * EFFORT_BADGE_FONT_SCALE) + EFFORT_BADGE_CHROME_PX
+    }
+    if (fastMode.value) badgesExtra += FAST_BADGE_EXTRA_PX
+  }
+  return Math.ceil(measureUiTextWidthPx(display)) + SELECT_CHROME_PX + thinkingExtra + badgesExtra
 })
+
+// The selector asks for room for the logo too, but may be shrunk by the row or capped.
+const modelSelectWidthPx = computed(() => Math.min(Math.max(modelSelectContentWidthPx.value + MODEL_LOGO_EXTRA_PX, 88), 360))
+
+// Show the logo in the selector only when the width it actually got still fits the full name next to it.
+const modelSelectRef = ref()
+const { width: modelSelectActualWidthPx } = useElementSize(modelSelectRef, undefined, { box: 'border-box' })
+const showSelectedModelLogo = computed(() => modelSelectActualWidthPx.value >= modelSelectContentWidthPx.value + MODEL_LOGO_EXTRA_PX)
 
 const modeDropdownListWidthPx = computed(() => {
   let max = 0
@@ -990,7 +1088,7 @@ const modelDropdownListWidthPx = computed(() => {
     const raw = model.label
     const display = raw.replace(/-Thinking$/, '')
     const thinkingExtra = raw.endsWith('-Thinking') ? THINKING_ICON_SELECT_EXTRA_PX : 0
-    const w = Math.ceil(measureUiTextWidthPx(display)) + DROPDOWN_ROW_CHROME_PX + thinkingExtra
+    const w = Math.ceil(measureUiTextWidthPx(display)) + DROPDOWN_ROW_CHROME_PX + MODEL_LOGO_EXTRA_PX + thinkingExtra
     max = Math.max(max, w)
   }
   const vipExtra = showLockedModelUpgradeTag.value ? VIP_TAG_ROW_EXTRA_PX : 0
@@ -998,7 +1096,7 @@ const modelDropdownListWidthPx = computed(() => {
     const w = Math.ceil(measureUiTextWidthPx(name)) + DROPDOWN_ROW_CHROME_PX + LOCK_ROW_ICON_EXTRA_PX + vipExtra
     max = Math.max(max, w)
   }
-  return Math.min(Math.max(max, 120), 720)
+  return Math.min(Math.max(max, MODEL_DROPDOWN_MIN_WIDTH_PX), 720)
 })
 
 const modeDropdownStyle = computed((): CSSProperties => {
@@ -1046,6 +1144,7 @@ const {
   handleTranscriptionComplete,
   handleTranscriptionError,
   handleFileUpload,
+  handleDroppedFiles,
   handleImageUpload,
   handleImageSelected,
   hasClipboardImages,
@@ -1224,15 +1323,15 @@ onBeforeUnmount(() => {
     border: 1px solid var(--border-color) !important;
     color: var(--text-color) !important;
 
-    .anticon-laptop {
+    .chat-icon[data-icon='host'] {
       color: #1890ff !important;
     }
 
-    .anticon-file-text {
+    .chat-icon[data-icon='file'] {
       color: #52c41a !important;
     }
 
-    .anticon-message {
+    .chat-icon[data-icon='message'] {
       color: #722ed1 !important;
     }
   }
@@ -1401,7 +1500,7 @@ onBeforeUnmount(() => {
   }
 
   :deep(.mention-icon-svg) {
-    filter: var(--icon-filter);
+    color: var(--text-color);
   }
 
   :deep(.mention-label) {
@@ -1428,6 +1527,12 @@ onBeforeUnmount(() => {
     flex-wrap: wrap;
     gap: 8px;
     padding: 8px 12px 0;
+  }
+
+  .image-model-warning {
+    padding: 4px 12px 0;
+    font-size: 11px;
+    color: #faad14;
   }
 
   .image-attachment {
@@ -1509,9 +1614,13 @@ onBeforeUnmount(() => {
     gap: 4px;
   }
 
-  .ant-select:first-child {
+  .attach-button {
     flex-shrink: 0;
-    min-width: 72px;
+    font-size: 13px;
+  }
+
+  .ai-mode-select {
+    flex-shrink: 0;
   }
 
   .model-select-responsive {
@@ -1527,7 +1636,11 @@ onBeforeUnmount(() => {
       text-overflow: ellipsis;
       white-space: nowrap;
       overflow: hidden;
-      padding-right: 24px !important;
+    }
+
+    // In the selector the vendor logo gives way to the model name when the row is too narrow for both.
+    &:not(.show-selected-logo) :deep(.ant-select-selection-item .model-logo) {
+      display: none;
     }
   }
 
@@ -1539,16 +1652,20 @@ onBeforeUnmount(() => {
       color: var(--text-color) !important;
       height: 24px !important;
       line-height: 24px !important;
+      // Tighter than the Ant Design default so the model name keeps more of the row.
+      padding: 0 6px !important;
     }
 
     :deep(.ant-select-selection-item) {
       pointer-events: none;
       font-size: 12px !important;
       color: var(--text-color) !important;
+      padding-inline-end: 16px !important;
     }
 
     :deep(.ant-select-arrow) {
       color: var(--text-color-tertiary) !important;
+      inset-inline-end: 6px;
     }
 
     &:hover {
@@ -1626,22 +1743,43 @@ onBeforeUnmount(() => {
         filter: none;
       }
     }
-
-    .action-icon {
-      .theme-dark & {
-        filter: none;
-      }
-      .theme-light & {
-        filter: brightness(0) saturate(100%);
-        opacity: 0.6;
-      }
-    }
   }
 }
 
 .model-label {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: top;
+}
+
+.model-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.model-run-badges {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+}
+
+.model-run-badge {
+  padding: 0 3px;
+  border-radius: 3px;
+  font-size: 10px;
+  line-height: 14px;
+  color: #1890ff;
+  background-color: rgba(24, 144, 255, 0.15);
+}
+
+.model-run-badge-icon {
+  font-size: 10px;
+  color: #1890ff;
 }
 
 .locked-label {
@@ -1675,11 +1813,8 @@ onBeforeUnmount(() => {
 }
 
 .thinking-icon {
-  width: 16px;
-  height: 16px;
   margin-right: 6px;
-  filter: var(--icon-filter);
-  transition: filter 0.2s ease;
+  font-size: 14px;
 }
 
 .processing-indicator {
@@ -1743,6 +1878,11 @@ onBeforeUnmount(() => {
     text-overflow: clip !important;
     white-space: nowrap !important;
   }
+}
+
+// The effort and fast mode badges belong to the selector only; the dropdown has its own footer for them.
+.input-controls-model-dropdown .model-run-badges {
+  display: none;
 }
 
 // Locked model tooltip - match dropdown dark theme

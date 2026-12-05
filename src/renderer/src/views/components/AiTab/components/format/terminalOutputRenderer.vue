@@ -14,8 +14,14 @@
           type="text"
           size="small"
         >
-          <CaretDownOutlined v-if="isExpanded" />
-          <CaretRightOutlined v-else />
+          <ChatIcon
+            v-if="isExpanded"
+            name="chevronDown"
+          />
+          <ChatIcon
+            v-else
+            name="chevronRight"
+          />
         </a-button>
         <span class="output-title">OUTPUT</span>
         <HostTag
@@ -37,9 +43,8 @@
           size="small"
           @click="copyOutput"
         >
-          <img
-            :src="copySvg"
-            alt="copy"
+          <ChatIcon
+            name="copy"
             class="copy-icon"
           />
         </a-button>
@@ -56,8 +61,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, watch, nextTick, computed } from 'vue'
 import { Terminal } from '@xterm/xterm'
-import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons-vue'
-import copySvg from '@/assets/icons/copy.svg'
+import ChatIcon from '../ChatIcon.vue'
 import { message } from 'ant-design-vue'
 import i18n from '@/locales'
 import { extractFinalOutput } from '@/utils/terminalOutputExtractor'
@@ -3666,10 +3670,9 @@ const highlightSimpleLsColumnsPreserveSpacing = (line: string): string => {
 }
 
 .copy-icon {
-  width: 11px;
-  height: 11px;
+  color: var(--text-color-secondary);
+  font-size: 12px;
   vertical-align: middle;
-  filter: invert(0.25);
 }
 
 ::deep(.xterm-rows) {

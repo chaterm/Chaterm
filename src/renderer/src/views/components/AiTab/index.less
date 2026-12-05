@@ -310,7 +310,7 @@
     .message-header {
       background-color: var(--bg-color-secondary);
       border-radius: 4px 4px 0 0;
-      padding: 4px 8px 0 8px;
+      padding: 4px 4px 0 8px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -321,108 +321,66 @@
     }
 
     .message-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
       font-size: 12px;
       font-weight: 500;
       color: var(--text-color);
     }
 
+    .message-title-icon {
+      color: var(--success-color);
+      font-size: 13px;
+    }
+
     .message-feedback {
       display: flex;
-      gap: 6px;
+      align-items: center;
+      gap: 2px;
 
       .feedback-btn {
-        height: 16px;
-        width: 16px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
         padding: 0;
         margin: 0;
         border: none;
+        border-radius: 4px;
+        color: var(--text-color-tertiary);
         background: transparent;
+        transition:
+          color 0.15s,
+          background-color 0.15s;
 
         &:hover {
+          color: var(--text-color);
           background: var(--hover-bg-color);
         }
 
         &[disabled] {
           cursor: not-allowed;
-
-          .anticon:not([style*='opacity: 1']) {
-            opacity: 0.5;
-          }
+          opacity: 0.5;
 
           &:hover {
+            color: var(--text-color-tertiary);
             background: transparent;
           }
         }
-
-        .anticon {
-          font-size: 12px;
-        }
       }
 
-      .like-btn {
-        .anticon {
-          color: var(--text-color-tertiary);
-
-          &:hover {
-            color: #52c41a;
-          }
-        }
-
-        &[disabled] .anticon[style*='color: #52c41a'] {
-          opacity: 1;
-          color: #52c41a !important;
-        }
+      .like-btn.active,
+      .like-btn.active:hover {
+        color: var(--success-color);
+        opacity: 1;
       }
 
-      .dislike-btn {
-        .anticon {
-          color: var(--text-color-tertiary);
-
-          &:hover {
-            color: #ff4d4f;
-          }
-        }
-
-        &[disabled] .anticon[style*='color: #ff4d4f'] {
-          opacity: 1;
-          color: #ff4d4f !important;
-        }
-      }
-
-      .completion-action-btn {
-        .anticon {
-          color: var(--text-color-tertiary);
-        }
-
-        &:hover .anticon {
-          color: var(--text-color-secondary);
-        }
-
-        &[disabled] .anticon {
-          color: var(--text-color-tertiary);
-          opacity: 0.5;
-        }
-      }
-
-      .summarize-btn {
-        .anticon {
-          color: var(--text-color-tertiary);
-
-          &:hover {
-            color: var(--text-color-secondary);
-          }
-        }
-
-        .custom-icon {
-          width: 16px;
-          height: 16px;
-          opacity: 0.35;
-          filter: var(--icon-filter);
-        }
-
-        &:hover .custom-icon {
-          opacity: 1;
-        }
+      .dislike-btn.active,
+      .dislike-btn.active:hover {
+        color: var(--error-color);
+        opacity: 1;
       }
     }
   }
@@ -560,7 +518,7 @@
         }
       }
 
-      .anticon {
+      .chat-icon {
         font-size: 12px;
       }
     }
@@ -598,7 +556,7 @@
       background-color: rgba(0, 0, 0, 0.1);
     }
 
-    .anticon,
+    .chat-icon,
     img {
       width: 14px;
       height: 14px;
@@ -624,6 +582,29 @@
   // Let the title wrapper shrink below its content width so long titles ellipsize
   :deep(.ant-dropdown-menu-title-content) {
     min-width: 0;
+  }
+
+  .history-source-filter {
+    display: flex;
+    gap: 4px;
+    padding: 4px 6px 2px;
+
+    .history-source-option {
+      padding: 0 8px;
+      font-size: 11px;
+      line-height: 20px;
+      color: var(--text-color-tertiary);
+      background: transparent;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+
+      &:hover,
+      &.active {
+        color: var(--text-color);
+        background-color: var(--hover-bg-color);
+      }
+    }
   }
 
   .history-search-container {
@@ -863,6 +844,31 @@
     vertical-align: middle;
     text-transform: uppercase;
     letter-spacing: 0.03em;
+  }
+
+  .history-run-count {
+    display: inline-block;
+    padding: 0 5px;
+    margin-right: 6px;
+    font-size: 10px;
+    line-height: 16px;
+    color: var(--text-color-tertiary);
+    background: var(--bg-color-secondary);
+    border-radius: 3px;
+    vertical-align: middle;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--text-color);
+    }
+  }
+
+  .history-snippet {
+    color: var(--text-color-tertiary);
+    font-size: 11px;
+    font-weight: 400;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .history-title-input {
@@ -1243,7 +1249,7 @@
   justify-content: center;
   width: 16px;
 
-  :deep(.anticon) {
+  :deep(.chat-icon) {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1255,19 +1261,19 @@
     background: none !important;
   }
 
-  &:hover :deep(.anticon) {
+  &:hover :deep(.chat-icon) {
     color: #1890ff !important;
   }
 
-  &.save-btn:hover :deep(.anticon) {
+  &.save-btn:hover :deep(.chat-icon) {
     color: #52c41a !important;
   }
 
-  &.cancel-btn:hover :deep(.anticon) {
+  &.cancel-btn:hover :deep(.chat-icon) {
     color: #ff4d4f !important;
   }
 
-  &.favorite-btn:hover :deep(.anticon) {
+  &.favorite-btn:hover :deep(.chat-icon) {
     color: #faad14 !important;
   }
 }
@@ -1413,6 +1419,35 @@
   min-height: auto !important;
   background-color: var(--bg-color-secondary) !important;
   color: var(--text-color) !important;
+}
+
+.run-summary-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+  padding: 2px 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-color-tertiary);
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--hover-bg-color);
+    color: var(--text-color-secondary);
+  }
+
+  .run-summary-arrow {
+    font-size: 10px;
+    transition: transform 0.15s ease;
+  }
+
+  &.is-expanded .run-summary-arrow {
+    transform: rotate(90deg);
+  }
 }
 
 .context-truncated-notice {
