@@ -58,11 +58,11 @@ const menuTabsData = [
     nameKey: 'common.setting',
     key: 'setting',
     icon: new URL('@/assets/menu/setting.svg', import.meta.url).href
+  },
+  {
+    nameKey: 'common.notice',
+    key: 'notice',
+    icon: new URL('@/assets/menu/notice.svg', import.meta.url).href
   }
-  // {
-  //   nameKey: 'common.notice',
-  //   key: 'notice',
-  //   icon: new URL('@/assets/menu/notice.svg', import.meta.url).href
-  // }
 ]
 export { menuTabsData }

@@ -34,7 +34,8 @@ export interface ScheduledTaskRunnerDeps {
   store: ScheduledTaskStore
   startChatTask(params: { chatTaskId: string; prompt: string; hosts: Host[]; modelName?: string; handler: UnattendedRunHandler }): Promise<void>
   stopChatTask(chatTaskId: string): Promise<void>
-  onRunFailed(task: StoredScheduledTask, status: ScheduledRunStatus, error?: string): void
+  // `detail` is the error of a failed run, or the agent's report of a successful one.
+  onRunFinished(task: StoredScheduledTask, status: ScheduledRunStatus, detail?: string): void
 }
 
 /** Text sent to the agent: the user's prompt plus the rules of an unattended run. */
@@ -148,7 +149,7 @@ export class ScheduledTaskRunner {
     let finished = false
     let timeout: NodeJS.Timeout | undefined
 
-    const finish = async (status: ScheduledRunStatus, error?: string): Promise<void> => {
+    const finish = async (status: ScheduledRunStatus, error?: string, result?: string): Promise<void> => {
       if (finished) return
       finished = true
       clearTimeout(timeout)
@@ -157,7 +158,7 @@ export class ScheduledTaskRunner {
       await this.deps.store.finishRun(run.id, { status, error, blockedCommands }).catch((storeError) => {
         logger.error('Failed to record scheduled run result', { event: 'scheduler.run.record_failed', message: String(storeError) })
       })
-      if (status !== 'success') this.deps.onRunFailed(task, status, error)
+      this.deps.onRunFinished(task, status, status === 'success' ? result : error)
       // Release the task's connections; also stops a run that is still going (timeout, delete).
       await this.deps.stopChatTask(chatTaskId).catch(() => undefined)
     }
@@ -173,7 +174,7 @@ export class ScheduledTaskRunner {
         handler: {
           allowWrites: task.allowWrites,
           onBlockedCommand: (command) => blockedCommands.push(command),
-          onFinished: (outcome) => void finish(outcome.status, outcome.error)
+          onFinished: (outcome) => void finish(outcome.status, outcome.error, outcome.result)
         }
       })
     } catch (error) {

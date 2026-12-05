@@ -1723,6 +1723,35 @@ export default {
     seconds: '秒数',
     milliseconds: '毫秒数'
   },
+  notification: {
+    title: '通知',
+    description: '通过企业微信、钉钉或飞书的群机器人 Webhook 接收定时任务和 AI 任务的通知。若机器人开启了关键词校验，请将关键词设为 Chaterm。',
+    add: '添加通知渠道',
+    edit: '编辑通知渠道',
+    empty: '暂无通知渠道',
+    type: '类型',
+    types: {
+      wecom: '企业微信',
+      dingtalk: '钉钉',
+      feishu: '飞书'
+    },
+    name: '名称',
+    namePlaceholder: '例如：运维告警群',
+    webhookUrl: 'Webhook 地址',
+    secret: '加签密钥',
+    secretPlaceholder: '机器人未开启加签时留空',
+    events: '通知事件',
+    event: {
+      scheduledTask: '定时任务执行结束',
+      aiTaskCompleted: 'AI 任务完成',
+      aiApprovalRequired: 'AI 任务等待审批'
+    },
+    noEvents: '未选择事件',
+    test: '发送测试',
+    testSent: '测试消息已发送',
+    deleteConfirm: '确定删除通知渠道“{name}”吗？',
+    operationFailed: '操作失败'
+  },
   scheduledTask: {
     title: '定时任务',
     description: '按计划运行 Agent 任务。任务只在 Chaterm 打开时执行，关闭期间错过的执行不会补跑。',

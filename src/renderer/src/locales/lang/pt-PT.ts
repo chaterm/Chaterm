@@ -1750,6 +1750,36 @@ export default {
     seconds: 'segundos',
     milliseconds: 'milissegundos'
   },
+  notification: {
+    title: 'Notificações',
+    description:
+      'Receba notificações de tarefas agendadas e de tarefas de IA através do webhook de um robô de grupo do WeCom, DingTalk ou Feishu. Se o robô verificar uma palavra-chave, defina Chaterm como palavra-chave.',
+    add: 'Adicionar canal',
+    edit: 'Editar canal',
+    empty: 'Ainda não há canais de notificação',
+    type: 'Tipo',
+    types: {
+      wecom: 'WeCom',
+      dingtalk: 'DingTalk',
+      feishu: 'Feishu'
+    },
+    name: 'Nome',
+    namePlaceholder: 'ex.: Grupo de alertas Ops',
+    webhookUrl: 'URL do webhook',
+    secret: 'Segredo de assinatura',
+    secretPlaceholder: 'Deixe vazio se o robô não usar assinatura',
+    events: 'Eventos',
+    event: {
+      scheduledTask: 'Tarefa agendada terminada',
+      aiTaskCompleted: 'Tarefa de IA concluída',
+      aiApprovalRequired: 'Tarefa de IA a aguardar aprovação'
+    },
+    noEvents: 'Nenhum evento selecionado',
+    test: 'Enviar teste',
+    testSent: 'Mensagem de teste enviada',
+    deleteConfirm: 'Eliminar o canal de notificação "{name}"?',
+    operationFailed: 'A operação falhou'
+  },
   scheduledTask: {
     title: 'Tarefas agendadas',
     description:

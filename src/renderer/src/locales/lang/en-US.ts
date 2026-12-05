@@ -1747,6 +1747,36 @@ export default {
     seconds: 'seconds',
     milliseconds: 'milliseconds'
   },
+  notification: {
+    title: 'Notifications',
+    description:
+      'Receive notifications about scheduled tasks and AI tasks through a WeCom, DingTalk or Feishu group robot webhook. If the robot checks for a keyword, set the keyword to Chaterm.',
+    add: 'Add channel',
+    edit: 'Edit channel',
+    empty: 'No notification channels yet',
+    type: 'Type',
+    types: {
+      wecom: 'WeCom',
+      dingtalk: 'DingTalk',
+      feishu: 'Feishu'
+    },
+    name: 'Name',
+    namePlaceholder: 'e.g. Ops alerts group',
+    webhookUrl: 'Webhook URL',
+    secret: 'Signing secret',
+    secretPlaceholder: 'Leave empty if the robot does not use signing',
+    events: 'Events',
+    event: {
+      scheduledTask: 'Scheduled task finished',
+      aiTaskCompleted: 'AI task completed',
+      aiApprovalRequired: 'AI task waiting for approval'
+    },
+    noEvents: 'No events selected',
+    test: 'Send test',
+    testSent: 'Test message sent',
+    deleteConfirm: 'Delete the notification channel "{name}"?',
+    operationFailed: 'Operation failed'
+  },
   scheduledTask: {
     title: 'Scheduled Tasks',
     description: 'Run an Agent task on a schedule. Tasks run only while Chaterm is open; runs missed while it is closed are skipped.',

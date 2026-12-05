@@ -6,6 +6,7 @@ import { upgradeAgentTaskMetadataSupport } from './migrations/add-todos-support'
 import { upgradeExperienceLedgerSupport } from './migrations/add-experience-ledger-support'
 import { upgradeMcpToolStateSupport } from './migrations/add-mcp-tool-state-support'
 import { upgradeScheduledTasksSupport } from './migrations/add-scheduled-tasks-support'
+import { upgradeNotificationChannelsSupport } from './migrations/add-notification-channels-support'
 import { upgradeMcpToolCallSupport } from './migrations/add-mcp-tool-call-support'
 import { upgradeContentPartsSupport } from './migrations/add-content-parts-support'
 import { upgradeSkillsSupport } from './migrations/add-skills-support'
@@ -333,6 +334,7 @@ async function applyAllMigrations(db: Database.Database): Promise<void> {
   await upgradeExperienceLedgerSupport(db)
   await upgradeMcpToolStateSupport(db)
   upgradeScheduledTasksSupport(db)
+  upgradeNotificationChannelsSupport(db)
   await upgradeMcpToolCallSupport(db)
   await upgradeContentPartsSupport(db)
   upgradeSnippetGroups(db)

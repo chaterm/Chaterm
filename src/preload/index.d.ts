@@ -6,6 +6,7 @@ import type { BatchDeleteAssetsResult } from '../shared/asset-types'
 import type { SftpDownloadFileArgs } from '../shared/sftp-types'
 import type { ExternalMcpStatus } from '../shared/external-mcp'
 import type { ScheduledTask, ScheduledTaskInput, ScheduledTaskRun } from '../main/agent/shared/scheduled-task'
+import type { NotificationChannel, NotificationChannelInput } from '../main/agent/shared/notification-channel'
 
 interface FigSuggestion {
   text: string
@@ -581,6 +582,10 @@ interface ApiType {
   deleteScheduledTask: (id: string) => Promise<void>
   runScheduledTaskNow: (id: string) => Promise<void>
   listScheduledTaskRuns: (id: string) => Promise<ScheduledTaskRun[]>
+  listNotificationChannels: () => Promise<NotificationChannel[]>
+  saveNotificationChannel: (input: NotificationChannelInput, id?: string) => Promise<NotificationChannel>
+  deleteNotificationChannel: (id: string) => Promise<void>
+  testNotificationChannel: (input: NotificationChannelInput) => Promise<void>
   setMcpToolAutoApprove: (serverName: string, toolName: string, autoApprove: boolean) => Promise<void>
   onMcpStatusUpdate: (callback: (servers: any[]) => void) => () => void
   onMcpServerUpdate: (callback: (server: any) => void) => () => void

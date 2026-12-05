@@ -1720,6 +1720,35 @@ export default {
     seconds: '秒數',
     milliseconds: '毫秒數'
   },
+  notification: {
+    title: '通知',
+    description: '透過企業微信、釘釘或飛書的群組機器人 Webhook 接收排程任務和 AI 任務的通知。若機器人啟用了關鍵字驗證，請將關鍵字設為 Chaterm。',
+    add: '新增通知管道',
+    edit: '編輯通知管道',
+    empty: '尚無通知管道',
+    type: '類型',
+    types: {
+      wecom: '企業微信',
+      dingtalk: '釘釘',
+      feishu: '飛書'
+    },
+    name: '名稱',
+    namePlaceholder: '例如：維運告警群',
+    webhookUrl: 'Webhook 位址',
+    secret: '簽章密鑰',
+    secretPlaceholder: '機器人未啟用簽章時留空',
+    events: '通知事件',
+    event: {
+      scheduledTask: '排程任務執行結束',
+      aiTaskCompleted: 'AI 任務完成',
+      aiApprovalRequired: 'AI 任務等待審批'
+    },
+    noEvents: '未選擇事件',
+    test: '傳送測試',
+    testSent: '測試訊息已傳送',
+    deleteConfirm: '確定刪除通知管道「{name}」嗎？',
+    operationFailed: '操作失敗'
+  },
   scheduledTask: {
     title: '排程任務',
     description: '依排程執行 Agent 任務。任務只在 Chaterm 開啟時執行，關閉期間錯過的執行不會補跑。',

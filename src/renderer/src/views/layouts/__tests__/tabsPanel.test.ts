@@ -39,6 +39,13 @@ vi.mock('@views/components/LeftTab/config/userConfig.vue', () => ({
   }
 }))
 
+vi.mock('@views/components/Notification/NotificationConfig.vue', () => ({
+  default: {
+    name: 'NotificationConfig',
+    template: '<div class="notification-config-mock">Notification Config</div>'
+  }
+}))
+
 vi.mock('@views/components/LeftTab/config/assetConfig.vue', () => ({
   default: {
     name: 'AssetConfig',
@@ -315,6 +322,11 @@ describe('TabsPanel Component', () => {
     it('should render UserConfig when content is userConfig', () => {
       wrapper = createWrapper({ content: 'userConfig', organizationId: '' })
       expect(wrapper.html()).toContain('User Config')
+    })
+
+    it('should render NotificationConfig when content is notificationConfig', () => {
+      wrapper = createWrapper({ content: 'notificationConfig', organizationId: '' })
+      expect(wrapper.html()).toContain('Notification Config')
     })
 
     it('should render AssetConfig when content is assetConfig', () => {

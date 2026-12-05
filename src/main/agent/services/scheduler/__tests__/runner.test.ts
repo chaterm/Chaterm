@@ -57,7 +57,7 @@ function createRunner(tasks: StoredScheduledTask[]) {
       handlers.push(params.handler)
     }),
     stopChatTask: vi.fn(async () => undefined),
-    onRunFailed: vi.fn()
+    onRunFinished: vi.fn()
   }
   return { runner: new ScheduledTaskRunner(deps as unknown as ScheduledTaskRunnerDeps), deps, handlers }
 }
@@ -143,14 +143,15 @@ describe('ScheduledTaskRunner', () => {
     await runner.tick(dueTime)
 
     handlers[0].onBlockedCommand('rm -rf /tmp/x')
-    handlers[0].onFinished({ status: 'success' })
+    handlers[0].onFinished({ status: 'success', result: 'Disk usage is fine' })
     handlers[0].onFinished({ status: 'failed', error: 'late duplicate' })
     await vi.advanceTimersByTimeAsync(0)
 
     expect(deps.store.finishRun).toHaveBeenCalledTimes(1)
     expect(deps.store.finishRun).toHaveBeenCalledWith('run-1', { status: 'success', error: undefined, blockedCommands: ['rm -rf /tmp/x'] })
     expect(deps.stopChatTask).toHaveBeenCalledTimes(1)
-    expect(deps.onRunFailed).not.toHaveBeenCalled()
+    expect(deps.onRunFinished).toHaveBeenCalledTimes(1)
+    expect(deps.onRunFinished).toHaveBeenCalledWith(expect.objectContaining({ id: 'task-1' }), 'success', 'Disk usage is fine')
   })
 
   it('reports a failed run', async () => {
@@ -160,7 +161,7 @@ describe('ScheduledTaskRunner', () => {
     handlers[0].onFinished({ status: 'failed', error: 'ssh_con_failed: refused' })
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(deps.onRunFailed).toHaveBeenCalledWith(expect.objectContaining({ id: 'task-1' }), 'failed', 'ssh_con_failed: refused')
+    expect(deps.onRunFinished).toHaveBeenCalledWith(expect.objectContaining({ id: 'task-1' }), 'failed', 'ssh_con_failed: refused')
   })
 
   it('skips a due run while the previous run of the same task is still going', async () => {
@@ -183,7 +184,7 @@ describe('ScheduledTaskRunner', () => {
 
     expect(deps.store.finishRun).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'timeout' }))
     expect(deps.stopChatTask).toHaveBeenCalledTimes(1)
-    expect(deps.onRunFailed).toHaveBeenCalledWith(expect.anything(), 'timeout', expect.any(String))
+    expect(deps.onRunFinished).toHaveBeenCalledWith(expect.anything(), 'timeout', expect.any(String))
   })
 
   it('records a failure when the chat task cannot be started', async () => {

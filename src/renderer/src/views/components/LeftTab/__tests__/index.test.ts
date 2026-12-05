@@ -111,6 +111,30 @@ describe('LeftTab', () => {
     })
   })
 
+  it('shows the notification entry below settings and opens the notification settings tab', async () => {
+    const wrapper = mount(LeftTab, {
+      global: {
+        stubs: {
+          'a-tooltip': {
+            template: '<div><slot /></div>'
+          }
+        },
+        mocks: {
+          $t: (key: string) => key
+        }
+      }
+    })
+
+    const bottomItems = wrapper.findAll('.bottom-menu .setting_menu')
+    expect(bottomItems).toHaveLength(3)
+    expect(bottomItems[2].attributes('data-testid')).toBe('notification-entry')
+    expect(wrapper.findAll('.term_menu')).toHaveLength(menuTabsData.length - 3)
+
+    await bottomItems[2].trigger('click')
+
+    expect(wrapper.emitted('open-user-tab')?.[0]).toEqual(['notificationConfig'])
+  })
+
   it('marks the AI menu as an onboarding entry and opens the AI sidebar menu action', async () => {
     const wrapper = mount(LeftTab, {
       global: {

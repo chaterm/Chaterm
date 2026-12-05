@@ -360,9 +360,11 @@ describe('Task dispatch and state flow', () => {
     })
 
     it('finishes the run and stops the loop at the completion prompt', async () => {
+      task.chatermMessages = [{ say: 'completion_result', text: 'Disk usage is fine' }]
+
       await expect(task.answerAskUnattended(unattendedRun, 'completion_result', '')).resolves.toEqual({ response: 'yesButtonClicked' })
 
-      expect(unattendedRun.onFinished).toHaveBeenCalledWith({ status: 'success' })
+      expect(unattendedRun.onFinished).toHaveBeenCalledWith({ status: 'success', result: 'Disk usage is fine' })
       expect(task.abortTask).toHaveBeenCalledTimes(1)
     })
 

@@ -2440,6 +2440,7 @@ const openUserTab = async function (arg: OpenUserTabArg) {
     value === 'onboardingGuide' ||
     value === 'userInfo' ||
     value === 'userConfig' ||
+    value === 'notificationConfig' ||
     value === 'mcpConfigEditor' ||
     value === 'securityConfigEditor' ||
     value === 'keywordHighlightEditor' ||
@@ -2464,6 +2465,9 @@ const openUserTab = async function (arg: OpenUserTabArg) {
     props: {}
   }
   switch (value) {
+    case 'notificationConfig':
+      p.title = 'notice'
+      break
     case 'onboardingGuide':
       p.title = 'onboardingGuide'
       p.type = 'config'

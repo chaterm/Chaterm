@@ -1747,6 +1747,36 @@ export default {
     seconds: 'секунды',
     milliseconds: 'миллисекунды'
   },
+  notification: {
+    title: 'Уведомления',
+    description:
+      'Получайте уведомления о запланированных задачах и задачах ИИ через вебхук группового робота WeCom, DingTalk или Feishu. Если робот проверяет ключевое слово, укажите в качестве ключевого слова Chaterm.',
+    add: 'Добавить канал',
+    edit: 'Изменить канал',
+    empty: 'Каналов уведомлений пока нет',
+    type: 'Тип',
+    types: {
+      wecom: 'WeCom',
+      dingtalk: 'DingTalk',
+      feishu: 'Feishu'
+    },
+    name: 'Название',
+    namePlaceholder: 'например: группа оповещений Ops',
+    webhookUrl: 'URL вебхука',
+    secret: 'Секрет подписи',
+    secretPlaceholder: 'Оставьте пустым, если робот не использует подпись',
+    events: 'События',
+    event: {
+      scheduledTask: 'Запланированная задача завершена',
+      aiTaskCompleted: 'Задача ИИ выполнена',
+      aiApprovalRequired: 'Задача ИИ ожидает подтверждения'
+    },
+    noEvents: 'События не выбраны',
+    test: 'Отправить тест',
+    testSent: 'Тестовое сообщение отправлено',
+    deleteConfirm: 'Удалить канал уведомлений «{name}»?',
+    operationFailed: 'Операция не выполнена'
+  },
   scheduledTask: {
     title: 'Запланированные задачи',
     description: 'Запускает задачу Agent по расписанию. Задачи выполняются только пока Chaterm открыт; пропущенные запуски не выполняются позже.',

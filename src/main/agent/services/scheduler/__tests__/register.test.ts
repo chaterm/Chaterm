@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { handlers, dbService, showSystemNotificationMock } = vi.hoisted(() => ({
+const { handlers, dbService, showSystemNotificationMock, notifyChannelsMock } = vi.hoisted(() => ({
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
   dbService: {
     listScheduledTasks: vi.fn(() => []),
@@ -12,7 +12,8 @@ const { handlers, dbService, showSystemNotificationMock } = vi.hoisted(() => ({
     listScheduledTaskRuns: vi.fn(() => []),
     failInterruptedScheduledTaskRuns: vi.fn()
   },
-  showSystemNotificationMock: vi.fn(async () => undefined)
+  showSystemNotificationMock: vi.fn(async () => undefined),
+  notifyChannelsMock: vi.fn(async () => undefined)
 }))
 
 vi.mock('electron', () => ({
@@ -20,6 +21,7 @@ vi.mock('electron', () => ({
 }))
 vi.mock('../../../../storage/database', () => ({ ChatermDatabaseService: { getInstance: vi.fn(async () => dbService) } }))
 vi.mock('@integrations/notifications', () => ({ showSystemNotification: showSystemNotificationMock }))
+vi.mock('@integrations/notifications/webhook', () => ({ notifyChannels: notifyChannelsMock }))
 
 import { registerScheduledTasks } from '../register'
 
@@ -77,6 +79,33 @@ describe('registerScheduledTasks', () => {
       expect.objectContaining({ status: 'failed', error: 'Agent controller is not ready' })
     )
     expect(showSystemNotificationMock).toHaveBeenCalledWith(expect.objectContaining({ subtitle: 'Scheduled task failed: Disk check' }))
+    expect(notifyChannelsMock).toHaveBeenCalledWith('scheduledTask', {
+      title: 'Scheduled task failed: Disk check',
+      message: 'Agent controller is not ready'
+    })
+  })
+
+  it('sends the report of a successful run to the notification channels only', async () => {
+    await invoke('scheduled-tasks:run-now', 'task-1')
+    const handler = controller!.initTask.mock.calls[0][7]
+
+    handler.onFinished({ status: 'success', result: 'Disk usage is fine' })
+    await vi.waitFor(() => expect(notifyChannelsMock).toHaveBeenCalled())
+
+    expect(notifyChannelsMock).toHaveBeenCalledWith('scheduledTask', { title: 'Scheduled task succeeded: Disk check', message: 'Disk usage is fine' })
+    expect(showSystemNotificationMock).not.toHaveBeenCalled()
+  })
+
+  it('reports a timed out run', async () => {
+    vi.useFakeTimers()
+    try {
+      await invoke('scheduled-tasks:run-now', 'task-1')
+      await vi.advanceTimersByTimeAsync(15 * 60_000)
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(showSystemNotificationMock).toHaveBeenCalledWith(expect.objectContaining({ subtitle: 'Scheduled task timed out: Disk check' }))
   })
 
   it('serves list, save, delete and run history over IPC', async () => {

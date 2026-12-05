@@ -82,6 +82,13 @@ import {
 } from './chaterm/scheduled-tasks'
 import type { ScheduledRunStatus, ScheduledTaskInput, ScheduledTaskRun } from '@shared/scheduled-task'
 import {
+  listNotificationChannelsLogic,
+  getNotificationChannelLogic,
+  saveNotificationChannelLogic,
+  deleteNotificationChannelLogic
+} from './chaterm/notification-channels'
+import type { NotificationChannel, NotificationChannelInput } from '@shared/notification-channel'
+import {
   getSkillStatesLogic,
   getSkillStateLogic,
   setSkillStateLogic,
@@ -567,6 +574,23 @@ export class ChatermDatabaseService {
 
   failInterruptedScheduledTaskRuns(): void {
     failInterruptedScheduledTaskRunsLogic(this.db)
+  }
+
+  // Notification channel methods
+  listNotificationChannels(): NotificationChannel[] {
+    return listNotificationChannelsLogic(this.db)
+  }
+
+  getNotificationChannel(id: string): NotificationChannel | null {
+    return getNotificationChannelLogic(this.db, id)
+  }
+
+  saveNotificationChannel(input: NotificationChannelInput, id?: string): NotificationChannel {
+    return saveNotificationChannelLogic(this.db, input, id)
+  }
+
+  deleteNotificationChannel(id: string): void {
+    deleteNotificationChannelLogic(this.db, id)
   }
 
   // MCP tool state management methods

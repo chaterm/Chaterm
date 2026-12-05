@@ -19,6 +19,7 @@ import { ApiHandler, buildApiHandler } from '@api/index'
 import { ApiStream, ApiStreamUsageChunk, ApiStreamReasoningChunk, ApiStreamTextChunk } from '@api/transform/stream'
 import { formatContentBlockToMarkdown } from '@integrations/misc/export-markdown'
 import { showSystemNotification } from '@integrations/notifications'
+import { notifyChannels } from '@integrations/notifications/webhook'
 import { ApiConfiguration, ApiProvider } from '@shared/api'
 import { findLast, findLastIndex, parsePartialArrayString } from '@shared/array'
 import { AutoApprovalSettings } from '@shared/AutoApprovalSettings'
@@ -159,7 +160,8 @@ export interface UnattendedRunHandler {
   // False: only commands that pass the read-only check run; everything else is refused.
   allowWrites: boolean
   onBlockedCommand(command: string): void
-  onFinished(outcome: { status: 'success' | 'failed'; error?: string }): void
+  // `result` is the report the agent finished with; set on success only.
+  onFinished(outcome: { status: 'success' | 'failed'; error?: string; result?: string }): void
 }
 
 // How many times a stream that failed before producing any text is requested again.
@@ -1678,7 +1680,7 @@ export class Task {
   private async answerAskUnattended(unattendedRun: UnattendedRunHandler, type: ChatermAsk, text?: string): Promise<{ response: ChatermAskResponse }> {
     switch (type) {
       case 'completion_result':
-        unattendedRun.onFinished({ status: 'success' })
+        unattendedRun.onFinished({ status: 'success', result: findLast(this.chatermMessages, (m) => m.say === 'completion_result')?.text })
         // Nobody will send a follow-up message, so stop the loop here.
         await this.abortTask()
         return { response: 'yesButtonClicked' }
@@ -3846,6 +3848,13 @@ export class Task {
         taskId: this.taskId
       })
     }
+    // Nobody is asked during an unattended run, so there is no approval to announce.
+    if (!this.unattendedRun) {
+      void notifyChannels('aiApprovalRequired', {
+        title: this.messages?.approvalRequiredNotification || 'Approval Required',
+        message: this.summarizeNotification(message.replace(/^Chaterm needs your approval:\s*/i, ''))
+      })
+    }
   }
 
   private removeClosingTag(isPartial: boolean, tag: ToolParamName, text?: string): string {
@@ -4021,6 +4030,10 @@ export class Task {
           message: this.summarizeNotification(result),
           taskId: this.taskId
         })
+      }
+      // A scheduled run reports its own result through the scheduler.
+      if (!command && !this.unattendedRun) {
+        void notifyChannels('aiTaskCompleted', { title: this.messages.taskCompletedNotification, message: this.summarizeNotification(result, 500) })
       }
 
       telemetryService.captureTaskCompleted(this.taskId)

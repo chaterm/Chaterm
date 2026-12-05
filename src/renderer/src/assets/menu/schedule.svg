@@ -1,1 +1,4 @@
-<?xml version="1.0" standalone="no"?><svg class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="128" height="128"><path d="M512 64a448 448 0 1 0 0 896 448 448 0 0 0 0-896z m0 88a360 360 0 1 1 0 720 360 360 0 0 1 0-720z m-44 120h88v222l160 96-45 75-203-122z" fill="#ffffff"></path></svg>
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="8.5"/>
+  <path d="M12 7.5V12l3 2"/>
+</svg>

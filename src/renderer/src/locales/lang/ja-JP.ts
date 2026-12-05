@@ -1739,6 +1739,36 @@ export default {
     seconds: '秒数',
     milliseconds: 'ミリ秒数'
   },
+  notification: {
+    title: '通知',
+    description:
+      'WeCom、DingTalk、Feishu のグループロボット Webhook で、スケジュールタスクと AI タスクの通知を受け取ります。ロボットがキーワード検証を使う場合は、キーワードを Chaterm に設定してください。',
+    add: '通知チャンネルを追加',
+    edit: '通知チャンネルを編集',
+    empty: '通知チャンネルはまだありません',
+    type: '種類',
+    types: {
+      wecom: 'WeCom',
+      dingtalk: 'DingTalk',
+      feishu: 'Feishu'
+    },
+    name: '名前',
+    namePlaceholder: '例：運用アラートグループ',
+    webhookUrl: 'Webhook URL',
+    secret: '署名シークレット',
+    secretPlaceholder: 'ロボットが署名を使わない場合は空欄のまま',
+    events: '通知イベント',
+    event: {
+      scheduledTask: 'スケジュールタスクの実行終了',
+      aiTaskCompleted: 'AI タスクの完了',
+      aiApprovalRequired: 'AI タスクが承認待ち'
+    },
+    noEvents: 'イベント未選択',
+    test: 'テスト送信',
+    testSent: 'テストメッセージを送信しました',
+    deleteConfirm: '通知チャンネル「{name}」を削除しますか？',
+    operationFailed: '操作に失敗しました'
+  },
   scheduledTask: {
     title: 'スケジュールタスク',
     description: 'スケジュールに従って Agent タスクを実行します。タスクは Chaterm の起動中のみ実行され、終了中に逃した実行は行われません。',

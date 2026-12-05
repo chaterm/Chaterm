@@ -1757,6 +1757,36 @@ export default {
     seconds: 'Sekunden',
     milliseconds: 'Millisekunden'
   },
+  notification: {
+    title: 'Benachrichtigungen',
+    description:
+      'Benachrichtigungen über geplante Aufgaben und KI-Aufgaben über den Webhook eines WeCom-, DingTalk- oder Feishu-Gruppenroboters empfangen. Prüft der Roboter ein Schlüsselwort, legen Sie Chaterm als Schlüsselwort fest.',
+    add: 'Kanal hinzufügen',
+    edit: 'Kanal bearbeiten',
+    empty: 'Noch keine Benachrichtigungskanäle',
+    type: 'Typ',
+    types: {
+      wecom: 'WeCom',
+      dingtalk: 'DingTalk',
+      feishu: 'Feishu'
+    },
+    name: 'Name',
+    namePlaceholder: 'z. B. Ops-Alarmgruppe',
+    webhookUrl: 'Webhook-URL',
+    secret: 'Signaturschlüssel',
+    secretPlaceholder: 'Leer lassen, wenn der Roboter keine Signatur verwendet',
+    events: 'Ereignisse',
+    event: {
+      scheduledTask: 'Geplante Aufgabe beendet',
+      aiTaskCompleted: 'KI-Aufgabe abgeschlossen',
+      aiApprovalRequired: 'KI-Aufgabe wartet auf Genehmigung'
+    },
+    noEvents: 'Keine Ereignisse ausgewählt',
+    test: 'Test senden',
+    testSent: 'Testnachricht gesendet',
+    deleteConfirm: 'Benachrichtigungskanal "{name}" löschen?',
+    operationFailed: 'Vorgang fehlgeschlagen'
+  },
   scheduledTask: {
     title: 'Geplante Aufgaben',
     description:

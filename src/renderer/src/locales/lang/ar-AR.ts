@@ -1736,6 +1736,36 @@ export default {
     seconds: 'ثواني',
     milliseconds: 'ملي ثانية'
   },
+  notification: {
+    title: 'الإشعارات',
+    description:
+      'استقبل إشعارات المهام المجدولة ومهام الذكاء الاصطناعي عبر Webhook لروبوت مجموعة في WeCom أو DingTalk أو Feishu. إذا كان الروبوت يتحقق من كلمة مفتاحية، فاجعل الكلمة المفتاحية Chaterm.',
+    add: 'إضافة قناة',
+    edit: 'تعديل القناة',
+    empty: 'لا توجد قنوات إشعارات بعد',
+    type: 'النوع',
+    types: {
+      wecom: 'WeCom',
+      dingtalk: 'DingTalk',
+      feishu: 'Feishu'
+    },
+    name: 'الاسم',
+    namePlaceholder: 'مثال: مجموعة تنبيهات التشغيل',
+    webhookUrl: 'عنوان Webhook',
+    secret: 'سر التوقيع',
+    secretPlaceholder: 'اتركه فارغًا إذا كان الروبوت لا يستخدم التوقيع',
+    events: 'الأحداث',
+    event: {
+      scheduledTask: 'انتهاء مهمة مجدولة',
+      aiTaskCompleted: 'اكتمال مهمة الذكاء الاصطناعي',
+      aiApprovalRequired: 'مهمة الذكاء الاصطناعي بانتظار الموافقة'
+    },
+    noEvents: 'لم يتم اختيار أحداث',
+    test: 'إرسال اختبار',
+    testSent: 'تم إرسال رسالة الاختبار',
+    deleteConfirm: 'هل تريد حذف قناة الإشعارات "{name}"؟',
+    operationFailed: 'فشلت العملية'
+  },
   scheduledTask: {
     title: 'المهام المجدولة',
     description: 'تشغيل مهمة Agent وفق جدول زمني. تعمل المهام فقط أثناء فتح Chaterm، ولا يتم تعويض التشغيلات الفائتة أثناء إغلاقه.',

@@ -1162,6 +1162,10 @@ const api = {
   deleteScheduledTask: (id: string) => ipcRenderer.invoke('scheduled-tasks:delete', id),
   runScheduledTaskNow: (id: string) => ipcRenderer.invoke('scheduled-tasks:run-now', id),
   listScheduledTaskRuns: (id: string) => ipcRenderer.invoke('scheduled-tasks:list-runs', id),
+  listNotificationChannels: () => ipcRenderer.invoke('notification-channels:list'),
+  saveNotificationChannel: (input: unknown, id?: string) => ipcRenderer.invoke('notification-channels:save', input, id),
+  deleteNotificationChannel: (id: string) => ipcRenderer.invoke('notification-channels:delete', id),
+  testNotificationChannel: (input: unknown) => ipcRenderer.invoke('notification-channels:test', input),
   setMcpToolAutoApprove: (serverName: string, toolName: string, autoApprove: boolean) =>
     ipcRenderer.invoke('mcp:set-tool-auto-approve', serverName, toolName, autoApprove),
   onMcpStatusUpdate: (callback: (servers: any[]) => void) => {

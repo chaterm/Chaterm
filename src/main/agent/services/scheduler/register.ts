@@ -5,6 +5,7 @@ import { ipcMain } from 'electron'
 import type { ScheduledTaskInput } from '@shared/scheduled-task'
 import type { Controller } from '@core/controller'
 import { showSystemNotification } from '@integrations/notifications'
+import { notifyChannels } from '@integrations/notifications/webhook'
 import { ChatermDatabaseService } from '../../../storage/database'
 import { ScheduledTaskRunner, type ScheduledTaskStore } from './index'
 
@@ -36,11 +37,13 @@ export function registerScheduledTasks(getController: () => Controller | undefin
     stopChatTask: async (chatTaskId) => {
       await getController()?.clearTask(chatTaskId)
     },
-    onRunFailed: (task, status, error) => {
-      void showSystemNotification({
-        subtitle: `Scheduled task ${status === 'timeout' ? 'timed out' : 'failed'}: ${task.name}`,
-        message: error || 'See the scheduled task page for details.'
-      })
+    onRunFinished: (task, status, detail) => {
+      const outcome = status === 'success' ? 'succeeded' : status === 'timeout' ? 'timed out' : 'failed'
+      const title = `Scheduled task ${outcome}: ${task.name}`
+      void notifyChannels('scheduledTask', { title, message: detail })
+      if (status !== 'success') {
+        void showSystemNotification({ subtitle: title, message: detail || 'See the scheduled task page for details.' })
+      }
     }
   })
 

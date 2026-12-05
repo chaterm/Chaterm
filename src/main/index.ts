@@ -54,6 +54,7 @@ import { registerWindowIpcHandlers } from './windowIpc'
 import { registerWindowMenu } from './windowMenu'
 import { confirmQuitWithActiveSessions } from './quitGuard'
 import { registerScheduledTasks } from './agent/services/scheduler/register'
+import { registerNotificationChannels } from './agent/integrations/notifications/webhook'
 import { registerUpdater } from './updater'
 import { setupPluginIpc } from './plugin/pluginIpc'
 import { telemetryService, checkIsFirstLaunch, getMacAddress } from './agent/services/telemetry/TelemetryService'
@@ -670,6 +671,7 @@ app.whenReady().then(async () => {
     controller = new Controller(messageSender, ensureMcpConfigFileExists)
     mark('chaterm/main/didCreateController')
     registerScheduledTasks(() => controller)
+    registerNotificationChannels()
   } catch (error) {
     logger.error('Failed to initialize Controller', { error: error })
   }

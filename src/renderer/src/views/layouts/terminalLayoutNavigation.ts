@@ -11,6 +11,7 @@ const dockBackedUserTabs = new Set([
   'onboardingGuide',
   'userInfo',
   'userConfig',
+  'notificationConfig',
   'mcpConfigEditor',
   'securityConfigEditor',
   'keywordHighlightEditor',

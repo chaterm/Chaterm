@@ -58,6 +58,7 @@
         <template v-else>
           <UserInfo v-if="localTab.content === 'userInfo'" />
           <UserConfig v-if="localTab.content === 'userConfig'" />
+          <NotificationConfig v-if="localTab.content === 'notificationConfig'" />
           <Files v-if="localTab.content === 'files'" />
           <KnowledgeCenterEditor
             v-if="localTab.content === 'KnowledgeCenterEditor' && localTab.props"
@@ -112,6 +113,7 @@ import { userConfigStore } from '@/store/userConfigStore'
 import 'splitpanes/dist/splitpanes.css'
 import UserInfo from '@views/components/LeftTab/config/userInfo.vue'
 import UserConfig from '@views/components/LeftTab/config/userConfig.vue'
+import NotificationConfig from '@views/components/Notification/NotificationConfig.vue'
 import AssetConfig from '@views/components/LeftTab/config/assetConfig.vue'
 import AliasConfig from '@views/components/Extensions/aliasConfig.vue'
 import jumpserverSupport from '@views/components/Extensions/jumpserverSupport.vue'

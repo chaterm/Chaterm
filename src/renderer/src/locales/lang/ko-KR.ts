@@ -1729,6 +1729,36 @@ export default {
     seconds: '초',
     milliseconds: '밀리초'
   },
+  notification: {
+    title: '알림',
+    description:
+      'WeCom, DingTalk 또는 Feishu 그룹 로봇 Webhook으로 예약 작업과 AI 작업 알림을 받습니다. 로봇이 키워드 검사를 사용하면 키워드를 Chaterm으로 설정하세요.',
+    add: '알림 채널 추가',
+    edit: '알림 채널 편집',
+    empty: '알림 채널이 없습니다',
+    type: '유형',
+    types: {
+      wecom: 'WeCom',
+      dingtalk: 'DingTalk',
+      feishu: 'Feishu'
+    },
+    name: '이름',
+    namePlaceholder: '예: 운영 알림 그룹',
+    webhookUrl: 'Webhook 주소',
+    secret: '서명 시크릿',
+    secretPlaceholder: '로봇이 서명을 사용하지 않으면 비워 두세요',
+    events: '알림 이벤트',
+    event: {
+      scheduledTask: '예약 작업 실행 종료',
+      aiTaskCompleted: 'AI 작업 완료',
+      aiApprovalRequired: 'AI 작업 승인 대기'
+    },
+    noEvents: '선택된 이벤트 없음',
+    test: '테스트 전송',
+    testSent: '테스트 메시지를 보냈습니다',
+    deleteConfirm: '알림 채널 "{name}"을(를) 삭제하시겠습니까?',
+    operationFailed: '작업 실패'
+  },
   scheduledTask: {
     title: '예약 작업',
     description: '일정에 따라 Agent 작업을 실행합니다. 작업은 Chaterm이 열려 있을 때만 실행되며, 닫혀 있는 동안 놓친 실행은 건너뜁니다.',
