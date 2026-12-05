@@ -26,6 +26,15 @@ describe('terminalRuntimeConfig', () => {
     })
   })
 
+  it('treats the status bar, notification and session log switches as runtime fields', () => {
+    const changed = diffTerminalRuntimeConfig(
+      { terminalStatusBar: true, terminalNotification: true, sessionLogAuto: false },
+      { terminalStatusBar: false, terminalNotification: true, sessionLogAuto: true }
+    )
+
+    expect(changed).toEqual({ terminalStatusBar: false, sessionLogAuto: true })
+  })
+
   it('picks only runtime terminal fields from config payloads', () => {
     const picked = pickTerminalRuntimeConfig({
       theme: 'dark',

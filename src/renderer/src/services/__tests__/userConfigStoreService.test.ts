@@ -452,6 +452,23 @@ describe('UserConfigStoreService', () => {
     expect(SYNC_FIELD_VALIDATORS.localEchoEnabled(1 as any)).toBe(false)
   })
 
+  it('supports the status bar, notification and session log settings with their defaults', async () => {
+    const { buildDefaultUserConfig, SYNC_WHITELIST, SYNC_FIELD_VALIDATORS } = await import('../userConfigStoreService')
+
+    const config = buildDefaultUserConfig()
+    expect(config.terminalStatusBar).toBe(true)
+    expect(config.terminalNotification).toBe(true)
+    // Recording terminal output to disk is opt-in.
+    expect(config.sessionLogAuto).toBe(false)
+
+    for (const key of ['terminalStatusBar', 'terminalNotification', 'sessionLogAuto'] as const) {
+      expect(SYNC_WHITELIST).toContain(key)
+      expect(SYNC_FIELD_VALIDATORS[key](true)).toBe(true)
+      expect(SYNC_FIELD_VALIDATORS[key](false)).toBe(true)
+      expect(SYNC_FIELD_VALIDATORS[key]('true' as any)).toBe(false)
+    }
+  })
+
   it('does not touch the KV store when the service is constructed', async () => {
     const kvGet = vi.fn()
     const kvMutate = vi.fn()

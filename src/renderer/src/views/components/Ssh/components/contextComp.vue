@@ -9,10 +9,30 @@
       {{ $t('common.paste') }}
       <span class="shortcut-key">{{ pasteShortcut }}</span>
     </v-contextmenu-item>
+    <v-contextmenu-item @click="onContextMenuAction('selectAll')">
+      {{ $t('term.selectAll') }}
+    </v-contextmenu-item>
     <v-contextmenu-item @click="onContextMenuAction('search')">
       {{ $t('common.search') }}
       <span class="shortcut-key">{{ searchShortcut }}</span>
     </v-contextmenu-item>
+
+    <!-- Selection Group: only offered while text is selected -->
+    <template v-if="props.hasSelection">
+      <div class="context-menu-divider"></div>
+      <v-contextmenu-item @click="onContextMenuAction('explainSelection')">
+        {{ $t('term.explainSelection') }}
+      </v-contextmenu-item>
+      <v-contextmenu-item @click="onContextMenuAction('saveSelectionAsSnippet')">
+        {{ $t('term.saveSelectionAsSnippet') }}
+      </v-contextmenu-item>
+      <v-contextmenu-item
+        v-if="selectedPath && props.allowDownload"
+        @click="onContextMenuAction('downloadSelectedPath')"
+      >
+        {{ $t('term.downloadSelectedPath') }}
+      </v-contextmenu-item>
+    </template>
 
     <!-- Divider -->
     <div class="context-menu-divider"></div>
@@ -45,6 +65,12 @@
     </v-contextmenu-item>
     <v-contextmenu-item @click="onContextMenuAction('clearTerm')">
       {{ $t('common.clearTerm') }}
+    </v-contextmenu-item>
+    <v-contextmenu-item @click="onContextMenuAction('exportScrollback')">
+      {{ $t('term.exportScrollback') }}
+    </v-contextmenu-item>
+    <v-contextmenu-item @click="onContextMenuAction('toggleSessionLog')">
+      {{ props.isRecording ? $t('term.stopSessionLog') : $t('term.startSessionLog') }}
     </v-contextmenu-item>
 
     <!-- Divider -->
@@ -94,8 +120,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { isGlobalInput } from '../utils/termInputManager'
+import { parseSelectedPath } from '../utils/selectionPath'
 
 const logger = createRendererLogger('ssh.context')
 import { getCopyShortcut, getPasteShortcut, getCloseShortcut, getSearchShortcut, getFileManagerShortcut } from '@/utils/shortcuts'
@@ -124,13 +151,25 @@ const props = defineProps({
   copyText: { type: String, required: true },
   terminalId: { type: String, required: true },
   isConnect: { type: Boolean, default: true },
+  hasSelection: { type: Boolean, default: false },
+  isRecording: { type: Boolean, default: false },
+  allowDownload: { type: Boolean, default: true },
   tabInfo: {
     type: Object,
     default: () => ({})
   }
 })
+const selectedPath = computed(() => (props.hasSelection ? parseSelectedPath(props.copyText) : null))
 const onContextMenuAction = (action) => {
   switch (action) {
+    case 'selectAll':
+    case 'explainSelection':
+    case 'saveSelectionAsSnippet':
+    case 'downloadSelectedPath':
+    case 'exportScrollback':
+    case 'toggleSessionLog':
+      emit('contextAct', action)
+      break
     case 'copy':
       navigator.clipboard.writeText(props.copyText)
       break

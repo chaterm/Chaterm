@@ -5,7 +5,18 @@ export const TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT = 'terminalRuntimeConfigChang
 
 export type TerminalRuntimeConfig = Pick<
   UserConfig,
-  'fontSize' | 'fontFamily' | 'scrollBack' | 'cursorStyle' | 'cursorBlink' | 'lineHeight' | 'middleMouseEvent' | 'rightMouseEvent' | 'terminalType'
+  | 'fontSize'
+  | 'fontFamily'
+  | 'scrollBack'
+  | 'cursorStyle'
+  | 'cursorBlink'
+  | 'lineHeight'
+  | 'middleMouseEvent'
+  | 'rightMouseEvent'
+  | 'terminalType'
+  | 'terminalStatusBar'
+  | 'sessionLogAuto'
+  | 'terminalNotification'
 >
 
 const TERMINAL_RUNTIME_CONFIG_KEYS: Array<keyof TerminalRuntimeConfig> = [
@@ -17,7 +28,10 @@ const TERMINAL_RUNTIME_CONFIG_KEYS: Array<keyof TerminalRuntimeConfig> = [
   'lineHeight',
   'middleMouseEvent',
   'rightMouseEvent',
-  'terminalType'
+  'terminalType',
+  'terminalStatusBar',
+  'sessionLogAuto',
+  'terminalNotification'
 ]
 
 type PartialTerminalRuntimeConfig = Partial<TerminalRuntimeConfig>

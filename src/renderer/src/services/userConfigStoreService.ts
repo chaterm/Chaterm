@@ -75,6 +75,9 @@ export interface UserConfig {
   cursorBlink?: boolean
   lineHeight?: number
   localEchoEnabled?: boolean
+  terminalStatusBar?: boolean
+  sessionLogAuto?: boolean
+  terminalNotification?: boolean
   terminalType?: string
   middleMouseEvent?: 'paste' | 'contextMenu' | 'closeTab' | 'none'
   rightMouseEvent?: 'paste' | 'contextMenu' | 'none'
@@ -178,6 +181,9 @@ export function buildDefaultUserConfig(now: number = Date.now()): UserConfig {
     cursorBlink: true,
     lineHeight: 1,
     localEchoEnabled: false,
+    terminalStatusBar: true,
+    sessionLogAuto: false,
+    terminalNotification: true,
     middleMouseEvent: 'paste',
     rightMouseEvent: 'contextMenu',
     watermark: 'open',
@@ -372,6 +378,9 @@ export const SYNC_WHITELIST = [
   'cursorBlink',
   'lineHeight',
   'localEchoEnabled',
+  'terminalStatusBar',
+  'sessionLogAuto',
+  'terminalNotification',
   'terminalType',
   'middleMouseEvent',
   'rightMouseEvent',
@@ -410,6 +419,9 @@ export const SYNC_FIELD_VALIDATORS: Record<SyncWhitelistKey, (val: unknown) => b
   cursorBlink: (val) => typeof val === 'boolean',
   lineHeight: (val) => typeof val === 'number' && Number.isFinite(val) && val >= 1 && val <= 3,
   localEchoEnabled: (val) => typeof val === 'boolean',
+  terminalStatusBar: (val) => typeof val === 'boolean',
+  sessionLogAuto: (val) => typeof val === 'boolean',
+  terminalNotification: (val) => typeof val === 'boolean',
   terminalType: (val) =>
     typeof val === 'string' && ['xterm', 'xterm-256color', 'vt100', 'vt102', 'vt220', 'vt320', 'linux', 'scoansi', 'ansi'].includes(val),
   middleMouseEvent: (val) => typeof val === 'string' && ['paste', 'contextMenu', 'closeTab', 'none'].includes(val),

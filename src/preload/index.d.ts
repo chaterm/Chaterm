@@ -488,6 +488,11 @@ interface ApiType {
   disconnect: (params: any) => Promise<any>
   selectPrivateKey: () => Promise<any>
   onShellData: (id: string, callback: (data: any) => void) => () => void
+  getSshLatency: (payload: { id: string }) => Promise<{ success: boolean; latencyMs: number | null }>
+  startSessionLog: (payload: { id: string; label: string }) => Promise<{ success: boolean; filePath?: string; error?: string }>
+  writeSessionLog: (payload: { id: string; data: string }) => void
+  stopSessionLog: (payload: { id: string }) => Promise<{ success: boolean; filePath: string | null }>
+  revealSessionLog: (payload: { filePath: string }) => Promise<{ success: boolean }>
   onShellError: (id: string, callback: (data: any) => void) => () => void
   onShellClose: (
     id: string,

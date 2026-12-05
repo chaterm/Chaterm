@@ -32,6 +32,7 @@ process.env.IS_DEV = is.dev ? 'true' : 'false'
 
 import { registerSSHHandlers, sshConnections } from './ssh/sshHandle'
 import { registerLocalSSHHandlers } from './ssh/localSSHHandle'
+import { registerSessionLogHandlers, stopAllSessionLogs } from './ssh/sessionLog'
 import { registerRemoteTerminalHandlers } from './ssh/agentHandle'
 import { registerK8sHandlers } from './k8s/k8sHandle'
 import { registerDbAssetHandlers } from './database/dbAssetHandle'
@@ -561,6 +562,7 @@ app.whenReady().then(async () => {
   mark('chaterm/main/willRegisterSSH')
   registerSSHHandlers()
   registerLocalSSHHandlers()
+  registerSessionLogHandlers()
   registerRemoteTerminalHandlers()
   registerFileSystemHandlers()
   mark('chaterm/main/didRegisterSSH')
@@ -771,6 +773,7 @@ app.on('before-quit', async (event) => {
   }
   forceQuit = true
   logger.info('Application is about to quit. Disposing resources...')
+  stopAllSessionLogs()
   try {
     await externalMcpServer.dispose()
   } catch (error) {

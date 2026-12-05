@@ -5,6 +5,7 @@ import { spawn } from 'child_process'
 import { Duplex } from 'stream'
 import * as net from 'net'
 import type { CommandGenerationContext } from '@shared/WebviewMessage'
+import { registerLatencyHandler } from './latency'
 const logger = createLogger('ssh')
 
 function safeAppPath(): string {
@@ -2606,6 +2607,8 @@ export const registerSSHHandlers = () => {
       })
     })
   })
+  registerLatencyHandler((id) => sshConnections.get(id) ?? jumpserverConnections.get(id)?.conn)
+
   ipcMain.handle('ssh:cwd:get', async (_event, { id }: { id: string }) => {
     const isJump = jumpserverConnections.has(id)
     const shellPid = isJump ? jumpserverSessionPids.get(id) : sshSessionPids.get(id)
