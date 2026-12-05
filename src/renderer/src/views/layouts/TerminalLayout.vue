@@ -1057,6 +1057,12 @@ onMounted(async () => {
   nextTick(() => {
     updateLeftSidebarMinSize()
     if (props.currentMode === 'terminal') {
+      // The initial percentage is a placeholder: open at the default pixel width so the
+      // sidebar is not wider on a larger window.
+      const leftContainer = getLeftSidebarContainer()
+      if (leftContainer && leftContainer.offsetWidth > 0 && leftPaneSize.value > 0) {
+        leftPaneSize.value = (DEFAULT_WIDTH_PX / leftContainer.offsetWidth) * 100
+      }
       updatePaneSize()
       if (headerRef.value) {
         headerRef.value.switchIcon('right', showAiSidebar.value)
@@ -1289,8 +1295,8 @@ const terminalCount = computed(() => componentInstances.value.length)
 const closeGlobalInput = () => {
   isGlobalInput.value = false
 }
-const DEFAULT_WIDTH_PX = 250
-const DEFAULT_WIDTH_RIGHT_PX = 350
+const DEFAULT_WIDTH_PX = 240
+const DEFAULT_WIDTH_RIGHT_PX = 380
 const ONBOARDING_AI_SIDEBAR_WIDTH_PX = 420
 const MIN_AI_SIDEBAR_WIDTH_PX = 320 // AI sidebar minimum usable width
 const SNAP_THRESHOLD_PX = 240 // Sticky resistance threshold
