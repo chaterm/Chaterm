@@ -211,10 +211,12 @@
           </a-select>
         </a-tooltip>
         <a-select
+          ref="modelSelectRef"
           v-model:value="chatAiModelValue"
           v-model:open="modelSelectOpen"
           size="small"
           class="model-select-responsive"
+          :class="{ 'show-selected-logo': showSelectedModelLogo }"
           :title="chatAiModelValue"
           :style="{ width: `${modelSelectWidthPx}px` }"
           show-search
@@ -387,6 +389,7 @@
 import { computed, ref, watch, provide, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useElementSize } from '@vueuse/core'
 import { message, notification } from 'ant-design-vue'
 import VoiceInput from '../components/voice/voiceInput.vue'
 import ContextSelectPopup from '../components/ContextSelectPopup.vue'
@@ -989,7 +992,7 @@ const LOCK_ROW_ICON_EXTRA_PX = 22
 const VIP_TAG_ROW_EXTRA_PX = 36
 /** Narrowest model dropdown that fits the reasoning effort row in its footer. */
 const MODEL_DROPDOWN_MIN_WIDTH_PX = 300
-/** Vendor logo + margin in front of a model name in the dropdown list. */
+/** Vendor logo + margin in front of a model name. */
 const MODEL_LOGO_EXTRA_PX = 20
 /** Gap, horizontal padding and the 10px font scale of the effort badge in the selector. */
 const EFFORT_BADGE_CHROME_PX = 10
@@ -1020,7 +1023,8 @@ const modeSelectWidthPx = computed(() => {
   return Math.min(Math.max(w, 56), 160)
 })
 
-const modelSelectWidthPx = computed(() => {
+/** Width the selector needs for the full model name and badges, without the vendor logo. */
+const modelSelectContentWidthPx = computed(() => {
   const raw = selectedModelOption.value?.label ?? String(chatAiModelValue.value ?? '')
   const display = raw.replace(/-Thinking$/, '')
   const thinkingExtra = raw.endsWith('-Thinking') ? THINKING_ICON_SELECT_EXTRA_PX : 0
@@ -1031,9 +1035,16 @@ const modelSelectWidthPx = computed(() => {
     }
     if (fastMode.value) badgesExtra += FAST_BADGE_EXTRA_PX
   }
-  const w = Math.ceil(measureUiTextWidthPx(display)) + SELECT_CHROME_PX + thinkingExtra + badgesExtra
-  return Math.min(Math.max(w, 88), 360)
+  return Math.ceil(measureUiTextWidthPx(display)) + SELECT_CHROME_PX + thinkingExtra + badgesExtra
 })
+
+// The selector asks for room for the logo too, but may be shrunk by the row or capped.
+const modelSelectWidthPx = computed(() => Math.min(Math.max(modelSelectContentWidthPx.value + MODEL_LOGO_EXTRA_PX, 88), 360))
+
+// Show the logo in the selector only when the width it actually got still fits the full name next to it.
+const modelSelectRef = ref()
+const { width: modelSelectActualWidthPx } = useElementSize(modelSelectRef, undefined, { box: 'border-box' })
+const showSelectedModelLogo = computed(() => modelSelectActualWidthPx.value >= modelSelectContentWidthPx.value + MODEL_LOGO_EXTRA_PX)
 
 const modeDropdownListWidthPx = computed(() => {
   let max = 0
@@ -1593,8 +1604,8 @@ onBeforeUnmount(() => {
       overflow: hidden;
     }
 
-    // The vendor logo is for the dropdown list; the selector keeps its width for the name and badges.
-    :deep(.ant-select-selection-item .model-logo) {
+    // In the selector the vendor logo gives way to the model name when the row is too narrow for both.
+    &:not(.show-selected-logo) :deep(.ant-select-selection-item .model-logo) {
       display: none;
     }
   }

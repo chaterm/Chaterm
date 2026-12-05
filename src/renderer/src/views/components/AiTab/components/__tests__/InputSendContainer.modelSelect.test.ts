@@ -89,6 +89,35 @@ describe('InputSendContainer model selector', () => {
     wrapper.unmount()
   })
 
+  it('shows the logo in the selector only when the selector is wide enough for the full name', async () => {
+    // jsdom has no layout, so report the selector width through a stubbed ResizeObserver.
+    let reportWidth: (width: number) => void = () => {}
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: (entries: unknown[]) => void) {
+          reportWidth = (width) => callback([{ borderBoxSize: [{ inlineSize: width, blockSize: 24 }], contentRect: { width, height: 24 } }])
+        }
+        observe = vi.fn()
+        unobserve = vi.fn()
+        disconnect = vi.fn()
+      }
+    )
+    const wrapper = await setup('claude-opus-5-5')
+    const select = wrapper.get('.model-select-responsive')
+    expect(select.classes()).not.toContain('show-selected-logo')
+
+    reportWidth(360)
+    await flushPromises()
+    expect(select.classes()).toContain('show-selected-logo')
+
+    reportWidth(60)
+    await flushPromises()
+    expect(select.classes()).not.toContain('show-selected-logo')
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  })
+
   it('lets single-colour logos follow the theme colour', async () => {
     const wrapper = await setup('gpt-5.6')
 

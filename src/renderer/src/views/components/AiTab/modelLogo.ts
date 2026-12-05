@@ -1,15 +1,18 @@
 // Logos are the SVGs from lobe-icons (MIT), https://github.com/lobehub/lobe-icons
+import baidu from '@/assets/icons/model-providers/baidu-color.svg'
 import bedrock from '@/assets/icons/model-providers/bedrock-color.svg'
 import claude from '@/assets/icons/model-providers/claude-color.svg'
 import deepseek from '@/assets/icons/model-providers/deepseek-color.svg'
 import doubao from '@/assets/icons/model-providers/doubao-color.svg'
 import gemini from '@/assets/icons/model-providers/gemini-color.svg'
 import grok from '@/assets/icons/model-providers/grok.svg'
+import hunyuan from '@/assets/icons/model-providers/hunyuan-color.svg'
 import kimi from '@/assets/icons/model-providers/kimi.svg'
 import minimax from '@/assets/icons/model-providers/minimax-color.svg'
 import ollama from '@/assets/icons/model-providers/ollama.svg'
 import openai from '@/assets/icons/model-providers/openai.svg'
 import qwen from '@/assets/icons/model-providers/qwen-color.svg'
+import stepfun from '@/assets/icons/model-providers/stepfun-color.svg'
 import zhipu from '@/assets/icons/model-providers/zhipu-color.svg'
 
 export interface ModelLogo {
@@ -32,7 +35,11 @@ const MODEL_NAME_LOGOS: [RegExp, ModelLogo][] = [
   [/minimax/, color(minimax)],
   [/kimi|moonshot/, mono(kimi)],
   [/doubao/, color(doubao)],
-  [/grok/, mono(grok)]
+  [/grok/, mono(grok)],
+  // "hy" and "step" only count as a leading name segment, so they do not match inside other words.
+  [/hunyuan|(^|[-/])hy([-_\d]|$)/, color(hunyuan)],
+  [/stepfun|(^|[-/])step[-_\d]/, color(stepfun)],
+  [/ernie|wenxin|qianfan|baidu/, color(baidu)]
 ]
 
 const PROVIDER_LOGOS: Record<string, ModelLogo> = {

@@ -13,7 +13,10 @@ describe('getModelLogo', () => {
       'kimi-k2',
       'doubao-pro',
       'grok-4',
-      'MiniMax-M2'
+      'MiniMax-M2',
+      'hunyuan-turbos',
+      'step-3',
+      'ernie-5.0'
     ].map((name) => getModelLogo(name, 'litellm')?.src)
 
     expect(logos.every(Boolean)).toBe(true)
@@ -34,6 +37,14 @@ describe('getModelLogo', () => {
     expect(getModelLogo('solo3-model')).toBeUndefined()
   })
 
+  it('matches the short hy and step names only as a leading segment', () => {
+    expect(getModelLogo('hy-turbo')).toEqual(getModelLogo('hunyuan-turbos'))
+    expect(getModelLogo('tencent/hy3-preview')).toEqual(getModelLogo('hunyuan-turbos'))
+    expect(getModelLogo('stepfun/step-2-16k')).toEqual(getModelLogo('step-3'))
+    expect(getModelLogo('shy-model')).toBeUndefined()
+    expect(getModelLogo('multistep-1')).toBeUndefined()
+  })
+
   it('resolves a gateway alias to the model family it serves', () => {
     expect(getModelLogo('claude-gpt-5.6-sol')).toEqual(getModelLogo('gpt-5.6'))
   })
@@ -42,6 +53,7 @@ describe('getModelLogo', () => {
     expect(getModelLogo('my-custom-model', 'anthropic')).toEqual(getModelLogo('claude-opus-5-5'))
     expect(getModelLogo('nova-pro', 'bedrock')).toBeTruthy()
     expect(getModelLogo('my-custom-model', 'litellm')).toBeUndefined()
+    expect(getModelLogo('xiaomi-mimo-v2', 'litellm')).toBeUndefined()
     expect(getModelLogo('my-custom-model')).toBeUndefined()
   })
 })
