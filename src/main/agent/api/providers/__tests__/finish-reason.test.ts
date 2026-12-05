@@ -119,7 +119,7 @@ describe('finish reason reporting', () => {
     const chunks = await collectFromRelay(body, (baseUrl) => ({
       apiProvider: 'anthropic',
       anthropicBaseUrl: baseUrl,
-      apiKey: 'test-key',
+      anthropicApiKey: 'test-key',
       anthropicModelId: 'claude-opus-5-5'
     }))
 

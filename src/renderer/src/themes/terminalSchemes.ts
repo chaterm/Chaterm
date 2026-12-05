@@ -133,30 +133,24 @@ const ITERM_ANSI_KEYS: Array<keyof TerminalThemeColors> = [
  * foreground or any of the 16 ANSI colors.
  */
 export function parseItermColors(xml: string): TerminalThemeColors {
-  const doc = new DOMParser().parseFromString(xml, 'text/xml')
-  const root = doc.querySelector('plist > dict')
-  if (!root || doc.querySelector('parsererror')) {
+  // Read with patterns instead of DOMParser: the format is a flat dict of color
+  // dicts, and file text must not reach an HTML/XML parsing sink.
+  if (!/<plist[^>]*>\s*<dict>/.test(xml)) {
     throw new Error('Not an iTerm2 color scheme file')
   }
 
-  // A plist dict is a flat run of <key> elements, each followed by its value.
-  const readDict = (dict: Element): Map<string, Element> => {
-    const entries = new Map<string, Element>()
-    const children = Array.from(dict.children)
-    for (let i = 0; i + 1 < children.length; i += 2) {
-      if (children[i].tagName === 'key') {
-        entries.set(children[i].textContent ?? '', children[i + 1])
-      }
-    }
-    return entries
+  const entries = new Map<string, string>()
+  for (const [, name, body] of xml.matchAll(/<key>([^<]*)<\/key>\s*<dict>([\s\S]*?)<\/dict>/g)) {
+    entries.set(name, body)
   }
-
-  const entries = readDict(root)
   const readColor = (name: string): string | undefined => {
-    const dict = entries.get(name)
-    if (!dict || dict.tagName !== 'dict') return undefined
-    const components = readDict(dict)
-    const channel = (key: string) => Number(components.get(key)?.textContent) * 255
+    const body = entries.get(name)
+    if (body === undefined) return undefined
+    const components = new Map<string, string>()
+    for (const [, key, value] of body.matchAll(/<key>([^<]*)<\/key>\s*<(?:real|integer)>([^<]*)<\/(?:real|integer)>/g)) {
+      components.set(key, value)
+    }
+    const channel = (key: string) => Number(components.get(key)) * 255
     const rgb = { r: channel('Red Component'), g: channel('Green Component'), b: channel('Blue Component') }
     if (!Number.isFinite(rgb.r) || !Number.isFinite(rgb.g) || !Number.isFinite(rgb.b)) return undefined
     return rgbToHex(rgb)
