@@ -87,6 +87,8 @@ export type GlobalStateKey =
   | 'asksageApiUrl'
   | 'thinkingBudgetTokens'
   | 'reasoningEffort'
+  | 'chatReasoningEffort'
+  | 'chatFastMode'
   | 'planActSeparateModelsSetting'
   | 'favoritedModelIds'
   | 'requestTimeoutMs'

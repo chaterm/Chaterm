@@ -132,6 +132,42 @@
         ></div>
       </div>
       <div class="input-controls">
+        <a-dropdown
+          :trigger="['click']"
+          placement="topLeft"
+          :disabled="responseLoading"
+        >
+          <a-button
+            :disabled="responseLoading"
+            size="small"
+            class="custom-round-button compact-button attach-button"
+            data-testid="attach-btn"
+            :title="attachButtonTitle"
+            :aria-label="attachButtonTitle"
+          >
+            <PlusOutlined />
+          </a-button>
+          <template #overlay>
+            <a-menu class="input-attach-menu">
+              <a-menu-item
+                key="image"
+                data-testid="attach-image"
+                @click="handleImageUpload"
+              >
+                <template #icon><PictureOutlined /></template>
+                {{ $t('ai.uploadImage') }}
+              </a-menu-item>
+              <a-menu-item
+                key="file"
+                data-testid="attach-file"
+                @click="handleFileUpload"
+              >
+                <template #icon><PaperClipOutlined /></template>
+                {{ $t('ai.uploadFile') }}
+              </a-menu-item>
+            </a-menu>
+          </template>
+        </a-dropdown>
         <a-tooltip
           v-if="!isDatabaseWorkspace"
           :title="$t('ai.switchAiModeHint')"
@@ -179,6 +215,7 @@
           v-model:open="modelSelectOpen"
           size="small"
           class="model-select-responsive"
+          :title="chatAiModelValue"
           :style="{ width: `${modelSelectWidthPx}px` }"
           show-search
           :dropdown-match-select-width="false"
@@ -189,6 +226,10 @@
           @change="handleChatAiModelChange"
           @keydown.esc.stop
         >
+          <template #dropdownRender="{ menuNode }">
+            <component :is="menuNode" />
+            <ModelRunOptions :supported="runOptionsSupported" />
+          </template>
           <a-select-option
             v-for="(model, index) in AgentAiModelsOptions"
             :key="model.value"
@@ -198,13 +239,32 @@
               class="model-label select-option-label"
               :data-onboarding-id="index === 0 ? 'ai-model-option' : undefined"
             >
+              <ModelLogo
+                :model-name="model.value"
+                :api-provider="model.apiProvider"
+              />
               <img
                 v-if="model.label.endsWith('-Thinking')"
                 src="@/assets/icons/thinking.svg"
                 alt="Thinking"
                 class="thinking-icon"
               />
-              {{ model.label.replace(/-Thinking$/, '') }}
+              <span class="model-name">{{ model.label.replace(/-Thinking$/, '') }}</span>
+              <span
+                v-if="model.value === chatAiModelValue && runOptionsSupported && (selectedEffortLabel || fastMode)"
+                class="model-run-badges"
+                data-testid="model-run-badges"
+              >
+                <span
+                  v-if="selectedEffortLabel"
+                  class="model-run-badge"
+                  >{{ selectedEffortLabel }}</span
+                >
+                <ThunderboltFilled
+                  v-if="fastMode"
+                  class="model-run-badge-icon"
+                />
+              </span>
             </span>
           </a-select-option>
           <a-select-option
@@ -276,36 +336,6 @@
               </svg>
             </div>
           </a-tooltip>
-          <a-tooltip :title="$t('ai.uploadImage')">
-            <a-button
-              :disabled="responseLoading"
-              size="small"
-              class="custom-round-button compact-button"
-              @click="handleImageUpload"
-            >
-              <img
-                :src="imageIcon"
-                alt="image"
-                class="action-icon"
-                style="width: 14px; height: 14px"
-              />
-            </a-button>
-          </a-tooltip>
-          <a-tooltip :title="$t('ai.uploadFile')">
-            <a-button
-              :disabled="responseLoading"
-              size="small"
-              class="custom-round-button compact-button"
-              @click="handleFileUpload"
-            >
-              <img
-                :src="uploadIcon"
-                alt="upload"
-                class="action-icon"
-                style="width: 14px; height: 14px"
-              />
-            </a-button>
-          </a-tooltip>
           <a-tooltip
             v-if="showVoiceInput"
             :title="$t('ai.startVoiceInput')"
@@ -365,6 +395,9 @@ import { useSessionState } from '../composables/useSessionState'
 import { useContext, contextInjectionKey } from '../composables/useContext'
 import { useCommandSelect, commandSelectInjectionKey } from '../composables/useCommandSelect'
 import { useModelConfiguration } from '../composables/useModelConfiguration'
+import { EFFORT_LEVELS, supportsRunOptions, useModelRunOptions } from '../composables/useModelRunOptions'
+import ModelLogo from './ModelLogo.vue'
+import ModelRunOptions from './ModelRunOptions.vue'
 import { useUserInteractions } from '../composables/useUserInteractions'
 import { parseContextDragPayload, useEditableContent } from '../composables/useEditableContent'
 import { AiTypeOptions } from '../composables/useEventBusListeners'
@@ -374,9 +407,16 @@ import eventBus from '@/utils/eventBus'
 import type { ChatermApiReqInfo, ChatermMessage as StateChatermMessage } from '@shared/ExtensionMessage'
 import type { ContentPart, ContextDocRef, ContextPastChatRef, ContextCommandRef, ContextSkillRef, ImageContentPart } from '@shared/WebviewMessage'
 import type { HistoryItem, Host } from '../types'
-import { CloseOutlined, CopyOutlined, LaptopOutlined, LockOutlined } from '@ant-design/icons-vue'
-import uploadIcon from '@/assets/icons/upload.svg'
-import imageIcon from '@/assets/icons/image.svg'
+import {
+  CloseOutlined,
+  CopyOutlined,
+  LaptopOutlined,
+  LockOutlined,
+  PaperClipOutlined,
+  PictureOutlined,
+  PlusOutlined,
+  ThunderboltFilled
+} from '@ant-design/icons-vue'
 import sendIcon from '@/assets/icons/send.svg'
 import stopIcon from '@/assets/icons/stop.svg'
 import { getAccountCenterUrl, getDeployStatus } from '@/utils/edition'
@@ -937,8 +977,8 @@ const hasAnyContext = computed(() => {
 const { AgentAiModelsOptions, lockedModels, budgetResetAt, showLockedModelUpgradeTag, hasAvailableModels, handleChatAiModelChange } =
   useModelConfiguration()
 
-/** Horizontal padding, arrow, and borders for Ant Design small Select (matches ~12px label). */
-const SELECT_CHROME_PX = 48
+/** Horizontal padding and arrow of the selects in the input controls (see the .input-controls select styles). */
+const SELECT_CHROME_PX = 32
 /** Extra width when the Thinking icon is shown in the selector (icon + margin). */
 const THINKING_ICON_SELECT_EXTRA_PX = 22
 /** Padding, scrollbars, and option chrome for dropdown list rows (beyond label text). */
@@ -947,6 +987,21 @@ const DROPDOWN_ROW_CHROME_PX = 52
 const LOCK_ROW_ICON_EXTRA_PX = 22
 /** VIP tag width when shown in locked rows. */
 const VIP_TAG_ROW_EXTRA_PX = 36
+/** Narrowest model dropdown that fits the reasoning effort row in its footer. */
+const MODEL_DROPDOWN_MIN_WIDTH_PX = 300
+/** Vendor logo + margin in front of a model name in the dropdown list. */
+const MODEL_LOGO_EXTRA_PX = 20
+/** Gap, horizontal padding and the 10px font scale of the effort badge in the selector. */
+const EFFORT_BADGE_CHROME_PX = 10
+const EFFORT_BADGE_FONT_SCALE = 10 / 12
+/** Fast mode icon + gap in the selector. */
+const FAST_BADGE_EXTRA_PX = 14
+
+const { effort, fastMode } = useModelRunOptions()
+const attachButtonTitle = computed(() => `${t('ai.uploadImage')} / ${t('ai.uploadFile')}`)
+const selectedModelOption = computed(() => AgentAiModelsOptions.value.find((m) => m.value === chatAiModelValue.value))
+const runOptionsSupported = computed(() => supportsRunOptions(selectedModelOption.value?.apiProvider))
+const selectedEffortLabel = computed(() => EFFORT_LEVELS.find((level) => level.value === effort.value)?.label)
 
 function measureUiTextWidthPx(text: string): number {
   if (!text) return 0
@@ -962,16 +1017,21 @@ const modeSelectWidthPx = computed(() => {
   const opt = AiTypeOptions.find((o) => o.value === chatTypeValue.value)
   const label = opt?.label ?? ''
   const w = Math.ceil(measureUiTextWidthPx(label)) + SELECT_CHROME_PX
-  return Math.min(Math.max(w, 72), 160)
+  return Math.min(Math.max(w, 56), 160)
 })
 
 const modelSelectWidthPx = computed(() => {
-  const v = chatAiModelValue.value
-  const opt = AgentAiModelsOptions.value.find((m) => m.value === v)
-  const raw = opt?.label ?? String(v ?? '')
+  const raw = selectedModelOption.value?.label ?? String(chatAiModelValue.value ?? '')
   const display = raw.replace(/-Thinking$/, '')
   const thinkingExtra = raw.endsWith('-Thinking') ? THINKING_ICON_SELECT_EXTRA_PX : 0
-  const w = Math.ceil(measureUiTextWidthPx(display)) + SELECT_CHROME_PX + thinkingExtra
+  let badgesExtra = 0
+  if (runOptionsSupported.value) {
+    if (selectedEffortLabel.value) {
+      badgesExtra += Math.ceil(measureUiTextWidthPx(selectedEffortLabel.value) * EFFORT_BADGE_FONT_SCALE) + EFFORT_BADGE_CHROME_PX
+    }
+    if (fastMode.value) badgesExtra += FAST_BADGE_EXTRA_PX
+  }
+  const w = Math.ceil(measureUiTextWidthPx(display)) + SELECT_CHROME_PX + thinkingExtra + badgesExtra
   return Math.min(Math.max(w, 88), 360)
 })
 
@@ -990,7 +1050,7 @@ const modelDropdownListWidthPx = computed(() => {
     const raw = model.label
     const display = raw.replace(/-Thinking$/, '')
     const thinkingExtra = raw.endsWith('-Thinking') ? THINKING_ICON_SELECT_EXTRA_PX : 0
-    const w = Math.ceil(measureUiTextWidthPx(display)) + DROPDOWN_ROW_CHROME_PX + thinkingExtra
+    const w = Math.ceil(measureUiTextWidthPx(display)) + DROPDOWN_ROW_CHROME_PX + MODEL_LOGO_EXTRA_PX + thinkingExtra
     max = Math.max(max, w)
   }
   const vipExtra = showLockedModelUpgradeTag.value ? VIP_TAG_ROW_EXTRA_PX : 0
@@ -998,7 +1058,7 @@ const modelDropdownListWidthPx = computed(() => {
     const w = Math.ceil(measureUiTextWidthPx(name)) + DROPDOWN_ROW_CHROME_PX + LOCK_ROW_ICON_EXTRA_PX + vipExtra
     max = Math.max(max, w)
   }
-  return Math.min(Math.max(max, 120), 720)
+  return Math.min(Math.max(max, MODEL_DROPDOWN_MIN_WIDTH_PX), 720)
 })
 
 const modeDropdownStyle = computed((): CSSProperties => {
@@ -1509,9 +1569,13 @@ onBeforeUnmount(() => {
     gap: 4px;
   }
 
-  .ant-select:first-child {
+  .attach-button {
     flex-shrink: 0;
-    min-width: 72px;
+    font-size: 13px;
+  }
+
+  .ai-mode-select {
+    flex-shrink: 0;
   }
 
   .model-select-responsive {
@@ -1527,7 +1591,11 @@ onBeforeUnmount(() => {
       text-overflow: ellipsis;
       white-space: nowrap;
       overflow: hidden;
-      padding-right: 24px !important;
+    }
+
+    // The vendor logo is for the dropdown list; the selector keeps its width for the name and badges.
+    :deep(.ant-select-selection-item .model-logo) {
+      display: none;
     }
   }
 
@@ -1539,16 +1607,20 @@ onBeforeUnmount(() => {
       color: var(--text-color) !important;
       height: 24px !important;
       line-height: 24px !important;
+      // Tighter than the Ant Design default so the model name keeps more of the row.
+      padding: 0 6px !important;
     }
 
     :deep(.ant-select-selection-item) {
       pointer-events: none;
       font-size: 12px !important;
       color: var(--text-color) !important;
+      padding-inline-end: 16px !important;
     }
 
     :deep(.ant-select-arrow) {
       color: var(--text-color-tertiary) !important;
+      inset-inline-end: 6px;
     }
 
     &:hover {
@@ -1642,6 +1714,37 @@ onBeforeUnmount(() => {
 .model-label {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: top;
+}
+
+.model-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.model-run-badges {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+}
+
+.model-run-badge {
+  padding: 0 3px;
+  border-radius: 3px;
+  font-size: 10px;
+  line-height: 14px;
+  color: #1890ff;
+  background-color: rgba(24, 144, 255, 0.15);
+}
+
+.model-run-badge-icon {
+  font-size: 10px;
+  color: #1890ff;
 }
 
 .locked-label {
@@ -1743,6 +1846,11 @@ onBeforeUnmount(() => {
     text-overflow: clip !important;
     white-space: nowrap !important;
   }
+}
+
+// The effort and fast mode badges belong to the selector only; the dropdown has its own footer for them.
+.input-controls-model-dropdown .model-run-badges {
+  display: none;
 }
 
 // Locked model tooltip - match dropdown dark theme

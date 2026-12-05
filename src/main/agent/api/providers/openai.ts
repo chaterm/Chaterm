@@ -8,7 +8,14 @@ import { Anthropic } from '@anthropic-ai/sdk'
 import OpenAI, { AzureOpenAI, type ClientOptions } from 'openai'
 import { fetch as undiciFetch } from 'undici'
 import { withRetry } from '../retry'
-import { ApiHandlerOptions, azureOpenAiDefaultApiVersion, ModelInfo, openAiModelInfoSaneDefaults } from '@shared/api'
+import {
+  ApiHandlerOptions,
+  azureOpenAiDefaultApiVersion,
+  ModelInfo,
+  openAiCompatibleFastModeParams,
+  openAiModelInfoSaneDefaults,
+  resolveChatReasoningEffort
+} from '@shared/api'
 import { ApiHandler } from '../index'
 import { convertToOpenAiMessages } from '../transform/openai-format'
 import { convertToResponsesInput } from '../transform/responses-format'
@@ -170,12 +177,16 @@ export class OpenAiHandler implements ApiHandler {
           : (this.options.o3MiniReasoningEffort as ChatCompletionReasoningEffort) || 'medium'
     }
 
+    // The effort picked in the chat model selector applies to any model and wins over the settings value.
+    reasoningEffort = resolveChatReasoningEffort(this.options.chatReasoningEffort) ?? reasoningEffort
+
     const stream = await this.client.chat.completions.create({
       model: modelId,
       messages: openAiMessages,
       ...(supportsTemperature && { temperature }),
       ...(requiresMaxCompletionTokens(modelId) ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }),
       reasoning_effort: reasoningEffort,
+      ...openAiCompatibleFastModeParams(modelId, this.options.chatFastMode),
       stream: true,
       stream_options: { include_usage: true }
     })
@@ -221,12 +232,15 @@ export class OpenAiHandler implements ApiHandler {
 
     const input = convertToResponsesInput(messages)
     const responseInput = systemPrompt ? [{ role: 'developer' as const, content: systemPrompt }, ...input] : input
+    const chatEffort = resolveChatReasoningEffort(this.options.chatReasoningEffort)
 
     const stream = await this.client.responses.create({
       model: modelId,
       input: responseInput,
       ...(supportsTemperature && temperature !== undefined && { temperature }),
       ...(maxTokens !== undefined && { max_output_tokens: maxTokens }),
+      ...(chatEffort && { reasoning: { effort: chatEffort } }),
+      ...openAiCompatibleFastModeParams(modelId, this.options.chatFastMode),
       stream: true
     })
 

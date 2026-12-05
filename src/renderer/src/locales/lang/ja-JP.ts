@@ -1106,6 +1106,9 @@ export default {
     importSuccessNeedPassword: '成功して {count} 個のセッションをインポートしました、必要に応じて手動でパスワードを設定してください'
   },
   ai: {
+    reasoningEffort: '推論強度',
+    outputSpeed: '速度',
+    fastMode: '高速',
     today: '今日',
     yesterday: '昨日',
     favorite: 'お気に入り',

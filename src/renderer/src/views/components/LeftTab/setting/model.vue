@@ -25,6 +25,10 @@
                   v-if="isLockedModel(model.name)"
                   class="locked-model-icon"
                 />
+                <ModelLogo
+                  :model-name="model.name"
+                  :api-provider="model.apiProvider"
+                />
                 <img
                   v-if="model.name.endsWith('-Thinking')"
                   src="@/assets/icons/thinking.svg"
@@ -752,6 +756,7 @@ import { parseModelEndpointConfigs, type OpenAiApiFormat, type OpenAiModelConfig
 import type { SecretKey } from '@renderer/agent/storage/state-keys'
 import type { LocalModelDetail } from '@shared/api'
 import eventBus from '@/utils/eventBus'
+import ModelLogo from '@views/components/AiTab/components/ModelLogo.vue'
 import i18n from '@/locales'
 import { getUser } from '@api/user/user'
 import {

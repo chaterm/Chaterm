@@ -1090,6 +1090,9 @@ export default {
     importSuccessNeedPassword: '成功導入 {count} 個會話，請為需要的會話手動設置密碼'
   },
   ai: {
+    reasoningEffort: '推理強度',
+    outputSpeed: '速度',
+    fastMode: '快速',
     today: '今天',
     yesterday: '昨天',
     favorite: '收藏',

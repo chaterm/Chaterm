@@ -40,7 +40,11 @@
             @click.stop="onHostClick(host)"
             @mouseover="handleMenuMouseOver(index)"
           >
-            <LaptopOutlined class="menu-icon" />
+            <img
+              :src="hostIcon"
+              alt=""
+              class="menu-icon-svg"
+            />
             <span class="menu-label">{{ host.label }}</span>
             <CheckOutlined
               v-if="isHostSelected(host)"
@@ -61,15 +65,9 @@
           @mouseover="handleMenuMouseOver(displayedOpenedHosts.length + index)"
         >
           <img
-            v-if="item.svgSrc"
             :src="item.svgSrc"
             alt=""
             class="menu-icon-svg"
-          />
-          <component
-            :is="item.icon"
-            v-else
-            class="menu-icon"
           />
           <span class="menu-label">{{ $t(item.labelKey) }}</span>
           <RightOutlined class="arrow-icon" />
@@ -209,13 +207,10 @@
           @mouseleave="hovered = null"
           @click="onDocClick(doc)"
         >
-          <FolderOutlined
-            v-if="doc.type === 'dir'"
-            class="item-icon"
-          />
-          <FileTextOutlined
-            v-else
-            class="item-icon"
+          <img
+            :src="doc.type === 'dir' ? folderIcon : fileIcon"
+            alt=""
+            class="item-icon-svg"
           />
           <span class="item-label">{{ doc.name }}</span>
           <CheckOutlined
@@ -296,7 +291,11 @@
           @mouseleave="hovered = null"
           @click="onChatClick(chat)"
         >
-          <MessageOutlined class="item-icon" />
+          <img
+            :src="chatHistoryIcon"
+            alt=""
+            class="item-icon-svg"
+          />
           <span class="item-label">{{ chat.title }}</span>
           <CheckOutlined
             v-if="isChatSelected(chat)"
@@ -321,22 +320,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, type Component } from 'vue'
+import { computed, inject } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  LeftOutlined,
-  RightOutlined,
-  DownOutlined,
-  LaptopOutlined,
-  FileTextOutlined,
-  FolderOutlined,
-  MessageOutlined,
-  CheckOutlined,
-  CheckSquareOutlined,
-  MinusSquareOutlined
-} from '@ant-design/icons-vue'
-import skillsIcon from '@/assets/icons/skills.svg'
+import { LeftOutlined, RightOutlined, DownOutlined, CheckOutlined, CheckSquareOutlined, MinusSquareOutlined } from '@ant-design/icons-vue'
+// Outline icons shared with the left sidebar.
+import hostIcon from '@/assets/menu/host.svg'
+import docsIcon from '@/assets/menu/doc.svg'
+import skillsIcon from '@/assets/menu/skills.svg'
+import chatHistoryIcon from '@/assets/menu/chat-history.svg'
+import folderIcon from '@/assets/menu/files.svg'
+import fileIcon from '@/assets/menu/file.svg'
 import { contextInjectionKey } from '../composables/useContext'
 import type { ContextMenuLevel } from '../types'
 import { isBastionHostType } from '../types'
@@ -437,8 +431,7 @@ const popupClass = computed(() => ({
 interface MainMenuItem {
   key: Exclude<ContextMenuLevel, 'main'>
   labelKey: string
-  icon?: Component
-  svgSrc?: string
+  svgSrc: string
 }
 
 const showHostsMenuItem = computed(() => props.workspace !== 'database' && chatTypeValue.value === 'agent')
@@ -446,11 +439,11 @@ const showHostsMenuItem = computed(() => props.workspace !== 'database' && chatT
 const mainMenuItems = computed<MainMenuItem[]>(() => {
   const items: MainMenuItem[] = []
   if (showHostsMenuItem.value) {
-    items.push({ key: 'hosts', labelKey: 'ai.hosts', icon: LaptopOutlined })
+    items.push({ key: 'hosts', labelKey: 'ai.hosts', svgSrc: hostIcon })
   }
-  items.push({ key: 'docs', labelKey: 'ai.docs', icon: FileTextOutlined })
+  items.push({ key: 'docs', labelKey: 'ai.docs', svgSrc: docsIcon })
   items.push({ key: 'skills', labelKey: 'ai.skills', svgSrc: skillsIcon })
-  items.push({ key: 'chats', labelKey: 'ai.pastChats', icon: MessageOutlined })
+  items.push({ key: 'chats', labelKey: 'ai.pastChats', svgSrc: chatHistoryIcon })
   return items
 })
 
@@ -478,7 +471,7 @@ void searchInputRef
 .context-select-popup {
   --popup-bg-color: var(--bg-color);
 
-  width: 260px;
+  width: 240px;
   border-radius: 6px;
   box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.15);
   border: 1px solid var(--border-color);
@@ -505,7 +498,7 @@ void searchInputRef
 .popup-header {
   display: flex;
   align-items: center;
-  padding: 8px;
+  padding: 6px;
   border-bottom: 1px solid var(--border-color);
   gap: 6px;
 
@@ -543,22 +536,25 @@ void searchInputRef
 }
 
 .main-menu-list {
-  padding: 4px 0;
+  padding: 3px 0;
 }
 
 .menu-divider {
   height: 1px;
   background: var(--border-color);
-  margin: 4px 8px;
+  margin: 3px 8px;
 }
 
 .menu-item {
   display: flex;
   align-items: center;
-  padding: 4px 8px;
+  padding: 3px 8px;
+  margin: 1px 4px;
+  border-radius: 4px;
   cursor: pointer;
   color: var(--text-color);
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 18px;
   transition: all 0.15s;
 
   &:hover,
@@ -571,19 +567,14 @@ void searchInputRef
     outline-offset: -2px;
   }
 
-  .menu-icon {
-    font-size: 14px;
-    color: var(--text-color-secondary);
-    margin-right: 10px;
-  }
-
   .menu-icon-svg {
     width: 14px;
     height: 14px;
-    margin-right: 10px;
+    margin-right: 8px;
     flex-shrink: 0;
-    // External SVG as img renders with black fill; match Ant icon tint via theme (see theme.less --icon-filter)
+    // The SVG files have a fixed stroke colour; tint them per theme (see theme.less --icon-filter)
     filter: var(--icon-filter);
+    opacity: 0.8;
   }
 
   .menu-label {
@@ -609,7 +600,7 @@ void searchInputRef
 .select-list {
   max-height: 220px;
   overflow-y: auto;
-  padding: 4px 0;
+  padding: 3px 0;
   scrollbar-width: thin;
   scrollbar-color: var(--bg-color-quinary) var(--bg-color-senary);
 
@@ -637,10 +628,10 @@ void searchInputRef
 }
 
 .select-item {
-  padding: 6px 12px;
+  padding: 3px 8px;
   cursor: pointer;
   border-radius: 4px;
-  margin: 2px 4px;
+  margin: 1px 4px;
   background: transparent;
   color: var(--text-color);
   font-size: 12px;
@@ -649,19 +640,13 @@ void searchInputRef
   display: flex;
   align-items: center;
 
-  .item-icon {
-    font-size: 12px;
-    color: var(--text-color-secondary);
-    margin-right: 8px;
-    flex-shrink: 0;
-  }
-
   .item-icon-svg {
-    width: 12px;
-    height: 12px;
+    width: 13px;
+    height: 13px;
     margin-right: 8px;
     flex-shrink: 0;
     filter: var(--icon-filter);
+    opacity: 0.8;
   }
 
   .item-label {

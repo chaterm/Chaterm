@@ -20,7 +20,7 @@ import { ApiStream, ApiStreamUsageChunk, ApiStreamReasoningChunk, ApiStreamTextC
 import { formatContentBlockToMarkdown } from '@integrations/misc/export-markdown'
 import { showSystemNotification } from '@integrations/notifications'
 import { notifyChannels } from '@integrations/notifications/webhook'
-import { ApiConfiguration, ApiProvider } from '@shared/api'
+import { ApiConfiguration, ApiProvider, chatRunOptionsKey } from '@shared/api'
 import { findLast, findLastIndex, parsePartialArrayString } from '@shared/array'
 import { AutoApprovalSettings } from '@shared/AutoApprovalSettings'
 import { combineApiRequests } from '@shared/combineApiRequests'
@@ -312,6 +312,8 @@ export class Task {
   private dbAiSession?: DbAiActiveSession
   chatTitle?: string // Store the LLM-generated chat title
   api: ApiHandler
+  /** Chat run options (reasoning effort, fast mode) the current api handler was built with. */
+  apiRunOptionsKey: string
   private apiProviderId?: ApiProvider | string
   contextManager: ContextManager
   private responseFormatter: ReturnType<typeof getFormatResponse>
@@ -685,6 +687,7 @@ export class Task {
       taskId: this.taskId
     })
     this.apiProviderId = apiConfiguration.apiProvider
+    this.apiRunOptionsKey = chatRunOptionsKey(apiConfiguration)
 
     // Initialize CommandSecurityManager for security
     this.commandSecurityManager = new CommandSecurityManager()

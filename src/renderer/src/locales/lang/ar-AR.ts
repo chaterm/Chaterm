@@ -1104,6 +1104,9 @@ export default {
     importSuccessNeedPassword: 'تم استيراد {count} جلسة بنجاح, الرجاء تعيين كلمات المرور للجلسات كما هو مطلوب'
   },
   ai: {
+    reasoningEffort: 'قوة الاستدلال',
+    outputSpeed: 'السرعة',
+    fastMode: 'سريع',
     today: 'اليوم',
     yesterday: 'اليوم السابق',
     favorite: 'المفضلة',

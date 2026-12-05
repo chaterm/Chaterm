@@ -123,6 +123,7 @@ vi.mock('@core/task', () => {
 
       taskId: string
       api: { createMessage: () => AsyncGenerator; getModel: () => { id: string } } = null!
+      apiRunOptionsKey = '|'
       hosts: unknown[] = []
       cwd: Map<string, string> = new Map()
       abandoned = false
@@ -666,8 +667,33 @@ describe('Controller', () => {
         modelName: 'model-A'
       } as WebviewMessage)
 
-      expect(mockGetAllExtensionState).not.toHaveBeenCalled()
       expect(mockBuildApiHandler).not.toHaveBeenCalled()
+    })
+
+    it('rebuilds the handler when reasoning effort or fast mode changed for the same model', async () => {
+      const controller = new Controller(
+        async () => true,
+        async () => '/tmp/mcp_settings.json'
+      )
+      await controller.initTask([createMockHost('1')], 'task 1', 'task-1')
+
+      const task = controller.getAllTasks().find((t) => t.taskId === 'task-1')!
+      getMockGetModel(task).mockReturnValue({ id: 'model-A' })
+
+      const newHandler = { createMessage: vi.fn(), getModel: vi.fn(() => ({ id: 'model-A' })) }
+      mockBuildApiHandler.mockClear()
+      mockBuildApiHandler.mockReturnValue(newHandler)
+      mockGetAllExtensionState.mockResolvedValueOnce({
+        apiConfiguration: { apiProvider: 'litellm', chatReasoningEffort: 'high', chatFastMode: true },
+        chatSettings: { mode: 'agent' }
+      } as never)
+
+      const message = { type: 'askResponse', taskId: 'task-1', askResponse: 'messageResponse', modelName: 'model-A' } as WebviewMessage
+      await controller.handleWebviewMessage(message)
+
+      expect(mockBuildApiHandler).toHaveBeenCalledWith(expect.objectContaining({ chatReasoningEffort: 'high', chatFastMode: true }))
+      expect(task.api).toBe(newHandler)
+      expect((task as unknown as { apiRunOptionsKey: string }).apiRunOptionsKey).toBe('high|fast')
     })
 
     it('should update only target task api when modelName changes in same task', async () => {

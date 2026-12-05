@@ -1114,6 +1114,9 @@ export default {
     importSuccessNeedPassword: 'Успешно импортировано {count} сессий, пожалуйста, вручную установите пароли для сессий по необходимости'
   },
   ai: {
+    reasoningEffort: 'Рассуждение',
+    outputSpeed: 'Скорость',
+    fastMode: 'Быстро',
     today: 'Сегодня',
     yesterday: 'Вчера',
     favorite: 'Избранные',

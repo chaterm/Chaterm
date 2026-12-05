@@ -1124,6 +1124,9 @@ export default {
     importSuccessNeedPassword: 'Erfolgreich {count} Sessions importiert, bitte manuell Passwörter für Sessions setzen, wenn benötigt'
   },
   ai: {
+    reasoningEffort: 'Denkaufwand',
+    outputSpeed: 'Tempo',
+    fastMode: 'Schnell',
     today: 'Heute',
     yesterday: 'Gestern',
     favorite: 'Favoriten',

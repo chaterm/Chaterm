@@ -8,7 +8,14 @@ import { Anthropic } from '@anthropic-ai/sdk'
 import OpenAI, { type ClientOptions } from 'openai'
 import { fetch as undiciFetch } from 'undici'
 import type { Dispatcher } from 'undici'
-import { ApiHandlerOptions, liteLlmDefaultModelId, liteLlmModelInfoSaneDefaults, type ModelInfo } from '@shared/api'
+import {
+  ApiHandlerOptions,
+  liteLlmDefaultModelId,
+  liteLlmModelInfoSaneDefaults,
+  openAiCompatibleFastModeParams,
+  resolveChatReasoningEffort,
+  type ModelInfo
+} from '@shared/api'
 import { ApiHandler } from '..'
 import { ApiStream } from '../transform/stream'
 import { convertToOpenAiMessages } from '../transform/openai-format'
@@ -195,6 +202,13 @@ export class LiteLlmHandler implements ApiHandler {
         thinking_budget: budgetTokens
       })
     }
+
+    // -Thinking models already carry a fixed thinking budget, which the effort would conflict with.
+    const chatEffort = resolveChatReasoningEffort(this.options.chatReasoningEffort)
+    if (chatEffort && !reasoningOn) {
+      params.reasoning_effort = chatEffort
+    }
+    Object.assign(params, openAiCompatibleFastModeParams(modelId, this.options.chatFastMode))
 
     const stream = await this.client.chat.completions.create(params)
 

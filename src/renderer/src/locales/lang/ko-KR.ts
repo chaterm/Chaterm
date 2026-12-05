@@ -1099,6 +1099,9 @@ export default {
     importSuccessNeedPassword: '{count}개의 세션을 성공적으로 가져왔습니다, 필요한 경우 수동으로 비밀번호를 설정해주세요'
   },
   ai: {
+    reasoningEffort: '추론 강도',
+    outputSpeed: '속도',
+    fastMode: '빠름',
     today: '오늘',
     yesterday: '어제',
     favorite: '즐겨찾기',

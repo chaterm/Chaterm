@@ -1093,6 +1093,9 @@ export default {
     importSuccessNeedPassword: '成功导入 {count} 个会话，请为需要的会话手动设置密码'
   },
   ai: {
+    reasoningEffort: '推理强度',
+    outputSpeed: '速度',
+    fastMode: '快速',
     today: '今天',
     yesterday: '昨天',
     favorite: '收藏',

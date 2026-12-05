@@ -40,7 +40,7 @@ import {
 import { Task, type UnattendedRunHandler } from '../task'
 import type { TaskWorkspace } from '../task/tool-registry'
 import { hasValidDbContext, normaliseWorkspace, type DbTaskContext } from '../task/workspace'
-import { ApiConfiguration, LocalModelDetail } from '@shared/api'
+import { ApiConfiguration, LocalModelDetail, chatRunOptionsKey } from '@shared/api'
 import { TITLE_GENERATION_PROMPT, TITLE_GENERATION_PROMPT_CN } from '../prompts/system'
 import { DEFAULT_LANGUAGE_SETTINGS } from '@shared/Languages'
 import type { CommandGenerationContext } from '@shared/WebviewMessage'
@@ -355,9 +355,12 @@ export class Controller {
               taskId: task.taskId,
               askResponse: message.askResponse
             })
-            if (message.modelName?.trim() && message.modelName.trim() !== task.api.getModel().id) {
+            if (message.modelName?.trim()) {
               const { apiConfiguration, chatSettings } = await getAllExtensionState()
-              if (apiConfiguration) {
+              // Rebuild the handler when the tab switched model, or when the reasoning
+              // effort or fast mode changed since the handler was built.
+              const modelChanged = message.modelName.trim() !== task.api.getModel().id
+              if (apiConfiguration && (modelChanged || chatRunOptionsKey(apiConfiguration) !== task.apiRunOptionsKey)) {
                 const perTabConfig = {
                   ...(await buildApiConfigurationForModel(apiConfiguration, message.modelName)),
                   useNativeTools: chatSettings?.mode === 'agent',
@@ -365,6 +368,7 @@ export class Controller {
                 }
                 task.api = buildApiHandler(perTabConfig)
                 task.setApiProvider(perTabConfig.apiProvider)
+                task.apiRunOptionsKey = chatRunOptionsKey(apiConfiguration)
               }
             }
             if (message.hosts) {
