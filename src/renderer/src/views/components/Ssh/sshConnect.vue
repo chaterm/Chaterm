@@ -183,6 +183,7 @@ import {
 import { shouldSkipAssetLookup } from './utils/wakeupConnection'
 import { registerSshConnection, unregisterSshConnection } from './utils/sshConnectionRegistry'
 import { getLastNonEmptyLine, isTerminalPromptLine } from './utils/terminalPrompt'
+import { formatWelcomeLine } from './utils/welcomeMessage'
 import { findBlockAt } from './utils/terminalBlocks'
 import { stripAnsiBasic, stripAnsiExtended } from './utils/ansiUtils'
 import { useDeviceStore } from '@/store/useDeviceStore'
@@ -2428,7 +2429,7 @@ const connectSSH = async (_opts?: { isAutoReconnect?: boolean }) => {
           autoReconnectAttempts.value = 0
           if (!isAutoReconnect) {
             const welcomeName = email.split('@')[0] || userInfoStore().userInfo.name
-            const welcome = '\x1b[38;2;22;119;255m' + t('ssh.welcomeMessage', { username: welcomeName }) + ' \x1b[m\r\n'
+            const welcome = formatWelcomeLine(t('ssh.welcomeMessage', { username: welcomeName }), terminal.value?.options.theme?.foreground)
             terminal.value?.writeln('')
             terminal.value?.writeln(welcome)
             terminal.value?.writeln(t('ssh.connectingTo', { ip: props.connectData.ip }))
@@ -2575,7 +2576,7 @@ const connectSSH = async (_opts?: { isAutoReconnect?: boolean }) => {
               // Non-critical: do not block connection flow
             }
             const welcomeName = email.split('@')[0] || userInfoStore().userInfo.name
-            const welcome = '\x1b[38;2;22;119;255m' + t('ssh.welcomeMessage', { username: welcomeName }) + ' \x1b[m\r\n'
+            const welcome = formatWelcomeLine(t('ssh.welcomeMessage', { username: welcomeName }), terminal.value?.options.theme?.foreground)
             terminal.value?.writeln('') // Add empty line separator
             terminal.value?.writeln(welcome)
             terminal.value?.writeln(t('ssh.connectingTo', { ip: props.connectData.ip }))
@@ -2841,7 +2842,7 @@ const connectLocalSSH = async () => {
         // Non-critical: do not block connection flow
       }
       const welcomeName = email.split('@')[0] || userInfoStore().userInfo.name
-      const welcome = '\x1b[38;2;22;119;255m' + t('ssh.welcomeMessage', { username: welcomeName }) + ' \x1b[m\r\n'
+      const welcome = formatWelcomeLine(t('ssh.welcomeMessage', { username: welcomeName }), terminal.value?.options.theme?.foreground)
       terminal.value?.writeln('') // Add empty line separator
       terminal.value?.writeln(welcome)
 
