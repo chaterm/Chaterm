@@ -133,15 +133,6 @@ vi.mock('@/components/global/onboarding/OnboardingGuide.vue', () => ({
   }
 }))
 
-// Mock vuedraggable with slot support
-vi.mock('vuedraggable', () => ({
-  default: {
-    name: 'Draggable',
-    template: '<div class="draggable-mock"><slot name="item" v-for="item in modelValue" :element="item" /></div>',
-    props: ['modelValue', 'group', 'animation', 'handle', 'itemKey']
-  }
-}))
-
 // Mock i18n
 const mockT = (key: string) => {
   const translations: Record<string, string> = {
@@ -279,7 +270,6 @@ describe('TabsPanel Component', () => {
 
     it('should not render when tab id is empty', () => {
       wrapper = createWrapper({ id: '' })
-      expect(wrapper.find('.tabs-bar').exists()).toBe(false)
       expect(wrapper.find('.tabs-content').exists()).toBe(false)
     })
   })
@@ -510,71 +500,6 @@ describe('TabsPanel Component', () => {
 
       // The component checks isTransparent computed property
       // Note: This test checks the logic, actual class application depends on store setup
-    })
-  })
-
-  describe('Tab Behavior', () => {
-    it('should emit change-tab when tab title is clicked', async () => {
-      wrapper = createWrapper()
-
-      // Find tab title element and trigger click
-      const tabTitle = wrapper.find('.tab-title')
-      if (tabTitle.exists()) {
-        await tabTitle.trigger('click')
-        await nextTick()
-        // Verify event was emitted
-        expect(wrapper.emitted('change-tab')).toBeTruthy()
-        expect(wrapper.emitted('change-tab')?.[0]).toEqual(['test-tab-1'])
-      }
-    })
-
-    it('should emit close-tab when close button is clicked', async () => {
-      wrapper = createWrapper()
-
-      // Find close button and trigger click
-      const closeBtn = wrapper.find('.close-btn')
-      if (closeBtn.exists()) {
-        await closeBtn.trigger('click')
-        await nextTick()
-        // Verify event was emitted
-        expect(wrapper.emitted('close-tab')).toBeTruthy()
-        expect(wrapper.emitted('close-tab')?.[0]).toEqual(['test-tab-1'])
-      }
-    })
-
-    it('should have close button rendered in draggable tab structure', () => {
-      wrapper = createWrapper()
-      // The close button is within the draggable structure
-      // Since we're mocking draggable, we just verify the component structure
-      const vm = wrapper.vm as any
-      expect(vm.localTab).toBeDefined()
-      expect(vm.localTab.id).toBe('test-tab-1')
-    })
-
-    it('should display original title when tab has ip', () => {
-      wrapper = createWrapper({
-        title: 'Production Server',
-        ip: '192.168.1.1',
-        organizationId: 'org-123'
-      })
-
-      const tabTitle = wrapper.find('.tab-title')
-      if (tabTitle.exists()) {
-        expect(tabTitle.text()).toBe('Production Server')
-      }
-    })
-
-    it('should display translated title when tab has no ip', () => {
-      wrapper = createWrapper({
-        title: 'userConfig',
-        ip: '',
-        organizationId: ''
-      })
-
-      const tabTitle = wrapper.find('.tab-title')
-      if (tabTitle.exists()) {
-        expect(tabTitle.text()).toBe('User Config')
-      }
     })
   })
 
@@ -896,58 +821,6 @@ describe('TabsPanel Component', () => {
       const result = await vm.getTerminalOutputContent('test-tab')
 
       expect(result).toContain('Error retrieving output from sshConnect component')
-    })
-  })
-
-  describe('Context Menu', () => {
-    it('should show context menu on right click', async () => {
-      wrapper = createWrapper()
-      const vm = wrapper.vm as any
-
-      const tabItem = wrapper.find('.tab-item')
-      if (tabItem.exists()) {
-        const mockEvent = {
-          preventDefault: vi.fn(),
-          clientX: 100,
-          clientY: 200
-        } as any
-
-        vm.showContextMenu(mockEvent, vm.localTab)
-        await nextTick()
-
-        expect(vm.contextMenu.visible).toBe(true)
-        expect(vm.contextMenu.targetTab).toBe(vm.localTab)
-      }
-    })
-
-    it('should adjust context menu position when near screen edge', async () => {
-      wrapper = createWrapper()
-      const vm = wrapper.vm as any
-
-      // Mock window dimensions
-      Object.defineProperty(window, 'innerWidth', {
-        writable: true,
-        configurable: true,
-        value: 800
-      })
-      Object.defineProperty(window, 'innerHeight', {
-        writable: true,
-        configurable: true,
-        value: 600
-      })
-
-      const mockEvent = {
-        preventDefault: vi.fn(),
-        clientX: 750, // Near right edge
-        clientY: 500 // Near bottom edge
-      } as any
-
-      vm.showContextMenu(mockEvent, vm.localTab)
-      await nextTick()
-
-      // Menu position should be adjusted
-      expect(vm.contextMenu.x).toBeLessThan(750)
-      expect(vm.contextMenu.y).toBeLessThan(500)
     })
   })
 

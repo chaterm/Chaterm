@@ -1,33 +1,6 @@
 <template>
   <div class="tabs-panel">
     <template v-if="localTab && localTab.id !== ''">
-      <draggable
-        v-model="localTab"
-        class="tabs-bar"
-        :class="{ 'transparent-bg': isTransparent }"
-        :animation="150"
-        handle=".tab-title"
-        item-key="id"
-        :group="{ name: 'tabs', pull: true, put: true }"
-      >
-        <template #item="{ element: tab }">
-          <div
-            :class="{ 'tab-item': true, active: isActive }"
-            @contextmenu.prevent="showContextMenu($event, tab)"
-          >
-            <span
-              class="tab-title"
-              @click="emit('change-tab', tab.id)"
-              >{{ tab.ip ? tab.title : $t(`common.${tab.title}`) }}</span
-            >
-            <button
-              class="close-btn"
-              @click.stop="emit('close-tab', tab.id)"
-              >&times;</button
-            >
-          </div>
-        </template>
-      </draggable>
       <div
         class="tabs-content"
         :class="{ 'transparent-bg': isTransparent }"
@@ -168,11 +141,6 @@ const props = defineProps<{
   params: IDockviewPanelProps
 }>()
 
-const emit = defineEmits<{
-  'change-tab': [tabId: string]
-  'close-tab': [tabId: string]
-}>()
-
 const localTab = computed(() => props.params.params as TabItem)
 const configStore = userConfigStore()
 const isTransparent = computed(() => !!configStore.getUserConfig.background.image)
@@ -276,43 +244,6 @@ async function getTerminalOutputContent(tabId: string): Promise<string | null> {
 
 const isActive = ref(!!props.params?.api?.isActive)
 
-const contextMenu = ref({
-  visible: false,
-  x: 0,
-  y: 0,
-  targetTab: null as TabItem | null
-})
-
-const showContextMenu = (event: MouseEvent, tab: TabItem) => {
-  event.preventDefault()
-  const menuWidth = 120
-  const menuHeight = 200
-  const screenWidth = window.innerWidth
-  const screenHeight = window.innerHeight
-
-  let x = event.clientX
-  let y = event.clientY
-  if (x + menuWidth > screenWidth) {
-    x = screenWidth - menuWidth - 10
-  }
-  if (y + menuHeight > screenHeight) {
-    y = screenHeight - menuHeight - 10
-  }
-
-  contextMenu.value.visible = true
-  contextMenu.value.x = x
-  contextMenu.value.y = y
-  contextMenu.value.targetTab = tab
-
-  setTimeout(() => {
-    document.addEventListener('click', hideContextMenu, { once: true })
-  }, 0)
-}
-
-const hideContextMenu = () => {
-  contextMenu.value.visible = false
-}
-
 let dimensionsDisposable: { dispose: () => void } | null = null
 let visibilityDisposable: { dispose: () => void } | null = null
 
@@ -395,103 +326,6 @@ defineExpose({
   overflow: hidden;
 }
 
-.tabs-bar {
-  display: flex;
-  background-color: var(--bg-color);
-  border-bottom: 1px solid var(--border-color);
-  overflow-x: auto;
-  user-select: none;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-color-light) transparent;
-
-  &.transparent-bg {
-    background-color: transparent !important;
-    border-bottom-color: var(--border-color);
-
-    .tab-item {
-      background-color: var(--bg-color-secondary);
-      color: var(--text-color);
-      border-right-color: var(--border-color);
-
-      &.active {
-        background-color: var(--bg-color-tertiary);
-        color: var(--text-color);
-        border-top-color: #007acc;
-      }
-
-      .tab-title {
-        color: inherit;
-      }
-
-      .close-btn {
-        color: var(--text-color-tertiary);
-        &:hover {
-          color: var(--text-color);
-          background-color: var(--hover-bg-color);
-        }
-      }
-    }
-  }
-}
-
-.tabs-bar::-webkit-scrollbar {
-  height: 3px;
-}
-
-.tabs-bar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.tabs-bar::-webkit-scrollbar-thumb {
-  background-color: var(--border-color-light);
-  border-radius: 3px;
-}
-
-.tabs-bar::-webkit-scrollbar-thumb:hover {
-  background-color: var(--text-color-tertiary);
-}
-
-.tab-item {
-  display: flex;
-  align-items: center;
-  padding: 0 4px;
-  border-right: 1px solid var(--border-color);
-  background-color: var(--bg-color);
-  width: 120px;
-  color: var(--text-color);
-}
-
-.tab-item.active {
-  background-color: var(--bg-color-secondary);
-  border-top: 2px solid #007acc;
-}
-
-.tab-title {
-  flex: 1;
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  color: var(--text-color);
-}
-
-.close-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 12px;
-  margin-left: 8px;
-  padding: 0 4px;
-  color: var(--text-color-tertiary);
-}
-
-.close-btn:hover {
-  background-color: var(--hover-bg-color);
-  border-radius: 4px;
-  color: var(--text-color);
-}
-
 .tabs-content {
   flex: 1;
   overflow: auto;
@@ -500,23 +334,6 @@ defineExpose({
   &.transparent-bg {
     background-color: transparent !important;
   }
-}
-
-.tab-title-input {
-  flex: 1;
-  font-size: 12px;
-  border: 1px solid #007acc;
-  border-radius: 2px;
-  padding: 2px 4px;
-  background-color: var(--bg-color);
-  color: var(--text-color);
-  outline: none;
-  min-width: 0;
-}
-
-.tab-title-input:focus {
-  border-color: #007acc;
-  box-shadow: 0 0 0 1px #007acc;
 }
 </style>
 
