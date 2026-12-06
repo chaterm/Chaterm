@@ -1,42 +1,34 @@
 // src/renderer/src/themes/terminalTheme.ts
 import { resolveThemePreset } from '../../../shared/themes/resolve'
 import type { Appearance, TerminalThemeColors, ThemeId } from '../../../shared/themes/types'
-import { getSchemeAppearance } from './terminalSchemes'
 import { getSystemTheme } from '@/utils/themeUtils'
 
 export interface BackgroundConfig {
   hasCustomBg: boolean
   // Colors of the user's terminal color scheme; when set they replace the app theme's terminal palette.
   scheme?: TerminalThemeColors | null
+  // Alpha of the terminal surface over the image; the user's background opacity.
+  opacity?: number
 }
 
 /**
  * Resolve the xterm.js theme object for the current user theme.
  *
  * Background handling:
- * - When a custom background image is active and appearance === 'dark',
- *   return a fully transparent color so the terminal shows the image through.
- *   It is written as rgba() because xterm only parses alpha from rgba() and
- *   #rrggbbaa; the keyword 'transparent' falls back to opaque black, which the
- *   WebGL renderer then paints over the image.
- * - When custom bg + light appearance, keep a semi-transparent light surface
- *   (rgba of the preset bg) so foreground text stays readable.
+ * - When a custom background image is active, return the theme background
+ *   at the given opacity (0.75 by default), so the terminal gets the same
+ *   translucent surface as the other panels. It is written as rgba() because
+ *   xterm only parses alpha from rgba() and #rrggbbaa.
  * - Otherwise use the preset background as-is.
  */
 export function getResolvedTerminalTheme(userTheme: ThemeId, background?: BackgroundConfig, system?: Appearance) {
   const sys: Appearance = system ?? (getSystemTheme() as Appearance)
   const preset = resolveThemePreset(userTheme, sys)
   const colors = background?.scheme ?? preset.terminalTheme
-  const appearance = background?.scheme ? getSchemeAppearance(background.scheme) : preset.appearance
   const theme = { ...colors }
 
   if (background?.hasCustomBg) {
-    if (appearance === 'dark') {
-      theme.background = 'rgba(0, 0, 0, 0)'
-    } else {
-      // Keep light readable on top of an image.
-      theme.background = hexToRgba(colors.background, 0.75)
-    }
+    theme.background = hexToRgba(colors.background, background.opacity ?? 0.75)
   }
 
   return theme

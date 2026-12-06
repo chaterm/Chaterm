@@ -3543,11 +3543,19 @@ defineExpose({
   &.transparent-bg {
     background: transparent !important;
 
+    // The title bar, the tab strip and the empty-workspace dashboard sit
+    // directly on the image, so they need the same translucent surface as the
+    // panels around them.
+    .term_header,
+    .dashboard-overlay {
+      background: var(--bg-color);
+    }
+
     .dockview-theme-dark,
     .dockview-theme-light {
       --dv-group-view-background-color: transparent !important;
-      --dv-tabs-and-actions-container-background-color: transparent !important;
-      --dv-activegroup-visiblepanel-tab-background-color: rgba(60, 60, 60, 0.3) !important;
+      --dv-tabs-and-actions-container-background-color: var(--bg-color) !important;
+      --dv-activegroup-visiblepanel-tab-background-color: var(--active-bg-color) !important;
       --dv-activegroup-hiddenpanel-tab-background-color: transparent !important;
       --dv-inactivegroup-visiblepanel-tab-background-color: transparent !important;
       --dv-inactivegroup-hiddenpanel-tab-background-color: transparent !important;

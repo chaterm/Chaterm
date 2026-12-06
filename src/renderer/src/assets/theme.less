@@ -191,8 +191,31 @@ body {
       }
     }
 
+    // The splitter color is a low-alpha tint, so on its own it lets the raw
+    // image through as a dark seam. Lay it over the same surface as the panes.
+    .splitpanes__splitter {
+      background-color: var(--bg-color) !important;
+      background-image: linear-gradient(var(--splitter-color), var(--splitter-color));
+    }
+
     .rigth-sidebar .ai-chat-custom-tabs {
       background-color: transparent !important;
+    }
+
+    // Controls that paint their own surface on top of the panel surface read
+    // as a brighter block. Keep their borders and let the panel show through.
+    .ai-chat-custom-tabs .ant-tabs-nav,
+    .input-send-container,
+    .workspace-tabs .ant-tabs-nav {
+      background-color: transparent !important;
+    }
+
+    .term_host_list .manage {
+      .transparent-Input,
+      .transparent-Input .ant-input,
+      .workspace-button {
+        background-color: transparent !important;
+      }
     }
 
     // Dark theme overrides

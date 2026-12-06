@@ -251,7 +251,11 @@ let terminalThemeId: ThemeId = 'auto'
 const containerStyle = computed(() => buildTerminalContainerStyle(appearanceConfig.value, terminalBackground.value, isTransparent.value))
 // Resolve the xterm theme for a theme id and remember it for the container style.
 const resolveTerminalTheme = (themeId: ThemeId) => {
-  const theme = getResolvedTerminalTheme(themeId, { hasCustomBg: hasCustomBg(), scheme: getTerminalSchemeColors(appearanceConfig.value) })
+  const theme = getResolvedTerminalTheme(themeId, {
+    hasCustomBg: hasCustomBg(),
+    scheme: getTerminalSchemeColors(appearanceConfig.value),
+    opacity: configStore.getUserConfig.background.opacity
+  })
   terminalThemeId = themeId
   terminalBackground.value = theme.background
   // Over a background image the container paints the translucent background,
@@ -261,9 +265,9 @@ const resolveTerminalTheme = (themeId: ThemeId) => {
   }
   return theme
 }
-// The terminal background depends on whether a background image is shown, so
-// the theme is resolved again when the image is turned on or off.
-watch(isTransparent, () => {
+// The terminal background depends on whether a background image is shown and
+// on its opacity, so the theme is resolved again when either changes.
+watch([isTransparent, () => configStore.getUserConfig.background.opacity], () => {
   if (terminal.value) {
     terminal.value.options.theme = resolveTerminalTheme(terminalThemeId)
   }

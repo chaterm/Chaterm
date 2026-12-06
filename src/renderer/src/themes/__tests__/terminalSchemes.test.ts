@@ -115,11 +115,11 @@ describe('getResolvedTerminalTheme with a color scheme', () => {
     expect(theme.background).toBe(THEME_PRESETS.light.terminalTheme.background)
   })
 
-  it('decides background transparency from the scheme, not the app theme', () => {
+  it('takes the translucent background from the scheme, not the app theme', () => {
     const darkOnLightApp = getResolvedTerminalTheme('light', { hasCustomBg: true, scheme: oneDark }, 'light')
     const lightOnDarkApp = getResolvedTerminalTheme('dark', { hasCustomBg: true, scheme: solarizedLight }, 'dark')
 
-    expect(darkOnLightApp.background).toBe('rgba(0, 0, 0, 0)')
+    expect(darkOnLightApp.background).toBe('rgba(40, 44, 52, 0.75)')
     expect(lightOnDarkApp.background).toBe('rgba(253, 246, 227, 0.75)')
   })
 })

@@ -6,9 +6,13 @@ describe('getResolvedTerminalTheme', () => {
     const theme = getResolvedTerminalTheme('kanagawa-wave', { hasCustomBg: false }, 'dark')
     expect(theme.background).toBe('#1F1F28')
   })
-  it('returns a fully transparent rgba color for dark preset with custom bg', () => {
+  it('returns a translucent preset background for dark preset with custom bg', () => {
     const theme = getResolvedTerminalTheme('kanagawa-wave', { hasCustomBg: true }, 'dark')
-    expect(theme.background).toBe('rgba(0, 0, 0, 0)')
+    expect(theme.background).toBe('rgba(31, 31, 40, 0.75)')
+  })
+  it('uses the given opacity for the background over an image', () => {
+    const theme = getResolvedTerminalTheme('kanagawa-wave', { hasCustomBg: true, opacity: 0.4 }, 'dark')
+    expect(theme.background).toBe('rgba(31, 31, 40, 0.4)')
   })
   it('returns rgba half-transparent for light preset with custom bg', () => {
     const theme = getResolvedTerminalTheme('flexoki-light', { hasCustomBg: true }, 'light')
