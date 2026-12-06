@@ -372,12 +372,6 @@ onBeforeUnmount(() => {
 .user-config-tab :deep(.ant-tabs-tabpane) {
   font-size: var(--font-size-sm);
 
-  // Limit the reading width: on a wide window a label and its control would
-  // otherwise sit at opposite edges of the pane. The About page centers itself.
-  > :not(.about-container) {
-    max-width: 760px;
-  }
-
   // Page and section titles
   .label-text,
   .section-header h3 {
