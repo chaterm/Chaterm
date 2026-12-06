@@ -182,10 +182,10 @@ const featureData = [
   margin-right: 8px;
 }
 .log_info {
-  color: #73d13d;
+  color: color-mix(in srgb, var(--success-color) 80%, white);
 }
 .log_success {
-  color: #73d13d;
+  color: color-mix(in srgb, var(--success-color) 80%, white);
 }
 
 .feature_list {

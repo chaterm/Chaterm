@@ -1,7 +1,7 @@
 <template>
   <div
     class="input-send-container"
-    :class="{ 'is-edit-mode': mode === 'edit' }"
+    :class="{ 'is-edit-mode': mode === 'edit', 'is-collapsed': !hasAvailableModels }"
   >
     <div
       class="ai-tab-test-hook"
@@ -1324,7 +1324,7 @@ onBeforeUnmount(() => {
     }
 
     .chat-icon[data-icon='file'] {
-      color: #52c41a !important;
+      color: var(--success-color) !important;
     }
 
     .chat-icon[data-icon='message'] {
@@ -1425,6 +1425,12 @@ onBeforeUnmount(() => {
     background-color: transparent;
   }
 
+  // Without a model there is no input to show; hide the empty box so its border
+  // does not remain as a stray line under the "no model" notice.
+  &.is-collapsed {
+    display: none;
+  }
+
   // A faint top highlight lifts the surface on dark themes, where a drop
   // shadow is barely visible.
   .theme-dark & {
@@ -1504,11 +1510,11 @@ onBeforeUnmount(() => {
   }
 
   :deep(.mention-chip-doc) .mention-icon {
-    color: #52c41a;
+    color: var(--success-color);
   }
 
   :deep(.mention-chip-chat) .mention-icon {
-    color: #52c41a;
+    color: var(--success-color);
   }
 
   :deep(.mention-icon-svg) {
@@ -1524,13 +1530,13 @@ onBeforeUnmount(() => {
 
   :deep(.mention-remove) {
     cursor: pointer;
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     color: var(--text-color-tertiary);
     padding: 0 2px;
   }
 
   :deep(.mention-remove:hover) {
-    color: #ff4d4f;
+    color: var(--error-color);
   }
 
   // Attached images sit in a strip above the text, like Codex desktop.
@@ -1544,7 +1550,7 @@ onBeforeUnmount(() => {
   .image-model-warning {
     padding: 4px 12px 0;
     font-size: var(--font-size-2xs);
-    color: #faad14;
+    color: var(--warning-color);
   }
 
   .image-attachment {
@@ -1599,7 +1605,7 @@ onBeforeUnmount(() => {
     border-radius: 50%;
     background-color: rgba(0, 0, 0, 0.65);
     color: #fff;
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     cursor: pointer;
 
     &:hover {
@@ -1715,7 +1721,7 @@ onBeforeUnmount(() => {
     width: 18px;
     padding: 0;
     border-radius: var(--radius-sm);
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     background-color: transparent;
     border: none;
     color: var(--text-color);
@@ -1785,14 +1791,14 @@ onBeforeUnmount(() => {
 .model-run-badge {
   padding: 0 3px;
   border-radius: var(--radius-sm);
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   line-height: 14px;
   color: var(--primary-color);
   background-color: color-mix(in srgb, var(--primary-color) 15%, transparent);
 }
 
 .model-run-badge-icon {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: var(--primary-color);
 }
 
@@ -1802,13 +1808,13 @@ onBeforeUnmount(() => {
 
 .locked-model-icon {
   margin-right: 6px;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: var(--text-color-tertiary, #8c8c8c);
 }
 
 .locked-vip-tag {
   margin-left: 6px;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   padding: 0 4px;
   border-radius: var(--radius-sm);
   background-color: rgba(42, 130, 228, 0.15);

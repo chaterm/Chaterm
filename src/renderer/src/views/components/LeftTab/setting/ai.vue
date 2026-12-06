@@ -1043,7 +1043,7 @@ const openSecurityConfig = async () => {
 }
 
 .error-message {
-  color: #ff4d4f;
+  color: var(--error-color);
   font-size: var(--font-size-xs);
   margin-top: 4px;
 }
@@ -1143,14 +1143,14 @@ const openSecurityConfig = async () => {
 // Align light-mode button colors with the onboarding guide button in general settings
 .theme-light .security-config-btn {
   background-color: #e2e8f0 !important;
-  border-color: #e2e8f0 !important;
-  color: #0f172a !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-color) !important;
 }
 
 .theme-light .security-config-btn:hover,
 .theme-light .security-config-btn:focus {
   background-color: #cbd5e1 !important;
   border-color: #cbd5e1 !important;
-  color: #0f172a !important;
+  color: var(--text-color) !important;
 }
 </style>

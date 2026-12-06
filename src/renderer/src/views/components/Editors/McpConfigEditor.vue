@@ -305,7 +305,7 @@ const saveConfig = async (isManualSave = false) => {
 
       .editor-title {
         cursor: default;
-        font-size: 11px;
+        font-size: var(--font-size-2xs);
         font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
         color: var(--text-color-secondary);
         overflow: hidden;

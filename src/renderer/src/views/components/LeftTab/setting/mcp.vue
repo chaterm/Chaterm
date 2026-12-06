@@ -770,7 +770,7 @@ onBeforeUnmount(() => {
     white-space: nowrap;
 
     &.enabled {
-      color: #52c41a;
+      color: var(--success-color);
     }
   }
 
@@ -1141,7 +1141,7 @@ onBeforeUnmount(() => {
           }
 
           .parameters-header {
-            font-size: 11px;
+            font-size: var(--font-size-2xs);
             font-weight: 600;
             color: var(--text-color-secondary);
             letter-spacing: 0.5px;
@@ -1281,7 +1281,7 @@ onBeforeUnmount(() => {
 
     .server-error {
       padding: 8px 12px;
-      background-color: rgba(239, 68, 68, 0.1);
+      background-color: color-mix(in srgb, var(--error-color) 10%, transparent);
       border: 1px solid var(--error-color);
       border-radius: var(--radius-sm);
       color: var(--error-color);

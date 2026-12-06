@@ -252,7 +252,7 @@ const saveConfig = async () => {
 
       .editor-title {
         cursor: default;
-        font-size: 11px;
+        font-size: var(--font-size-2xs);
         font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
         color: var(--text-color-secondary);
         overflow: hidden;
@@ -309,7 +309,7 @@ const saveConfig = async () => {
     background-color: #fff2f0;
     border: 1px solid #ffccc7;
     border-radius: var(--radius-sm);
-    color: #ff4d4f;
+    color: var(--error-color);
     font-size: var(--font-size-xs);
     display: flex;
     align-items: center;
@@ -318,9 +318,9 @@ const saveConfig = async () => {
 
     /* Adapt to theme */
     .theme-dark & {
-      background-color: rgba(255, 77, 79, 0.1);
-      border-color: rgba(255, 77, 79, 0.3);
-      color: #ff7875;
+      background-color: color-mix(in srgb, var(--error-color) 10%, transparent);
+      border-color: color-mix(in srgb, var(--error-color) 30%, transparent);
+      color: color-mix(in srgb, var(--error-color) 80%, white);
     }
   }
 }

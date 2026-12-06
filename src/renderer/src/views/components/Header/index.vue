@@ -283,7 +283,7 @@ onMounted(async () => {
       transition: color var(--motion-duration-base) var(--motion-ease);
 
       .anticon {
-        font-size: 12px;
+        font-size: var(--font-size-xs);
         line-height: 1;
       }
 
@@ -313,7 +313,7 @@ onMounted(async () => {
     padding: 2px 5px;
     background: var(--hover-bg-color);
     border-radius: var(--radius-lg);
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     font-weight: 500;
     color: var(--text-color);
     display: flex;
@@ -334,7 +334,7 @@ onMounted(async () => {
     }
 
     .update-text {
-      font-size: 11px;
+      font-size: var(--font-size-2xs);
       white-space: nowrap;
     }
 
@@ -342,7 +342,7 @@ onMounted(async () => {
       display: flex;
       align-items: center;
       color: #999999;
-      font-size: 10px;
+      font-size: var(--font-size-3xs);
     }
   }
   .toggle-right-btn {

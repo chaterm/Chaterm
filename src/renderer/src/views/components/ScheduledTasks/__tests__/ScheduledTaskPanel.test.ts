@@ -87,7 +87,7 @@ describe('ScheduledTaskPanel', () => {
     expect(wrapper.findAll('.item-row').map((row) => row.find('.item-row-title').text())).toEqual(['Backup check'])
 
     await wrapper.find('.search-stub').setValue('nothing')
-    expect(wrapper.find('.item-empty').exists()).toBe(true)
+    expect(wrapper.find('.empty-state').exists()).toBe(true)
   })
 
   it('opens a task, or the new-task form, in a detail tab and highlights the selection', async () => {
@@ -121,7 +121,7 @@ describe('ScheduledTaskPanel', () => {
   it('shows the empty state when the list cannot be loaded', async () => {
     api.listScheduledTasks.mockRejectedValue(new Error('db closed'))
     const wrapper = await mountPanel()
-    expect(wrapper.find('.item-empty').exists()).toBe(true)
+    expect(wrapper.find('.empty-state').exists()).toBe(true)
   })
 })
 

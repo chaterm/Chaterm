@@ -274,8 +274,8 @@ describe('Workspace tree search rendering', () => {
     }
     const vm = wrapper.vm as any
     const originalHeight = window.innerHeight
-    // 180 + (6 + 5 * 25) overflows a 300px viewport, while 180 + (6 + 4 * 25) would still fit
-    Object.defineProperty(window, 'innerHeight', { value: 300, configurable: true, writable: true })
+    // 180 + (10 + 5 * 29) overflows a 330px viewport, while 180 + (10 + 4 * 29) would still fit
+    Object.defineProperty(window, 'innerHeight', { value: 330, configurable: true, writable: true })
 
     try {
       vm.handleContextMenu(new MouseEvent('contextmenu', { clientX: 10, clientY: 180 }), directHost)
@@ -283,11 +283,46 @@ describe('Workspace tree search rendering', () => {
 
       const renderedItems = wrapper.findAll('.context-menu-item').length
       expect(renderedItems).toBe(5)
-      expect(vm.contextMenuStyle.top).toBe(`${180 - (6 + renderedItems * 25)}px`)
+      expect(vm.contextMenuStyle.top).toBe(`${180 - (10 + renderedItems * 29)}px`)
     } finally {
       Object.defineProperty(window, 'innerHeight', { value: originalHeight, configurable: true, writable: true })
       wrapper.unmount()
     }
+  })
+
+  it('closes the context menu on Escape and on a right-click elsewhere', async () => {
+    const wrapper = mount(Workspace, {
+      global: {
+        stubs: {
+          'a-tree': treeStub,
+          'a-tabs': true,
+          'a-tab-pane': true,
+          'a-input': true,
+          'a-button': true,
+          'a-tooltip': true,
+          'a-dropdown': true,
+          'a-menu': true,
+          'a-menu-item': true,
+          'a-popconfirm': true
+        }
+      }
+    })
+    await nextTick()
+    const vm = wrapper.vm as any
+    const directHost = { key: 'host-1', title: 'web-01', uuid: 'asset-1', ip: '10.0.0.1', asset_type: 'person', organizationId: 'personal' }
+    const open = () => vm.handleContextMenu(new MouseEvent('contextmenu', { clientX: 10, clientY: 10 }), directHost)
+
+    open()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }))
+    expect(vm.contextMenuVisible).toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(vm.contextMenuVisible).toBe(false)
+
+    open()
+    document.dispatchEvent(new MouseEvent('contextmenu'))
+    expect(vm.contextMenuVisible).toBe(false)
+
+    wrapper.unmount()
   })
 
   describe('inline editing', () => {

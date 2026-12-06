@@ -722,7 +722,9 @@ export default {
   quickJump: {
     placeholder: '搜尋主機、標籤頁、快捷命令、知識庫',
     hosts: '主機',
-    tabs: '標籤頁'
+    tabs: '標籤頁',
+    navigate: '選擇',
+    open: '開啟'
   },
   shortcuts: {
     actions: {
@@ -1364,6 +1366,8 @@ export default {
     selectAll: '全選',
     deselectAll: '取消全選',
     clearSelection: '清空',
+    selectedHostCount: '已選 {count} 台',
+    toggleGroupSelection: '選擇或取消該分組的全部主機',
     addSelected: '新增所選({count})',
     switchNotSupportAgent: '網路設備不支持 Agent 模式，已自動切換為 Command 模式',
     contextTruncating: '正在自動壓縮上下文資訊',
@@ -1382,6 +1386,7 @@ export default {
     },
     subagentsTitle: '{count} 個子代理',
     subagentStatus: {
+      queued: '排隊中',
       running: '執行中',
       success: '完成',
       failed: '失敗',

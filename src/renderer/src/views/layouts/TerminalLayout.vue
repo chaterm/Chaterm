@@ -145,6 +145,7 @@
             data-onboarding-id="left-module-switcher"
           >
             <LeftTab
+              :current-menu="currentMenu"
               @toggle-menu="toggleMenu"
               @open-user-tab="openUserTab"
             ></LeftTab>
@@ -438,11 +439,9 @@ const isSkippedLogin = computed(() => {
 })
 const watermarkContent = reactive({
   content: computed(() => {
-    if (!showWatermark.value) {
+    // A guest has no identity to trace, so a "Guest User" watermark only adds noise.
+    if (!showWatermark.value || isSkippedLogin.value) {
       return ['']
-    }
-    if (isSkippedLogin.value) {
-      return ['Guest User']
     }
     return [userInfoStore().userInfo.name, userInfoStore().userInfo.email]
   }),
@@ -3096,10 +3095,18 @@ const setupTabContextMenu = () => {
     hideContextMenu()
   }
 
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && contextMenu.value.visible) {
+      hideContextMenu()
+    }
+  }
+
   document.addEventListener('mousedown', handleMouseDown, true)
+  document.addEventListener('keydown', handleKeyDown)
 
   onBeforeUnmount(() => {
     document.removeEventListener('mousedown', handleMouseDown, true)
+    document.removeEventListener('keydown', handleKeyDown)
   })
 }
 
@@ -3669,6 +3676,12 @@ defineExpose({
   width: 100%;
   height: 100%;
 
+  // Fills the workspace, so the empty-workspace dashboard can center and scroll inside it.
+  .dashboard-overlay {
+    position: absolute;
+    inset: 0;
+  }
+
   .main-workspace-tabs-target {
     position: absolute;
     top: 0;
@@ -3744,7 +3757,7 @@ defineExpose({
 }
 
 .broadcast-icon {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
 }
 
 .broadcast-text {
@@ -3874,7 +3887,9 @@ defineExpose({
   cursor: pointer;
   color: var(--text-color);
   border-radius: var(--radius-md);
-  font-weight: 500;
+  // 16px line + 12px padding gives the 28px row every context menu uses.
+  line-height: 16px;
+  font-weight: 400;
   transition:
     background-color var(--motion-duration-base) var(--motion-ease),
     transform var(--motion-duration-base) var(--motion-ease);

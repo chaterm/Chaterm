@@ -355,7 +355,7 @@ onMounted(async () => {
 }
 
 .shortcut-key {
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   color: var(--text-secondary-color, #888);
   background-color: var(--shortcut-bg-color, rgba(0, 0, 0, 0.1));
   padding: 2px 6px;

@@ -688,7 +688,7 @@ const handleCommandGenerationResponse = (response: { tabId?: string; command?: s
   }
 
   .loading-text {
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     font-weight: normal;
     line-height: 1;
     color: var(--text-color-secondary-light);
@@ -696,7 +696,7 @@ const handleCommandGenerationResponse = (response: { tabId?: string; command?: s
 }
 
 .footer-hint {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   font-weight: normal;
   line-height: 1;
   color: var(--text-color-tertiary);
@@ -706,7 +706,7 @@ const handleCommandGenerationResponse = (response: { tabId?: string; command?: s
     border: 1px solid var(--border-color-light);
     border-radius: var(--radius-sm);
     padding: 1px 3px;
-    font-family: monospace;
+    font-family: inherit;
     font-size: 9px;
     margin: 0 1px;
   }

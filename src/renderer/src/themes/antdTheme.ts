@@ -64,9 +64,14 @@ const COMPONENT_TOKENS = {
 // Ant Design's dark algorithm darkens the primary seed (#3b82f6 becomes #3572d4),
 // which would leave its buttons, switches and links a shade off from everything
 // styled with --primary-color. Keep the preset's accent exactly as given.
+// The status colors are kept the same way, so a danger button or a form error
+// is the same red as everything styled with --error-color.
 const darkAlgorithm: typeof theme.darkAlgorithm = (seed, mapToken) => ({
   ...theme.darkAlgorithm(seed, mapToken),
-  colorPrimary: seed.colorPrimary
+  colorPrimary: seed.colorPrimary,
+  colorError: seed.colorError,
+  colorSuccess: seed.colorSuccess,
+  colorWarning: seed.colorWarning
 })
 
 /**
@@ -76,7 +81,13 @@ const darkAlgorithm: typeof theme.darkAlgorithm = (seed, mapToken) => ({
  * from white into the page's off-white.
  */
 export function buildAntdTheme({ appearance, uiTokens }: ThemePreset) {
-  const token = { colorPrimary: uiTokens['--button-bg-color'], colorTextBase: uiTokens['--text-color'] }
+  const token = {
+    colorPrimary: uiTokens['--button-bg-color'],
+    colorTextBase: uiTokens['--text-color'],
+    colorError: uiTokens['--error-color'],
+    colorSuccess: uiTokens['--success-color'],
+    colorWarning: uiTokens['--warning-color']
+  }
   return appearance === 'dark'
     ? { algorithm: darkAlgorithm, token: { ...token, colorBgBase: uiTokens['--bg-color'] }, components: COMPONENT_TOKENS }
     : { algorithm: theme.defaultAlgorithm, token, components: COMPONENT_TOKENS }

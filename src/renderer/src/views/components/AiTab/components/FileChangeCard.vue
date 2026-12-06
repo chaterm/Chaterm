@@ -208,12 +208,12 @@ const diffLineClass = (line: string): string => {
 
 .file-change-added,
 .diff-added {
-  color: #52c41a;
+  color: var(--success-color);
 }
 
 .file-change-removed,
 .diff-removed {
-  color: #ff4d4f;
+  color: var(--error-color);
 }
 
 .file-change-actions {
@@ -228,7 +228,7 @@ const diffLineClass = (line: string): string => {
 
 .file-change-arrow {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   transition: transform var(--motion-duration-fast) var(--motion-ease);
 
   .file-change-card.expanded & {
@@ -267,11 +267,11 @@ const diffLineClass = (line: string): string => {
 }
 
 .diff-added {
-  background: rgba(82, 196, 26, 0.12);
+  background: color-mix(in srgb, var(--success-color) 12%, transparent);
 }
 
 .diff-removed {
-  background: rgba(255, 77, 79, 0.12);
+  background: color-mix(in srgb, var(--error-color) 12%, transparent);
 }
 
 .file-change-no-diff {

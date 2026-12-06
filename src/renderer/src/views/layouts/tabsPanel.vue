@@ -1,84 +1,91 @@
 <template>
   <div class="tabs-panel">
-    <template v-if="localTab && localTab.id !== ''">
-      <div
-        class="tabs-content"
-        :class="{ 'transparent-bg': isTransparent }"
-      >
-        <template v-if="localTab.organizationId && localTab.organizationId !== ''">
-          <sshConnect
-            :key="`main-terminal-${localTab.id}`"
-            :ref="(el) => setSshConnectRef(el, localTab.id)"
-            :server-info="localTab"
-            :connect-data="localTab.data"
-            :active-tab-id="localTab.id"
-            :current-connection-id="localTab.id"
-            :is-active="isActive"
-            @close-tab-in-term="closeTab"
-            @create-new-term="createNewTerm"
-            @terminal-activity="handleTerminalActivity"
-          />
-        </template>
-        <template v-else-if="localTab.type === 'k8s'">
-          <K8sConnect
-            :key="`k8s-terminal-${localTab.id}`"
-            :ref="(el) => setK8sConnectRef(el, localTab.id)"
-            :server-info="localTab"
-            :active-tab-id="localTab.id"
-            :is-active="isActive"
-            @close-tab-in-term="closeTab"
-          />
-        </template>
-        <template v-else>
-          <UserInfo v-if="localTab.content === 'userInfo'" />
-          <UserConfig v-if="localTab.content === 'userConfig'" />
-          <NotificationConfig v-if="localTab.content === 'notificationConfig'" />
-          <Files v-if="localTab.content === 'files'" />
-          <KnowledgeCenterEditor
-            v-if="localTab.content === 'KnowledgeCenterEditor' && localTab.props"
-            :rel-path="localTab.props.relPath || ''"
-            :start-line="localTab.props.startLine"
-            :end-line="localTab.props.endLine"
-            :jump-token="localTab.props.jumpToken"
-            :mode="localTab.mode"
-          />
-          <SkillDetail
-            v-if="localTab.content === 'skillDetail' && localTab.props"
-            :skill-name="localTab.props.itemId || ''"
-          />
-          <ScheduledTaskDetail
-            v-if="localTab.content === 'scheduledTaskDetail' && localTab.props"
-            :task-id="localTab.props.itemId || ''"
-          />
-          <Kubernetes v-if="localTab.content === 'kubernetes'" />
-          <K8sClusterConfig v-if="localTab.content === 'k8sClusterConfig'" />
-          <AliasConfig v-if="localTab.content === 'aliasConfig'" />
-          <jumpserverSupport v-if="localTab.content === 'jumpserverSupport'" />
-          <AssetConfig v-if="localTab.content === 'assetConfig'" />
-          <OnboardingGuide v-if="localTab.content === 'onboardingGuide'" />
-          <KeyManagement v-if="localTab.content === 'keyManagement'" />
-          <McpConfigEditor v-if="localTab.content === 'mcpConfigEditor'" />
-          <CommonConfigEditor
-            v-if="localTab.content === 'CommonConfigEditor' && localTab.props"
-            :file-path="localTab.props.filePath || ''"
-            :plugin-id="localTab.props.pluginId || ''"
-            :initial-content="localTab.props.initialContent || ''"
-          />
-          <AssetManagement
-            v-if="localTab.content === 'assetManagement' && localTab.props"
-            :organization-uuid="localTab.props.organizationUuid || ''"
-          />
-          <SecurityConfigEditor v-if="localTab.content === 'securityConfigEditor'" />
-          <KeywordHighlightEditor v-if="localTab.content === 'keywordHighlightEditor'" />
-          <!-- prettier-ignore -->
-          <PluginDetail
-            v-if="localTab.content.startsWith('plugins:') && localTab.props"
-            :plugin-info="(localTab as any)"
-            @uninstall-plugin="uninstallPlugin"
-          />
-        </template>
-      </div>
-    </template>
+    <!-- dockview-vue mounts each panel outside the app's provide chain, so the Ant Design
+         config from App.vue does not reach it. Repeat it here. -->
+    <a-config-provider
+      :theme="antdTheme"
+      :auto-insert-space-in-button="false"
+    >
+      <template v-if="localTab && localTab.id !== ''">
+        <div
+          class="tabs-content"
+          :class="{ 'transparent-bg': isTransparent }"
+        >
+          <template v-if="localTab.organizationId && localTab.organizationId !== ''">
+            <sshConnect
+              :key="`main-terminal-${localTab.id}`"
+              :ref="(el) => setSshConnectRef(el, localTab.id)"
+              :server-info="localTab"
+              :connect-data="localTab.data"
+              :active-tab-id="localTab.id"
+              :current-connection-id="localTab.id"
+              :is-active="isActive"
+              @close-tab-in-term="closeTab"
+              @create-new-term="createNewTerm"
+              @terminal-activity="handleTerminalActivity"
+            />
+          </template>
+          <template v-else-if="localTab.type === 'k8s'">
+            <K8sConnect
+              :key="`k8s-terminal-${localTab.id}`"
+              :ref="(el) => setK8sConnectRef(el, localTab.id)"
+              :server-info="localTab"
+              :active-tab-id="localTab.id"
+              :is-active="isActive"
+              @close-tab-in-term="closeTab"
+            />
+          </template>
+          <template v-else>
+            <UserInfo v-if="localTab.content === 'userInfo'" />
+            <UserConfig v-if="localTab.content === 'userConfig'" />
+            <NotificationConfig v-if="localTab.content === 'notificationConfig'" />
+            <Files v-if="localTab.content === 'files'" />
+            <KnowledgeCenterEditor
+              v-if="localTab.content === 'KnowledgeCenterEditor' && localTab.props"
+              :rel-path="localTab.props.relPath || ''"
+              :start-line="localTab.props.startLine"
+              :end-line="localTab.props.endLine"
+              :jump-token="localTab.props.jumpToken"
+              :mode="localTab.mode"
+            />
+            <SkillDetail
+              v-if="localTab.content === 'skillDetail' && localTab.props"
+              :skill-name="localTab.props.itemId || ''"
+            />
+            <ScheduledTaskDetail
+              v-if="localTab.content === 'scheduledTaskDetail' && localTab.props"
+              :task-id="localTab.props.itemId || ''"
+            />
+            <Kubernetes v-if="localTab.content === 'kubernetes'" />
+            <K8sClusterConfig v-if="localTab.content === 'k8sClusterConfig'" />
+            <AliasConfig v-if="localTab.content === 'aliasConfig'" />
+            <jumpserverSupport v-if="localTab.content === 'jumpserverSupport'" />
+            <AssetConfig v-if="localTab.content === 'assetConfig'" />
+            <OnboardingGuide v-if="localTab.content === 'onboardingGuide'" />
+            <KeyManagement v-if="localTab.content === 'keyManagement'" />
+            <McpConfigEditor v-if="localTab.content === 'mcpConfigEditor'" />
+            <CommonConfigEditor
+              v-if="localTab.content === 'CommonConfigEditor' && localTab.props"
+              :file-path="localTab.props.filePath || ''"
+              :plugin-id="localTab.props.pluginId || ''"
+              :initial-content="localTab.props.initialContent || ''"
+            />
+            <AssetManagement
+              v-if="localTab.content === 'assetManagement' && localTab.props"
+              :organization-uuid="localTab.props.organizationUuid || ''"
+            />
+            <SecurityConfigEditor v-if="localTab.content === 'securityConfigEditor'" />
+            <KeywordHighlightEditor v-if="localTab.content === 'keywordHighlightEditor'" />
+            <!-- prettier-ignore -->
+            <PluginDetail
+              v-if="localTab.content.startsWith('plugins:') && localTab.props"
+              :plugin-info="(localTab as any)"
+              @uninstall-plugin="uninstallPlugin"
+            />
+          </template>
+        </div>
+      </template>
+    </a-config-provider>
   </div>
 </template>
 <script setup lang="ts">
@@ -109,6 +116,8 @@ import AssetManagement from '@views/components/LeftTab/config/assetManagement.vu
 import OnboardingGuide from '@/components/global/onboarding/OnboardingGuide.vue'
 import type { IDockviewPanelProps } from 'dockview-vue'
 import { useI18n } from 'vue-i18n'
+import { activeThemePreset } from '@/themes/applyTheme'
+import { buildAntdTheme } from '@/themes/antdTheme'
 import { createTabActivityIndicator, formatDuration, type TerminalActivity } from '@views/components/Ssh/utils/terminalActivity'
 
 interface TabItem {
@@ -136,6 +145,8 @@ interface TabItem {
   closeCurrentPanel?: (panelId?: string) => void
   createNewPanel?: (isClone: boolean, direction: string, panelId?: string) => void
 }
+
+const antdTheme = computed(() => buildAntdTheme(activeThemePreset.value))
 
 const props = defineProps<{
   params: IDockviewPanelProps
@@ -346,7 +357,7 @@ defineExpose({
   height: 6px;
   margin-right: 6px;
   border-radius: 50%;
-  background: #faad14;
+  background: var(--warning-color);
   vertical-align: middle;
 }
 </style>

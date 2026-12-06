@@ -106,7 +106,7 @@ describe('NotificationConfig', () => {
     expect(rows[0].find('.channel-sub').text()).toBe('notification.types.dingtalk · notification.event.scheduledTask')
     expect(rows[1].classes()).toContain('disabled')
     expect(rows[1].find('.channel-sub').text()).toContain('notification.noEvents')
-    expect(wrapper.find('.item-empty').exists()).toBe(false)
+    expect(wrapper.find('.empty-state').exists()).toBe(false)
   })
 
   it('shows the empty state, also when loading fails', async () => {
@@ -114,7 +114,7 @@ describe('NotificationConfig', () => {
 
     const wrapper = await mountConfig()
 
-    expect(wrapper.find('.item-empty').text()).toBe('notification.empty')
+    expect(wrapper.find('.empty-state').text()).toBe('notification.empty')
   })
 
   it('adds a channel: WeCom has no secret field, the other types do', async () => {

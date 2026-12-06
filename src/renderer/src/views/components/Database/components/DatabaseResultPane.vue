@@ -531,7 +531,7 @@ defineExpose({ buildRowKey })
     justify-content: center;
     width: 16px;
     height: 16px;
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     color: var(--text-color-secondary, #8a94a6);
     cursor: pointer;
     border-radius: var(--radius-sm);
@@ -555,7 +555,7 @@ defineExpose({ buildRowKey })
 
   &__th-icon-swap {
     transform: rotate(90deg);
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
   }
 
   &__tr:hover {
@@ -608,7 +608,7 @@ defineExpose({ buildRowKey })
   }
 
   &__null {
-    color: #22c55e;
+    color: var(--success-color);
     font-style: italic;
   }
 

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Host } from '@shared/WebviewMessage'
 import {
+  MAX_CONCURRENT_SUBAGENTS,
   MAX_SUBAGENTS,
   buildSubagentPrompt,
   formatSubagentResults,
@@ -156,6 +157,71 @@ describe('runSubagents', () => {
     expect(onProgress.mock.calls[1][0].map((info: { status: string }) => info.status)).toEqual(['success', 'failed'])
     // The list handed out at the start is a snapshot and is not changed afterwards.
     expect(run.agents.map((info) => info.status)).toEqual(['running', 'running'])
+  })
+
+  it('runs a limited number at once and starts the next one in order as a slot frees up', async () => {
+    vi.useFakeTimers()
+    const { launcher, started } = createLauncher()
+    const onProgress = vi.fn()
+    const run = runSubagents(
+      [agent('10.0.0.1'), agent('10.0.0.2'), agent('10.0.0.3'), agent('10.0.0.4')],
+      launcher,
+      'model-x',
+      120_000,
+      onProgress,
+      2
+    )
+
+    expect(started.map((s) => s.hosts[0].host)).toEqual(['10.0.0.1', '10.0.0.2'])
+    expect(run.agents.map((info) => info.status)).toEqual(['running', 'running', 'queued', 'queued'])
+
+    // Time spent waiting does not count towards the limit of a subagent.
+    await vi.advanceTimersByTimeAsync(100_000)
+    started[1].handler.onFinished({ status: 'success', result: 'ok' })
+    expect(started.map((s) => s.hosts[0].host)).toEqual(['10.0.0.1', '10.0.0.2', '10.0.0.3'])
+    // One update shows the finished subagent and the one that took its slot.
+    expect(onProgress).toHaveBeenCalledTimes(1)
+    expect(onProgress.mock.calls[0][0].map((info: { status: string }) => info.status)).toEqual(['running', 'success', 'running', 'queued'])
+
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(onProgress.mock.calls[1][0].map((info: { status: string }) => info.status)).toEqual(['timeout', 'success', 'running', 'running'])
+    expect(started).toHaveLength(4)
+
+    started[2].handler.onFinished({ status: 'success', result: 'ok' })
+    started[3].handler.onFinished({ status: 'failed', error: 'unreachable' })
+    expect((await run.results).map((r) => r.status)).toEqual(['timeout', 'success', 'success', 'failed'])
+  })
+
+  it('runs at most MAX_CONCURRENT_SUBAGENTS at once by default', () => {
+    const { launcher, started } = createLauncher()
+
+    const run = runSubagents(
+      Array.from({ length: MAX_SUBAGENTS }, (_, i) => agent(`10.0.0.${i + 1}`)),
+      launcher,
+      'model-x'
+    )
+
+    expect(MAX_CONCURRENT_SUBAGENTS).toBe(8)
+    expect(started).toHaveLength(MAX_CONCURRENT_SUBAGENTS)
+    expect(run.agents.filter((info) => info.status === 'queued')).toHaveLength(MAX_SUBAGENTS - MAX_CONCURRENT_SUBAGENTS)
+    run.cancel()
+  })
+
+  it('cancels waiting subagents without ever starting them', async () => {
+    const { launcher, started } = createLauncher()
+    const onProgress = vi.fn()
+    const run = runSubagents([agent('10.0.0.1'), agent('10.0.0.2'), agent('10.0.0.3')], launcher, 'model-x', undefined, onProgress, 1)
+
+    run.cancel()
+
+    const results = await run.results
+    expect(results.map((r) => r.status)).toEqual(['cancelled', 'cancelled', 'cancelled'])
+    expect(results.slice(1).map((r) => r.durationMs)).toEqual([0, 0])
+    expect(started).toHaveLength(1)
+    expect(launcher.stop).toHaveBeenCalledTimes(1)
+    expect(launcher.stop).toHaveBeenCalledWith(started[0].taskId)
+    // A subagent that never ran has no run time.
+    expect(onProgress.mock.lastCall?.[0].map((info: { durationMs?: number }) => info.durationMs === undefined)).toEqual([false, true, true])
   })
 
   it('cancels only the subagents that are still running', async () => {

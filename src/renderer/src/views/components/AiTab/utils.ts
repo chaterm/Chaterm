@@ -82,44 +82,105 @@ export const hostLabelOrTitleMatches = (item: { label?: string; title?: string }
   return label.includes(term) || title.includes(term)
 }
 
-// Format tree structure data from backend to flat host options
-export const formatHosts = (data: { personal?: TreeHostOption[]; jumpservers?: TreeHostOption[] }): HostOption[] => {
-  const result: HostOption[] = []
+// Convert a tree node from the backend into a host list row
+export const treeHostToOption = (item: TreeHostOption, level: number): HostOption => ({
+  key: item.key,
+  label: item.label || '',
+  title: item.title,
+  value: item.key,
+  uuid: item.uuid,
+  connect: item.connection,
+  type: item.type as HostItemType,
+  selectable: item.selectable !== false,
+  organizationUuid: item.organizationUuid,
+  assetType: item.assetType,
+  level
+})
 
-  // Format personal assets (level 0)
-  if (data.personal) {
-    data.personal.forEach((item) => {
-      result.push({
-        key: item.key,
-        label: item.label || '',
-        title: item.title,
-        value: item.key,
-        uuid: item.uuid,
-        connect: item.connection,
-        type: item.type as HostItemType,
-        selectable: item.selectable !== false,
-        level: 0,
-        assetType: item.assetType
-      })
+// Format tree structure data from backend to host options.
+// Order: personal hosts without a group, favorites of each workspace, personal asset groups,
+// folders and categories of bastion assets, bastion hosts.
+export const formatHosts = (
+  data: { personal?: TreeHostOption[]; jumpservers?: TreeHostOption[]; favorites?: TreeHostOption[]; folders?: TreeHostOption[] },
+  labels: { favorites: string; personal: string; bastion: string } = { favorites: '', personal: '', bastion: '' }
+): HostOption[] => {
+  const result: HostOption[] = []
+  const groups = new Map<string, TreeHostOption[]>()
+
+  for (const item of data.personal ?? []) {
+    if (!item.groupName) {
+      result.push(treeHostToOption(item, 0))
+      continue
+    }
+    const members = groups.get(item.groupName)
+    if (members) {
+      members.push(item)
+    } else {
+      groups.set(item.groupName, [item])
+    }
+  }
+
+  // Personal hosts and bastion assets keep their favorites apart, as the two workspaces do.
+  // Shown like a bastion row: the title first, the label (the workspace) as the remark.
+  const favorites = data.favorites ?? []
+  const favoriteGroups: Array<[string, string, TreeHostOption[]]> = [
+    ['favorites_personal', labels.personal, favorites.filter((item) => item.type === 'personal')],
+    ['favorites_bastion', labels.bastion, favorites.filter((item) => item.type !== 'personal')]
+  ]
+  for (const [key, workspace, members] of favoriteGroups) {
+    if (members.length === 0) continue
+    result.push({
+      key,
+      label: workspace,
+      title: labels.favorites,
+      value: key,
+      uuid: key,
+      connect: '',
+      type: 'group',
+      selectable: false,
+      level: 0,
+      children: members,
+      childrenCount: members.length
+    })
+  }
+
+  for (const [name, members] of groups) {
+    result.push({
+      key: `group_${name}`,
+      label: name,
+      value: `group_${name}`,
+      uuid: `group_${name}`,
+      connect: '',
+      type: 'group',
+      selectable: false,
+      level: 0,
+      children: members,
+      childrenCount: members.length
+    })
+  }
+
+  for (const folder of data.folders ?? []) {
+    result.push({
+      ...treeHostToOption(folder, 0),
+      children: folder.children,
+      childrenCount: folder.children?.length || 0
     })
   }
 
   // Format bastion host nodes with children
-  if (data.jumpservers) {
-    data.jumpservers.forEach((js) => {
-      result.push({
-        key: js.key,
-        label: js.label || '',
-        title: js.title,
-        value: js.key,
-        uuid: js.uuid,
-        connect: js.connection,
-        type: 'bastion' as HostItemType,
-        selectable: false,
-        level: 0,
-        children: js.children,
-        childrenCount: js.children?.length || 0
-      })
+  for (const js of data.jumpservers ?? []) {
+    result.push({
+      key: js.key,
+      label: js.label || '',
+      title: js.title,
+      value: js.key,
+      uuid: js.uuid,
+      connect: js.connection,
+      type: 'bastion',
+      selectable: false,
+      level: 0,
+      children: js.children,
+      childrenCount: js.children?.length || 0
     })
   }
 

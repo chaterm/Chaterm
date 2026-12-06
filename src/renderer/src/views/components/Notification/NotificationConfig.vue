@@ -140,12 +140,11 @@
         </a-button>
       </a-popconfirm>
     </div>
-    <div
+    <EmptyState
       v-if="channels.length === 0 && !form"
-      class="item-empty"
-    >
-      {{ $t('notification.empty') }}
-    </div>
+      compact
+      :title="$t('notification.empty')"
+    />
   </div>
 </template>
 
@@ -154,6 +153,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { message, notification } from 'ant-design-vue'
 import { MessageFilled } from '@ant-design/icons-vue'
+import EmptyState from '@/components/global/empty-state/EmptyState.vue'
 import {
   NOTIFICATION_CHANNEL_TYPES,
   NOTIFICATION_EVENTS,

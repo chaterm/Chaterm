@@ -151,7 +151,7 @@ onMounted(() => {
   }
 
   &.complete {
-    border-color: rgba(82, 196, 26, 0.45);
+    border-color: color-mix(in srgb, var(--success-color) 45%, transparent);
   }
 }
 
@@ -191,7 +191,7 @@ onMounted(() => {
   position: absolute;
   top: 14px;
   right: 14px;
-  color: #52c41a;
+  color: var(--success-color);
 }
 
 @media (max-width: 820px) {

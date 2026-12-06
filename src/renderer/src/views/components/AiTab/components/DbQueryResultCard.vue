@@ -174,7 +174,7 @@ const pagination = computed(() => ({
 
 .db-result-table :deep(.ant-pagination) {
   color: var(--text-color-secondary);
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   margin: 2px 0 0;
 }
 
@@ -188,7 +188,7 @@ const pagination = computed(() => ({
 
 .db-result-table :deep(.ant-pagination .ant-pagination-item a) {
   color: var(--text-color-secondary);
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   padding: 0 3px;
 }
 
@@ -199,7 +199,7 @@ const pagination = computed(() => ({
 .db-result-table :deep(.ant-select-selector) {
   background: var(--bg-color) !important;
   color: var(--text-color-secondary) !important;
-  font-size: 10px !important;
+  font-size: var(--font-size-3xs) !important;
   height: 20px !important;
   line-height: 18px !important;
 }
@@ -212,11 +212,11 @@ const pagination = computed(() => ({
 }
 
 .db-result-table :deep(.ant-pagination .ant-select) {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
 }
 
 .db-result-table :deep(.ant-pagination-total-text) {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   height: 20px;
   line-height: 20px;
 }

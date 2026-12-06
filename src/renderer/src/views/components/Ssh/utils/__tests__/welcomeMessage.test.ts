@@ -18,4 +18,8 @@ describe('formatWelcomeLine', () => {
     expect(formatWelcomeLine('hi')).toBe('\x1b[1;38;2;22;119;255mhi \x1b[m\r\n')
     expect(formatWelcomeLine('hi', 'rgb(0, 0, 0)')).toBe('\x1b[1;38;2;22;119;255mhi \x1b[m\r\n')
   })
+
+  it('drops the leading separator when the username is empty', () => {
+    expect(formatWelcomeLine(', Welcome to use Chaterm')).toBe('\x1b[1;38;2;22;119;255mWelcome to use Chaterm \x1b[m\r\n')
+  })
 })

@@ -741,7 +741,9 @@ export default {
   quickJump: {
     placeholder: 'Search hosts, tabs, snippets, knowledge base',
     hosts: 'Hosts',
-    tabs: 'Tabs'
+    tabs: 'Tabs',
+    navigate: 'Navigate',
+    open: 'Open'
   },
   shortcuts: {
     actions: {
@@ -1389,6 +1391,8 @@ export default {
     selectAll: 'Select all',
     deselectAll: 'Deselect all',
     clearSelection: 'Clear',
+    selectedHostCount: '{count} selected',
+    toggleGroupSelection: 'Select or deselect every host in this group',
     addSelected: 'Add selected({count})',
     switchNotSupportAgent: 'Network devices do not support Agent mode, automatically switched to Command mode',
     contextTruncating: 'Compressing context automatically',
@@ -1407,6 +1411,7 @@ export default {
     },
     subagentsTitle: '{count} subagents',
     subagentStatus: {
+      queued: 'Queued',
       running: 'running',
       success: 'done',
       failed: 'failed',

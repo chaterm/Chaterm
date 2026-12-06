@@ -743,7 +743,9 @@ export default {
   quickJump: {
     placeholder: 'Rechercher hôtes, onglets, snippets, base de connaissances',
     hosts: 'Hôtes',
-    tabs: 'Onglets'
+    tabs: 'Onglets',
+    navigate: 'Naviguer',
+    open: 'Ouvrir'
   },
   shortcuts: {
     actions: {
@@ -1400,6 +1402,8 @@ export default {
     selectAll: 'Tout sélectionner',
     deselectAll: 'Tout désélectionner',
     clearSelection: 'Effacer',
+    selectedHostCount: '{count} sélectionné(s)',
+    toggleGroupSelection: 'Sélectionner ou désélectionner tous les hôtes de ce groupe',
     addSelected: 'Ajouter la sélection({count})',
     switchNotSupportAgent: 'Les appareils réseau ne prennent en charge que le mode de commande, automatiquement basculé vers le mode de commande',
     contextTruncating: 'Compression automatique des informations de contexte en cours',
@@ -1418,6 +1422,7 @@ export default {
     },
     subagentsTitle: '{count} sous-agents',
     subagentStatus: {
+      queued: 'En attente',
       running: 'en cours',
       success: 'terminé',
       failed: 'échec',

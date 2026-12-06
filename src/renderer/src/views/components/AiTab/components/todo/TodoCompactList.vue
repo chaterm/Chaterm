@@ -148,19 +148,19 @@ const statusClass = (status?: Todo['status']) => {
 
   // Focus Chain: highlight focused todo
   &.is-focused {
-    background: linear-gradient(135deg, rgba(250, 173, 20, 0.1) 0%, rgba(250, 140, 22, 0.05) 100%);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--warning-color) 10%, transparent) 0%, rgba(250, 140, 22, 0.05) 100%);
     border-radius: var(--radius-md);
     padding: 4px 6px;
     margin-left: -6px;
     margin-right: -6px;
-    border-left: 2px solid #faad14;
+    border-left: 2px solid var(--warning-color);
 
     .todo-text {
       font-weight: 600;
     }
 
     .status-icon.focused-icon {
-      color: #faad14 !important;
+      color: var(--warning-color) !important;
     }
   }
 }
@@ -199,7 +199,7 @@ const statusClass = (status?: Todo['status']) => {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #faad14 0%, #fa8c16 100%);
+  background: linear-gradient(135deg, var(--warning-color) 0%, #fa8c16 100%);
   animation: focusBadgePulse 1.5s ease-in-out infinite;
 
   .focus-badge-icon {
@@ -212,16 +212,16 @@ const statusClass = (status?: Todo['status']) => {
   0%,
   100% {
     transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(250, 173, 20, 0.4);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--warning-color) 40%, transparent);
   }
   50% {
     transform: scale(1.1);
-    box-shadow: 0 0 0 4px rgba(250, 173, 20, 0);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--warning-color) 0%, transparent);
   }
 }
 
 .todo-description {
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   color: var(--text-color-tertiary);
   margin-top: 2px;
   line-height: 1.3;
@@ -267,7 +267,7 @@ const statusClass = (status?: Todo['status']) => {
   display: flex;
   align-items: flex-start;
   gap: 4px;
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   color: var(--text-color-tertiary);
   margin-bottom: 2px;
 }
@@ -277,7 +277,7 @@ const statusClass = (status?: Todo['status']) => {
 }
 
 .subtask-description {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: var(--text-color-quaternary);
   margin-top: 1px;
   line-height: 1.2;

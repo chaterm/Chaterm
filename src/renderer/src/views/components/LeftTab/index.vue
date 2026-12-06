@@ -109,6 +109,7 @@
         v-for="i in menuTabsData.slice(-BOTTOM_MENU_COUNT)"
         :key="i.key"
         :title="$t(i.nameKey)"
+        placement="right"
         :mouse-enter-delay="1"
       >
         <div v-if="i.key === 'user'">
@@ -208,8 +209,9 @@
 <script setup lang="ts">
 import { removeToken } from '@/utils/permission'
 const emit = defineEmits(['toggle-menu', 'open-user-tab'])
+const props = defineProps<{ currentMenu?: string }>()
 import { menuTabsData } from './constants/data'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { userLogOut, getUser } from '@/api/user/user'
 import { userInfoStore } from '@/store/index'
@@ -243,6 +245,16 @@ const visibleMainMenuTabs = computed(() =>
 const pluginViewIconSrc = (icon: string) => convertFileLocalResourceSrc(icon)
 const userStore = userInfoStore(pinia)
 const activeKey = ref('workspace')
+// The layout can change the visible panel without a click here, e.g. opening the
+// settings tab leaves the database view. Follow it so the highlight matches.
+watch(
+  () => props.currentMenu,
+  (menu) => {
+    if (menu && menu !== activeKey.value) {
+      activeKey.value = menu
+    }
+  }
+)
 const showUserMenu = ref<boolean>(false)
 const isSkippedLogin = ref<boolean>(localStorage.getItem('login-skipped') === 'true')
 const showUserAvatar = computed(() => !isSkippedLogin.value && !!userStore.userInfo.avatar)

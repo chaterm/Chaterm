@@ -698,7 +698,7 @@ onMounted(() => {
 }
 
 .collapse-arrow {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: var(--text-color-tertiary);
   transition: transform var(--motion-duration-base) var(--motion-ease);
 }
@@ -732,7 +732,7 @@ onMounted(() => {
 .bastion-ip {
   color: var(--text-color-tertiary);
   font-weight: 400;
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   flex-shrink: 0;
 }
 
@@ -815,7 +815,7 @@ onMounted(() => {
 }
 
 .cluster-context {
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   color: var(--text-color-tertiary);
   margin-top: 2px;
   overflow: hidden;
@@ -896,9 +896,9 @@ onMounted(() => {
 .cluster-status :deep(.ant-tag-success),
 .cluster-name :deep(.ant-tag-success),
 .detail-form :deep(.ant-tag-success) {
-  background-color: rgba(82, 196, 26, 0.1) !important;
-  border-color: rgba(82, 196, 26, 0.3) !important;
-  color: #52c41a !important;
+  background-color: color-mix(in srgb, var(--success-color) 10%, transparent) !important;
+  border-color: color-mix(in srgb, var(--success-color) 30%, transparent) !important;
+  color: var(--success-color) !important;
 }
 
 .detail-form :deep(.ant-input[disabled]) {
@@ -926,10 +926,10 @@ onMounted(() => {
   align-items: center;
   margin-top: 32px;
   padding: 16px 20px;
-  border: 1px solid rgba(239, 68, 68, 0.2);
+  border: 1px solid color-mix(in srgb, var(--error-color) 20%, transparent);
   border-radius: var(--radius-lg);
   max-width: 600px;
-  background-color: rgba(239, 68, 68, 0.02);
+  background-color: color-mix(in srgb, var(--error-color) 2%, transparent);
 }
 
 .danger-info h4 {
@@ -954,7 +954,7 @@ onMounted(() => {
 }
 
 .danger-zone :deep(.ant-btn-text.ant-btn-dangerous:hover) {
-  background-color: rgba(255, 77, 79, 0.1) !important;
+  background-color: color-mix(in srgb, var(--error-color) 10%, transparent) !important;
 }
 
 :deep(.ant-divider) {
@@ -983,16 +983,16 @@ onMounted(() => {
 
 .k8s-delete-confirm-modal .ant-btn-dangerous,
 .k8s-delete-confirm-modal .ant-btn-primary.ant-btn-dangerous {
-  background-color: rgba(255, 77, 79, 0.1) !important;
-  border-color: rgba(255, 77, 79, 0.4) !important;
-  color: #ff4d4f !important;
+  background-color: color-mix(in srgb, var(--error-color) 10%, transparent) !important;
+  border-color: color-mix(in srgb, var(--error-color) 40%, transparent) !important;
+  color: var(--error-color) !important;
 }
 
 .k8s-delete-confirm-modal .ant-btn-dangerous:hover,
 .k8s-delete-confirm-modal .ant-btn-primary.ant-btn-dangerous:hover {
-  background-color: rgba(255, 77, 79, 0.2) !important;
-  border-color: #ff4d4f !important;
-  color: #ff4d4f !important;
+  background-color: color-mix(in srgb, var(--error-color) 20%, transparent) !important;
+  border-color: var(--error-color) !important;
+  color: var(--error-color) !important;
 }
 
 .k8s-delete-confirm-modal .ant-btn:not(.ant-btn-dangerous),

@@ -36,7 +36,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: var(--font-size-xs);
+    font-size: var(--font-size-sm);
   }
 
   .tab-title-container {
@@ -82,14 +82,19 @@
     padding: 0 !important;
     height: 32px;
     line-height: 32px;
-    font-size: var(--font-size-xs);
+    font-size: var(--font-size-sm);
     background-color: transparent;
     border: none;
     position: relative;
 
-    // Active tab
+    // Active tab: same fill and text color as the main dock tabs, instead of
+    // Ant Design's primary-colored label.
     &.ant-tabs-tab-active {
-      background-color: var(--bg-color-tertiary);
+      background-color: var(--active-bg-color);
+
+      .ant-tabs-tab-btn {
+        color: var(--text-color);
+      }
       .tab-close-icon {
         opacity: 1;
       }
@@ -444,7 +449,7 @@
       height: 18px;
       padding: 0 6px;
       border-radius: var(--radius-sm);
-      font-size: 10px;
+      font-size: var(--font-size-3xs);
       display: flex;
       align-items: center;
       gap: 3px;
@@ -558,7 +563,7 @@
 
     .history-source-option {
       padding: 0 8px;
-      font-size: 11px;
+      font-size: var(--font-size-2xs);
       line-height: 20px;
       color: var(--text-color-tertiary);
       background: transparent;
@@ -601,7 +606,7 @@
         border-radius: var(--radius-sm);
 
         .star-outline-icon {
-          color: #faad14;
+          color: var(--warning-color);
         }
       }
 
@@ -742,7 +747,7 @@
 
   &.favorite-item {
     background-color: var(--bg-color) !important;
-    border-left: 2px solid #faad14 !important;
+    border-left: 2px solid var(--warning-color) !important;
 
     &:hover {
       background-color: var(--bg-color-secondary) !important;
@@ -799,7 +804,7 @@
     display: inline-block;
     padding: 0 5px;
     margin-right: 6px;
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     font-weight: 600;
     line-height: 16px;
     color: var(--primary-color);
@@ -814,7 +819,7 @@
     display: inline-block;
     padding: 0 5px;
     margin-right: 6px;
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     line-height: 16px;
     color: var(--text-color-tertiary);
     background: var(--bg-color-secondary);
@@ -829,7 +834,7 @@
 
   .history-snippet {
     color: var(--text-color-tertiary);
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     font-weight: 400;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -842,7 +847,7 @@
 
   .history-type {
     color: #888;
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     padding: 1px 4px;
     background-color: #333;
     border-radius: var(--radius-sm);
@@ -862,12 +867,12 @@
 
     &.approved {
       background-color: #52c41a20;
-      color: #52c41a;
+      color: var(--success-color);
     }
 
     &.rejected {
       background-color: #ff4d4f20;
-      color: #ff4d4f;
+      color: var(--error-color);
     }
   }
 
@@ -984,7 +989,7 @@
     align-items: center;
     justify-content: center;
     gap: 4px;
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     border-radius: var(--radius-sm);
     transition:
       color var(--motion-duration-slow) var(--motion-ease),
@@ -996,24 +1001,24 @@
     .theme-dark & {
       background-color: #2a2a2a;
       border-color: #3a3a3a;
-      color: #e0e0e0;
+      color: var(--text-color);
 
       &:hover {
         background-color: #ff4d4f20;
-        border-color: #ff4d4f;
-        color: #ff4d4f;
+        border-color: var(--error-color);
+        color: var(--error-color);
       }
 
       &[disabled] {
         background-color: #141414 !important;
         border-color: #2a2a2a !important;
-        color: #666666 !important;
+        color: var(--text-color-tertiary) !important;
         cursor: not-allowed;
 
         &:hover {
           background-color: #141414 !important;
           border-color: #2a2a2a !important;
-          color: #666666 !important;
+          color: var(--text-color-tertiary) !important;
         }
       }
     }
@@ -1024,8 +1029,8 @@
       color: #666;
 
       &:hover {
-        color: #ff4d4f;
-        border-color: #ff4d4f;
+        color: var(--error-color);
+        border-color: var(--error-color);
         background-color: #fff1f0;
       }
 
@@ -1040,26 +1045,26 @@
 
   .approve-btn {
     .theme-dark & {
-      color: #e0e0e0;
+      color: var(--text-color);
       background-color: #1656b1;
       border-color: #2d6fcd;
 
       &:hover {
         background-color: #52c41a20;
-        border-color: #52c41a;
-        color: #52c41a;
+        border-color: var(--success-color);
+        color: var(--success-color);
       }
 
       &[disabled] {
         background-color: #141414 !important;
         border-color: #2a2a2a !important;
-        color: #666666 !important;
+        color: var(--text-color-tertiary) !important;
         cursor: not-allowed;
 
         &:hover {
           background-color: #141414 !important;
           border-color: #2a2a2a !important;
-          color: #666666 !important;
+          color: var(--text-color-tertiary) !important;
         }
       }
     }
@@ -1085,38 +1090,38 @@
 
   .approve-auto-btn {
     .theme-dark & {
-      color: #e0e0e0;
+      color: var(--text-color);
       background-color: #237804;
       border-color: #389e0d;
 
       &:hover {
         background-color: #52c41a30;
-        border-color: #73d13d;
-        color: #73d13d;
+        border-color: color-mix(in srgb, var(--success-color) 80%, white);
+        color: color-mix(in srgb, var(--success-color) 80%, white);
       }
 
       &[disabled] {
         background-color: #141414 !important;
         border-color: #2a2a2a !important;
-        color: #666666 !important;
+        color: var(--text-color-tertiary) !important;
         cursor: not-allowed;
 
         &:hover {
           background-color: #141414 !important;
           border-color: #2a2a2a !important;
-          color: #666666 !important;
+          color: var(--text-color-tertiary) !important;
         }
       }
     }
 
     .theme-light & {
-      background-color: #52c41a;
-      border-color: #52c41a;
+      background-color: var(--success-color);
+      border-color: var(--success-color);
       color: #fff;
 
       &:hover {
-        background-color: #73d13d;
-        border-color: #73d13d;
+        background-color: color-mix(in srgb, var(--success-color) 80%, white);
+        border-color: color-mix(in srgb, var(--success-color) 80%, white);
       }
 
       &[disabled] {
@@ -1132,7 +1137,7 @@
     .theme-dark & {
       background-color: #2a2a2a;
       border-color: #3a3a3a;
-      color: #666666;
+      color: var(--text-color-tertiary);
 
       &:hover {
         background-color: #3a3a3a;
@@ -1143,13 +1148,13 @@
       &[disabled] {
         background-color: #141414 !important;
         border-color: #2a2a2a !important;
-        color: #666666 !important;
+        color: var(--text-color-tertiary) !important;
         cursor: not-allowed;
 
         &:hover {
           background-color: #141414 !important;
           border-color: #2a2a2a !important;
-          color: #666666 !important;
+          color: var(--text-color-tertiary) !important;
         }
       }
     }
@@ -1236,15 +1241,15 @@
   }
 
   &.save-btn:hover :deep(.chat-icon) {
-    color: #52c41a !important;
+    color: var(--success-color) !important;
   }
 
   &.cancel-btn:hover :deep(.chat-icon) {
-    color: #ff4d4f !important;
+    color: var(--error-color) !important;
   }
 
   &.favorite-btn:hover :deep(.chat-icon) {
-    color: #faad14 !important;
+    color: var(--warning-color) !important;
   }
 }
 
@@ -1402,7 +1407,7 @@
   }
 
   .run-summary-arrow {
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     transition: transform var(--motion-duration-fast) var(--motion-ease);
   }
 

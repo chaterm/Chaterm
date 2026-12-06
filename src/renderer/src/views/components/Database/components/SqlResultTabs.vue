@@ -98,15 +98,15 @@ const emit = defineEmits<{
     background: var(--border-color);
 
     &--running {
-      background: #f59e0b;
+      background: var(--warning-color);
     }
 
     &--ok {
-      background: #22c55e;
+      background: var(--success-color);
     }
 
     &--error {
-      background: #ef4444;
+      background: var(--error-color);
     }
   }
 

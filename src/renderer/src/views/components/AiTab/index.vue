@@ -29,7 +29,7 @@
             draggable="true"
             @dragstart="handleTabDragStart($event, tab)"
           >
-            {{ tab.title }}
+            {{ tab.title === 'New chat' ? $t('ai.newChat') : tab.title }}
           </span>
           <ChatIcon
             name="close"
@@ -69,7 +69,7 @@
                   {{ $t('common.login') }}
                 </a-button>
                 <a-button
-                  type="primary"
+                  :type="isSkippedLogin ? 'default' : 'primary'"
                   class="configure-model-button"
                   data-onboarding-id="ai-model-settings-button"
                   @click="goToModelSettings"
@@ -753,7 +753,7 @@
                       <ChatIcon
                         name="star"
                         filled
-                        style="color: #faad14; font-size: 12px"
+                        style="color: #faad14; font-size: var(--font-size-xs)"
                       />
                       <span>{{ $t('ai.favorite') }}</span>
                     </template>
@@ -903,9 +903,9 @@
               >
                 <ChatIcon
                   name="export"
-                  style="font-size: 12px"
+                  style="font-size: var(--font-size-xs)"
                 />
-                <span style="margin-left: 8px; font-size: 12px">{{ $t('ai.exportChat') }}</span>
+                <span style="margin-left: 8px; font-size: var(--font-size-xs)">{{ $t('ai.exportChat') }}</span>
               </a-menu-item>
             </a-menu>
           </template>

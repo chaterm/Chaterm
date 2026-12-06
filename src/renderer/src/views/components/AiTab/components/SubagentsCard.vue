@@ -71,7 +71,14 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { CheckCircleFilled, ClockCircleFilled, CloseCircleFilled, LoadingOutlined, MinusCircleFilled } from '@ant-design/icons-vue'
+import {
+  CheckCircleFilled,
+  ClockCircleFilled,
+  ClockCircleOutlined,
+  CloseCircleFilled,
+  LoadingOutlined,
+  MinusCircleFilled
+} from '@ant-design/icons-vue'
 import type { SubagentInfo } from '@shared/ExtensionMessage'
 import ChatIcon from './ChatIcon.vue'
 import { formatSubagentDuration, toSubagentSteps, type SubagentStep } from '../subagents'
@@ -82,6 +89,7 @@ const REFRESH_INTERVAL_MS = 2000
 const STEP_MESSAGE_LIMIT = 200
 
 const STATUS_ICONS = {
+  queued: ClockCircleOutlined,
   running: LoadingOutlined,
   success: CheckCircleFilled,
   failed: CloseCircleFilled,
@@ -92,7 +100,10 @@ const STATUS_ICONS = {
 const props = defineProps<{ agents: SubagentInfo[] }>()
 const emit = defineEmits<{ open: [agent: SubagentInfo] }>()
 
-const finishedCount = computed(() => props.agents.filter((agent) => agent.status !== 'running').length)
+// Waiting for a slot or running: the subagent has not finished yet.
+const isPending = (status: SubagentInfo['status'] | undefined) => status === 'queued' || status === 'running'
+
+const finishedCount = computed(() => props.agents.filter((agent) => !isPending(agent.status)).length)
 
 const expandedId = ref<string | null>(null)
 const steps = ref<SubagentStep[]>([])
@@ -130,7 +141,7 @@ const toggle = (agent: SubagentInfo) => {
   expandedId.value = agent.taskId
   loading.value = true
   void loadSteps(agent.taskId)
-  if (agent.status === 'running') {
+  if (isPending(agent.status)) {
     refreshTimer = setInterval(() => void loadSteps(agent.taskId), REFRESH_INTERVAL_MS)
   }
 }
@@ -139,7 +150,7 @@ const toggle = (agent: SubagentInfo) => {
 watch(
   () => props.agents.find((agent) => agent.taskId === expandedId.value)?.status,
   (status, previous) => {
-    if (previous === 'running' && status && status !== 'running' && expandedId.value) {
+    if (isPending(previous) && status && !isPending(status) && expandedId.value) {
       stopRefreshing()
       void loadSteps(expandedId.value)
     }
@@ -204,6 +215,10 @@ onBeforeUnmount(stopRefreshing)
   display: inline-flex;
   flex-shrink: 0;
   font-size: var(--font-size-sm);
+
+  &.status-queued {
+    color: var(--text-color-tertiary);
+  }
 
   &.status-running {
     color: var(--info-color);

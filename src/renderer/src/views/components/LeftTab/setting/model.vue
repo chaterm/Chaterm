@@ -2166,7 +2166,7 @@ const handleSave = async (provider) => {
 }
 
 .error-message {
-  color: #ff4d4f;
+  color: var(--error-color);
   font-size: var(--font-size-xs);
   margin-top: 4px;
 }

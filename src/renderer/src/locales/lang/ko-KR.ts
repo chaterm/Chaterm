@@ -727,7 +727,9 @@ export default {
   quickJump: {
     placeholder: '호스트, 탭, 스니펫, 지식 베이스 검색',
     hosts: '호스트',
-    tabs: '탭'
+    tabs: '탭',
+    navigate: '이동',
+    open: '열기'
   },
   shortcuts: {
     actions: {
@@ -1373,6 +1375,8 @@ export default {
     selectAll: '전체 선택',
     deselectAll: '전체 선택 해제',
     clearSelection: '선택 지우기',
+    selectedHostCount: '{count}대 선택됨',
+    toggleGroupSelection: '이 그룹의 모든 호스트 선택 또는 해제',
     addSelected: '선택 추가({count})',
     switchNotSupportAgent: '네트워크 장치는 Agent 모드를 지원하지 않습니다. Command 모드로 자동 전환되었습니다',
     contextTruncating: '컨텍스트 정보를 자동으로 압축하는 중입니다',
@@ -1391,6 +1395,7 @@ export default {
     },
     subagentsTitle: '하위 에이전트 {count}개',
     subagentStatus: {
+      queued: '대기 중',
       running: '실행 중',
       success: '완료',
       failed: '실패',

@@ -139,7 +139,7 @@ const onMarkerEnter = (event: Event, ts: number) => {
   background: var(--card-bg);
   border: 1px solid var(--border-color-light);
   box-shadow: var(--shadow-md);
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   line-height: 1.5;
   color: var(--text-color);
   pointer-events: none;

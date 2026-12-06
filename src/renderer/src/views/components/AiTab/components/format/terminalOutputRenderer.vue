@@ -3486,7 +3486,7 @@ const highlightSimpleLsColumnsPreserveSpacing = (line: string): string => {
   align-items: center;
   justify-content: space-between;
   padding: 0 8px;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: #7e8ba3;
 }
 
@@ -3510,13 +3510,13 @@ const highlightSimpleLsColumnsPreserveSpacing = (line: string): string => {
 }
 
 .output-lines {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: #7e8ba3;
 }
 
 .output-duration {
   margin-left: 4px;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: #7e8ba3;
   font-variant-numeric: tabular-nums;
 }
@@ -3548,7 +3548,7 @@ const highlightSimpleLsColumnsPreserveSpacing = (line: string): string => {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   font-weight: bold;
 }
 

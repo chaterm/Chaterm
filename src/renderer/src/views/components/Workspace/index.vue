@@ -2401,8 +2401,8 @@ const handleContextMenu = (event: MouseEvent, dataRef: any) => {
   ].filter(Boolean).length
 
   // Estimate menu dimensions based on CSS styles
-  const menuItemHeight = 25 // approximate height per menu item (12px font * 1.4 line-height + 8px padding)
-  const menuPadding = 4 // top + bottom padding (2px each)
+  const menuItemHeight = 29 // 16px line + 12px padding + 1px margin between rows
+  const menuPadding = 8 // top + bottom padding (4px each)
   const menuBorder = 2 // border width
   const menuWidth = 160 // approximate menu width
   const estimatedMenuHeight = menuPadding + menuBorder + menuItemCount * menuItemHeight
@@ -2726,6 +2726,12 @@ const handleDocumentClick = () => {
   contextMenuData.value = null
 }
 
+const handleDocumentKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Escape' && contextMenuVisible.value) {
+    handleDocumentClick()
+  }
+}
+
 onMounted(() => {
   eventBus.on('LocalAssetMenu', refreshAssetMenu)
   // Listen for language change event, reload asset data
@@ -2746,6 +2752,10 @@ onMounted(() => {
 
   // Add click outside listener to close context menu
   document.addEventListener('click', handleDocumentClick)
+  // Capture phase: a right-click anywhere closes the open menu before the node
+  // under the pointer, if any, opens its own.
+  document.addEventListener('contextmenu', handleDocumentClick, true)
+  document.addEventListener('keydown', handleDocumentKeydown)
 
   // Track tree container height for virtual scroll
   const updateTreeHeight = () => {
@@ -2765,6 +2775,8 @@ onUnmounted(() => {
   eventBus.off('focusHostSearch', focusSearchInput)
   eventBus.off('allOpenedHostsResult', handleAllOpenedHostsResult)
   document.removeEventListener('click', handleDocumentClick)
+  document.removeEventListener('contextmenu', handleDocumentClick, true)
+  document.removeEventListener('keydown', handleDocumentKeydown)
   if (searchDebounceTimer !== null) {
     clearTimeout(searchDebounceTimer)
   }
@@ -3111,7 +3123,7 @@ onUnmounted(() => {
     transition: color var(--motion-duration-base) var(--motion-ease);
 
     &.active {
-      color: #52c41a;
+      color: var(--success-color);
     }
   }
 
@@ -3138,12 +3150,12 @@ onUnmounted(() => {
       justify-content: center;
       margin-left: 2px;
       cursor: pointer;
-      color: #52c41a;
+      color: var(--success-color);
       min-width: 14px;
       height: 24px;
       flex-shrink: 0;
       &:hover {
-        color: #73d13d;
+        color: color-mix(in srgb, var(--success-color) 80%, white);
       }
     }
 
@@ -3153,12 +3165,12 @@ onUnmounted(() => {
       justify-content: center;
       margin-left: 2px;
       cursor: pointer;
-      color: #ff4d4f;
+      color: var(--error-color);
       min-width: 14px;
       height: 24px;
       flex-shrink: 0;
       &:hover {
-        color: #ff7875;
+        color: color-mix(in srgb, var(--error-color) 80%, white);
       }
     }
   }
@@ -3193,12 +3205,12 @@ onUnmounted(() => {
     justify-content: center;
     margin-left: 6px;
     cursor: pointer;
-    color: #52c41a;
+    color: var(--success-color);
     min-width: 14px;
     height: 24px;
     flex-shrink: 0;
     &:hover {
-      color: #73d13d;
+      color: color-mix(in srgb, var(--success-color) 80%, white);
     }
   }
 
@@ -3208,12 +3220,12 @@ onUnmounted(() => {
     justify-content: center;
     margin-left: 2px;
     cursor: pointer;
-    color: #ff4d4f;
+    color: var(--error-color);
     min-width: 14px;
     height: 24px;
     flex-shrink: 0;
     &:hover {
-      color: #ff7875;
+      color: color-mix(in srgb, var(--error-color) 80%, white);
     }
   }
 }
@@ -3428,7 +3440,7 @@ onUnmounted(() => {
 }
 .top-icon {
   &:hover {
-    color: #52c41a;
+    color: var(--success-color);
     transition: color var(--motion-duration-slow) var(--motion-ease);
   }
 }
@@ -3584,32 +3596,39 @@ onUnmounted(() => {
 }
 
 /* Context menu styles */
+// Same surface and row metrics as .v-contextmenu in theme.less. handleContextMenu
+// estimates the menu height from these numbers, so change both together.
 .context-menu {
-  background: var(--bg-color-secondary);
+  background: var(--bg-color);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-md);
-  padding: 2px 0;
-  min-width: 140px;
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 4px 20px rgba(0, 0, 0, 0.15),
+    0 2px 8px rgba(0, 0, 0, 0.1);
+  padding: 4px;
+  min-width: 160px;
   z-index: 9999;
+  backdrop-filter: blur(10px);
 
   .context-menu-item {
     display: flex;
     align-items: center;
-    padding: 4px 8px;
+    padding: 6px 12px;
+    margin: 1px 0;
     cursor: pointer;
     color: var(--text-color) !important;
-    font-size: var(--font-size-xs);
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-sm);
     transition: background-color var(--motion-duration-fast) var(--motion-ease);
-    line-height: 1.4;
+    line-height: 16px;
 
     &:hover {
       background-color: var(--hover-bg-color);
     }
 
     .menu-icon {
-      margin-right: 6px;
-      font-size: var(--font-size-xs);
+      margin-right: 8px;
+      font-size: var(--font-size-sm);
       width: 14px;
       text-align: center;
       flex-shrink: 0;

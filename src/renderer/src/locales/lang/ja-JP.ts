@@ -733,7 +733,9 @@ export default {
   quickJump: {
     placeholder: 'ホスト、タブ、スニペット、知識ベースを検索',
     hosts: 'ホスト',
-    tabs: 'タブ'
+    tabs: 'タブ',
+    navigate: '移動',
+    open: '開く'
   },
   shortcuts: {
     actions: {
@@ -1380,6 +1382,8 @@ export default {
     selectAll: 'すべて選択',
     deselectAll: 'すべて選択解除',
     clearSelection: 'クリア',
+    selectedHostCount: '{count} 台を選択中',
+    toggleGroupSelection: 'このグループのホストをすべて選択または解除',
     addSelected: '選択項目を追加({count})',
     switchNotSupportAgent: 'ネットワーク機器はAgentモードをサポートしていません。Commandモードに自動切り替えしました',
     contextTruncating: 'コンテキスト情報を自動圧縮しています',
@@ -1398,6 +1402,7 @@ export default {
     },
     subagentsTitle: 'サブエージェント {count} 件',
     subagentStatus: {
+      queued: '待機中',
       running: '実行中',
       success: '完了',
       failed: '失敗',

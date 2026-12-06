@@ -88,7 +88,7 @@ const latencyLevel = computed(() => {
   gap: 12px;
   min-width: 0;
   padding: 0 8px 0 0;
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   line-height: 22px;
   color: var(--text-color-secondary);
   border-top: 1px solid var(--border-color-light);
@@ -132,20 +132,20 @@ const latencyLevel = computed(() => {
 }
 
 .status-connection.connected .status-dot {
-  background: #52c41a;
+  background: var(--success-color);
 }
 
 .status-recording {
   padding: 0;
   border: none;
   background: transparent;
-  color: #ff4d4f;
+  color: var(--error-color);
   font-size: inherit;
   line-height: inherit;
   cursor: pointer;
 
   .status-dot {
-    background: #ff4d4f;
+    background: var(--error-color);
   }
 }
 
@@ -153,15 +153,15 @@ const latencyLevel = computed(() => {
   font-variant-numeric: tabular-nums;
 
   &.fast {
-    color: #52c41a;
+    color: var(--success-color);
   }
 
   &.medium {
-    color: #faad14;
+    color: var(--warning-color);
   }
 
   &.slow {
-    color: #ff4d4f;
+    color: var(--error-color);
   }
 }
 </style>

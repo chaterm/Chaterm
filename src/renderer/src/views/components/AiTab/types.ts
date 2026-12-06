@@ -121,11 +121,18 @@ export interface ModelOption {
 
 // Tree structure types for host list
 // 'bastion' represents all bastion host types (JumpServer, Qizhi, etc.)
-export type HostItemType = 'personal' | 'bastion' | 'bastion_child'
+// 'group' holds its hosts as children: the favorites, a personal asset group (t_assets.group_name),
+// a custom folder of bastion assets or a Qizhi asset category
+export type HostItemType = 'personal' | 'bastion' | 'bastion_child' | 'group'
 
 // Helper function to check if type is a bastion host parent node
 export function isBastionHostType(type: string | undefined): boolean {
   return type === 'bastion'
+}
+
+// A parent row that holds hosts: a bastion host or a 'group'
+export function isHostGroupType(type: string | undefined): boolean {
+  return type === 'bastion' || type === 'group'
 }
 
 export interface TreeHostOption {
@@ -138,6 +145,8 @@ export interface TreeHostOption {
   connection: string
   organizationUuid?: string
   assetType?: string
+  // Asset group of a personal host; empty when it has none
+  groupName?: string
   children?: TreeHostOption[]
   expanded?: boolean
 }
@@ -146,6 +155,10 @@ export interface GetUserHostsResponse {
   data: {
     personal: TreeHostOption[]
     jumpservers: TreeHostOption[]
+    // Favorite hosts of both workspaces
+    favorites?: TreeHostOption[]
+    // Custom folders and Qizhi asset categories of bastion assets, each with its hosts as children
+    folders?: TreeHostOption[]
   }
   total: number
   hasMore: boolean

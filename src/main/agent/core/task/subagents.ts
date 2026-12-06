@@ -8,7 +8,9 @@ import type { Host } from '@shared/WebviewMessage'
 // A subagent is a separate, unattended task bound to one host. Several run at the same time and
 // only their final reports go back to the agent that spawned them.
 
-export const MAX_SUBAGENTS = 8
+export const MAX_SUBAGENTS = 16
+// How many subagents run at the same time; the others of a call wait for a free slot.
+export const MAX_CONCURRENT_SUBAGENTS = 8
 export const SUBAGENT_TIMEOUT_MS = 10 * 60_000
 
 export interface SubagentSpec {
@@ -16,7 +18,7 @@ export interface SubagentSpec {
   task: string
 }
 
-export type SubagentStatus = Exclude<SubagentInfo['status'], 'running'>
+export type SubagentStatus = Exclude<SubagentInfo['status'], 'queued' | 'running'>
 
 export interface SubagentResult {
   host: string
@@ -90,7 +92,8 @@ export interface SubagentRun {
 }
 
 /**
- * Run one subagent per spec at the same time.
+ * Run one subagent per spec, at most `concurrency` of them at the same time. The rest wait as `queued`
+ * and start as running ones finish, so a large batch does not open every model stream and connection at once.
  * @param onProgress - called with the state of every subagent each time one of them finishes
  */
 export function runSubagents(
@@ -98,57 +101,87 @@ export function runSubagents(
   launcher: SubagentLauncher,
   modelName: string,
   timeoutMs = SUBAGENT_TIMEOUT_MS,
-  onProgress?: (agents: SubagentInfo[]) => void
+  onProgress?: (agents: SubagentInfo[]) => void,
+  concurrency = MAX_CONCURRENT_SUBAGENTS
 ): SubagentRun {
   const cancels: Array<() => void> = []
-  const states: SubagentInfo[] = agents.map(({ spec }) => ({ taskId: randomUUID(), host: spec.host, task: spec.task, status: 'running' }))
+  const states: SubagentInfo[] = agents.map(({ spec }) => ({ taskId: randomUUID(), host: spec.host, task: spec.task, status: 'queued' }))
+  // Starters of the subagents that wait for a slot, in the order of the specs.
+  const waiting: Array<() => void> = []
+  let active = 0
 
   const results = agents.map(
     ({ spec, host }, index) =>
       new Promise<SubagentResult>((resolve) => {
         const taskId = states[index].taskId
-        const startedAt = Date.now()
         const blockedCommands: string[] = []
+        let startedAt: number | undefined
+        let timer: ReturnType<typeof setTimeout> | undefined
         let settled = false
 
         const settle = (status: SubagentStatus, text: string) => {
           if (settled) return
           settled = true
+          if (startedAt === undefined) {
+            // Cancelled while waiting: nothing was started, so there is nothing to stop.
+            states[index] = { ...states[index], status }
+            onProgress?.([...states])
+            resolve({ host: spec.host, status, text, blockedCommands, durationMs: 0 })
+            return
+          }
           clearTimeout(timer)
           // Release the connections of the task; also stops one that is still going.
           void launcher.stop(taskId).catch(() => undefined)
           const durationMs = Date.now() - startedAt
           states[index] = { ...states[index], status, durationMs }
+          // Hand the freed slot to the next waiting subagent before reporting, so one update shows both changes.
+          active--
+          waiting.shift()?.()
           onProgress?.([...states])
           resolve({ host: spec.host, status, text, blockedCommands, durationMs })
         }
 
-        const timer = setTimeout(() => settle('timeout', `Stopped after ${Math.round(timeoutMs / 60_000)} minutes`), timeoutMs)
-        cancels.push(() => settle('cancelled', 'Stopped before it finished'))
+        const start = () => {
+          active++
+          startedAt = Date.now()
+          states[index] = { ...states[index], status: 'running' }
+          // The time limit counts from the start, not from the time spent waiting.
+          timer = setTimeout(() => settle('timeout', `Stopped after ${Math.round(timeoutMs / 60_000)} minutes`), timeoutMs)
+          launcher
+            .start({
+              taskId,
+              prompt: buildSubagentPrompt(spec),
+              hosts: [host],
+              modelName,
+              handler: {
+                allowWrites: false,
+                onBlockedCommand: (command) => blockedCommands.push(command),
+                onFinished: (outcome) =>
+                  outcome.status === 'success'
+                    ? settle('success', outcome.result?.trim() || 'Finished without a report')
+                    : settle('failed', outcome.error || 'Failed without a reason')
+              }
+            })
+            .catch((error) => settle('failed', error instanceof Error ? error.message : String(error)))
+        }
 
-        launcher
-          .start({
-            taskId,
-            prompt: buildSubagentPrompt(spec),
-            hosts: [host],
-            modelName,
-            handler: {
-              allowWrites: false,
-              onBlockedCommand: (command) => blockedCommands.push(command),
-              onFinished: (outcome) =>
-                outcome.status === 'success'
-                  ? settle('success', outcome.result?.trim() || 'Finished without a report')
-                  : settle('failed', outcome.error || 'Failed without a reason')
-            }
-          })
-          .catch((error) => settle('failed', error instanceof Error ? error.message : String(error)))
+        cancels.push(() => settle('cancelled', 'Stopped before it finished'))
+        if (active < concurrency) {
+          start()
+        } else {
+          waiting.push(start)
+        }
       })
   )
 
   return {
     agents: [...states],
     results: Promise.all(results),
-    cancel: () => cancels.forEach((cancel) => cancel())
+    cancel: () => {
+      // Drop the queue first, so stopping a running subagent does not start a waiting one.
+      waiting.length = 0
+      cancels.forEach((cancel) => cancel())
+    }
   }
 }
 

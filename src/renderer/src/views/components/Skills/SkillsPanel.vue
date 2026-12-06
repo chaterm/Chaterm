@@ -67,12 +67,11 @@
           />
         </span>
       </div>
-      <div
+      <EmptyState
         v-if="filteredSkills.length === 0"
-        class="item-empty"
-      >
-        {{ $t('skills.noSkillsYet') }}
-      </div>
+        compact
+        :title="$t('skills.noSkillsYet')"
+      />
     </div>
   </div>
 </template>
@@ -83,6 +82,7 @@ import { useI18n } from 'vue-i18n'
 import { message, Modal } from 'ant-design-vue'
 import { FolderOpenOutlined, ImportOutlined, PlusOutlined, ReloadOutlined, SearchOutlined, ThunderboltOutlined } from '@ant-design/icons-vue'
 import eventBus from '@/utils/eventBus'
+import EmptyState from '@/components/global/empty-state/EmptyState.vue'
 
 const logger = createRendererLogger('skills.panel')
 const { t } = useI18n()

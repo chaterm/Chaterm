@@ -93,7 +93,7 @@ const collapsed = ref(false)
 }
 
 .background-chevron {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   transition: transform var(--motion-duration-base) var(--motion-ease);
 
   &.collapsed {

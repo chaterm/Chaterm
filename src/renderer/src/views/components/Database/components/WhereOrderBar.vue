@@ -103,7 +103,7 @@ const apply = () => {
     justify-content: center;
     width: 20px;
     height: 20px;
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     color: var(--text-color-secondary, #8a94a6);
     background: transparent;
     border: none;

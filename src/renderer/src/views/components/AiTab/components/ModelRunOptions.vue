@@ -112,6 +112,6 @@ const { effort, fastMode, toggleEffort, toggleFastMode } = useModelRunOptions()
 }
 
 .model-run-option-icon {
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
 }
 </style>

@@ -81,6 +81,7 @@ vi.mock('@ant-design/icons-vue', () => {
     CheckCircleOutlined: Icon,
     CheckOutlined: Icon,
     ClockCircleFilled: Icon,
+    ClockCircleOutlined: Icon,
     CloseCircleFilled: Icon,
     CloseOutlined: Icon,
     ClusterOutlined: Icon,

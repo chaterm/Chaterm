@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { copyImageToClipboard, formatTokenCount, isKnownTextOnlyModel, isSupportedImageType } from '../utils'
+import { copyImageToClipboard, formatHosts, formatTokenCount, isKnownTextOnlyModel, isSupportedImageType } from '../utils'
+import type { TreeHostOption } from '../types'
 
 describe('formatTokenCount', () => {
   it('formats million-token context windows with M units', () => {
@@ -218,5 +219,128 @@ describe('image input checks', () => {
     'my-custom-model'
   ])('does not flag %s', (model) => {
     expect(isKnownTextOnlyModel(model)).toBe(false)
+  })
+})
+
+describe('formatHosts', () => {
+  const personal = (uuid: string, groupName?: string): TreeHostOption => ({
+    key: `personal_${uuid}`,
+    label: `10.0.0.${uuid}`,
+    type: 'personal',
+    selectable: true,
+    uuid,
+    connection: 'person',
+    assetType: 'person',
+    groupName
+  })
+
+  it('lists ungrouped hosts first, then asset groups, then bastion hosts', () => {
+    const bastionChild: TreeHostOption = {
+      key: 'bastion_b1_c1',
+      label: '172.16.0.1',
+      type: 'bastion_child',
+      selectable: true,
+      uuid: 'c1',
+      connection: 'jumpserver',
+      organizationUuid: 'b1'
+    }
+    const result = formatHosts({
+      personal: [personal('1', 'prod'), personal('2'), personal('3', 'staging'), personal('4', 'prod')],
+      jumpservers: [
+        {
+          key: 'bastion_b1',
+          label: '192.168.1.1',
+          title: 'bastion',
+          type: 'bastion',
+          selectable: false,
+          uuid: 'b1',
+          connection: 'organization',
+          children: [bastionChild]
+        }
+      ]
+    })
+
+    expect(result.map((o) => [o.key, o.type, o.childrenCount])).toEqual([
+      ['personal_2', 'personal', undefined],
+      ['group_prod', 'group', 2],
+      ['group_staging', 'group', 1],
+      ['bastion_b1', 'bastion', 1]
+    ])
+    expect(result[0]).toMatchObject({ label: '10.0.0.2', uuid: '2', connect: 'person', assetType: 'person', selectable: true, level: 0 })
+    expect(result[1]).toMatchObject({ label: 'prod', selectable: false, level: 0 })
+    expect(result[1].children?.map((c) => c.uuid)).toEqual(['1', '4'])
+    expect(result[3]).toMatchObject({ title: 'bastion', selectable: false, children: [bastionChild] })
+  })
+
+  it('lists custom folders of bastion assets as groups between asset groups and bastion hosts', () => {
+    const child: TreeHostOption = {
+      key: 'folder_f1_c1',
+      label: '10.2.1.24',
+      type: 'bastion_child',
+      selectable: true,
+      uuid: 'c1',
+      connection: 'jumpserver',
+      organizationUuid: 'b1'
+    }
+    const folder = (key: string, children?: TreeHostOption[]): TreeHostOption => ({
+      key,
+      label: key,
+      type: 'group',
+      selectable: false,
+      uuid: key,
+      connection: '',
+      children
+    })
+    const result = formatHosts({
+      personal: [personal('1', 'prod')],
+      jumpservers: [{ key: 'bastion_b1', label: '192.168.1.1', type: 'bastion', selectable: false, uuid: 'b1', connection: 'organization' }],
+      folders: [folder('folder_f1', [child]), folder('folder_f2')]
+    })
+
+    expect(result.map((o) => [o.key, o.type, o.childrenCount])).toEqual([
+      ['group_prod', 'group', 1],
+      ['folder_f1', 'group', 1],
+      ['folder_f2', 'group', 0],
+      ['bastion_b1', 'bastion', 0]
+    ])
+    expect(result[1]).toMatchObject({ label: 'folder_f1', selectable: false, level: 0, children: [child] })
+  })
+
+  it('keeps the favorites of personal hosts and of bastion assets in separate groups, ahead of the other groups', () => {
+    const favorite = { ...personal('1', 'prod'), key: 'favorite_personal_1' }
+    const bastionFavorite: TreeHostOption = {
+      key: 'favorite_c1',
+      label: '10.2.1.24',
+      type: 'bastion_child',
+      selectable: true,
+      uuid: 'c1',
+      connection: 'jumpserver',
+      organizationUuid: 'b1'
+    }
+    const labels = { favorites: 'Favorites', personal: 'Direct', bastion: 'Bastion' }
+    const result = formatHosts({ personal: [personal('1', 'prod'), personal('2')], favorites: [bastionFavorite, favorite] }, labels)
+
+    expect(result.map((o) => [o.key, o.title, o.label, o.childrenCount])).toEqual([
+      ['personal_2', undefined, '10.0.0.2', undefined],
+      ['favorites_personal', 'Favorites', 'Direct', 1],
+      ['favorites_bastion', 'Favorites', 'Bastion', 1],
+      ['group_prod', undefined, 'prod', 1]
+    ])
+    expect(result[1]).toMatchObject({ type: 'group', selectable: false, level: 0, children: [favorite] })
+    expect(result[2].children).toEqual([bastionFavorite])
+    // A workspace without favorites has no group
+    expect(formatHosts({ favorites: [] }, labels)).toEqual([])
+    expect(formatHosts({ favorites: [favorite] }, labels).map((o) => o.key)).toEqual(['favorites_personal'])
+    expect(formatHosts({ favorites: [bastionFavorite] })[0]).toMatchObject({ key: 'favorites_bastion', title: '', label: '' })
+  })
+
+  it('returns an empty list when the backend sends nothing', () => {
+    expect(formatHosts({})).toEqual([])
+    expect(
+      formatHosts({ jumpservers: [{ key: 'b', label: '', type: 'bastion', selectable: false, uuid: 'b', connection: 'organization' }] })[0]
+    ).toMatchObject({
+      label: '',
+      childrenCount: 0
+    })
   })
 })

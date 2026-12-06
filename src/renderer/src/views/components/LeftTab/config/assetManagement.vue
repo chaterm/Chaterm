@@ -711,8 +711,8 @@ const handleBatchDelete = () => {
 }
 
 :deep(.data-source-tag.manual-tag) {
-  background-color: rgba(82, 196, 26, 0.12) !important;
-  border-color: rgba(82, 196, 26, 0.24) !important;
+  background-color: color-mix(in srgb, var(--success-color) 12%, transparent) !important;
+  border-color: color-mix(in srgb, var(--success-color) 24%, transparent) !important;
   color: #6ea73f !important;
 }
 

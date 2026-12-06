@@ -915,14 +915,15 @@ onBeforeUnmount(() => {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 12px;
+    // Same offsets and title size as .panel_header / .panel_title on the other sidebars.
+    padding: 16px 16px 8px 16px;
     // Unified background across header / search / tree so no harsh divider
     // splits the sidebar into bands.
     background: var(--bg-color-secondary);
   }
 
   &__title {
-    font-size: var(--font-size-sm);
+    font-size: var(--font-size-md);
     font-weight: 600;
   }
 
@@ -986,7 +987,7 @@ onBeforeUnmount(() => {
   }
 
   &__group-menu-item--danger {
-    color: #ef4444;
+    color: var(--error-color);
   }
 }
 </style>
@@ -1050,11 +1051,11 @@ onBeforeUnmount(() => {
   }
 
   .db-sidebar__group-menu-item--danger {
-    color: #ef4444 !important;
+    color: var(--error-color) !important;
 
     &:hover {
       background: rgb(239 68 68 / 10%) !important;
-      color: #ef4444 !important;
+      color: var(--error-color) !important;
     }
   }
 
@@ -1239,11 +1240,11 @@ onBeforeUnmount(() => {
 // Danger tone for destructive actions in the context menu. Scoped under
 // `.db-sidebar__group-menu` so it doesn't leak to other overlays.
 .db-sidebar__group-menu .ant-dropdown-menu-item.db-sidebar__group-menu-item--danger {
-  color: #ef4444;
+  color: var(--error-color);
 
   &:hover {
     background: rgb(239 68 68 / 10%);
-    color: #ef4444;
+    color: var(--error-color);
   }
 }
 </style>

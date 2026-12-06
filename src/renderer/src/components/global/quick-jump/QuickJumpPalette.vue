@@ -71,6 +71,11 @@
                   <span class="quick-jump-switcher"></span>
                   <FileOutlined class="quick-jump-node-icon" />
                 </template>
+                <component
+                  :is="GROUP_ICONS[row.group]"
+                  v-else
+                  class="quick-jump-node-icon quick-jump-item-icon"
+                />
                 <span class="quick-jump-title">{{ row.item.title }}</span>
                 <span
                   v-if="quickCommandPrivacy.enabled && row.group === 'snippets'"
@@ -85,6 +90,11 @@
               </template>
             </div>
           </div>
+          <div class="quick-jump-footer">
+            <span><kbd>↑</kbd><kbd>↓</kbd>{{ t('quickJump.navigate') }}</span>
+            <span><kbd>↵</kbd>{{ t('quickJump.open') }}</span>
+            <span><kbd>Esc</kbd>{{ t('common.close') }}</span>
+          </div>
         </div>
       </div>
     </Transition>
@@ -98,11 +108,14 @@ import { message } from 'ant-design-vue'
 import {
   CaretDownFilled,
   CaretRightFilled,
+  CodeOutlined,
   DownOutlined,
   FileOutlined,
   FolderOpenOutlined,
   FolderOutlined,
-  RightOutlined
+  LaptopOutlined,
+  RightOutlined,
+  ThunderboltOutlined
 } from '@ant-design/icons-vue'
 import eventBus from '@/utils/eventBus'
 import { QUICK_COMMAND_MASK, useQuickCommandPrivacyStore } from '@/store/quickCommandPrivacyStore'
@@ -138,6 +151,15 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+// Leading icon of a flat result row, so the kind of result is readable without the group header.
+const GROUP_ICONS: Record<QuickJumpGroupKey, typeof LaptopOutlined> = {
+  recent: LaptopOutlined,
+  hosts: LaptopOutlined,
+  tabs: CodeOutlined,
+  snippets: ThunderboltOutlined,
+  knowledge: FileOutlined
+}
 const quickCommandPrivacy = useQuickCommandPrivacyStore()
 const api = window.api
 
@@ -390,6 +412,8 @@ const handleKeydown = (event: KeyboardEvent): void => {
   justify-content: center;
   align-items: flex-start;
   padding-top: 12vh;
+  // Dim the window so the terminal text behind does not compete with the results.
+  background: rgba(0, 0, 0, 0.35);
 }
 
 .quick-jump-panel {
@@ -468,7 +492,7 @@ const handleKeydown = (event: KeyboardEvent): void => {
   width: 16px;
   text-align: center;
   color: var(--text-color-tertiary);
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
 }
 
 .quick-jump-node-icon {
@@ -476,8 +500,36 @@ const handleKeydown = (event: KeyboardEvent): void => {
   font-size: var(--font-size-md);
 }
 
+.quick-jump-item-icon {
+  align-self: center;
+  color: var(--text-color-tertiary);
+}
+
 .quick-jump-chevron {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
+}
+
+.quick-jump-footer {
+  display: flex;
+  gap: 16px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--border-color-light);
+  color: var(--text-color-tertiary);
+  font-size: var(--font-size-2xs);
+
+  kbd {
+    display: inline-block;
+    min-width: 16px;
+    margin-right: 4px;
+    padding: 1px 4px;
+    border: 1px solid var(--border-color-light);
+    border-radius: var(--radius-sm);
+    background: var(--hover-bg-color);
+    font-family: inherit;
+    font-size: var(--font-size-3xs);
+    line-height: 14px;
+    text-align: center;
+  }
 }
 
 .quick-jump-title {

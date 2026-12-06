@@ -725,7 +725,9 @@ export default {
   quickJump: {
     placeholder: '搜索主机、标签页、快捷命令、知识库',
     hosts: '主机',
-    tabs: '标签页'
+    tabs: '标签页',
+    navigate: '选择',
+    open: '打开'
   },
   shortcuts: {
     actions: {
@@ -1367,6 +1369,8 @@ export default {
     selectAll: '全选',
     deselectAll: '取消全选',
     clearSelection: '清空',
+    selectedHostCount: '已选 {count} 台',
+    toggleGroupSelection: '选择或取消该分组的全部主机',
     addSelected: '添加所选({count})',
     switchNotSupportAgent: '网络设备不支持 Agent 模式，已自动切换为 Command 模式',
     contextTruncating: '正在自动压缩上下文信息',
@@ -1385,6 +1389,7 @@ export default {
     },
     subagentsTitle: '{count} 个子代理',
     subagentStatus: {
+      queued: '排队中',
       running: '运行中',
       success: '完成',
       failed: '失败',

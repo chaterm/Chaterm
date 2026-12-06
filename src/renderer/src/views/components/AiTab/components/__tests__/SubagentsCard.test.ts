@@ -145,6 +145,34 @@ describe('SubagentsCard', () => {
     expect(getPage).toHaveBeenCalledTimes(3)
   })
 
+  it('shows a queued subagent as unfinished and follows it until it is stopped', async () => {
+    vi.useFakeTimers()
+    const queued: SubagentInfo = { taskId: 't4', host: '10.0.0.4', task: 'check load', status: 'queued' }
+    getPage.mockResolvedValue(conversation())
+    const wrapper = mount(SubagentsCard, { props: { agents: [done, queued] }, global })
+
+    expect(wrapper.find('.subagents-progress').text()).toBe('1/2')
+    expect(rows(wrapper)[1].find('.subagent-status').classes()).toContain('status-queued')
+    expect(rows(wrapper)[1].find('.subagent-status').attributes('title')).toBe('ai.subagentStatus.queued')
+
+    await rows(wrapper)[1].trigger('click')
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(getPage).toHaveBeenCalledTimes(2)
+
+    // Starting does not end the refresh; being stopped without ever running does.
+    await wrapper.setProps({ agents: [done, { ...queued, status: 'running' }] })
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(getPage).toHaveBeenCalledTimes(3)
+
+    await wrapper.setProps({ agents: [done, { ...queued, status: 'cancelled' }] })
+    await flushPromises()
+    expect(getPage).toHaveBeenCalledTimes(4)
+    expect(wrapper.find('.subagents-progress').text()).toBe('2/2')
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(getPage).toHaveBeenCalledTimes(4)
+  })
+
   it('stops reading when the row is collapsed or the card goes away', async () => {
     vi.useFakeTimers()
     const wrapper = mount(SubagentsCard, { props: { agents: [running, { ...running, taskId: 't4', host: '10.0.0.4' }] }, global })

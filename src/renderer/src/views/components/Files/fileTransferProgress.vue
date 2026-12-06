@@ -695,9 +695,9 @@ onBeforeUnmount(() => {
   height: 18px;
   padding: 0 5px;
   border-radius: var(--radius-lg);
-  background: #ff4d4f;
+  background: var(--error-color);
   color: #fff;
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   line-height: 18px;
   text-align: center;
   font-weight: 600;
@@ -729,7 +729,7 @@ onBeforeUnmount(() => {
 }
 
 .subgroup-title {
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   color: var(--text-color);
   opacity: 0.85;
   margin: 6px 0;
@@ -857,7 +857,7 @@ onBeforeUnmount(() => {
 }
 
 .expand-btn :deep(.anticon) {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   transition: none !important;
 }
 
@@ -868,7 +868,7 @@ onBeforeUnmount(() => {
 
 .message-row {
   font-size: var(--font-size-xs);
-  color: #ff4d4f;
+  color: var(--error-color);
   margin-top: 2px;
 }
 
@@ -880,7 +880,7 @@ onBeforeUnmount(() => {
 .file-progress.ant-progress-status-success :deep(.ant-progress-text),
 .file-progress.ant-progress-status-success :deep(.ant-progress-text .anticon),
 .file-progress.ant-progress-status-success :deep(.anticon) {
-  color: #52c41a !important;
+  color: var(--success-color) !important;
 }
 
 .file-progress :deep(.ant-progress:not(.ant-progress-status-success) .ant-progress-bg) {
@@ -888,15 +888,15 @@ onBeforeUnmount(() => {
 }
 
 .file-progress :deep(.ant-progress-status-success .ant-progress-bg) {
-  background-color: #52c41a !important;
+  background-color: var(--success-color) !important;
 }
 
 .file-progress :deep(.ant-progress-status-success .ant-progress-text) {
-  color: #52c41a !important;
+  color: var(--success-color) !important;
 }
 
 .file-progress :deep(.ant-progress-status-success .anticon) {
-  color: #52c41a !important;
+  color: var(--success-color) !important;
 }
 
 .transferBody::-webkit-scrollbar {

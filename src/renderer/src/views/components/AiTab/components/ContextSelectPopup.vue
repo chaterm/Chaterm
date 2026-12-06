@@ -90,9 +90,9 @@
             v-for="(item, index) in filteredHostOptions"
             :key="item.value"
           >
-            <!-- Jumpserver parent node -->
+            <!-- Group node: a personal asset group or a bastion host -->
             <div
-              v-if="isBastionHostType(item.type)"
+              v-if="isHostGroupType(item.type)"
               class="select-item select-group"
               :class="{
                 hovered: hovered === item.value,
@@ -103,20 +103,45 @@
               @mouseleave="hovered = null"
               @click="toggleJumpserverExpand(item.key)"
             >
+              <ChatIcon
+                name="chevronRight"
+                class="toggle-icon"
+              />
+              <ChatIcon
+                :name="groupIcon(item)"
+                class="group-icon"
+              />
               <span class="item-label group-label">
-                {{ item.label }}
+                {{ item.title || item.label
+                }}<span
+                  v-if="item.title"
+                  class="host-item-remark"
+                >
+                  {{ ' ' }}{{ item.label }}
+                </span>
               </span>
-              <span class="group-badge">{{ item.childrenCount || 0 }}</span>
-              <span class="group-toggle">
+              <span
+                class="group-count"
+                :class="{ 'has-selected': groupSelection(item).selected > 0 }"
+              >
+                <template v-if="groupSelection(item).selected > 0">{{ groupSelection(item).selected }}/</template>{{ item.childrenCount || 0 }}
+              </span>
+              <span
+                v-if="chatTypeValue === 'agent' && groupSelection(item).total > 0"
+                class="group-checkbox"
+                :class="groupCheckState(item)"
+                role="checkbox"
+                :aria-checked="groupAriaChecked(item)"
+                :title="$t('ai.toggleGroupSelection')"
+                @click.stop="toggleGroupSelection(item)"
+              >
                 <ChatIcon
-                  v-if="item.expanded"
-                  name="chevronDown"
-                  class="toggle-icon"
+                  v-if="groupCheckState(item) === 'is-checked'"
+                  name="check"
                 />
                 <ChatIcon
-                  v-else
-                  name="chevronRight"
-                  class="toggle-icon"
+                  v-else-if="groupCheckState(item) === 'is-partial'"
+                  name="minus"
                 />
               </span>
             </div>
@@ -127,14 +152,18 @@
               :class="{
                 hovered: hovered === item.value,
                 'keyboard-selected': keyboardSelectedIndex === index,
-                'select-child': item.level === 1
+                'select-child': item.level === 1,
+                'is-selected': isHostSelected(item)
               }"
-              :style="{ paddingLeft: item.level === 1 ? '24px' : '6px' }"
               :data-onboarding-id="item.uuid === 'localhost' || item.label === '127.0.0.1' ? 'ai-localhost-option' : undefined"
               @mouseover="handleMouseOver(item.value, index)"
               @mouseleave="hovered = null"
               @click="onHostClick(item)"
             >
+              <ChatIcon
+                name="host"
+                class="item-icon-svg"
+              />
               <span class="item-label">
                 {{ item.label
                 }}<span
@@ -195,6 +224,12 @@
               {{ $t('ai.clearSelection') }}
             </span>
           </div>
+          <span
+            v-if="hosts.length > 0"
+            class="batch-selected-count"
+          >
+            {{ $t('ai.selectedHostCount', { count: hosts.length }) }}
+          </span>
         </div>
       </div>
 
@@ -330,8 +365,8 @@ import SkeletonRows from '@/components/global/skeleton/SkeletonRows.vue'
 import type { ChatIconName } from '../chatIcons'
 // Outline icons shared with the left sidebar.
 import { contextInjectionKey } from '../composables/useContext'
-import type { ContextMenuLevel } from '../types'
-import { isBastionHostType } from '../types'
+import type { ContextMenuLevel, HostOption } from '../types'
+import { isBastionHostType, isHostGroupType } from '../types'
 
 interface Props {
   mode?: 'create' | 'edit'
@@ -369,6 +404,8 @@ const {
   isHostSelected,
   onHostClick,
   toggleJumpserverExpand,
+  groupSelection,
+  toggleGroupSelection,
   selectAllHosts,
   clearAllHosts,
   allVisibleHostsSelected,
@@ -403,6 +440,24 @@ const handleSearchKeyDownWithInput = (e: KeyboardEvent) => {
 
 const handleMenuMouseOver = (index: number) => {
   keyboardSelectedIndex.value = index
+}
+
+const groupIcon = (group: HostOption): ChatIconName => {
+  if (isBastionHostType(group.type)) return 'terminal'
+  return group.key.startsWith('favorites_') ? 'star' : 'folder'
+}
+
+// Tri-state of a group's checkbox: every host selected, some, or none
+const groupCheckState = (group: HostOption): 'is-checked' | 'is-partial' | '' => {
+  const { selected, total } = groupSelection(group)
+  if (selected === 0) return ''
+  return selected === total ? 'is-checked' : 'is-partial'
+}
+
+const groupAriaChecked = (group: HostOption): 'true' | 'false' | 'mixed' => {
+  const state = groupCheckState(group)
+  if (state === 'is-partial') return 'mixed'
+  return state === 'is-checked' ? 'true' : 'false'
 }
 
 const popupStyle = computed<CSSProperties>(() => {
@@ -469,11 +524,11 @@ void searchInputRef
 .context-select-popup {
   --popup-bg-color: var(--bg-color);
 
-  width: 240px;
+  width: 272px;
   border-radius: var(--radius-md);
   box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.15);
   border: 1px solid var(--border-color);
-  max-height: 280px;
+  max-height: 320px;
   z-index: 1000;
   position: fixed;
   overflow: hidden;
@@ -600,7 +655,7 @@ void searchInputRef
   scrollbar-color: var(--bg-color-quinary) var(--bg-color-senary);
 
   &.has-footer {
-    max-height: 184px;
+    max-height: 224px;
   }
 
   &::-webkit-scrollbar {
@@ -675,51 +730,101 @@ void searchInputRef
     outline-offset: -2px;
   }
 
+  &.is-selected .item-icon-svg {
+    color: var(--primary-color);
+    opacity: 1;
+  }
+
   &.select-group {
-    background-color: var(--bg-color-secondary);
     font-weight: 500;
 
-    .group-label {
-      flex: 1;
-      color: var(--text-color);
-      margin-right: 6px;
+    .toggle-icon {
+      font-size: 10px;
+      margin-right: 4px;
+      color: var(--text-color-tertiary);
+      flex-shrink: 0;
+      transition: transform var(--motion-duration-base) var(--motion-ease);
     }
 
-    .group-badge {
-      font-size: 10px;
-      padding: 0 6px;
-      background-color: var(--bg-color-quaternary);
-      border-radius: 10px;
+    &.expanded .toggle-icon {
+      transform: rotate(90deg);
+    }
+
+    .group-icon {
+      margin-right: 6px;
+      font-size: var(--font-size-sm);
       color: var(--text-color-secondary);
+      flex-shrink: 0;
+    }
+
+    .group-label {
+      color: var(--text-color);
+    }
+
+    .group-count {
+      font-size: 10px;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+      padding: 0 6px;
       margin-left: 6px;
       line-height: 16px;
-      min-width: 24px;
-      text-align: center;
+      border-radius: var(--radius-full);
+      color: var(--text-color-tertiary);
+      background-color: var(--hover-bg-color);
+      flex-shrink: 0;
+      transition:
+        color var(--motion-duration-fast) var(--motion-ease),
+        background-color var(--motion-duration-fast) var(--motion-ease);
+
+      &.has-selected {
+        color: var(--primary-color);
+        background-color: color-mix(in srgb, var(--primary-color) 14%, transparent);
+      }
     }
 
-    .group-toggle {
-      width: 16px;
-      display: flex;
+    .group-checkbox {
+      width: 14px;
+      height: 14px;
+      margin-left: 8px;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      margin-left: 8px;
+      flex-shrink: 0;
+      font-size: 10px;
+      color: #fff;
+      border: 1px solid var(--text-color-tertiary);
+      border-radius: var(--radius-sm);
+      transition:
+        border-color var(--motion-duration-fast) var(--motion-ease),
+        background-color var(--motion-duration-fast) var(--motion-ease),
+        box-shadow var(--motion-duration-fast) var(--motion-ease);
 
-      .toggle-icon {
-        font-size: 10px;
-        color: var(--text-color-tertiary);
-        transition: transform var(--motion-duration-base) var(--motion-ease);
+      &:hover {
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-color) 18%, transparent);
+      }
+
+      &.is-checked,
+      &.is-partial {
+        border-color: var(--primary-color);
+        background-color: var(--primary-color);
       }
     }
   }
 
+  // Children hang off a guide line that runs under the group's chevron
   &.select-child {
-    border-left: 2px solid var(--border-color-light);
-    margin-left: 12px;
-    border-radius: 0 4px 4px 0;
+    position: relative;
+    padding-left: 26px;
 
-    &:hover,
-    &.hovered {
-      border-left-color: var(--primary-color);
+    &::before {
+      content: '';
+      position: absolute;
+      left: 13px;
+      top: -1px;
+      bottom: -1px;
+      width: 1px;
+      background: var(--border-color);
     }
   }
 }
@@ -774,6 +879,13 @@ void searchInputRef
     .batch-icon {
       font-size: var(--font-size-xs);
     }
+  }
+
+  .batch-selected-count {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--primary-color);
+    flex-shrink: 0;
   }
 }
 </style>

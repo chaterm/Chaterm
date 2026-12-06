@@ -1135,8 +1135,8 @@ const toggleMacroRecording = () => {
     align-items: center;
     justify-content: space-between;
     padding: 8px 12px;
-    background-color: rgba(255, 77, 79, 0.1);
-    border-bottom: 1px solid rgba(255, 77, 79, 0.3);
+    background-color: color-mix(in srgb, var(--error-color) 10%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--error-color) 30%, transparent);
 
     .recording-info {
       display: flex;
@@ -1148,13 +1148,13 @@ const toggleMacroRecording = () => {
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background-color: #ff4d4f;
+      background-color: var(--error-color);
       animation: blink 1s ease-in-out infinite;
     }
 
     .recording-text {
       font-size: var(--font-size-xs);
-      color: #ff4d4f;
+      color: var(--error-color);
       font-weight: 500;
     }
 
@@ -1165,21 +1165,21 @@ const toggleMacroRecording = () => {
     }
 
     .recording-count {
-      font-size: 11px;
+      font-size: var(--font-size-2xs);
       color: var(--text-secondary-color);
       position: relative;
       top: 2px;
     }
 
     .stop-btn {
-      color: #ff4d4f;
+      color: var(--error-color);
       font-size: var(--font-size-xs);
       padding: 2px 8px;
       height: auto;
       flex-shrink: 0;
 
       &:hover {
-        background-color: rgba(255, 77, 79, 0.2);
+        background-color: color-mix(in srgb, var(--error-color) 20%, transparent);
       }
     }
 
@@ -1256,7 +1256,7 @@ const toggleMacroRecording = () => {
 
     .macro-btn {
       &.recording {
-        color: #ff4d4f;
+        color: var(--error-color);
         animation: pulse 1.5s ease-in-out infinite;
       }
     }
@@ -1607,7 +1607,7 @@ const toggleMacroRecording = () => {
     }
 
     .snippet-preview {
-      font-size: 11px;
+      font-size: var(--font-size-2xs);
       color: var(--text-secondary-color);
       white-space: nowrap;
       overflow: hidden;
@@ -1688,7 +1688,7 @@ const toggleMacroRecording = () => {
         &.confirm {
           &:hover {
             background-color: #f6ffed;
-            color: #52c41a;
+            color: var(--success-color);
           }
         }
 
@@ -1819,7 +1819,7 @@ const toggleMacroRecording = () => {
 
     span {
       color: var(--text-color-secondary, #666);
-      font-size: 11px;
+      font-size: var(--font-size-2xs);
     }
 
     code {
@@ -1827,7 +1827,7 @@ const toggleMacroRecording = () => {
       padding: 2px 4px;
       border-radius: var(--radius-sm);
       font-family: 'Consolas', 'Monaco', monospace;
-      font-size: 11px;
+      font-size: var(--font-size-2xs);
       color: var(--primary-color);
       margin: 0 2px;
     }
@@ -1843,7 +1843,7 @@ const toggleMacroRecording = () => {
         padding: 2px 6px;
         border-radius: var(--radius-sm);
         font-family: 'Consolas', 'Monaco', monospace;
-        font-size: 10px;
+        font-size: var(--font-size-3xs);
         color: var(--text-color, #333);
         border: 1px solid var(--border-color, #e1e1e1);
       }
@@ -1868,7 +1868,7 @@ const toggleMacroRecording = () => {
       border: none;
       padding: 4px 8px;
       border-radius: var(--radius-sm);
-      font-size: 11px;
+      font-size: var(--font-size-2xs);
       cursor: pointer;
       transition: background-color var(--motion-duration-base) var(--motion-ease);
 
@@ -1877,7 +1877,7 @@ const toggleMacroRecording = () => {
       }
 
       &.copied {
-        background: #52c41a;
+        background: var(--success-color);
       }
     }
   }
@@ -1888,7 +1888,7 @@ const toggleMacroRecording = () => {
     padding: 12px 2px;
     border-radius: var(--radius-sm);
     font-family: 'Consolas', 'Monaco', monospace;
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     line-height: 1.6;
     margin: 0;
     overflow-x: auto;

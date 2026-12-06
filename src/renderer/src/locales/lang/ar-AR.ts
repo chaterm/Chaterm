@@ -732,7 +732,9 @@ export default {
   quickJump: {
     placeholder: 'ابحث في المضيفات والتبويبات والأوامر السريعة وقاعدة المعرفة',
     hosts: 'المضيفات',
-    tabs: 'التبويبات'
+    tabs: 'التبويبات',
+    navigate: 'تنقل',
+    open: 'فتح'
   },
   shortcuts: {
     actions: {
@@ -1378,6 +1380,8 @@ export default {
     selectAll: 'اختيار الكل',
     deselectAll: 'إلغاء الاختيار الكلي',
     clearSelection: 'مسح الاختيار',
+    selectedHostCount: 'تم اختيار {count}',
+    toggleGroupSelection: 'تحديد أو إلغاء تحديد جميع الأجهزة في هذه المجموعة',
     addSelected: 'إضافة المختار ({count})',
     switchNotSupportAgent: 'الأجهزة الشبكية لا تدعم وضع الذكاء الاصطناعي, تم التبديل تلقائيا إلى وضع الأمر',
     contextTruncating: 'يجري ضغط معلومات السياق تلقائياً',
@@ -1396,6 +1400,7 @@ export default {
     },
     subagentsTitle: '{count} وكلاء فرعيين',
     subagentStatus: {
+      queued: 'في الانتظار',
       running: 'قيد التشغيل',
       success: 'اكتمل',
       failed: 'فشل',

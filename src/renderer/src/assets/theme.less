@@ -14,7 +14,8 @@
   --radius-xl: 12px;
   --radius-full: 999px;
 
-  // Font size: chips and badges / caption / dense UI / body / title / heading
+  // Font size: keycaps and counters / chips and badges / caption / dense UI / body / title / heading
+  --font-size-3xs: 10px;
   --font-size-2xs: 11px;
   --font-size-xs: 12px;
   --font-size-sm: 13px;
@@ -997,8 +998,8 @@ body {
 
 .ant-modal-confirm .ant-modal-confirm-btns .ant-btn-dangerous {
   color: #fff !important;
-  background-color: #ff4d4f !important;
-  border-color: #ff4d4f !important;
+  background-color: var(--error-color) !important;
+  border-color: var(--error-color) !important;
 }
 
 // Popconfirm: the surface, title and cancel button come from the Popover,
@@ -1007,8 +1008,8 @@ body {
 .ant-popover .ant-popconfirm-buttons .ant-btn-primary,
 .ant-popover .ant-popconfirm-buttons .ant-btn-dangerous {
   color: #fff !important;
-  background-color: #ff4d4f !important;
-  border-color: #ff4d4f !important;
+  background-color: var(--error-color) !important;
+  border-color: var(--error-color) !important;
 }
 
 // Input box clear icon styles
@@ -1036,7 +1037,9 @@ body {
   color: var(--text-color) !important;
 }
 
-/*Right click menu styles*/
+// Right-click menus. Every menu in the app uses these metrics: 4px menu padding,
+// 28px rows, 13px regular text. The hand-built .context-menu blocks in
+// TerminalLayout.vue and Workspace/index.vue repeat them.
 .v-contextmenu {
   background-color: var(--bg-color) !important;
   border: 1px solid var(--border-color) !important;
@@ -1044,20 +1047,20 @@ body {
   box-shadow:
     0 4px 20px rgba(0, 0, 0, 0.15),
     0 2px 8px rgba(0, 0, 0, 0.1) !important;
-  padding: 6px !important;
+  padding: 4px !important;
   min-width: 180px;
   backdrop-filter: blur(10px);
 }
 
 .v-contextmenu .v-contextmenu-item {
   height: auto !important;
-  min-height: 32px;
-  padding: 8px 12px !important;
-  margin: 2px 0;
+  min-height: 28px;
+  padding: 6px 12px !important;
+  margin: 1px 0;
   color: var(--text-color) !important;
   border-radius: var(--radius-md) !important;
   font-size: var(--font-size-sm);
-  font-weight: 500;
+  font-weight: 400;
   transition:
     color var(--motion-duration-base) var(--motion-ease),
     background-color var(--motion-duration-base) var(--motion-ease),
@@ -1079,13 +1082,13 @@ body {
 
 .v-contextmenu .v-contextmenu-submenu .v-contextmenu-submenu-title {
   height: auto !important;
-  min-height: 32px;
-  padding: 8px 12px !important;
-  margin: 2px 0;
+  min-height: 28px;
+  padding: 6px 12px !important;
+  margin: 1px 0;
   color: var(--text-color) !important;
   border-radius: var(--radius-md) !important;
   font-size: var(--font-size-sm);
-  font-weight: 500;
+  font-weight: 400;
   transition:
     color var(--motion-duration-base) var(--motion-ease),
     background-color var(--motion-duration-base) var(--motion-ease),
@@ -1112,7 +1115,7 @@ body {
   box-shadow:
     0 4px 20px rgba(0, 0, 0, 0.15),
     0 2px 8px rgba(0, 0, 0, 0.1) !important;
-  padding: 6px !important;
+  padding: 4px !important;
   backdrop-filter: blur(10px);
 }
 // Command dialog styles
@@ -1241,7 +1244,7 @@ body {
 
     .ant-switch-loading-icon {
       top: 2px;
-      font-size: 10px;
+      font-size: var(--font-size-3xs);
     }
 
     .ant-switch-inner {
@@ -1321,20 +1324,20 @@ body {
   // Enhanced status colors
   .status-success {
     color: var(--success-color);
-    background-color: rgba(16, 185, 129, 0.15);
-    border-color: rgba(16, 185, 129, 0.3);
+    background-color: color-mix(in srgb, var(--success-color) 15%, transparent);
+    border-color: color-mix(in srgb, var(--success-color) 30%, transparent);
   }
 
   .status-warning {
     color: var(--warning-color);
-    background-color: rgba(245, 158, 11, 0.15);
-    border-color: rgba(245, 158, 11, 0.3);
+    background-color: color-mix(in srgb, var(--warning-color) 15%, transparent);
+    border-color: color-mix(in srgb, var(--warning-color) 30%, transparent);
   }
 
   .status-error {
     color: var(--error-color);
-    background-color: rgba(239, 68, 68, 0.15);
-    border-color: rgba(239, 68, 68, 0.3);
+    background-color: color-mix(in srgb, var(--error-color) 15%, transparent);
+    border-color: color-mix(in srgb, var(--error-color) 30%, transparent);
   }
 
   .status-info {

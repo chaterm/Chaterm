@@ -204,7 +204,7 @@ const { store } = props
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #52c41a;
+  color: var(--success-color);
   font-size: var(--font-size-md);
   margin-top: 1px;
 }

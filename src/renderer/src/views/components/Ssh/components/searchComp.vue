@@ -347,7 +347,7 @@ watch([searchTerm, searchOptions], ([newTerm, options], [, previousOptions]) => 
   background: var(--bg-color-quaternary);
   border-radius: var(--radius-sm);
   padding: 1px 6px;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: var(--text-color-secondary);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-weight: 500;
@@ -356,7 +356,7 @@ watch([searchTerm, searchOptions], ([newTerm, options], [, previousOptions]) => 
   white-space: nowrap;
 
   .results-text {
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     font-weight: 600;
     letter-spacing: 0.3px;
   }
@@ -378,7 +378,7 @@ watch([searchTerm, searchOptions], ([newTerm, options], [, previousOptions]) => 
 .search-toggle {
   border-radius: var(--radius-sm);
   font-family: Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
 
   &.active {
     background: rgba(0, 122, 255, 0.18);
@@ -388,7 +388,7 @@ watch([searchTerm, searchOptions], ([newTerm, options], [, previousOptions]) => 
 }
 
 .search-input.invalid {
-  color: #ff4d4f;
+  color: var(--error-color);
 }
 
 .search-button {
@@ -459,8 +459,8 @@ watch([searchTerm, searchOptions], ([newTerm, options], [, previousOptions]) => 
   color: var(--text-color-tertiary);
 
   &:hover:not(:disabled) {
-    background: #ff3b30;
-    border-color: #ff3b30;
+    background: var(--error-color);
+    border-color: var(--error-color);
     color: white;
   }
 

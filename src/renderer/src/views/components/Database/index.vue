@@ -1107,7 +1107,7 @@ const handleTableAction = async (payload: { action: TableActionKind; ctx: TableA
     color: var(--text-color-secondary, #8a94a6);
 
     &--error {
-      color: #ef4444;
+      color: var(--error-color);
     }
   }
 

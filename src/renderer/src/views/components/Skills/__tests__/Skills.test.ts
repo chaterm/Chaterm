@@ -126,7 +126,7 @@ describe('SkillsPanel', () => {
     await wrapper.find('.item-search').setValue('health')
     expect(wrapper.findAll('.item-row')).toHaveLength(1)
     await wrapper.find('.item-search').setValue('nothing')
-    expect(wrapper.find('.item-empty').exists()).toBe(true)
+    expect(wrapper.find('.empty-state').exists()).toBe(true)
   })
 
   it('toggles a skill without opening it, and reverts when the change fails', async () => {

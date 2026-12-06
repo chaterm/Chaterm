@@ -6,7 +6,14 @@ import { THEME_PRESETS } from '../../../../shared/themes/presets'
 describe('buildAntdTheme', () => {
   it('uses the dark algorithm, seeds the background and keeps the accent for dark presets', () => {
     const result = buildAntdTheme(THEME_PRESETS.dark)
-    expect(result.token).toEqual({ colorPrimary: '#3b82f6', colorTextBase: '#e0e0e0', colorBgBase: '#141414' })
+    expect(result.token).toEqual({
+      colorPrimary: '#3b82f6',
+      colorTextBase: '#e0e0e0',
+      colorBgBase: '#141414',
+      colorError: '#ef4444',
+      colorSuccess: '#10b981',
+      colorWarning: '#f59e0b'
+    })
 
     // Dark surfaces come from Ant Design's dark algorithm...
     const seed = { ...theme.defaultSeed, ...result.token }
@@ -17,13 +24,23 @@ describe('buildAntdTheme', () => {
     // ...but the primary color stays the preset accent instead of the darkened one.
     expect(stock.colorPrimary).not.toBe('#3b82f6')
     expect(derived.colorPrimary).toBe('#3b82f6')
+    // The status colors stay the theme's too, so Ant Design matches --error-color and friends.
+    expect(derived.colorError).toBe('#ef4444')
+    expect(derived.colorSuccess).toBe('#10b981')
+    expect(derived.colorWarning).toBe('#f59e0b')
   })
 
   it('uses the default algorithm and leaves the background unseeded for light presets', () => {
     const preset = THEME_PRESETS['flexoki-light']
     const result = buildAntdTheme(preset)
     expect(result.algorithm).toBe(theme.defaultAlgorithm)
-    expect(result.token).toEqual({ colorPrimary: preset.uiTokens['--button-bg-color'], colorTextBase: preset.uiTokens['--text-color'] })
+    expect(result.token).toEqual({
+      colorPrimary: preset.uiTokens['--button-bg-color'],
+      colorTextBase: preset.uiTokens['--text-color'],
+      colorError: preset.uiTokens['--error-color'],
+      colorSuccess: preset.uiTokens['--success-color'],
+      colorWarning: preset.uiTokens['--warning-color']
+    })
   })
 
   it('points input and select tokens at the theme CSS variables', () => {

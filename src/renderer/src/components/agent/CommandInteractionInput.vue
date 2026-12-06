@@ -643,18 +643,18 @@ function switchToOptions(): void {
   align-items: center;
   padding: 0 8px;
   font-family: monospace;
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   font-weight: 500;
   height: 22px;
   border-radius: var(--radius-sm);
-  background-color: rgba(255, 77, 79, 0.1);
-  border: 1px solid rgba(255, 77, 79, 0.2);
+  background-color: color-mix(in srgb, var(--error-color) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--error-color) 20%, transparent);
   color: var(--error-color, #ff4d4f);
 }
 
 .header-cancel-btn:hover {
-  background-color: rgba(255, 77, 79, 0.2);
-  border-color: rgba(255, 77, 79, 0.4);
+  background-color: color-mix(in srgb, var(--error-color) 20%, transparent);
+  border-color: color-mix(in srgb, var(--error-color) 40%, transparent);
 }
 
 .more-btn {

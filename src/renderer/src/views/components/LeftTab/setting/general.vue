@@ -73,8 +73,8 @@
                 @click="selectDefaultBackground"
               >
                 <div class="default-bg-placeholder">
-                  <desktop-outlined style="font-size: 20px; margin-bottom: 4px" />
-                  <span style="font-size: 10px">{{ $t('user.backgroundDefault') }}</span>
+                  <desktop-outlined style="font-size: var(--font-size-xl); margin-bottom: 4px" />
+                  <span style="font-size: var(--font-size-3xs)">{{ $t('user.backgroundDefault') }}</span>
                 </div>
               </div>
 
@@ -123,7 +123,7 @@
                   @click="selectBackgroundImage"
                 >
                   <div class="upload-placeholder">
-                    <upload-outlined style="font-size: 20px" />
+                    <upload-outlined style="font-size: var(--font-size-xl)" />
                   </div>
                 </div>
               </div>
@@ -922,30 +922,33 @@ const saveEditorConfig = async () => {
   width: 240px !important;
 }
 
+/* Secondary action, same neutral fill as the setting buttons on the terminal and billing pages. */
 .setting-button {
   min-width: 120px;
   color: var(--text-color);
-  background-color: var(--button-bg-color);
-  border-color: var(--button-bg-color);
+  background-color: var(--bg-color-octonary);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .setting-button:hover,
 .setting-button:focus {
-  background-color: var(--button-hover-bg);
-  border-color: var(--button-hover-bg);
+  color: var(--text-color);
+  background-color: var(--bg-color-novenary);
+  border-color: transparent;
 }
 
 .theme-light .setting-button {
   background-color: #e2e8f0;
-  border-color: #e2e8f0;
-  color: #0f172a;
+  border-color: var(--border-color);
+  color: var(--text-color);
 }
 
 .theme-light .setting-button:hover,
 .theme-light .setting-button:focus {
   background-color: #cbd5e1;
   border-color: #cbd5e1;
-  color: #0f172a;
+  color: var(--text-color);
 }
 
 .language-select :deep(.ant-select-selector),
@@ -1143,6 +1146,20 @@ const saveEditorConfig = async () => {
 
 .slider-item .ant-slider {
   flex: 1;
+}
+
+/* Ant Design's default rail is nearly invisible over a background image. Derive it from the
+   text color so it keeps contrast on any surface, and use the theme accent for the filled part. */
+.slider-item :deep(.ant-slider-rail) {
+  background-color: color-mix(in srgb, var(--text-color) 22%, transparent) !important;
+}
+
+.slider-item :deep(.ant-slider-track) {
+  background-color: var(--primary-color) !important;
+}
+
+.slider-item :deep(.ant-slider-handle::after) {
+  box-shadow: 0 0 0 2px var(--primary-color) !important;
 }
 
 .mt-2 {

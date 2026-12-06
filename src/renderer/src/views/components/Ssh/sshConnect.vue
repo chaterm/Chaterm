@@ -92,7 +92,10 @@
       @trigger-ai="onAiTriggerHover"
       @click-item="onSuggestionClickItem"
     />
-    <v-contextmenu ref="contextmenu">
+    <v-contextmenu
+      ref="contextmenu"
+      @show="keepContextMenuInView"
+    >
       <Context
         :is-connect="isConnected"
         :term-instance="terminal as any"
@@ -186,6 +189,7 @@ import { shouldSkipAssetLookup } from './utils/wakeupConnection'
 import { registerSshConnection, unregisterSshConnection } from './utils/sshConnectionRegistry'
 import { getLastNonEmptyLine, isTerminalPromptLine } from './utils/terminalPrompt'
 import { formatWelcomeLine } from './utils/welcomeMessage'
+import { clampMenuTop } from './utils/contextMenuPosition'
 import { findBlockAt } from './utils/terminalBlocks'
 import { stripAnsiBasic, stripAnsiExtended } from './utils/ansiUtils'
 import { useDeviceStore } from '@/store/useDeviceStore'
@@ -602,6 +606,27 @@ const releaseSessionListeners = () => {
 const terminalElement = ref<HTMLDivElement | undefined>(undefined)
 const terminalContainer = ref<HTMLDivElement | null>(null)
 const contextmenu = ref()
+// The menu is taller than half the window, so the library cannot always flip it above
+// the pointer. Re-show it at a clamped position once its height is known.
+const keepContextMenuInView = () => {
+  nextTick(() => {
+    const el = contextmenu.value?.contextmenuRef as HTMLElement | undefined
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const top = clampMenuTop(rect.top, rect.height, window.innerHeight)
+    if (Math.abs(top - rect.top) >= 1) {
+      contextmenu.value.show({ top, left: rect.left })
+    }
+  })
+}
+// xterm stops key events from bubbling while the terminal has focus, so listen in the
+// capture phase. Escape closes the open menu and is not passed on to the shell.
+const closeContextMenuOnEscape = (e: KeyboardEvent) => {
+  if (e.key !== 'Escape' || !contextmenu.value?.visible) return
+  e.preventDefault()
+  e.stopPropagation()
+  contextmenu.value.hide()
+}
 const cursorStartX = ref(0)
 const api = window.api as any
 const connectionCancellationGuard = createConnectionCancellationGuard()
@@ -1543,6 +1568,7 @@ onMounted(async () => {
   window.addEventListener('online', handleBrowserOnline)
   window.addEventListener('offline', handleBrowserOffline)
   window.addEventListener('keydown', handleGlobalKeyDown)
+  window.addEventListener('keydown', closeContextMenuOnEscape, true)
   window.addEventListener('click', () => {
     if (contextmenu.value && typeof contextmenu.value.hide === 'function') {
       contextmenu.value.hide()
@@ -1733,6 +1759,7 @@ onMounted(async () => {
     eventBus.off('fontSizeDecrease')
     eventBus.off('triggerAiSuggest')
     window.removeEventListener('keydown', handleGlobalKeyDown)
+    window.removeEventListener('keydown', closeContextMenuOnEscape, true)
     window.removeEventListener('message', handlePostMessage)
   })
 
@@ -6806,7 +6833,7 @@ const createCtrlLinkProvider = (term: Terminal): ILinkProvider => {
 
   .shortcut-text {
     color: var(--text-color-secondary);
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     margin-left: 4px;
     font-weight: 400;
   }

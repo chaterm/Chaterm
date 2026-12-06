@@ -156,7 +156,7 @@ const canRun = computed(() => {
   }
 
   &__run {
-    color: #22c55e;
+    color: var(--success-color);
   }
 
   &__sep {

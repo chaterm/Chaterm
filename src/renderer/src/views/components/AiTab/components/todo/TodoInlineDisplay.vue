@@ -305,7 +305,7 @@ const toggleExpanded = () => {
   border-radius: var(--radius-lg);
   background: var(--bg-color-secondary);
   border: 1px solid var(--border-color-light);
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 
@@ -330,18 +330,18 @@ const toggleExpanded = () => {
   gap: 3px;
   padding: 1px 6px;
   border-radius: var(--radius-md);
-  background: linear-gradient(135deg, rgba(250, 173, 20, 0.15) 0%, rgba(250, 140, 22, 0.1) 100%);
-  border: 1px solid rgba(250, 173, 20, 0.3);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--warning-color) 15%, transparent) 0%, rgba(250, 140, 22, 0.1) 100%);
+  border: 1px solid color-mix(in srgb, var(--warning-color) 30%, transparent);
   margin-left: 6px;
   animation: focusPulse 2s ease-in-out infinite;
 
   .focus-icon {
-    font-size: 10px;
-    color: #faad14;
+    font-size: var(--font-size-3xs);
+    color: var(--warning-color);
   }
 
   .focus-label {
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     font-weight: 500;
     color: #d48806;
   }
@@ -391,11 +391,11 @@ const toggleExpanded = () => {
 
   // Context level colors
   &.normal .context-bar-fill {
-    background: linear-gradient(90deg, #52c41a 0%, #73d13d 100%);
+    background: linear-gradient(90deg, var(--success-color) 0%, color-mix(in srgb, var(--success-color) 80%, white) 100%);
   }
 
   &.warning .context-bar-fill {
-    background: linear-gradient(90deg, #faad14 0%, #ffc53d 100%);
+    background: linear-gradient(90deg, var(--warning-color) 0%, #ffc53d 100%);
   }
 
   &.critical .context-bar-fill {
@@ -403,7 +403,7 @@ const toggleExpanded = () => {
   }
 
   &.maximum .context-bar-fill {
-    background: linear-gradient(90deg, #f5222d 0%, #ff4d4f 100%);
+    background: linear-gradient(90deg, #f5222d 0%, var(--error-color) 100%);
   }
 
   &.warning .context-text,
@@ -416,8 +416,8 @@ const toggleExpanded = () => {
 // Focus Chain highlight section
 .focus-chain-highlight {
   padding: 8px 12px;
-  background: linear-gradient(135deg, rgba(250, 173, 20, 0.08) 0%, rgba(250, 140, 22, 0.04) 100%);
-  border-bottom: 1px solid rgba(250, 173, 20, 0.15);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--warning-color) 8%, transparent) 0%, rgba(250, 140, 22, 0.04) 100%);
+  border-bottom: 1px solid color-mix(in srgb, var(--warning-color) 15%, transparent);
 
   .focused-task-inline {
     display: flex;
@@ -427,12 +427,12 @@ const toggleExpanded = () => {
     min-width: 0;
 
     .focused-icon {
-      font-size: 11px;
-      color: #faad14;
+      font-size: var(--font-size-2xs);
+      color: var(--warning-color);
     }
 
     .focused-label {
-      font-size: 10px;
+      font-size: var(--font-size-3xs);
       font-weight: 600;
       color: #d48806;
       text-transform: uppercase;
@@ -451,7 +451,7 @@ const toggleExpanded = () => {
     }
 
     .focused-task-desc {
-      font-size: 11px;
+      font-size: var(--font-size-2xs);
       color: var(--text-color-secondary);
       line-height: 1.4;
       margin-left: 4px;
@@ -480,14 +480,14 @@ const toggleExpanded = () => {
 
 .progress-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, #52c41a 0%, #73d13d 100%);
+  background: linear-gradient(90deg, var(--success-color) 0%, color-mix(in srgb, var(--success-color) 80%, white) 100%);
   border-radius: 2px;
   transition: width 0.4s var(--motion-ease);
   min-width: 2px;
 }
 
 .progress-text {
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   font-weight: 500;
   color: var(--text-color-secondary);
   font-variant-numeric: tabular-nums;
@@ -509,7 +509,7 @@ const toggleExpanded = () => {
 
 .expand-icon {
   color: var(--text-color-tertiary);
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   transition:
     color var(--motion-duration-base) var(--motion-ease),
     transform var(--motion-duration-base) var(--motion-ease);
@@ -576,7 +576,7 @@ const toggleExpanded = () => {
   }
 
   .progress-bar-fill {
-    background: linear-gradient(90deg, #52c41a 0%, #95de64 100%);
+    background: linear-gradient(90deg, var(--success-color) 0%, #95de64 100%);
   }
 }
 </style>

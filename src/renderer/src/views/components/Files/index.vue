@@ -2631,7 +2631,7 @@ defineExpose({
   }
 
   .favorite-filled {
-    color: #faad14;
+    color: var(--warning-color);
   }
 
   .favorite-outlined {

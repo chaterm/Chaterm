@@ -476,7 +476,7 @@ function extractSqlBlock(markdown: string): string | null {
   }
 
   &__badge {
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -495,7 +495,7 @@ function extractSqlBlock(markdown: string): string | null {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     color: var(--text-color-secondary, #8a94a6);
   }
 
@@ -507,7 +507,7 @@ function extractSqlBlock(markdown: string): string | null {
     background: #9ca3af;
 
     &--queued {
-      background: #f59e0b;
+      background: var(--warning-color);
     }
 
     &--streaming {
@@ -516,11 +516,11 @@ function extractSqlBlock(markdown: string): string | null {
     }
 
     &--done {
-      background: #10b981;
+      background: var(--success-color);
     }
 
     &--error {
-      background: #ef4444;
+      background: var(--error-color);
     }
 
     &--cancelled {
@@ -542,7 +542,7 @@ function extractSqlBlock(markdown: string): string | null {
   }
 
   &__hint {
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     color: var(--text-color-secondary, #8a94a6);
   }
 
@@ -563,7 +563,7 @@ function extractSqlBlock(markdown: string): string | null {
   }
 
   &__section-title {
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -610,7 +610,7 @@ function extractSqlBlock(markdown: string): string | null {
   }
 
   &__error {
-    color: #ef4444;
+    color: var(--error-color);
   }
 
   &__sql {

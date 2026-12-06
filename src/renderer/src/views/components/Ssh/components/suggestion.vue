@@ -175,7 +175,7 @@ defineExpose({ updateSuggestionsPosition })
 
 /* Green border highlight when in keyboard selection mode */
 .suggestions.selection-mode {
-  border-color: #52c41a;
+  border-color: var(--success-color);
   box-shadow: var(--shadow-md);
 }
 
@@ -407,7 +407,7 @@ defineExpose({ updateSuggestionsPosition })
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   color: rgba(255, 255, 255, 0.4);
   line-height: 1;
   margin: 0;
@@ -426,7 +426,7 @@ defineExpose({ updateSuggestionsPosition })
   border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: var(--radius-sm);
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   font-weight: 500;
   line-height: 1;
   text-align: center;
@@ -435,21 +435,21 @@ defineExpose({ updateSuggestionsPosition })
 
 /* Enter key - green accent */
 .key.enter-key {
-  background: rgba(82, 196, 26, 0.15);
-  border-color: rgba(82, 196, 26, 0.3);
-  color: rgba(82, 196, 26, 0.9);
+  background: color-mix(in srgb, var(--success-color) 15%, transparent);
+  border-color: color-mix(in srgb, var(--success-color) 30%, transparent);
+  color: color-mix(in srgb, var(--success-color) 90%, transparent);
 }
 
 /* Esc key - red accent */
 .key.esc-key {
-  background: rgba(255, 77, 79, 0.1);
-  border-color: rgba(255, 77, 79, 0.25);
-  color: rgba(255, 77, 79, 0.85);
+  background: color-mix(in srgb, var(--error-color) 10%, transparent);
+  border-color: color-mix(in srgb, var(--error-color) 25%, transparent);
+  color: color-mix(in srgb, var(--error-color) 85%, transparent);
 }
 
 /* Label text next to keys */
 .hint-label {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: rgba(255, 255, 255, 0.35);
   letter-spacing: 0.2px;
 }

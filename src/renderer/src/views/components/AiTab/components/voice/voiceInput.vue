@@ -18,7 +18,7 @@
       <template v-else>
         <ChatIcon
           name="mic"
-          style="font-size: 14px"
+          style="font-size: var(--font-size-md)"
         />
       </template>
     </a-button>
@@ -360,8 +360,8 @@ defineExpose({
 }
 
 .voice-button.recording {
-  background-color: #ff4d4f;
-  border-color: #ff4d4f;
+  background-color: var(--error-color);
+  border-color: var(--error-color);
   color: white;
 }
 
@@ -405,7 +405,7 @@ defineExpose({
   width: 18px;
   padding: 0;
   border-radius: var(--radius-sm);
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   background-color: transparent;
   border: none;
   color: var(--text-color);

@@ -365,7 +365,7 @@ onUnmounted(() => {
   background-image: linear-gradient(135deg, rgba(59, 130, 246, 0.32), rgba(59, 130, 246, 0.12));
   border: 1px solid transparent;
   color: var(--text-color);
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   user-select: none;
   vertical-align: middle;
   transform: translateY(-1px);
@@ -395,11 +395,11 @@ onUnmounted(() => {
 }
 
 .mention-chip-doc .mention-icon {
-  color: #52c41a;
+  color: var(--success-color);
 }
 
 .mention-chip-chat .mention-icon {
-  color: #52c41a;
+  color: var(--success-color);
 }
 
 .mention-label {

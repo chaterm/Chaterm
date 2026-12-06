@@ -43,12 +43,12 @@ const hasError = computed(() => !!props.error)
   gap: 18px;
   padding: 4px 12px;
   font-size: var(--font-size-xs);
-  color: #ef4444;
+  color: var(--error-color);
   background: var(--bg-color-secondary);
   border-top: 1px solid var(--border-color);
 
   &--error {
-    color: #ef4444;
+    color: var(--error-color);
   }
 
   &__label {

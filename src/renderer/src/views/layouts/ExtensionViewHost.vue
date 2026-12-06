@@ -440,7 +440,7 @@ onUnmounted(() => {
   align-items: center;
 }
 .vs-title {
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   font-weight: bold;
   text-transform: uppercase;
 }
@@ -658,12 +658,12 @@ onUnmounted(() => {
       justify-content: center;
       margin-left: 2px;
       cursor: pointer;
-      color: #52c41a;
+      color: var(--success-color);
       min-width: 14px;
       height: 24px;
       flex-shrink: 0;
       &:hover {
-        color: #73d13d;
+        color: color-mix(in srgb, var(--success-color) 80%, white);
       }
     }
 
@@ -673,12 +673,12 @@ onUnmounted(() => {
       justify-content: center;
       margin-left: 2px;
       cursor: pointer;
-      color: #ff4d4f;
+      color: var(--error-color);
       min-width: 14px;
       height: 24px;
       flex-shrink: 0;
       &:hover {
-        color: #ff7875;
+        color: color-mix(in srgb, var(--error-color) 80%, white);
       }
     }
   }
@@ -748,7 +748,7 @@ onUnmounted(() => {
 }
 .top-icon {
   &:hover {
-    color: #52c41a;
+    color: var(--success-color);
     transition: color var(--motion-duration-slow) var(--motion-ease);
   }
 }

@@ -1440,15 +1440,15 @@ onBeforeUnmount(() => {
 
 .theme-light .setting-button {
   background-color: #e2e8f0 !important;
-  border-color: #e2e8f0 !important;
-  color: #0f172a !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-color) !important;
 }
 
 .theme-light .setting-button:hover,
 .theme-light .setting-button:focus {
   background-color: #cbd5e1 !important;
   border-color: #cbd5e1 !important;
-  color: #0f172a !important;
+  color: var(--text-color) !important;
 }
 
 /* Ensure setting button form items inherit right alignment */

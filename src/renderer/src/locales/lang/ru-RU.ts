@@ -741,7 +741,9 @@ export default {
   quickJump: {
     placeholder: 'Поиск хостов, вкладок, фрагментов, базы знаний',
     hosts: 'Хосты',
-    tabs: 'Вкладки'
+    tabs: 'Вкладки',
+    navigate: 'Навигация',
+    open: 'Открыть'
   },
   shortcuts: {
     actions: {
@@ -1388,6 +1390,8 @@ export default {
     selectAll: 'Выбрать все',
     deselectAll: 'Снять выбор',
     clearSelection: 'Очистить',
+    selectedHostCount: 'Выбрано: {count}',
+    toggleGroupSelection: 'Выбрать или снять выбор со всех хостов этой группы',
     addSelected: 'Добавить выбранные({count})',
     switchNotSupportAgent: 'Сетевые устройства не поддерживают режим Agent, автоматически переключен на режим Command',
     contextTruncating: 'Идёт автоматическое сжатие контекстной информации',
@@ -1406,6 +1410,7 @@ export default {
     },
     subagentsTitle: 'Субагенты: {count}',
     subagentStatus: {
+      queued: 'В очереди',
       running: 'выполняется',
       success: 'готово',
       failed: 'ошибка',

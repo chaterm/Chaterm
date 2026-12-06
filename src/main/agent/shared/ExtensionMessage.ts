@@ -261,8 +261,9 @@ export interface SubagentInfo {
   taskId: string // the conversation of the subagent is stored under this task id
   host: string
   task: string
-  status: 'running' | 'success' | 'failed' | 'timeout' | 'cancelled'
-  durationMs?: number // set once the subagent has finished
+  // 'queued' while it waits for one of the concurrent slots
+  status: 'queued' | 'running' | 'success' | 'failed' | 'timeout' | 'cancelled'
+  durationMs?: number // set once a started subagent has finished
 }
 
 /** A command the user moved to the background and that is still running */

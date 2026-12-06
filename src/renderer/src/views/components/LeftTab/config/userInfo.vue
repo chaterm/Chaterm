@@ -308,17 +308,17 @@
           >
             <span
               v-if="strength === 0 || strength === 1"
-              style="color: red; font-size: 12px"
+              style="color: red; font-size: var(--font-size-xs)"
               >{{ t('userInfo.passwordStrengthWeak') }}</span
             >
             <span
               v-else-if="strength === 2"
-              style="color: #d46b08; font-size: 12px"
+              style="color: #d46b08; font-size: var(--font-size-xs)"
               >{{ t('userInfo.passwordStrengthMedium') }}</span
             >
             <span
               v-else-if="strength === 3 || strength === 4"
-              style="color: rgb(50, 100, 237); font-size: 12px"
+              style="color: rgb(50, 100, 237); font-size: var(--font-size-xs)"
               >{{ t('userInfo.passwordStrengthStrong') }}</span
             >
           </a-form-item>
@@ -1234,11 +1234,11 @@ onBeforeUnmount(() => {
 }
 
 .custom-form :deep(.ant-form-item-explain-error) {
-  color: #ff4d4f;
+  color: var(--error-color);
 }
 
 .custom-form :deep(.ant-form-item-required::before) {
-  color: #ff4d4f;
+  color: var(--error-color);
 }
 
 .user_my-ant-form-item {
@@ -1348,14 +1348,14 @@ onBeforeUnmount(() => {
   background: rgba(22, 19, 14, 0.86);
   backdrop-filter: blur(6px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   line-height: 14px;
   white-space: nowrap;
   z-index: 10;
 }
 
 .vip-badge-icon {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: #d2ad62;
 }
 

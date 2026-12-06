@@ -602,8 +602,8 @@ const editUserRule = (index: number) => {
 
           &:hover,
           &:focus {
-            color: #ff4d4f;
-            background-color: rgba(255, 77, 79, 0.1);
+            color: var(--error-color);
+            background-color: color-mix(in srgb, var(--error-color) 10%, transparent);
           }
         }
       }
@@ -615,7 +615,7 @@ const editUserRule = (index: number) => {
       gap: 4px;
 
       .cancel-btn {
-        font-size: 10px;
+        font-size: var(--font-size-3xs);
         margin-top: 4px;
         color: var(--text-color-secondary);
         border: 1px solid var(--border-color);
@@ -628,7 +628,7 @@ const editUserRule = (index: number) => {
       }
 
       .save-btn {
-        font-size: 10px;
+        font-size: var(--font-size-3xs);
         margin-top: 4px;
         background-color: var(--bg-color-secondary);
         color: var(--text-color-secondary);

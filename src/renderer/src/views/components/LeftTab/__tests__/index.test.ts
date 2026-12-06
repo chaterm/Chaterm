@@ -112,6 +112,31 @@ describe('LeftTab', () => {
     })
   })
 
+  it('moves the highlight when the layout switches the visible panel', async () => {
+    const wrapper = mount(LeftTab, {
+      props: { currentMenu: 'database' },
+      global: {
+        stubs: {
+          'a-tooltip': {
+            template: '<div><slot /></div>'
+          }
+        },
+        mocks: {
+          $t: (key: string) => key
+        }
+      }
+    })
+    const databaseIndex = menuTabsData.findIndex((item) => item.key === 'database')
+    const workspaceIndex = menuTabsData.findIndex((item) => item.key === 'workspace')
+    await wrapper.findAll('.term_menu')[databaseIndex].trigger('click')
+    expect(wrapper.findAll('.term_menu')[databaseIndex].classes()).toContain('active')
+
+    await wrapper.setProps({ currentMenu: 'workspace' })
+
+    expect(wrapper.findAll('.term_menu')[workspaceIndex].classes()).toContain('active')
+    expect(wrapper.findAll('.term_menu')[databaseIndex].classes()).not.toContain('active')
+  })
+
   it('shows the notification entry below settings and opens the notification settings tab', async () => {
     const wrapper = mount(LeftTab, {
       global: {

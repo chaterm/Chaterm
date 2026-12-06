@@ -740,7 +740,9 @@ export default {
   quickJump: {
     placeholder: 'Pesquisar hosts, abas, snippets, base de conhecimento',
     hosts: 'Hosts',
-    tabs: 'Abas'
+    tabs: 'Abas',
+    navigate: 'Navegar',
+    open: 'Abrir'
   },
   shortcuts: {
     actions: {
@@ -1391,6 +1393,8 @@ export default {
     selectAll: 'Selecionar tudo',
     deselectAll: 'Desmarcar tudo',
     clearSelection: 'Limpar',
+    selectedHostCount: '{count} selecionados',
+    toggleGroupSelection: 'Selecionar ou desmarcar todos os anfitriões deste grupo',
     addSelected: 'Adicionar selecionados({count})',
     switchNotSupportAgent: 'Dispositivos de rede não suportam modo Agent, automaticamente mudado para modo Command',
     contextTruncating: 'A comprimir automaticamente a informação de contexto',
@@ -1409,6 +1413,7 @@ export default {
     },
     subagentsTitle: '{count} subagentes',
     subagentStatus: {
+      queued: 'Em fila',
       running: 'em execução',
       success: 'concluído',
       failed: 'falhou',

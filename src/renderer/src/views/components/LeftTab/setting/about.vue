@@ -293,15 +293,15 @@ const handleCheckUpdate = async () => {
 }
 .theme-light .about-update-btn {
   background: #e2e8f0 !important;
-  color: #0f172a !important;
+  color: var(--text-color) !important;
 }
 .theme-light .about-update-btn:hover:not(:disabled) {
   background: #cbd5e1 !important;
-  color: #0f172a !important;
+  color: var(--text-color) !important;
 }
 .theme-light .about-update-btn:disabled {
   background: #e2e8f0 !important;
-  color: #64748b !important;
+  color: var(--text-color-secondary-light) !important;
 }
 .log-diagnostics {
   width: 90%;
@@ -341,11 +341,11 @@ const handleCheckUpdate = async () => {
 }
 .theme-light .log-diagnostics-btn {
   background: #e2e8f0 !important;
-  color: #0f172a !important;
+  color: var(--text-color) !important;
 }
 .theme-light .log-diagnostics-btn:hover {
   background: #cbd5e1 !important;
-  color: #0f172a !important;
+  color: var(--text-color) !important;
 }
 .feedback-section {
   width: 90%;
@@ -389,12 +389,12 @@ const handleCheckUpdate = async () => {
 }
 .theme-light .feedback-btn {
   background: #e2e8f0 !important;
-  color: #0f172a !important;
-  border-color: #e2e8f0 !important;
+  color: var(--text-color) !important;
+  border-color: var(--border-color) !important;
 }
 .theme-light .feedback-btn:hover {
   background: #cbd5e1 !important;
-  color: #0f172a !important;
+  color: var(--text-color) !important;
   border-color: #cbd5e1 !important;
 }
 </style>

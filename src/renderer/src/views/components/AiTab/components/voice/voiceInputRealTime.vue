@@ -18,7 +18,7 @@
       <template v-else>
         <ChatIcon
           name="mic"
-          style="font-size: 14px"
+          style="font-size: var(--font-size-md)"
         />
       </template>
     </a-button>
@@ -388,7 +388,7 @@ defineExpose({
   width: 18px;
   padding: 0;
   border-radius: 50%;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   background-color: transparent;
   border: none;
   color: var(--text-color);

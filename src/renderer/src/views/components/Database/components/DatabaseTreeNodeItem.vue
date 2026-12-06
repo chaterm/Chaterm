@@ -403,7 +403,7 @@ const handleContextMenu = (event: MouseEvent) => {
     width: 12px;
     height: 12px;
     color: var(--text-color-secondary, #8a94a6);
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
 
     &--placeholder {
       visibility: hidden;
@@ -419,16 +419,16 @@ const handleContextMenu = (event: MouseEvent) => {
     // Per-node-type colorization so tree levels are visually distinguishable.
     // Connection additionally gets a per-DBMS accent via the db-<dbType> class.
     &--group {
-      color: #f59e0b; // amber (same as folder)
+      color: var(--warning-color); // amber (same as folder)
     }
     &--database {
-      color: #f59e0b; // amber
+      color: var(--warning-color); // amber
     }
     &--folder {
-      color: #f59e0b; // amber
+      color: var(--warning-color); // amber
     }
     &--table {
-      color: #22c55e; // green
+      color: var(--success-color); // green
     }
     &--column {
       color: #3b82f6; // blue
@@ -502,7 +502,7 @@ const handleContextMenu = (event: MouseEvent) => {
     flex-shrink: 0;
 
     &--connected {
-      background: #22c55e;
+      background: var(--success-color);
     }
 
     &--testing {
@@ -510,7 +510,7 @@ const handleContextMenu = (event: MouseEvent) => {
     }
 
     &--failed {
-      background: #ef4444;
+      background: var(--error-color);
     }
   }
 

@@ -164,13 +164,13 @@ defineExpose({
 }
 
 .otp-text-input.error {
-  border-color: #ff4d4f;
+  border-color: var(--error-color);
   background-color: var(--bg-color);
 }
 
 .otp-text-input.error:focus {
-  border-color: #ff4d4f;
-  box-shadow: 0 0 0 2px rgba(255, 77, 79, 0.2);
+  border-color: var(--error-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--error-color) 20%, transparent);
 }
 
 .otp-text-input:disabled {
@@ -180,7 +180,7 @@ defineExpose({
 }
 
 .error-message {
-  color: #ff4d4f;
+  color: var(--error-color);
   font-size: var(--font-size-xs);
   text-align: center;
   margin-top: -4px;

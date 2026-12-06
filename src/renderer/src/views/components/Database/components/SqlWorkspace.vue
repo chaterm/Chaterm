@@ -522,7 +522,7 @@ defineExpose({
   gap: 10px;
 
   &--error {
-    color: #ef4444;
+    color: var(--error-color);
   }
 }
 
@@ -534,21 +534,21 @@ defineExpose({
 
 .sql-workspace__diagnose-success {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   color: #34d399;
   animation: sql-diagnose-fadeout 3s ease forwards;
 }
 
 .sql-workspace__diagnose-error {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   color: #f87171;
 }
 
 .sql-workspace__ai-fix-btn {
   flex-shrink: 0;
   padding: 2px 10px;
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   line-height: 18px;
   color: #a78bfa;
   background: transparent;

@@ -38,7 +38,7 @@ defineProps<{
 }
 
 .host-name {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: #7e8ba3;
   max-width: 150px;
   overflow: hidden;

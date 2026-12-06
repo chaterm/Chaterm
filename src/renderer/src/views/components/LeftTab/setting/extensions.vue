@@ -313,13 +313,13 @@ const openKeywordHighlightConfig = async () => {
 }
 
 .custom-form :deep(.ant-badge-status-success .ant-badge-status-dot) {
-  background-color: #52c41a !important;
-  box-shadow: 0 0 0 2px rgba(82, 196, 26, 0.1);
+  background-color: var(--success-color) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--success-color) 10%, transparent);
 }
 
 .custom-form :deep(.ant-badge-status-error .ant-badge-status-dot) {
-  background-color: #ff4d4f !important;
-  box-shadow: 0 0 0 2px rgba(255, 77, 79, 0.1);
+  background-color: var(--error-color) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--error-color) 10%, transparent);
 }
 
 .custom-form :deep(.ant-badge-status-text) {
@@ -331,11 +331,11 @@ const openKeywordHighlightConfig = async () => {
 }
 
 .custom-form :deep(.ant-form-item-explain-error) {
-  color: #ff4d4f;
+  color: var(--error-color);
 }
 
 .custom-form :deep(.ant-form-item-required::before) {
-  color: #ff4d4f;
+  color: var(--error-color);
 }
 
 .user_my-ant-form-item {
@@ -410,14 +410,14 @@ const openKeywordHighlightConfig = async () => {
 
 .theme-light .keyword-highlight-config-btn {
   background-color: #e2e8f0 !important;
-  border-color: #e2e8f0 !important;
-  color: #0f172a !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-color) !important;
 }
 
 .theme-light .keyword-highlight-config-btn:hover,
 .theme-light .keyword-highlight-config-btn:focus {
   background-color: #cbd5e1 !important;
   border-color: #cbd5e1 !important;
-  color: #0f172a !important;
+  color: var(--text-color) !important;
 }
 </style>

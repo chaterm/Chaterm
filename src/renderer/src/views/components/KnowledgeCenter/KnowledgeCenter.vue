@@ -65,6 +65,11 @@
           @drop.capture="handleTreeAreaDrop"
           @dragover.prevent
         >
+          <EmptyState
+            v-if="treeLoaded && filteredTreeData.length === 0"
+            compact
+            :title="nameSearch ? $t('common.noSearchResults') : $t('common.noData')"
+          />
           <a-directory-tree
             v-model:expanded-keys="expandedKeys"
             v-model:selected-keys="selectedKeys"
@@ -275,6 +280,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'v
 import { useI18n } from 'vue-i18n'
 import { message, Modal } from 'ant-design-vue'
 import eventBus from '@/utils/eventBus'
+import EmptyState from '@/components/global/empty-state/EmptyState.vue'
 import { getUser } from '@/api/user/user'
 import {
   CloudOutlined,
@@ -374,6 +380,8 @@ function importErrorMessage(err: unknown, forFolder: boolean): string {
 const expandedKeys = ref<string[]>([])
 const selectedKeys = ref<string[]>([])
 const treeData = ref<TreeNode[]>([])
+// False until the first load settles, so the empty state does not flash while loading.
+const treeLoaded = ref(false)
 const nameSearch = ref('')
 
 const editingKey = ref<string | null>(null)
@@ -434,6 +442,7 @@ async function refreshDir(relDir: string) {
   if (!relDir) {
     // Load entire tree from root
     treeData.value = await loadFullTree('')
+    treeLoaded.value = true
     return
   }
 

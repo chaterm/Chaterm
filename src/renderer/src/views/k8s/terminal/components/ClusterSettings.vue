@@ -185,15 +185,15 @@ const handleSubmit = async () => {
 }
 
 .cluster-settings-modal .ant-tag-success {
-  background-color: rgba(82, 196, 26, 0.1) !important;
-  border-color: rgba(82, 196, 26, 0.2) !important;
-  color: #52c41a !important;
+  background-color: color-mix(in srgb, var(--success-color) 10%, transparent) !important;
+  border-color: color-mix(in srgb, var(--success-color) 20%, transparent) !important;
+  color: var(--success-color) !important;
 }
 
 .cluster-settings-modal .ant-tag-error {
-  background-color: rgba(255, 77, 79, 0.1) !important;
-  border-color: rgba(255, 77, 79, 0.2) !important;
-  color: #ff4d4f !important;
+  background-color: color-mix(in srgb, var(--error-color) 10%, transparent) !important;
+  border-color: color-mix(in srgb, var(--error-color) 20%, transparent) !important;
+  color: var(--error-color) !important;
 }
 
 /* Style secondary buttons in modal footer and body */

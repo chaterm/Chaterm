@@ -46,12 +46,11 @@
           >{{ $t('scheduledTask.writesAllowedTag') }}</span
         >
       </div>
-      <div
+      <EmptyState
         v-if="filteredTasks.length === 0"
-        class="item-empty"
-      >
-        {{ $t('scheduledTask.empty') }}
-      </div>
+        compact
+        :title="$t('scheduledTask.empty')"
+      />
     </div>
   </div>
 </template>
@@ -62,6 +61,7 @@ import { useI18n } from 'vue-i18n'
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons-vue'
 import type { ScheduledTask } from '@shared/scheduled-task'
 import eventBus from '@/utils/eventBus'
+import EmptyState from '@/components/global/empty-state/EmptyState.vue'
 import { describeSchedule } from './scheduleText'
 
 const logger = createRendererLogger('scheduledTasks.panel')
@@ -136,7 +136,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--error-color);
   border-radius: var(--radius-sm);
   color: var(--error-color);
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   line-height: 18px;
 }
 </style>

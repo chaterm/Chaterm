@@ -2259,7 +2259,7 @@ code {
 .code-collapse .ant-typography {
   color: #7e8ba3 !important;
   margin-bottom: 0;
-  font-size: 10px !important;
+  font-size: var(--font-size-3xs) !important;
   line-height: 15px !important;
 }
 .code-collapse .ant-collapse-header .ant-typography,
@@ -2295,7 +2295,7 @@ code {
   align-items: center;
   width: 100%;
   min-height: 18px;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   line-height: 18px;
   color: #7e8ba3;
 }
@@ -2313,14 +2313,14 @@ code {
   flex-shrink: 0;
 }
 .code-collapse .command-header-inner .output-title {
-  font-size: 10px !important;
+  font-size: var(--font-size-3xs) !important;
   font-weight: 500;
   color: #7e8ba3 !important;
   line-height: 18px;
   margin: 0;
 }
 .code-collapse .command-header-inner .output-lines {
-  font-size: 10px !important;
+  font-size: var(--font-size-3xs) !important;
   color: #7e8ba3 !important;
   line-height: 18px;
   margin: 0;
@@ -2463,7 +2463,7 @@ body.has-custom-bg .monaco-editor .margin {
 .explain-icon-loading {
   width: 11px !important;
   height: 11px !important;
-  font-size: 11px !important;
+  font-size: var(--font-size-2xs) !important;
   vertical-align: middle;
   opacity: 0.6;
   color: var(--text-color);
@@ -2622,7 +2622,7 @@ body.has-custom-bg .monaco-editor .margin {
   align-items: center;
   justify-content: space-between;
   padding: 0 8px;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: #7e8ba3;
 }
 
@@ -2648,7 +2648,7 @@ body.has-custom-bg .monaco-editor .margin {
   align-items: center;
   justify-content: space-between;
   padding: 0 8px;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: #7e8ba3;
   border-radius: 6px 6px 0 0;
 }
@@ -2674,7 +2674,7 @@ body.has-custom-bg .monaco-editor .margin {
 
 .output-duration {
   margin-left: 4px;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: #7e8ba3;
   font-variant-numeric: tabular-nums;
 }
@@ -2686,7 +2686,7 @@ body.has-custom-bg .monaco-editor .margin {
 }
 
 .output-lines {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: #7e8ba3;
 }
 
@@ -2717,7 +2717,7 @@ body.has-custom-bg .monaco-editor .margin {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   font-weight: bold;
 }
 .toggle-button .chat-icon {
@@ -2756,7 +2756,7 @@ body.has-custom-bg .monaco-editor .margin {
 .search-result .command-output {
   max-height: 220px;
   overflow-y: auto;
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
 }
 
 .search-result .command-output-header {
@@ -3284,11 +3284,11 @@ body.has-custom-bg .monaco-editor .margin {
   margin: 4px 8px;
   padding: 4px 10px;
   border-radius: var(--radius-sm);
-  background-color: rgba(245, 158, 11, 0.1);
-  border: 1px solid rgba(245, 158, 11, 0.25);
+  background-color: color-mix(in srgb, var(--warning-color) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warning-color) 25%, transparent);
   font-size: var(--font-size-xs);
   line-height: 1.5;
-  color: #f59e0b;
+  color: var(--warning-color);
 }
 
 .skill-activated-icon {
@@ -3326,7 +3326,7 @@ body.has-custom-bg .monaco-editor .margin {
 .kb-search-progress-toggle {
   margin-left: auto;
   color: var(--text-color-tertiary);
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
 }
 
 .kb-search-progress-status,
@@ -3353,8 +3353,8 @@ body.has-custom-bg .monaco-editor .margin {
 
 .kb-search-progress-status.failed,
 .kb-search-progress-step.failed .kb-search-progress-dot {
-  border-color: #ff4d4f;
-  color: #ff4d4f;
+  border-color: var(--error-color);
+  color: var(--error-color);
 }
 
 .kb-search-progress-steps {
@@ -3369,7 +3369,7 @@ body.has-custom-bg .monaco-editor .margin {
   min-height: 25px;
   gap: 8px;
   color: var(--text-color-tertiary);
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
 }
 
 .kb-search-progress-step:not(:last-child)::after {
@@ -3413,7 +3413,7 @@ body.has-custom-bg .monaco-editor .margin {
   align-items: flex-start;
   gap: 4px;
   margin: 6px 0 0 29px;
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
 }
 
 .command-output::-webkit-scrollbar-thumb {

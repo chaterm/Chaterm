@@ -333,7 +333,8 @@ const resetAllShortcuts = async () => {
 .shortcuts-container {
   width: 100%;
   height: 100%;
-  padding: 16px;
+  // No top or left padding: the title and card use the same offsets as the other settings pages.
+  padding: 0 16px 16px 0;
   background-color: var(--bg-color);
   overflow-y: auto;
 }
@@ -357,6 +358,7 @@ const resetAllShortcuts = async () => {
 }
 
 .shortcuts-section {
+  margin-left: 20px;
   background-color: var(--bg-color);
   border-radius: var(--radius-lg);
   box-shadow: none !important;
@@ -560,20 +562,20 @@ const resetAllShortcuts = async () => {
   :deep(.theme-light) .reset-button,
   :deep(.theme-light .reset-button) {
     background: #e2e8f0 !important;
-    color: #0f172a !important;
+    color: var(--text-color) !important;
     border: none !important;
   }
 
   :deep(.theme-light) .reset-button:hover:not(:disabled),
   :deep(.theme-light .reset-button:hover:not(:disabled)) {
     background: #cbd5e1 !important;
-    color: #0f172a !important;
+    color: var(--text-color) !important;
   }
 
   :deep(.theme-light) .reset-button:disabled,
   :deep(.theme-light .reset-button:disabled) {
     background: #e2e8f0 !important;
-    color: #64748b !important;
+    color: var(--text-color-secondary-light) !important;
   }
 }
 

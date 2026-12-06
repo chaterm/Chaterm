@@ -56,11 +56,11 @@ const totals = computed(() => sumFileChangeLines(props.changes))
 }
 
 .file-changes-added {
-  color: #52c41a;
+  color: var(--success-color);
 }
 
 .file-changes-removed {
-  color: #ff4d4f;
+  color: var(--error-color);
 }
 
 .file-changes-list {

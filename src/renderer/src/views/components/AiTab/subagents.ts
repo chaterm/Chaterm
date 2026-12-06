@@ -1,6 +1,6 @@
 import type { ChatermMessage, SubagentInfo } from '@shared/ExtensionMessage'
 
-const SUBAGENT_STATUSES: ReadonlySet<string> = new Set(['running', 'success', 'failed', 'timeout', 'cancelled'])
+const SUBAGENT_STATUSES: ReadonlySet<string> = new Set(['queued', 'running', 'success', 'failed', 'timeout', 'cancelled'])
 
 /** Parse the JSON payload of a `subagents` message. Returns null for anything malformed. */
 export function parseSubagents(content: unknown): SubagentInfo[] | null {

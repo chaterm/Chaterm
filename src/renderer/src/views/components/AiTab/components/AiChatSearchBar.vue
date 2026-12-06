@@ -248,7 +248,7 @@ watch(
   background: var(--bg-color-quaternary);
   border-radius: var(--radius-sm);
   padding: 1px 6px;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: var(--text-color-secondary);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-weight: 500;
@@ -257,7 +257,7 @@ watch(
   white-space: nowrap;
 
   .results-text {
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     font-weight: 600;
     letter-spacing: 0.3px;
   }
@@ -341,8 +341,8 @@ watch(
   color: var(--text-color-tertiary);
 
   &:hover:not(:disabled) {
-    background: #ff3b30;
-    border-color: #ff3b30;
+    background: var(--error-color);
+    border-color: var(--error-color);
     color: white;
   }
 

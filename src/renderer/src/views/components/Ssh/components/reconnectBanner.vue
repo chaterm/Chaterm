@@ -100,14 +100,14 @@ const message = computed(() => {
   color: var(--text-color);
   background: var(--bg-color-secondary);
   border: 1px solid var(--border-color-light);
-  border-left: 3px solid #faad14;
+  border-left: 3px solid var(--warning-color);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
   transform: translateX(-50%);
 
   &.is-disconnected,
   &.is-failed {
-    border-left-color: #ff4d4f;
+    border-left-color: var(--error-color);
   }
 }
 

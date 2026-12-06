@@ -794,7 +794,7 @@ const handleDeactivateAccount = async () => {
 .deactivate-modal-content :deep(.ant-input:focus),
 .deactivate-modal-content :deep(.ant-input-focused) {
   border-color: var(--error-color);
-  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.12);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--error-color) 12%, transparent);
 }
 
 @media (max-width: 768px) {
@@ -859,7 +859,7 @@ const handleDeactivateAccount = async () => {
   padding: 2px 4px;
   border-radius: var(--radius-sm);
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   word-break: break-all;
   border: 1px solid var(--border-color);
 }
@@ -915,7 +915,7 @@ const handleDeactivateAccount = async () => {
 .deactivate-account-modal .ant-modal-footer .ant-btn-dangerous.ant-btn-variant-outlined:not(.ant-btn-primary) {
   background-color: transparent;
   color: var(--error-color);
-  border-color: rgba(239, 68, 68, 0.45);
+  border-color: color-mix(in srgb, var(--error-color) 45%, transparent);
 }
 
 .deactivate-account-modal .ant-modal-footer .ant-btn-dangerous.ant-btn-primary,
@@ -954,6 +954,6 @@ const handleDeactivateAccount = async () => {
 .deactivate-account-modal .ant-input:focus,
 .deactivate-account-modal .ant-input-focused {
   border-color: var(--error-color);
-  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.12);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--error-color) 12%, transparent);
 }
 </style>

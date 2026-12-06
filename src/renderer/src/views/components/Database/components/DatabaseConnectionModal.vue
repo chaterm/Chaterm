@@ -677,12 +677,12 @@ const handleSave = () => {
   }
 
   &--error {
-    border-color: #ef4444;
+    border-color: var(--error-color);
 
     &:hover:not(:disabled),
     &:focus {
-      border-color: #ef4444;
-      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.22);
+      border-color: var(--error-color);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--error-color) 22%, transparent);
     }
   }
 }
@@ -815,7 +815,7 @@ select.db-conn-input {
   }
 
   &__caret {
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     color: var(--text-color-secondary, #cbd5e1);
     width: 12px;
     display: inline-block;
@@ -845,7 +845,7 @@ select.db-conn-input {
   color: var(--text-color, #e0e0e0);
 
   &--error {
-    color: #ef4444;
+    color: var(--error-color);
   }
 }
 
