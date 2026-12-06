@@ -14,13 +14,13 @@
       </a-input>
       <a-button
         class="new-chat-btn"
-        block
+        :title="t('ai.newChat')"
+        :aria-label="t('ai.newChat')"
         @click="handleNewChat"
       >
         <template #icon>
           <PlusOutlined />
         </template>
-        New Chat
       </a-button>
     </div>
     <div class="agents-workspace-content">
@@ -39,36 +39,67 @@
         class="conversation-list"
       >
         <TransitionGroup name="motion-list">
-          <div
-            v-for="conversation in paginatedConversations"
-            :key="conversation.id"
-            class="conversation-item"
-            :class="{ active: conversation.id === activeConversationId }"
-            @click="handleConversationClick(conversation)"
+          <template
+            v-for="row in conversationRows"
+            :key="row.key"
           >
-            <div class="conversation-content">
-              <div class="conversation-title">{{ conversation.title }}</div>
-              <div class="conversation-meta">
-                <span class="conversation-time">{{ formatTime(conversation.ts) }}</span>
-                <span
-                  v-if="conversation.ipAddress"
-                  class="conversation-ip"
-                >
-                  {{ conversation.ipAddress }}
-                </span>
-              </div>
-            </div>
-            <a-button
-              type="text"
-              size="small"
-              class="delete-btn"
-              @click.stop="handleDeleteConversation(conversation.id)"
+            <div
+              v-if="!row.conversation"
+              class="conversation-group-header"
             >
-              <template #icon>
-                <DeleteOutlined />
-              </template>
-            </a-button>
-          </div>
+              {{ row.label }}
+            </div>
+            <div
+              v-else
+              class="conversation-item"
+              :class="{ active: row.conversation.id === activeConversationId }"
+              @click="handleConversationClick(row.conversation)"
+              @contextmenu.prevent="showConversationMenu($event, row.conversation)"
+            >
+              <div class="conversation-content">
+                <a-input
+                  v-if="editingId === row.conversation.id"
+                  :ref="setRenameInput"
+                  v-model:value="editingTitle"
+                  size="small"
+                  class="conversation-title-input"
+                  @keydown="handleRenameKeydown"
+                  @blur="cancelRename"
+                  @click.stop
+                />
+                <div
+                  v-else
+                  class="conversation-title-row"
+                >
+                  <span
+                    v-if="runningIds.has(row.conversation.id)"
+                    class="conversation-running"
+                    :title="t('ai.processing')"
+                  />
+                  <span class="conversation-title">{{ row.conversation.title }}</span>
+                </div>
+                <div class="conversation-meta">
+                  <span
+                    v-if="row.conversation.ipAddress"
+                    class="conversation-ip"
+                  >
+                    {{ row.conversation.ipAddress }}
+                  </span>
+                  <span class="conversation-time">{{ formatTime(row.conversation) }}</span>
+                </div>
+              </div>
+              <a-button
+                type="text"
+                size="small"
+                class="delete-btn"
+                @click.stop="handleDeleteConversation(row.conversation.id)"
+              >
+                <template #icon>
+                  <DeleteOutlined />
+                </template>
+              </a-button>
+            </div>
+          </template>
         </TransitionGroup>
         <div
           v-if="hasMoreConversations"
@@ -79,17 +110,31 @@
         </div>
       </div>
     </div>
+    <!-- One menu shared by every row, like the tab menu in the chat tab -->
+    <v-contextmenu ref="conversationMenu">
+      <v-contextmenu-item @click="startRename">
+        {{ t('common.rename') }}
+      </v-contextmenu-item>
+      <v-contextmenu-item @click="toggleFavorite">
+        {{ menuConversation?.favorite ? t('personal.removeFromFavorites') : t('personal.addToFavorites') }}
+      </v-contextmenu-item>
+      <v-contextmenu-item @click="deleteMenuConversation">
+        {{ t('common.delete') }}
+      </v-contextmenu-item>
+    </v-contextmenu>
   </div>
 </template>
 
 <script setup lang="ts">
 import EmptyState from '@/components/global/empty-state/EmptyState.vue'
 import SkeletonRows from '@/components/global/skeleton/SkeletonRows.vue'
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PlusOutlined, SearchOutlined, DeleteOutlined } from '@ant-design/icons-vue'
 import type { WebviewMessage } from '@shared/WebviewMessage'
 import eventBus from '@/utils/eventBus'
+import { getDateLabel } from '@views/components/AiTab/utils'
+import { useSessionState } from '@views/components/AiTab/composables/useSessionState'
 
 interface Host {
   host: string
@@ -148,8 +193,37 @@ const hasMoreConversations = computed(() => {
   return displayedCount < filteredConversations.value.length
 })
 
-const formatTime = (ts: number) => {
-  const date = new Date(ts)
+// A list row is either a group header or a conversation.
+interface ConversationRow {
+  key: string
+  label?: string
+  conversation?: ConversationItem
+}
+
+// Favorites first, then one group per day, matching the history panel in the chat tab.
+const conversationRows = computed<ConversationRow[]>(() => {
+  const favorites = paginatedConversations.value.filter((conv) => conv.favorite)
+  const others = paginatedConversations.value.filter((conv) => !conv.favorite)
+  const rows: ConversationRow[] = []
+  let lastLabel = ''
+  for (const conversation of [...favorites, ...others]) {
+    const label = conversation.favorite ? t('ai.favorite') : getDateLabel(conversation.ts, t)
+    if (label !== lastLabel) {
+      rows.push({ key: `group-${label}`, label })
+      lastLabel = label
+    }
+    rows.push({ key: conversation.id, conversation })
+  }
+  return rows
+})
+
+// Rows under a date header only need the time of day. Favorites span many
+// days, so they keep a relative date.
+const formatTime = (conversation: ConversationItem) => {
+  const date = new Date(conversation.ts)
+  if (!conversation.favorite) {
+    return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+  }
   const now = new Date()
   const diff = now.getTime() - date.getTime()
   const days = Math.floor(diff / (1000 * 60 * 60 * 24))
@@ -186,7 +260,7 @@ const loadConversations = async () => {
       }
       return {
         id: item.id,
-        title: item.title || 'New Chat',
+        title: item.title || t('ai.newChat'),
         favorite: item.favorite,
         ts: item.updatedAt,
         ipAddress
@@ -213,6 +287,95 @@ const handleConversationClick = (conversation: ConversationItem) => {
 const handleNewChat = () => {
   activeConversationId.value = null
   emit('new-chat')
+}
+
+// A task only runs while its chat tab is open, so the open tabs tell which
+// conversations are in progress.
+const { chatTabs } = useSessionState()
+const runningIds = computed(() => new Set(chatTabs.value.filter((tab) => tab.session.responseLoading).map((tab) => tab.id)))
+
+// Row context menu. Opened imperatively, so its dismissal is registered on
+// mount (same approach as the tab menu in the chat tab).
+const conversationMenu = ref<{ show: (e: MouseEvent) => void; hide?: () => void } | null>(null)
+const menuConversationId = ref<string | null>(null)
+// Looked up by id, because a refresh replaces the list items.
+const menuConversation = computed(() => allConversations.value.find((conv) => conv.id === menuConversationId.value) ?? null)
+
+const showConversationMenu = (event: MouseEvent, conversation: ConversationItem) => {
+  menuConversationId.value = conversation.id
+  conversationMenu.value?.show(event)
+}
+
+const hideConversationMenu = (event: Event) => {
+  // Clicks inside the menu are dismissed by the item's own hideOnClick.
+  if (event.target instanceof Element && event.target.closest('.v-contextmenu')) return
+  conversationMenu.value?.hide?.()
+}
+
+// Inline rename state
+const editingId = ref<string | null>(null)
+const editingTitle = ref('')
+let renameInput: { focus: () => void } | null = null
+const setRenameInput = (el: unknown) => {
+  renameInput = el as { focus: () => void } | null
+}
+
+const startRename = async () => {
+  const conversation = menuConversation.value
+  if (!conversation) return
+  editingId.value = conversation.id
+  editingTitle.value = conversation.title
+  await nextTick()
+  renameInput?.focus()
+}
+
+const cancelRename = () => {
+  editingId.value = null
+  editingTitle.value = ''
+}
+
+const saveRename = async () => {
+  const conversation = allConversations.value.find((conv) => conv.id === editingId.value)
+  const nextTitle = editingTitle.value.trim()
+  cancelRename()
+  if (!conversation || !nextTitle || nextTitle === conversation.title) return
+
+  const previousTitle = conversation.title
+  conversation.title = nextTitle
+  // The main process broadcasts the new title, which also updates an open chat tab.
+  const result = await window.api.saveTaskTitle(conversation.id, nextTitle).catch(() => ({ success: false }))
+  if (!result.success) {
+    conversation.title = previousTitle
+    logger.error('Failed to rename conversation', { event: 'agents.rename.failed' })
+  }
+}
+
+const handleRenameKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    saveRename()
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    cancelRename()
+  }
+}
+
+const toggleFavorite = async () => {
+  const conversation = menuConversation.value
+  if (!conversation) return
+  const nextValue = !conversation.favorite
+  conversation.favorite = nextValue
+  const result = await window.api.saveTaskFavorite(conversation.id, nextValue).catch(() => ({ success: false }))
+  if (!result.success) {
+    conversation.favorite = !nextValue
+    logger.error('Failed to update favorite status', { event: 'agents.favorite.failed' })
+  }
+}
+
+const deleteMenuConversation = () => {
+  if (menuConversation.value) {
+    handleDeleteConversation(menuConversation.value.id)
+  }
 }
 
 const handleDeleteConversation = async (conversationId: string) => {
@@ -291,6 +454,8 @@ onMounted(() => {
   // Listen for window visibility changes (lazy load on focus)
   document.addEventListener('visibilitychange', handleVisibilityChange)
   window.addEventListener('focus', handleVisibilityChange)
+  window.addEventListener('click', hideConversationMenu, true)
+  window.addEventListener('keydown', hideConversationMenu, true)
 
   // Listen for new chat creation events
   eventBus.on('create-new-empty-tab', handleNewChatCreated)
@@ -301,7 +466,7 @@ onMounted(() => {
     removeMainMessageListener = window.api.onMainMessage((message: { type?: string; taskId?: string; title?: string; favorite?: boolean }) => {
       if (message?.type === 'taskTitleUpdated' && message.taskId) {
         const conv = allConversations.value.find((c) => c.id === message.taskId)
-        if (conv) conv.title = message.title || 'New Chat'
+        if (conv) conv.title = message.title || t('ai.newChat')
       } else if (message?.type === 'taskFavoriteUpdated' && message.taskId) {
         const conv = allConversations.value.find((c) => c.id === message.taskId)
         if (conv) conv.favorite = message.favorite ?? false
@@ -315,6 +480,8 @@ onMounted(() => {
 onUnmounted(() => {
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   window.removeEventListener('focus', handleVisibilityChange)
+  window.removeEventListener('click', hideConversationMenu, true)
+  window.removeEventListener('keydown', hideConversationMenu, true)
   eventBus.off('create-new-empty-tab', handleNewChatCreated)
   eventBus.off('restore-history-tab', handleTabRestored)
   if (removeMainMessageListener) {
@@ -340,14 +507,15 @@ defineExpose({
   padding: 4px;
 
   .agents-workspace-header {
-    padding: 8px;
-    border-bottom: 1px solid var(--border-color);
+    padding: 8px 8px 4px;
     display: flex;
-    flex-direction: column;
+    align-items: center;
     gap: 6px;
     flex-shrink: 0;
 
     .search-input {
+      flex: 1;
+      min-width: 0;
       background-color: var(--bg-color-secondary);
       border: 1px solid var(--border-color);
       border-radius: var(--radius-md);
@@ -390,9 +558,10 @@ defineExpose({
     }
 
     .new-chat-btn {
+      flex-shrink: 0;
+      width: 32px;
+      padding: 0;
       border-radius: var(--radius-md);
-      font-size: var(--font-size-sm);
-      font-weight: 500;
       background-color: var(--bg-color);
       border-color: var(--border-color);
       color: var(--text-color);
@@ -475,20 +644,30 @@ defineExpose({
         }
       }
 
+      .conversation-group-header {
+        padding: 10px 10px 4px;
+        font-size: var(--font-size-2xs);
+        font-weight: 500;
+        color: var(--text-color-tertiary);
+        user-select: none;
+
+        &:first-child {
+          padding-top: 2px;
+        }
+      }
+
       .conversation-item {
         padding: 6px 10px;
         border-radius: var(--radius-md);
         cursor: pointer;
-        transition:
-          background-color var(--motion-duration-base) var(--motion-ease),
-          border-color var(--motion-duration-base) var(--motion-ease);
-        border: 1px solid transparent;
+        transition: background-color var(--motion-duration-base) var(--motion-ease);
         display: flex;
         align-items: center;
         justify-content: space-between;
         position: relative;
 
-        &:hover {
+        &:hover,
+        &:focus-within {
           background: var(--hover-bg-color);
 
           .delete-btn {
@@ -496,28 +675,10 @@ defineExpose({
           }
         }
 
+        // The selected row is marked by its fill alone; the accent color stays
+        // reserved for actions.
         &.active {
-          background: color-mix(in srgb, var(--primary-color) 10%, transparent);
-          border-color: color-mix(in srgb, var(--primary-color) 20%, transparent);
-
-          .conversation-content {
-            .conversation-title {
-              color: var(--primary-color);
-            }
-
-            .conversation-time {
-              color: var(--text-color-tertiary);
-            }
-          }
-
-          .delete-btn {
-            opacity: 1;
-            color: var(--text-color-tertiary);
-
-            &:hover {
-              color: var(--text-color);
-            }
-          }
+          background: var(--bg-color-tertiary);
         }
 
         .conversation-content {
@@ -527,31 +688,61 @@ defineExpose({
           flex-direction: column;
           gap: 2px;
 
+          .conversation-title-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+          }
+
+          // Pulsing dot on a conversation whose task is in progress.
+          .conversation-running {
+            flex-shrink: 0;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--primary-color);
+            animation: conversation-running-pulse 1.4s var(--motion-ease) infinite;
+          }
+
+          .conversation-title-input {
+            height: 20px;
+            padding: 0 4px;
+            font-size: var(--font-size-sm);
+          }
+
           .conversation-title {
-            font-size: var(--font-size-xs);
+            min-width: 0;
+            font-size: var(--font-size-sm);
             font-weight: 500;
             color: var(--text-color);
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
-            line-height: 1.3;
+            line-height: 1.4;
           }
 
           .conversation-meta {
             display: flex;
             align-items: center;
             gap: 6px;
-            line-height: 1.2;
+            line-height: 1.3;
+            font-size: var(--font-size-2xs);
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
           }
 
           .conversation-time {
-            font-size: 10px;
+            flex-shrink: 0;
             color: var(--text-color-tertiary);
           }
 
+          // The host is what tells apart conversations with the same title.
           .conversation-ip {
-            font-size: 10px;
-            color: var(--text-color-tertiary);
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: var(--text-color-secondary);
           }
         }
 
@@ -575,6 +766,17 @@ defineExpose({
         }
       }
     }
+  }
+}
+
+@keyframes conversation-running-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.35;
   }
 }
 </style>

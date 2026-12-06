@@ -2112,14 +2112,56 @@ code {
 }
 
 .markdown-content {
-  font-size: var(--font-size-xs);
-  line-height: 1.6;
+  font-size: var(--font-size-sm);
+  line-height: 1.65;
   color: var(--text-color);
   word-wrap: break-word;
   word-break: break-word;
   overflow-wrap: break-word;
   user-select: text;
   -webkit-user-select: text;
+  /* Keeps figures such as sizes and percentages aligned from line to line. */
+  font-variant-numeric: tabular-nums;
+}
+
+/* base.css resets every element to normal weight and lists to no marker, so
+   emphasis, headings and list markers are restored here. */
+.markdown-content strong,
+.markdown-content b {
+  font-weight: 600;
+}
+
+.markdown-content h1,
+.markdown-content h2,
+.markdown-content h3,
+.markdown-content h4,
+.markdown-content h5,
+.markdown-content h6 {
+  margin: 16px 0 6px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.markdown-content h1 {
+  font-size: var(--font-size-lg);
+}
+
+.markdown-content h2 {
+  font-size: var(--font-size-md);
+}
+
+.markdown-content h1 *,
+.markdown-content h2 *,
+.markdown-content h3 *,
+.markdown-content h4 *,
+.markdown-content h5 *,
+.markdown-content h6 * {
+  font-weight: inherit;
+}
+
+.markdown-content > :first-child {
+  margin-top: 0;
 }
 
 .markdown-content ul,
@@ -2128,8 +2170,24 @@ code {
   margin: 8px 0;
 }
 
+.markdown-content ul {
+  list-style: disc;
+}
+
+.markdown-content ul ul {
+  list-style: circle;
+}
+
+.markdown-content ol {
+  list-style: decimal;
+}
+
 .markdown-content li {
   margin: 4px 0;
+}
+
+.markdown-content li::marker {
+  color: var(--text-color-tertiary);
 }
 
 .markdown-content code {

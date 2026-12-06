@@ -227,77 +227,6 @@
                           <CheckCircleFilled class="message-title-icon" />
                           {{ $t('ai.taskCompleted') }}
                         </div>
-                        <div class="message-feedback">
-                          <a-button
-                            type="text"
-                            class="feedback-btn completion-action-btn"
-                            size="small"
-                            @click="handleCopyCompletion(message)"
-                          >
-                            <template #icon>
-                              <ChatIcon name="copy" />
-                            </template>
-                          </a-button>
-                          <a-button
-                            type="text"
-                            class="feedback-btn like-btn"
-                            :class="{ active: message.ts && getMessageFeedback(message.ts) === 'like' }"
-                            size="small"
-                            @click="handleFeedback(message, 'like')"
-                          >
-                            <template #icon>
-                              <ChatIcon name="like" />
-                            </template>
-                          </a-button>
-                          <a-button
-                            type="text"
-                            class="feedback-btn dislike-btn"
-                            :class="{ active: message.ts && getMessageFeedback(message.ts) === 'dislike' }"
-                            size="small"
-                            @click="handleFeedback(message, 'dislike')"
-                          >
-                            <template #icon>
-                              <ChatIcon name="dislike" />
-                            </template>
-                          </a-button>
-                          <a-tooltip :title="$t('ai.summarizeToKnowledge')">
-                            <a-button
-                              type="text"
-                              class="feedback-btn summarize-btn"
-                              size="small"
-                              @click="handleSummarizeToKnowledge(message)"
-                            >
-                              <template #icon>
-                                <ChatIcon name="knowledge" />
-                              </template>
-                            </a-button>
-                          </a-tooltip>
-                          <a-tooltip :title="$t('ai.summarizeToSkill')">
-                            <a-button
-                              type="text"
-                              class="feedback-btn summarize-btn"
-                              size="small"
-                              @click="handleSummarizeToSkill(message)"
-                            >
-                              <template #icon>
-                                <ChatIcon name="skill" />
-                              </template>
-                            </a-button>
-                          </a-tooltip>
-                          <a-tooltip :title="$t('ai.forkConversation')">
-                            <a-button
-                              type="text"
-                              class="feedback-btn completion-action-btn"
-                              size="small"
-                              :loading="forkingMessageId === message.id"
-                              @click="handleForkConversation(tab, message)"
-                            >
-                              <template #icon>
-                                <ChatIcon name="fork" />
-                              </template>
-                            </a-button>
-                          </a-tooltip>
-                        </div>
                       </div>
                       <div
                         v-if="typeof message.content === 'object' && (message.content as MessageContent).title"
@@ -381,6 +310,80 @@
                         </div>
                       </div>
 
+                      <div
+                        v-if="message.say === 'completion_result'"
+                        class="message-feedback"
+                      >
+                        <a-button
+                          type="text"
+                          class="feedback-btn completion-action-btn"
+                          size="small"
+                          @click="handleCopyCompletion(message)"
+                        >
+                          <template #icon>
+                            <ChatIcon name="copy" />
+                          </template>
+                        </a-button>
+                        <a-button
+                          type="text"
+                          class="feedback-btn like-btn"
+                          :class="{ active: message.ts && getMessageFeedback(message.ts) === 'like' }"
+                          size="small"
+                          @click="handleFeedback(message, 'like')"
+                        >
+                          <template #icon>
+                            <ChatIcon name="like" />
+                          </template>
+                        </a-button>
+                        <a-button
+                          type="text"
+                          class="feedback-btn dislike-btn"
+                          :class="{ active: message.ts && getMessageFeedback(message.ts) === 'dislike' }"
+                          size="small"
+                          @click="handleFeedback(message, 'dislike')"
+                        >
+                          <template #icon>
+                            <ChatIcon name="dislike" />
+                          </template>
+                        </a-button>
+                        <a-tooltip :title="$t('ai.summarizeToKnowledge')">
+                          <a-button
+                            type="text"
+                            class="feedback-btn summarize-btn"
+                            size="small"
+                            @click="handleSummarizeToKnowledge(message)"
+                          >
+                            <template #icon>
+                              <ChatIcon name="knowledge" />
+                            </template>
+                          </a-button>
+                        </a-tooltip>
+                        <a-tooltip :title="$t('ai.summarizeToSkill')">
+                          <a-button
+                            type="text"
+                            class="feedback-btn summarize-btn"
+                            size="small"
+                            @click="handleSummarizeToSkill(message)"
+                          >
+                            <template #icon>
+                              <ChatIcon name="skill" />
+                            </template>
+                          </a-button>
+                        </a-tooltip>
+                        <a-tooltip :title="$t('ai.forkConversation')">
+                          <a-button
+                            type="text"
+                            class="feedback-btn completion-action-btn"
+                            size="small"
+                            :loading="forkingMessageId === message.id"
+                            @click="handleForkConversation(tab, message)"
+                          >
+                            <template #icon>
+                              <ChatIcon name="fork" />
+                            </template>
+                          </a-button>
+                        </a-tooltip>
+                      </div>
                       <div class="message-actions">
                         <div
                           v-if="message.ask === 'followup' && isOptionAnswered(message)"

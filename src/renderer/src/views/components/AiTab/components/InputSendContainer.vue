@@ -1304,17 +1304,19 @@ onBeforeUnmount(() => {
   }
 
   :deep(.ant-tag) {
-    font-size: 10px;
-    padding: 0 6px;
+    font-size: var(--font-size-2xs);
+    padding: 0 8px;
     height: 16px;
     line-height: 16px;
     display: flex;
     align-items: center;
-    margin-left: 2px;
-    margin-bottom: 2px;
+    gap: 4px;
+    margin: 0;
     vertical-align: middle;
-    background-color: var(--bg-color-secondary) !important;
-    border: 1px solid var(--border-color) !important;
+    // A filled pill, so a tag reads as a chip against the input surface.
+    background-color: var(--hover-bg-color) !important;
+    border: none !important;
+    border-radius: var(--radius-full);
     color: var(--text-color) !important;
 
     .chat-icon[data-icon='host'] {
@@ -1332,33 +1334,40 @@ onBeforeUnmount(() => {
 
   .context-tag {
     position: relative;
-    padding-right: 20px !important;
     height: 20px !important;
     line-height: 20px !important;
-    padding-top: 2px !important;
-    padding-bottom: 2px !important;
     max-width: 150px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 
+    // The remove button takes the place of the host icon while the tag is
+    // hovered, so no room is reserved for it and tags keep an even padding.
     .tag-delete-btn {
       position: absolute;
-      right: 4px;
+      left: 7px;
       top: 50%;
       transform: translateY(-50%);
-      font-size: 8px;
-      color: var(--text-color-tertiary);
+      font-size: var(--font-size-xs);
+      color: var(--text-color-secondary);
       cursor: pointer;
-      padding: 1px;
-      border-radius: 2px;
+      opacity: 0;
       transition:
-        color var(--motion-duration-base) var(--motion-ease),
-        background-color var(--motion-duration-base) var(--motion-ease);
+        color var(--motion-duration-fast) var(--motion-ease),
+        opacity var(--motion-duration-fast) var(--motion-ease);
 
       &:hover {
-        color: #ff4d4f;
-        background-color: rgba(255, 77, 79, 0.1);
+        color: var(--error-color, #ff4d4f);
+      }
+    }
+
+    &:has(.tag-delete-btn):hover {
+      .chat-icon[data-icon='host'] {
+        visibility: hidden;
+      }
+
+      .tag-delete-btn {
+        opacity: 1;
       }
     }
   }
@@ -1416,12 +1425,16 @@ onBeforeUnmount(() => {
     background-color: transparent;
   }
 
+  // A faint top highlight lifts the surface on dark themes, where a drop
+  // shadow is barely visible.
   .theme-dark & {
-    box-shadow: var(--shadow-lg);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.04),
+      var(--shadow-sm);
   }
 
   .theme-light & {
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow-sm);
 
     :deep(.mention-chip) {
       background-image: none;
@@ -1430,7 +1443,8 @@ onBeforeUnmount(() => {
   }
 
   &:focus-within {
-    border-color: rgba(24, 143, 255, 0.75);
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 10%, transparent);
   }
 
   .chat-editable-wrapper {
@@ -1448,8 +1462,8 @@ onBeforeUnmount(() => {
     outline: none;
     background-color: transparent;
     color: var(--text-color);
-    font-size: var(--font-size-xs);
-    line-height: 1.5;
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
   }
 
   .chat-editable.is-empty::before {
@@ -1474,7 +1488,7 @@ onBeforeUnmount(() => {
     background-image: linear-gradient(135deg, rgba(59, 130, 246, 0.32), rgba(59, 130, 246, 0.12));
     border: 1px solid transparent;
     color: var(--text-color);
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     user-select: none;
     vertical-align: middle;
     transform: translateY(-1px);
@@ -1529,7 +1543,7 @@ onBeforeUnmount(() => {
 
   .image-model-warning {
     padding: 4px 12px 0;
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     color: #faad14;
   }
 
@@ -1844,7 +1858,7 @@ onBeforeUnmount(() => {
 }
 
 .processing-text {
-  font-size: 10px;
+  font-size: var(--font-size-2xs);
   background: linear-gradient(90deg, var(--primary-color), var(--primary-color-hover), #69c0ff, var(--primary-color));
   background-size: 300% auto;
   -webkit-background-clip: text;

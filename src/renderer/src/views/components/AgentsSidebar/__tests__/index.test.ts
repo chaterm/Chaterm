@@ -19,6 +19,7 @@ import { mount, VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import AgentsSidebar from '../index.vue'
 import eventBus from '@/utils/eventBus'
+import { useSessionState } from '@views/components/AiTab/composables/useSessionState'
 
 // Mock i18n
 const mockTranslations: Record<string, string> = {
@@ -26,6 +27,15 @@ const mockTranslations: Record<string, string> = {
   'common.noData': 'No Data',
   'ai.loading': 'Loading...',
   'ai.loadMore': 'Load More',
+  'ai.newChat': 'New Chat',
+  'ai.today': 'Today',
+  'ai.yesterday': 'Yesterday',
+  'ai.favorite': 'Favorites',
+  'ai.processing': 'Processing...',
+  'common.rename': 'Rename',
+  'common.delete': 'Delete',
+  'personal.addToFavorites': 'Add to Favorites',
+  'personal.removeFromFavorites': 'Remove from Favorites',
   'common.daysAgo': ' days ago'
 }
 
@@ -54,12 +64,19 @@ const mockGetTaskMetadata = vi.fn()
 const mockGetTaskList = vi.fn()
 const mockSendToMain = vi.fn()
 const mockOnMainMessage = vi.fn()
+const mockSaveTaskTitle = vi.fn()
+const mockSaveTaskFavorite = vi.fn()
+const mockMenuShow = vi.fn()
+const mockInputFocus = vi.fn()
+const mockMenuHide = vi.fn()
 
 const mockWindowApi = {
   getTaskMetadata: mockGetTaskMetadata,
   getTaskList: mockGetTaskList,
   sendToMain: mockSendToMain,
-  onMainMessage: mockOnMainMessage
+  onMainMessage: mockOnMainMessage,
+  saveTaskTitle: mockSaveTaskTitle,
+  saveTaskFavorite: mockSaveTaskFavorite
 }
 
 describe('AgentsSidebar Component', () => {
@@ -83,7 +100,16 @@ describe('AgentsSidebar Component', () => {
                 <slot name="suffix" />
               </div>
             `,
-            props: ['value', 'placeholder', 'allowClear', 'size']
+            props: ['value', 'placeholder', 'allowClear', 'size'],
+            methods: { focus: mockInputFocus }
+          },
+          'v-contextmenu': {
+            template: '<div class="v-contextmenu"><slot /></div>',
+            methods: { show: mockMenuShow, hide: mockMenuHide }
+          },
+          'v-contextmenu-item': {
+            template: '<div class="menu-item" @click="$emit(\'click\')"><slot /></div>',
+            emits: ['click']
           },
           'a-button': {
             template: `
@@ -534,7 +560,8 @@ describe('AgentsSidebar Component', () => {
 
       const newChatBtn = wrapper.find('.new-chat-btn')
       expect(newChatBtn.exists()).toBe(true)
-      expect(newChatBtn.text()).toContain('New Chat')
+      expect(newChatBtn.attributes('title')).toBe('New Chat')
+      expect(newChatBtn.attributes('aria-label')).toBe('New Chat')
     })
 
     it('should emit new-chat event when new chat button is clicked', async () => {
@@ -933,9 +960,8 @@ describe('AgentsSidebar Component', () => {
       expect(timeText).toMatch(/\d{2}:\d{2}/)
     })
 
-    it('should format time for recent days as days ago', async () => {
-      const now = Date.now()
-      const threeDaysAgo = now - 3 * 24 * 60 * 60 * 1000
+    it('should format an older conversation as time only, under its date header', async () => {
+      const threeDaysAgo = Date.now() - 3 * 24 * 60 * 60 * 1000
       const mockData = [
         {
           id: 'task-1',
@@ -952,19 +978,55 @@ describe('AgentsSidebar Component', () => {
       await nextTick()
       await new Promise((resolve) => setTimeout(resolve, 100)) // Wait for async operations
 
+      expect(wrapper.find('.conversation-group-header').text()).toMatch(/^\d{4}\.\d{2}\.\d{2}$/)
+      expect(wrapper.find('.conversation-time').text()).toMatch(/^\d{2}:\d{2}$/)
+    })
+
+    it('should format a favorite from today as time only', async () => {
+      const now = Date.now()
+      const mockData = [{ id: 'task-1', title: 'Test', favorite: true, createdAt: now, updatedAt: now }]
+      mockGetTaskList.mockResolvedValueOnce(mockTaskListResponse(mockData))
+
+      wrapper = createWrapper()
+      await nextTick()
+      await nextTick()
+      await new Promise((resolve) => setTimeout(resolve, 100)) // Wait for async operations
+
+      expect(wrapper.find('.conversation-time').text()).toMatch(/^\d{2}:\d{2}$/)
+    })
+
+    it('should format a favorite from recent days as days ago', async () => {
+      const now = Date.now()
+      const threeDaysAgo = now - 3 * 24 * 60 * 60 * 1000
+      const mockData = [
+        {
+          id: 'task-1',
+          title: 'Test',
+          favorite: true,
+          createdAt: threeDaysAgo,
+          updatedAt: threeDaysAgo
+        }
+      ]
+      mockGetTaskList.mockResolvedValueOnce(mockTaskListResponse(mockData))
+
+      wrapper = createWrapper()
+      await nextTick()
+      await nextTick()
+      await new Promise((resolve) => setTimeout(resolve, 100)) // Wait for async operations
+
       const timeElement = wrapper.find('.conversation-time')
       expect(timeElement.text()).toContain('3')
       expect(timeElement.text()).toContain('days ago')
     })
 
-    it('should format time for older dates as date only', async () => {
+    it('should format an older favorite as date only', async () => {
       const now = Date.now()
       const tenDaysAgo = now - 10 * 24 * 60 * 60 * 1000
       const mockData = [
         {
           id: 'task-1',
           title: 'Test',
-          favorite: false,
+          favorite: true,
           createdAt: tenDaysAgo,
           updatedAt: tenDaysAgo
         }
@@ -979,6 +1041,233 @@ describe('AgentsSidebar Component', () => {
       const timeElement = wrapper.find('.conversation-time')
       // Should be in MM/DD format
       expect(timeElement.text()).toMatch(/\d{2}\/\d{2}/)
+    })
+  })
+
+  describe('Grouping', () => {
+    it('should list favorites first, then one group per day', async () => {
+      const now = new Date()
+      now.setHours(12, 0, 0, 0)
+      const day = 24 * 60 * 60 * 1000
+      const at = (offset: number) => ({ createdAt: now.getTime() - offset, updatedAt: now.getTime() - offset })
+      const mockData = [
+        { id: 'today-1', title: 'Today 1', favorite: false, ...at(0) },
+        { id: 'today-2', title: 'Today 2', favorite: false, ...at(60 * 1000) },
+        { id: 'yesterday-1', title: 'Yesterday 1', favorite: false, ...at(day) },
+        { id: 'fav-1', title: 'Favorite 1', favorite: true, ...at(5 * day) }
+      ]
+      mockGetTaskList.mockResolvedValueOnce(mockTaskListResponse(mockData))
+
+      wrapper = createWrapper()
+      await nextTick()
+      await nextTick()
+      await new Promise((resolve) => setTimeout(resolve, 100)) // Wait for async operations
+
+      const rows = wrapper.findAll('.conversation-group-header, .conversation-title').map((el) => el.text())
+      expect(rows).toEqual(['Favorites', 'Favorite 1', 'Today', 'Today 1', 'Today 2', 'Yesterday', 'Yesterday 1'])
+    })
+  })
+
+  describe('Running Indicator', () => {
+    afterEach(() => {
+      useSessionState().chatTabs.value = []
+    })
+
+    it('should mark only the conversation whose tab is responding', async () => {
+      mockGetTaskList.mockResolvedValueOnce(mockTaskListResponse(createMockTaskList(2)))
+      useSessionState().chatTabs.value = [
+        { id: 'task-1', session: { responseLoading: true } },
+        { id: 'task-0', session: { responseLoading: false } }
+      ] as never
+
+      wrapper = createWrapper()
+      await nextTick()
+      await nextTick()
+      await new Promise((resolve) => setTimeout(resolve, 100)) // Wait for async operations
+
+      const items = wrapper.findAll('.conversation-item')
+      expect(items[0].find('.conversation-running').exists()).toBe(false)
+      expect(items[1].find('.conversation-running').exists()).toBe(true)
+      expect(items[1].find('.conversation-running').attributes('title')).toBe('Processing...')
+    })
+  })
+
+  describe('Context Menu', () => {
+    const RENAME = 0
+    const FAVORITE = 1
+    const DELETE = 2
+
+    const mountWithMenuOn = async (index = 0) => {
+      mockGetTaskList.mockResolvedValueOnce(mockTaskListResponse(createMockTaskList(2)))
+      wrapper = createWrapper()
+      await nextTick()
+      await nextTick()
+      await new Promise((resolve) => setTimeout(resolve, 100)) // Wait for async operations
+      await wrapper.findAll('.conversation-item')[index].trigger('contextmenu')
+    }
+
+    const clickMenuItem = async (index: number) => {
+      await wrapper.findAll('.menu-item')[index].trigger('click')
+      await nextTick()
+    }
+
+    const typeTitle = async (title: string, key: string) => {
+      await wrapper.find('.conversation-title-input input').setValue(title)
+      await wrapper.find('.conversation-title-input').trigger('keydown', { key })
+      await nextTick()
+      await nextTick()
+    }
+
+    beforeEach(() => {
+      mockSaveTaskTitle.mockResolvedValue({ success: true })
+      mockSaveTaskFavorite.mockResolvedValue({ success: true })
+    })
+
+    it('should open the menu for the right-clicked conversation', async () => {
+      await mountWithMenuOn()
+      expect(mockMenuShow).toHaveBeenCalledTimes(1)
+    })
+
+    it('should ignore menu actions before a conversation was right-clicked', async () => {
+      mockGetTaskList.mockResolvedValueOnce(mockTaskListResponse(createMockTaskList(1)))
+      wrapper = createWrapper()
+      await nextTick()
+      await new Promise((resolve) => setTimeout(resolve, 100)) // Wait for async operations
+
+      await clickMenuItem(RENAME)
+      await clickMenuItem(FAVORITE)
+      await clickMenuItem(DELETE)
+
+      expect(wrapper.find('.conversation-title-input').exists()).toBe(false)
+      expect(mockSaveTaskFavorite).not.toHaveBeenCalled()
+      expect(mockSendToMain).not.toHaveBeenCalled()
+    })
+
+    it('should rename a conversation on Enter', async () => {
+      await mountWithMenuOn()
+      await clickMenuItem(RENAME)
+      expect(mockInputFocus).toHaveBeenCalledTimes(1)
+      await typeTitle('  Renamed  ', 'Enter')
+
+      expect(mockSaveTaskTitle).toHaveBeenCalledWith('task-0', 'Renamed')
+      expect(wrapper.find('.conversation-title-input').exists()).toBe(false)
+      expect(wrapper.find('.conversation-title').text()).toBe('Renamed')
+    })
+
+    it('should restore the title when the rename is rejected or fails', async () => {
+      await mountWithMenuOn()
+
+      mockSaveTaskTitle.mockResolvedValueOnce({ success: false })
+      await clickMenuItem(RENAME)
+      await typeTitle('Renamed', 'Enter')
+      expect(wrapper.find('.conversation-title').text()).toBe('Conversation 0')
+
+      mockSaveTaskTitle.mockRejectedValueOnce(new Error('ipc failed'))
+      await clickMenuItem(RENAME)
+      await typeTitle('Renamed', 'Enter')
+      expect(wrapper.find('.conversation-title').text()).toBe('Conversation 0')
+    })
+
+    it('should not save a blank title, an unchanged title, or after Escape or blur', async () => {
+      await mountWithMenuOn()
+
+      await clickMenuItem(RENAME)
+      await typeTitle('   ', 'Enter')
+      await clickMenuItem(RENAME)
+      await typeTitle('Conversation 0', 'Enter')
+      await clickMenuItem(RENAME)
+      await typeTitle('Renamed', 'Escape')
+      expect(wrapper.find('.conversation-title-input').exists()).toBe(false)
+
+      await clickMenuItem(RENAME)
+      await typeTitle('Renamed', 'a')
+      expect(wrapper.find('.conversation-title-input').exists()).toBe(true)
+      await wrapper.find('.conversation-title-input').trigger('blur')
+      expect(wrapper.find('.conversation-title-input').exists()).toBe(false)
+
+      expect(mockSaveTaskTitle).not.toHaveBeenCalled()
+      expect(wrapper.find('.conversation-title').text()).toBe('Conversation 0')
+    })
+
+    it('should add a conversation to favorites and remove it again', async () => {
+      await mountWithMenuOn(1)
+      expect(wrapper.findAll('.menu-item')[FAVORITE].text()).toBe('Add to Favorites')
+
+      await clickMenuItem(FAVORITE)
+      expect(mockSaveTaskFavorite).toHaveBeenCalledWith('task-1', true)
+      expect(wrapper.find('.conversation-group-header').text()).toBe('Favorites')
+      expect(wrapper.findAll('.menu-item')[FAVORITE].text()).toBe('Remove from Favorites')
+
+      await clickMenuItem(FAVORITE)
+      expect(mockSaveTaskFavorite).toHaveBeenLastCalledWith('task-1', false)
+      expect(wrapper.find('.conversation-group-header').text()).toBe('Today')
+    })
+
+    it('should restore the favorite state when saving fails', async () => {
+      await mountWithMenuOn()
+      mockSaveTaskFavorite.mockRejectedValueOnce(new Error('ipc failed'))
+
+      await clickMenuItem(FAVORITE)
+      await nextTick()
+
+      expect(wrapper.find('.conversation-group-header').text()).toBe('Today')
+    })
+
+    it('should delete the conversation from the menu', async () => {
+      await mountWithMenuOn()
+      await clickMenuItem(DELETE)
+
+      expect(mockSendToMain).toHaveBeenCalledWith({ type: 'deleteTaskWithId', text: 'task-0', taskId: 'task-0' })
+      expect(wrapper.findAll('.conversation-item')).toHaveLength(1)
+    })
+
+    it('should close the menu on an outside click but not on a click inside it', async () => {
+      await mountWithMenuOn()
+      const onClick = vi.mocked(window.addEventListener).mock.calls.find(([type, , capture]) => type === 'click' && capture === true)![1] as (
+        event: Event
+      ) => void
+
+      onClick({ target: wrapper.find('.menu-item').element } as unknown as Event)
+      expect(mockMenuHide).not.toHaveBeenCalled()
+
+      onClick({ target: wrapper.find('.conversation-item').element } as unknown as Event)
+      expect(mockMenuHide).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('Main Process Updates', () => {
+    it('should update a title and fall back to the translated default', async () => {
+      mockGetTaskList.mockResolvedValueOnce(mockTaskListResponse(createMockTaskList(1)))
+
+      wrapper = createWrapper()
+      await nextTick()
+      await nextTick()
+      await new Promise((resolve) => setTimeout(resolve, 100)) // Wait for async operations
+
+      const messageHandler = mockOnMainMessage.mock.calls[0][0]
+      messageHandler({ type: 'taskTitleUpdated', taskId: 'task-0', title: 'Renamed' })
+      await nextTick()
+      expect(wrapper.find('.conversation-title').text()).toBe('Renamed')
+
+      messageHandler({ type: 'taskTitleUpdated', taskId: 'task-0', title: '' })
+      await nextTick()
+      expect(wrapper.find('.conversation-title').text()).toBe('New Chat')
+    })
+
+    it('should move a conversation into the favorites group when it is favorited', async () => {
+      mockGetTaskList.mockResolvedValueOnce(mockTaskListResponse(createMockTaskList(1)))
+
+      wrapper = createWrapper()
+      await nextTick()
+      await nextTick()
+      await new Promise((resolve) => setTimeout(resolve, 100)) // Wait for async operations
+
+      expect(wrapper.find('.conversation-group-header').text()).toBe('Today')
+
+      const messageHandler = mockOnMainMessage.mock.calls[0][0]
+      messageHandler({ type: 'taskFavoriteUpdated', taskId: 'task-0', favorite: true })
+      await nextTick()
+      expect(wrapper.find('.conversation-group-header').text()).toBe('Favorites')
     })
   })
 

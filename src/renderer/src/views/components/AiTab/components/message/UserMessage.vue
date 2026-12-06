@@ -73,6 +73,11 @@
           </span>
         </template>
       </div>
+      <!-- Shown on hover: clicking the message opens it for editing -->
+      <ChatIcon
+        name="edit"
+        class="user-message-edit-hint"
+      />
     </div>
   </div>
 </template>
@@ -297,8 +302,7 @@ onUnmounted(() => {
   width: 100%;
   max-height: 84px;
   overflow: hidden;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background-color: var(--hover-bg-color);
 
   // Position relative to allow backdrop to be behind
@@ -313,29 +317,33 @@ onUnmounted(() => {
 
   // Editable style
   cursor: pointer;
-  transition: opacity var(--motion-duration-base) var(--motion-ease);
 
-  &:hover {
-    opacity: 0.85;
-
-    .user-message {
-      background-color: var(--hover-bg-color);
-    }
+  &:hover .user-message-edit-hint {
+    opacity: 1;
   }
+}
+
+.user-message-edit-hint {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: var(--font-size-sm);
+  color: var(--text-color-tertiary);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease);
 }
 
 .user-message {
   // Layout - full width
   width: 100%;
   box-sizing: border-box;
-  padding: 8px 12px;
+  // Right padding leaves room for the edit hint.
+  padding: 8px 32px 8px 12px;
 
-  // Visual styles - distinct background to differentiate from AI messages
-  background-color: var(--hover-bg-color);
   color: var(--text-color);
-  border-radius: var(--radius-sm);
-  font-size: var(--font-size-xs);
-  line-height: 1.5;
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
 
   // Text handling
   white-space: pre-wrap;

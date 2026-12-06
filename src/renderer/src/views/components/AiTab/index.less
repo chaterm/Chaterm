@@ -142,6 +142,8 @@
 }
 
 .ai-chat-flex-container {
+  --chat-column-max-width: 820px;
+
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -212,6 +214,10 @@
   flex-direction: column;
   gap: 8px;
   width: 100%;
+  // Messages and the input below share one centered reading column, so lines
+  // stay a readable length when the chat pane is wide.
+  max-width: var(--chat-column-max-width);
+  margin: 0 auto;
   min-width: 0;
 
   .user-assistant-pair-message {
@@ -237,9 +243,6 @@
       padding: 0 12px;
 
       &.completion-result {
-        background-color: var(--bg-color-secondary);
-        border-radius: 0 0 4px 4px;
-        padding: 0 8px 2px 8px;
         margin-top: 0;
       }
     }
@@ -253,23 +256,13 @@
   width: 100%;
   position: relative;
 
+  // The completion result reads as part of the conversation: a status line,
+  // the answer, then its actions. No card surface around it.
   &.last-message {
-    padding: 0px 12px;
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-    box-shadow: var(--shadow-sm);
-
     .message-header {
-      background-color: var(--bg-color-secondary);
-      border-radius: 4px 4px 0 0;
-      padding: 4px 4px 0 8px;
+      padding: 4px 20px 2px;
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      border-bottom: none;
-      margin-bottom: 0;
-      z-index: 2;
-      position: relative;
     }
 
     .message-title {
@@ -290,6 +283,7 @@
       display: flex;
       align-items: center;
       gap: 2px;
+      padding: 2px 16px 0;
 
       .feedback-btn {
         display: inline-flex;
@@ -305,7 +299,15 @@
         background: transparent;
         transition:
           color var(--motion-duration-fast) var(--motion-ease),
-          background-color var(--motion-duration-fast) var(--motion-ease);
+          background-color var(--motion-duration-fast) var(--motion-ease),
+          opacity var(--motion-duration-fast) var(--motion-ease);
+
+        // Copy stays visible; the rest appear on hover or keyboard focus, and
+        // while they carry state (a given rating, a fork in progress).
+        // :where keeps the specificity below the reveal rule further down.
+        &:where(:not(:first-child):not(.active):not(.ant-btn-loading)) {
+          opacity: 0;
+        }
 
         &:hover {
           color: var(--text-color);
@@ -335,6 +337,11 @@
         opacity: 1;
       }
     }
+  }
+
+  &.last-message:hover .message-feedback .feedback-btn,
+  &.last-message:focus-within .message-feedback .feedback-btn {
+    opacity: 1;
   }
 
   .followup-title {
@@ -903,6 +910,9 @@
   gap: 4px;
   position: relative;
   flex-shrink: 0;
+  width: 100%;
+  max-width: var(--chat-column-max-width);
+  margin: 0 auto;
 }
 
 .db-context-bar {
