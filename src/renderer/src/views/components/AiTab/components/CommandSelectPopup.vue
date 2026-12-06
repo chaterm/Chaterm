@@ -39,12 +39,10 @@
           />
           <span class="item-label">{{ cmd.name }}</span>
         </div>
-        <div
+        <SkeletonRows
           v-if="commandOptionsLoading"
-          class="select-loading"
-        >
-          {{ $t('ai.loading') }}...
-        </div>
+          :label="$t('ai.loading')"
+        />
         <div
           v-if="filteredCommandOptions.length === 0 && !commandOptionsLoading"
           class="select-empty"
@@ -60,6 +58,7 @@
 import { computed, inject, ref } from 'vue'
 import type { CSSProperties } from 'vue'
 import ChatIcon from './ChatIcon.vue'
+import SkeletonRows from '@/components/global/skeleton/SkeletonRows.vue'
 import { commandSelectInjectionKey } from '../composables/useCommandSelect'
 
 // Inject context from parent component (InputSendContainer)
@@ -117,7 +116,7 @@ const popupClass = computed(() => ({
   --popup-bg-color: var(--bg-color);
 
   width: 260px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.15);
   border: 1px solid var(--border-color);
   max-height: 280px;
@@ -127,6 +126,8 @@ const popupClass = computed(() => ({
   background: var(--popup-bg-color);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  // Fades in once positioned; .is-positioning switches the transition off while measuring.
+  transition: opacity var(--motion-duration-fast) var(--motion-ease);
 
   &.is-positioning {
     opacity: 0;
@@ -149,13 +150,8 @@ const popupClass = computed(() => ({
 
     :deep(.ant-input) {
       height: 24px !important;
-      font-size: 12px !important;
-      background-color: var(--bg-color-secondary) !important;
+      font-size: var(--font-size-xs) !important;
       color: var(--text-color-secondary) !important;
-
-      &::placeholder {
-        color: var(--text-color-tertiary) !important;
-      }
     }
   }
 }
@@ -168,20 +164,20 @@ const popupClass = computed(() => ({
   scrollbar-color: var(--bg-color-quinary) var(--bg-color-senary);
 
   &::-webkit-scrollbar {
-    width: 6px;
+    width: var(--scrollbar-size);
   }
 
   &::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-    border-radius: 3px;
+    background: var(--scrollbar-track-color);
+    border-radius: var(--radius-sm);
   }
 
   &::-webkit-scrollbar-thumb {
-    background-color: var(--scrollbar-thumb);
-    border-radius: 3px;
+    background-color: var(--scrollbar-thumb-color);
+    border-radius: var(--radius-sm);
 
     &:hover {
-      background-color: var(--scrollbar-thumb-hover);
+      background-color: var(--scrollbar-thumb-hover-color);
     }
   }
 }
@@ -189,18 +185,20 @@ const popupClass = computed(() => ({
 .select-item {
   padding: 6px 12px;
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   margin: 2px 4px;
   background: transparent;
   color: var(--text-color);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 18px;
-  transition: all 0.15s;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease),
+    outline-color var(--motion-duration-fast) var(--motion-ease);
   display: flex;
   align-items: center;
 
   .item-icon {
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color-secondary);
     margin-right: 8px;
     flex-shrink: 0;
@@ -220,16 +218,15 @@ const popupClass = computed(() => ({
 
   &.keyboard-selected {
     background: var(--hover-bg-color);
-    outline: 2px solid rgba(24, 144, 255, 0.4);
+    outline: 2px solid color-mix(in srgb, var(--primary-color) 40%, transparent);
     outline-offset: -2px;
   }
 }
 
-.select-empty,
-.select-loading {
+.select-empty {
   color: var(--text-color-tertiary);
   text-align: center;
   padding: 16px 12px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 </style>

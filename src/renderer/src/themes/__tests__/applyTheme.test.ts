@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { applyThemeToDocument } from '../applyTheme'
+import { applyThemeToDocument, activeThemePreset } from '../applyTheme'
 import { THEME_PRESETS } from '../../../../shared/themes/presets'
+import { BOOT_THEME_STORAGE_KEY } from '../../../../shared/themes/types'
 
 describe('applyThemeToDocument', () => {
   beforeEach(() => {
@@ -15,6 +16,18 @@ describe('applyThemeToDocument', () => {
     applyThemeToDocument(THEME_PRESETS['kanagawa-wave'])
     expect(document.documentElement.className).toBe('theme-dark')
     expect(document.documentElement.dataset.themeId).toBe('kanagawa-wave')
+  })
+
+  it('exposes the applied preset', () => {
+    applyThemeToDocument(THEME_PRESETS['hacker-green'])
+    expect(activeThemePreset.value).toBe(THEME_PRESETS['hacker-green'])
+  })
+
+  it('caches the applied theme for the next startup and releases the boot background', () => {
+    document.documentElement.style.backgroundColor = '#141414'
+    applyThemeToDocument(THEME_PRESETS['flexoki-light'])
+    expect(JSON.parse(localStorage.getItem(BOOT_THEME_STORAGE_KEY) as string)).toEqual({ appearance: 'light', background: '#f7efdf' })
+    expect(document.documentElement.style.backgroundColor).toBe('')
   })
 
   it('writes uiTokens as CSS variables', () => {
@@ -35,7 +48,7 @@ describe('applyThemeToDocument', () => {
     applyThemeToDocument(THEME_PRESETS.dark, true)
     const style = document.documentElement.style
     expect(style.getPropertyValue('--border-color')).toBe('rgba(224, 224, 224, 0.12)')
-    expect(style.getPropertyValue('--splitter-color')).toBe('rgba(224, 224, 224, 0.12)')
+    expect(style.getPropertyValue('--splitter-color')).toBe('rgba(224, 224, 224, 0.06)')
     expect(style.getPropertyValue('--border-color-light')).toBe('rgba(224, 224, 224, 0.2)')
     expect(style.getPropertyValue('--text-color-tertiary')).toBe('#999999')
     expect(style.getPropertyValue('--text-color-quaternary')).toBe('#848484')

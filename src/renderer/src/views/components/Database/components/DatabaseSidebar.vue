@@ -922,7 +922,7 @@ onBeforeUnmount(() => {
   }
 
   &__title {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     font-weight: 600;
   }
 
@@ -935,7 +935,7 @@ onBeforeUnmount(() => {
     color: var(--text-color);
     background: transparent;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
 
     &:hover {
@@ -967,18 +967,6 @@ onBeforeUnmount(() => {
     // elsewhere (Assets, Files, Extensions). Scoped so the override only
     // applies to the sidebar's a-input and not any nested popovers.
     .transparent-Input {
-      background-color: var(--bg-color-secondary) !important;
-      border: 1px solid var(--border-color) !important;
-
-      :deep(.ant-input) {
-        background-color: var(--bg-color-secondary) !important;
-        color: var(--text-color) !important;
-
-        &::placeholder {
-          color: var(--text-color-tertiary) !important;
-        }
-      }
-
       :deep(.ant-input-suffix) {
         color: var(--text-color-tertiary) !important;
       }
@@ -1022,10 +1010,10 @@ onBeforeUnmount(() => {
     padding: 6px;
     background: var(--bg-color-secondary, #1f2937);
     border: 1px solid var(--border-color, rgb(255 255 255 / 10%));
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     box-shadow: 0 16px 40px rgb(0 0 0 / 32%);
     color: var(--text-color);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 
   .ant-dropdown-menu-item,
@@ -1035,10 +1023,10 @@ onBeforeUnmount(() => {
     line-height: 28px;
     padding: 0 10px;
     margin: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     color: var(--text-color);
-    font-size: 12px;
-    transition: background-color 0.15s ease;
+    font-size: var(--font-size-xs);
+    transition: background-color var(--motion-duration-fast) var(--motion-ease);
 
     &:hover,
     &.ant-dropdown-menu-item-active,
@@ -1115,7 +1103,7 @@ onBeforeUnmount(() => {
     padding: 6px !important;
     background: var(--bg-color-secondary, #1f2937) !important;
     border: 1px solid var(--border-color, rgb(255 255 255 / 10%)) !important;
-    border-radius: 12px !important;
+    border-radius: var(--radius-xl) !important;
     box-shadow: 0 16px 40px rgb(0 0 0 / 32%) !important;
     backdrop-filter: none !important;
   }
@@ -1151,10 +1139,10 @@ onBeforeUnmount(() => {
     line-height: 36px;
     padding: 0 12px !important;
     margin: 0 !important;
-    border-radius: 8px !important;
+    border-radius: var(--radius-lg) !important;
     color: var(--text-color) !important;
     background: transparent !important;
-    transition: background-color 0.15s ease;
+    transition: background-color var(--motion-duration-fast) var(--motion-ease);
 
     &:hover,
     &.ant-menu-item-active,
@@ -1232,7 +1220,7 @@ onBeforeUnmount(() => {
 
 .db-sidebar__ctx-arrow {
   color: var(--text-color-secondary, #8a94a6);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 1;
 }
 

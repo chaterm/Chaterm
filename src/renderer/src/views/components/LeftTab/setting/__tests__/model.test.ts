@@ -21,13 +21,16 @@ import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import ModelComponent from '../model.vue'
-import { notification } from 'ant-design-vue'
+import { message, notification } from 'ant-design-vue'
 import eventBus from '@/utils/eventBus'
 import { updateGlobalState, getGlobalState, getSecret, storeSecret, getAllExtensionState } from '@renderer/agent/storage/state'
 import { getUser } from '@api/user/user'
 
 // Mock ant-design-vue components
 vi.mock('ant-design-vue', () => ({
+  message: {
+    success: vi.fn()
+  },
   notification: {
     success: vi.fn(),
     error: vi.fn()
@@ -1071,7 +1074,7 @@ describe('Model Component', () => {
       expect(mockWindowApi.fetchProviderModels).toHaveBeenCalledWith({ apiProvider: p.provider, ...p.payload })
       expect(vm[p.modelsRef]).toEqual(['model-a', 'model-b'])
       expect(vm[p.loadingRef]).toBe(false)
-      expect(notification.success).toHaveBeenCalledWith({ message: 'user.fetchModelsSuccessMessage', duration: 3 })
+      expect(message.success).toHaveBeenCalledWith('user.fetchModelsSuccessMessage', 3)
     })
 
     it('lists installed Ollama models with their size and the memory used by loaded ones', async () => {
@@ -1143,11 +1146,11 @@ describe('Model Component', () => {
       expect(notification.error).toHaveBeenCalledWith(expect.objectContaining({ description: '401 invalid x-api-key' }))
 
       // A successful refresh fills the list without a toast
-      vi.mocked(notification.success).mockClear()
+      vi.mocked(message.success).mockClear()
       mockWindowApi.fetchProviderModels.mockResolvedValue({ models: ['claude-a'] })
       await vm.refreshModelsForKey('anthropic')
       expect(vm.anthropicModels).toEqual(['claude-a'])
-      expect(notification.success).not.toHaveBeenCalled()
+      expect(message.success).not.toHaveBeenCalled()
     })
 
     it('does not list models when the key is unchanged, empty or the base URL is missing', async () => {

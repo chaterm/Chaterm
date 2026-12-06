@@ -351,7 +351,7 @@ import { userConfigStore, remoteApplyGuard } from '@/services/userConfigStoreSer
 import { userConfigStore as configStore } from '@/store/userConfigStore'
 import { useEditorConfigStore, type EditorConfig, FONT_FAMILY_OPTIONS } from '@/store/editorConfig'
 import eventBus from '@/utils/eventBus'
-import { getActualTheme, getSystemTheme, addSystemThemeListener } from '@/utils/themeUtils'
+import { getSystemTheme } from '@/utils/themeUtils'
 import { resolveThemePreset } from '../../../../../../shared/themes/resolve'
 import { THEME_PRESETS } from '../../../../../../shared/themes/presets'
 import { applyThemeToDocument } from '@/themes/applyTheme'
@@ -608,7 +608,11 @@ const reloadEditorConfigOnSync = async () => {
   }
 }
 
-let systemThemeListener: (() => void) | null = null
+// App.vue applies the theme when the system appearance changes in auto mode;
+// keep this page's copy of the built-in background tuning in step with it.
+const retuneOnSystemAppearanceChange = (appearance: 'dark' | 'light') => {
+  applySystemBackgroundTuning(appearance)
+}
 
 onMounted(async () => {
   await loadSavedConfig()
@@ -616,8 +620,7 @@ onMounted(async () => {
   eventBus.on('userConfigSyncApplied', reloadConfigOnSync)
   eventBus.on('editorConfigSyncApplied', reloadEditorConfigOnSync)
 
-  // Add system theme change listener
-  setupSystemThemeListener()
+  eventBus.on('systemAppearanceChanged', retuneOnSystemAppearanceChange)
 
   // Listen for default layout changes from header
   eventBus.on('defaultLayoutChanged', (mode) => {
@@ -631,12 +634,7 @@ onBeforeUnmount(() => {
   eventBus.off('defaultLayoutChanged')
   eventBus.off('userConfigSyncApplied', reloadConfigOnSync)
   eventBus.off('editorConfigSyncApplied', reloadEditorConfigOnSync)
-
-  // Remove system theme listener
-  if (systemThemeListener) {
-    systemThemeListener()
-    systemThemeListener = null
-  }
+  eventBus.off('systemAppearanceChanged', retuneOnSystemAppearanceChange)
 })
 
 const changeLanguage = async () => {
@@ -648,53 +646,6 @@ const changeLanguage = async () => {
 
   // Notify other components that language has changed, need to refresh data
   eventBus.emit('languageChanged', stored)
-}
-
-// Setup system theme change listener
-const setupSystemThemeListener = () => {
-  const listener = addSystemThemeListener(async (_newSystemTheme: string) => {
-    // Only update theme if user has selected 'auto' mode
-    if (userConfig.value.theme === 'auto') {
-      const actualTheme = getActualTheme(userConfig.value.theme)
-      const currentTheme = document.documentElement.className.replace('theme-', '')
-
-      if (currentTheme !== actualTheme) {
-        // System theme changed, update application theme
-        const preset = resolveThemePreset('auto' as ThemeId, getSystemTheme() as 'dark' | 'light')
-        applyThemeToDocument(preset)
-        applySystemBackgroundTuning(preset.appearance)
-        eventBus.emit('updateTheme', {
-          themeId: 'auto',
-          appearance: preset.appearance,
-          preset
-        })
-        // Update main process window controls
-        await api.updateTheme(userConfig.value.theme)
-        logger.info(`System theme changed, updating application theme to ${actualTheme}`)
-      }
-    }
-  })
-  systemThemeListener = listener as () => void
-
-  // Listen for system theme changes from main process (Windows)
-  if (window.api && window.api.onSystemThemeChanged) {
-    window.api.onSystemThemeChanged((newSystemTheme) => {
-      if (userConfig.value.theme === 'auto') {
-        const currentTheme = document.documentElement.className.replace('theme-', '')
-        if (currentTheme !== newSystemTheme) {
-          const preset = resolveThemePreset('auto' as ThemeId, newSystemTheme as 'dark' | 'light')
-          applyThemeToDocument(preset)
-          applySystemBackgroundTuning(preset.appearance)
-          eventBus.emit('updateTheme', {
-            themeId: 'auto',
-            appearance: preset.appearance,
-            preset
-          })
-          logger.info(`System theme changed to ${newSystemTheme} (from main process)`)
-        }
-      }
-    })
-  }
 }
 
 const changeTheme = async () => {
@@ -878,7 +829,7 @@ const saveEditorConfig = async () => {
 .userInfo-container {
   width: 100%;
   background-color: var(--bg-color) !important;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   padding: 4px;
   box-shadow: none;
   color: var(--text-color);
@@ -915,8 +866,11 @@ const saveEditorConfig = async () => {
 .custom-form :deep(.ant-input-number) {
   background-color: var(--input-number-bg);
   border: 1px solid var(--border-color);
-  border-radius: 6px;
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   width: 100px !important;
 }
 
@@ -924,8 +878,8 @@ const saveEditorConfig = async () => {
 .custom-form :deep(.ant-input-number:focus),
 .custom-form :deep(.ant-input-number-focused) {
   background-color: var(--input-number-hover-bg);
-  border-color: #1890ff;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent);
 }
 
 .custom-form :deep(.ant-input-number-input) {
@@ -936,7 +890,7 @@ const saveEditorConfig = async () => {
 }
 
 .label-text {
-  font-size: 20px;
+  font-size: var(--font-size-xl);
   font-weight: bold;
   line-height: 1.3;
 }
@@ -996,39 +950,18 @@ const saveEditorConfig = async () => {
 
 .language-select :deep(.ant-select-selector),
 .theme-select :deep(.ant-select-selector) {
-  background-color: var(--select-bg);
-  border: 1px solid var(--select-border);
-  border-radius: 6px;
-  color: var(--text-color);
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   height: 32px;
-}
-
-.language-select :deep(.ant-select-selector:hover),
-.theme-select :deep(.ant-select-selector:hover) {
-  border-color: #1890ff;
-  background-color: var(--select-hover-bg);
-}
-
-.language-select :deep(.ant-select-focused .ant-select-selector),
-.language-select :deep(.ant-select-selector:focus),
-.theme-select :deep(.ant-select-focused .ant-select-selector),
-.theme-select :deep(.ant-select-selector:focus) {
-  border-color: #1890ff;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
-  background-color: var(--select-hover-bg);
 }
 
 .language-select :deep(.ant-select-selection-item),
 .theme-select :deep(.ant-select-selection-item) {
-  color: var(--text-color);
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 32px;
-}
-
-.theme-select :deep(.ant-select-item-option-content) {
-  display: flex;
-  align-items: center;
 }
 
 .language-select :deep(.ant-select-arrow),
@@ -1050,7 +983,7 @@ const saveEditorConfig = async () => {
   flex: 0 0 auto;
   overflow: hidden;
   border: 1px solid var(--theme-preview-border);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--theme-preview-bg);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
@@ -1061,7 +994,7 @@ const saveEditorConfig = async () => {
   left: 4px;
   width: 14px;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--theme-preview-surface);
 }
 
@@ -1071,7 +1004,7 @@ const saveEditorConfig = async () => {
   bottom: 4px;
   width: 10px;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: linear-gradient(90deg, var(--theme-preview-accent) 0%, var(--theme-preview-accent-alt) 100%);
 }
 
@@ -1114,11 +1047,13 @@ const saveEditorConfig = async () => {
 .bg-grid-item {
   width: 123.2px;
   height: 69.3px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   cursor: pointer;
   border: 2px solid transparent;
-  transition: all 0.2s;
+  transition:
+    border-color var(--motion-duration-base) var(--motion-ease),
+    transform var(--motion-duration-base) var(--motion-ease);
   position: relative;
 }
 
@@ -1128,7 +1063,7 @@ const saveEditorConfig = async () => {
 }
 
 .bg-grid-item.active {
-  border-color: var(--primary-color, #1890ff);
+  border-color: var(--primary-color);
 }
 
 .bg-grid-item img {
@@ -1142,7 +1077,7 @@ const saveEditorConfig = async () => {
   width: 100%;
   height: 100%;
   border: 2px dashed var(--text-color-tertiary);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--bg-color-tertiary);
   display: flex;
   flex-direction: column;
@@ -1150,14 +1085,18 @@ const saveEditorConfig = async () => {
   justify-content: center;
   color: var(--text-color);
   opacity: 0.9;
-  transition: all 0.2s;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    border-color var(--motion-duration-base) var(--motion-ease),
+    opacity var(--motion-duration-base) var(--motion-ease);
 }
 
 .bg-grid-item:hover .upload-placeholder {
-  border-color: var(--primary-color, #1890ff);
-  background: rgba(24, 144, 255, 0.1);
+  border-color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 10%, transparent);
   opacity: 1;
-  color: var(--primary-color, #1890ff);
+  color: var(--primary-color);
 }
 
 /* Delete Button for Custom Image */
@@ -1171,7 +1110,7 @@ const saveEditorConfig = async () => {
   border-radius: 0 0 0 4px;
   line-height: 1;
   opacity: 0;
-  transition: opacity 0.2s;
+  transition: opacity var(--motion-duration-base) var(--motion-ease);
 }
 
 .bg-grid-item:hover .delete-btn {
@@ -1196,7 +1135,7 @@ const saveEditorConfig = async () => {
 }
 
 .slider-label {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
   width: 60px;
   flex-shrink: 0;
@@ -1215,7 +1154,7 @@ const saveEditorConfig = async () => {
   width: 100%;
   height: 100%;
   border: 2px dashed rgba(255, 255, 255, 0.3);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.05);
   display: flex;
   flex-direction: column;
@@ -1223,19 +1162,23 @@ const saveEditorConfig = async () => {
   justify-content: center;
   color: var(--text-color);
   opacity: 0.9;
-  transition: all 0.2s;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    border-color var(--motion-duration-base) var(--motion-ease),
+    opacity var(--motion-duration-base) var(--motion-ease);
 }
 
 .default-bg-item:hover .default-bg-placeholder {
-  border-color: var(--primary-color, #1890ff);
-  background: rgba(24, 144, 255, 0.1);
+  border-color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 10%, transparent);
   opacity: 1;
-  color: var(--primary-color, #1890ff);
+  color: var(--primary-color);
 }
 
 .default-bg-item.active .default-bg-placeholder {
   border-color: transparent;
-  color: var(--primary-color, #1890ff);
+  color: var(--primary-color);
 }
 
 /* Custom Upload Section */
@@ -1244,7 +1187,7 @@ const saveEditorConfig = async () => {
 }
 
 .custom-upload-label {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
   opacity: 0.7;
   margin-bottom: 8px;

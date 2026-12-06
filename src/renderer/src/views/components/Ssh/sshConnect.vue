@@ -11,11 +11,13 @@
       class="terminal-color-strip"
       :style="{ backgroundColor: colorTagColor }"
     ></div>
-    <SearchComp
-      v-if="showSearch"
-      :search-addon="searchAddon"
-      @close-search="closeSearch"
-    />
+    <Transition name="motion-pop">
+      <SearchComp
+        v-if="showSearch"
+        :search-addon="searchAddon"
+        @close-search="closeSearch"
+      />
+    </Transition>
     <ReconnectBanner
       v-if="reconnectBanner"
       :state="reconnectBanner"
@@ -6699,18 +6701,10 @@ const createCtrlLinkProvider = (term: Terminal): ILinkProvider => {
 </script>
 
 <style lang="less">
-.ant-form-item .ant-form-item-label > label {
-  color: var(--text-color);
-}
-
-.ant-radio-wrapper {
-  color: var(--text-color);
-}
-
 .terminal-container {
   width: 100%;
   height: 100%;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   padding: 8px;
   position: relative;
@@ -6770,17 +6764,17 @@ const createCtrlLinkProvider = (term: Terminal): ILinkProvider => {
 }
 
 .terminal ::-webkit-scrollbar {
-  width: 6px;
+  width: var(--scrollbar-size);
 }
 
 .terminal ::-webkit-scrollbar-track {
   background: transparent;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 
 .terminal ::-webkit-scrollbar-thumb {
   background-color: transparent;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 
 /* Firefox scrollbar styles */
@@ -6798,15 +6792,15 @@ const createCtrlLinkProvider = (term: Terminal): ILinkProvider => {
   position: absolute;
   z-index: 10;
   padding: 4px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   color: var(--text-color);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   background-color: var(--bg-color-secondary);
   border: 1px solid var(--border-color-light);
 
   .main-text {
     color: var(--text-color);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     font-weight: 500;
   }
 

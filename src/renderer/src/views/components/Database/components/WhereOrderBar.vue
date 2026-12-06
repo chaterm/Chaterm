@@ -58,7 +58,7 @@ const apply = () => {
   gap: 6px;
 
   &__table-icon {
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     margin-right: 4px;
     color: var(--text-color-secondary, #8a94a6);
   }
@@ -67,7 +67,7 @@ const apply = () => {
     display: flex;
     align-items: center;
     white-space: nowrap;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     font-weight: 500;
     color: var(--text-color);
     flex-shrink: 0;
@@ -84,7 +84,7 @@ const apply = () => {
     flex: 1;
     height: 22px;
     padding: 0 8px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     font-style: italic;
     color: var(--text-color-secondary, #8a94a6);
     background: transparent;
@@ -107,7 +107,7 @@ const apply = () => {
     color: var(--text-color-secondary, #8a94a6);
     background: transparent;
     border: none;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     flex-shrink: 0;
 

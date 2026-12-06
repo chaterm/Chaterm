@@ -163,15 +163,17 @@ onMounted(() => {
   width: 100px;
   height: 100px;
   margin-bottom: 8px;
+  transition: filter var(--motion-duration-slow) var(--motion-ease);
   &:hover {
     transform: scale(1.05);
+    filter: drop-shadow(0 0 1.2em #6988e6aa);
   }
 }
 
 .shortcuts-title {
-  font-size: 20px;
+  font-size: var(--font-size-xl);
   font-weight: bold;
-  background: linear-gradient(90deg, #00eaff 0%, #1677ff 100%);
+  background: linear-gradient(90deg, #00eaff 0%, var(--primary-color) 100%);
   background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -193,8 +195,10 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 10px 20px;
-  border-radius: 8px;
-  transition: all 0.2s ease;
+  border-radius: var(--radius-lg);
+  transition:
+    background-color var(--motion-duration-base) var(--motion-ease),
+    transform var(--motion-duration-base) var(--motion-ease);
   cursor: pointer;
 
   &:hover {
@@ -227,9 +231,9 @@ onMounted(() => {
   background: color-mix(in srgb, var(--text-color) 6%, transparent);
   border: 1px solid color-mix(in srgb, var(--text-color) 16%, transparent);
   border-bottom-width: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Fira Code', monospace;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   font-weight: 500;
   color: color-mix(in srgb, var(--text-color) 60%, transparent);
   min-width: 24px;
@@ -237,13 +241,13 @@ onMounted(() => {
 }
 
 .shortcut-description {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   color: color-mix(in srgb, var(--text-color) 55%, transparent);
   font-weight: 500;
   margin-right: 80px;
 
   @media (max-width: 600px) {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     margin-right: 0;
   }
 }

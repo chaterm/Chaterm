@@ -7,7 +7,6 @@
  * - Default layout switching
  * - Language switching
  * - Watermark settings
- * - System theme listener
  * - Config loading and saving
  */
 
@@ -180,22 +179,8 @@ vi.mock('@/services/dataSyncService', () => ({
 }))
 
 // Mock themeUtils
-const mockGetActualTheme = vi.fn((theme: string) => {
-  if (theme === 'auto') {
-    return 'dark' // Mock system theme as dark
-  }
-  return theme
-})
-
-const mockAddSystemThemeListener = vi.fn((_callback: (theme: string) => void) => {
-  // Return cleanup function
-  return () => {}
-})
-
 vi.mock('@/utils/themeUtils', () => ({
-  getActualTheme: (theme: string) => mockGetActualTheme(theme),
-  getSystemTheme: () => 'dark',
-  addSystemThemeListener: (callback: (theme: string) => void) => mockAddSystemThemeListener(callback)
+  getSystemTheme: () => 'dark'
 }))
 
 // Mock window.api
@@ -204,7 +189,6 @@ const mockWindowApi = {
   showOpenDialog: vi.fn(),
   saveCustomBackground: vi.fn(),
   getCustomBackground: vi.fn(),
-  onSystemThemeChanged: vi.fn(),
   kvGet: vi.fn()
 }
 
@@ -281,12 +265,6 @@ describe('General Component', () => {
 
     // Reset all mocks
     vi.clearAllMocks()
-    mockGetActualTheme.mockImplementation((theme: string) => {
-      if (theme === 'auto') {
-        return 'dark'
-      }
-      return theme
-    })
 
     // Setup default mock return values
     ;(userConfigStore.getConfig as ReturnType<typeof vi.fn>).mockResolvedValue({
@@ -307,7 +285,6 @@ describe('General Component', () => {
     mockWindowApi.showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] })
     mockWindowApi.saveCustomBackground.mockResolvedValue({ success: true, url: 'file:///test.jpg' })
     mockWindowApi.getCustomBackground.mockResolvedValue({ exists: false })
-    mockWindowApi.onSystemThemeChanged.mockImplementation(() => () => {})
     mockWindowApi.kvGet.mockResolvedValue(undefined)
 
     // Clear console output for cleaner test results
@@ -347,14 +324,22 @@ describe('General Component', () => {
       expect(mockWindowApi.updateTheme).toHaveBeenCalled()
     })
 
-    it('should setup system theme listener on mount', async () => {
+    it('should re-tune a system background when the system appearance changes', async () => {
       wrapper = createWrapper()
       await nextTick()
-      await nextTick()
-      // Wait for onMounted to complete
       await new Promise((resolve) => setTimeout(resolve, 10))
+      const vm = wrapper.vm as any
+      await vm.selectSystemBackground(2)
 
-      expect(mockAddSystemThemeListener).toHaveBeenCalled()
+      const onSpy = eventBus.on as unknown as { mock: { calls: any[][] } }
+      const handler = onSpy.mock.calls.find(([event]) => event === 'systemAppearanceChanged')![1]
+      handler('light')
+
+      expect(vm.userConfig.background.opacity).toBe(0.7)
+      expect(vm.userConfig.background.brightness).toBe(0.95)
+
+      wrapper.unmount()
+      expect(eventBus.off).toHaveBeenCalledWith('systemAppearanceChanged', handler)
     })
 
     it('should listen for defaultLayoutChanged event on mount', async () => {
@@ -936,77 +921,6 @@ describe('General Component', () => {
     })
   })
 
-  describe('System Theme Listener', () => {
-    beforeEach(async () => {
-      wrapper = createWrapper()
-      await nextTick()
-    })
-
-    it('should update theme when system theme changes in auto mode', async () => {
-      let systemThemeCallback: ((theme: string) => void) | undefined
-
-      mockAddSystemThemeListener.mockImplementation((callback: (theme: string) => void) => {
-        systemThemeCallback = callback
-        return () => {}
-      })
-
-      wrapper = createWrapper()
-      await nextTick()
-      await nextTick()
-
-      const vm = wrapper.vm as any
-      vm.userConfig.theme = 'auto'
-      await nextTick()
-
-      if (systemThemeCallback) {
-        systemThemeCallback('light')
-        await nextTick()
-        await nextTick()
-
-        expect(mockGetActualTheme).toHaveBeenCalled()
-      }
-    })
-
-    it('should not update theme when system theme changes in manual mode', async () => {
-      let systemThemeCallback: ((theme: string) => void) | undefined
-
-      mockAddSystemThemeListener.mockImplementation((callback: (theme: string) => void) => {
-        systemThemeCallback = callback
-        return () => {}
-      })
-
-      wrapper = createWrapper()
-      await nextTick()
-      await nextTick()
-
-      const vm = wrapper.vm as any
-      vm.userConfig.theme = 'dark'
-      const initialClassName = document.documentElement.className
-      await nextTick()
-
-      if (systemThemeCallback) {
-        systemThemeCallback('light')
-        await nextTick()
-
-        // Theme should not change when not in auto mode
-        expect(document.documentElement.className).toBe(initialClassName)
-      }
-    })
-
-    it('should cleanup system theme listener on unmount', async () => {
-      const mockCleanup = vi.fn()
-      mockAddSystemThemeListener.mockReturnValue(mockCleanup)
-
-      wrapper = createWrapper()
-      await nextTick()
-
-      wrapper.unmount()
-
-      // Cleanup should be called (though it's stored in component, we verify the listener was set up)
-      expect(mockAddSystemThemeListener).toHaveBeenCalled()
-    })
-  })
-
   describe('Config Saving', () => {
     beforeEach(async () => {
       wrapper = createWrapper()
@@ -1242,96 +1156,6 @@ describe('General Component', () => {
     })
   })
 
-  describe('Window API System Theme Listener', () => {
-    beforeEach(async () => {
-      wrapper = createWrapper()
-      await nextTick()
-      await nextTick()
-    })
-
-    it('should handle system theme change from main process when in auto mode', async () => {
-      const vm = wrapper.vm as any
-      vm.userConfig.theme = 'auto'
-      document.documentElement.className = 'theme-dark'
-      await nextTick()
-
-      // Get the callback registered by onSystemThemeChanged
-      const onSystemThemeChangedCall = mockWindowApi.onSystemThemeChanged.mock.calls[0]
-      if (onSystemThemeChangedCall && onSystemThemeChangedCall[0]) {
-        const callback = onSystemThemeChangedCall[0] as (theme: string) => void
-        callback('light')
-        await nextTick()
-
-        expect(document.documentElement.className).toBe('theme-light')
-        {
-          const emitSpy = eventBus.emit as unknown as { mock: { calls: any[][] } }
-          const themeCalls = emitSpy.mock.calls.filter((c) => c[0] === 'updateTheme')
-          expect(themeCalls.length).toBeGreaterThan(0)
-          const appearances = themeCalls.map((c) => {
-            const payload = c[1]
-            return typeof payload === 'string' ? payload : payload?.appearance
-          })
-          expect(appearances).toContain('light')
-        }
-      }
-    })
-
-    it('should re-tune a system background when the main process reports a theme change', async () => {
-      const vm = wrapper.vm as any
-      await vm.selectSystemBackground(5)
-      vm.userConfig.theme = 'auto'
-      document.documentElement.className = 'theme-dark'
-      await nextTick()
-
-      const callback = mockWindowApi.onSystemThemeChanged.mock.calls[0][0] as (theme: string) => void
-      callback('light')
-
-      expect(vm.userConfig.background.opacity).toBe(0.8)
-      expect(vm.userConfig.background.brightness).toBe(1)
-    })
-
-    it('should not update theme when system theme changes from main process in manual mode', async () => {
-      const vm = wrapper.vm as any
-      vm.userConfig.theme = 'dark'
-      document.documentElement.className = 'theme-dark'
-      await nextTick()
-
-      const onSystemThemeChangedCall = mockWindowApi.onSystemThemeChanged.mock.calls[0]
-      if (onSystemThemeChangedCall && onSystemThemeChangedCall[0]) {
-        const callback = onSystemThemeChangedCall[0] as (theme: string) => void
-        callback('light')
-        await nextTick()
-
-        expect(document.documentElement.className).toBe('theme-dark')
-      }
-    })
-
-    it('should not update theme when system theme is already the same', async () => {
-      const vm = wrapper.vm as any
-      vm.userConfig.theme = 'auto'
-      document.documentElement.className = 'theme-light'
-      await nextTick()
-
-      const onSystemThemeChangedCall = mockWindowApi.onSystemThemeChanged.mock.calls[0]
-      if (onSystemThemeChangedCall && onSystemThemeChangedCall[0]) {
-        const callback = onSystemThemeChangedCall[0] as (theme: string) => void
-        const emitSpy = vi.spyOn(eventBus, 'emit')
-        const initialEmitCount = emitSpy.mock.calls.length
-        callback('light')
-        await nextTick()
-
-        // Should not emit updateTheme if already the same (current theme is already 'light')
-        // The condition in the code checks if currentTheme !== newSystemTheme
-        // Since both are 'light', it should not update
-        const updateThemeCalls = emitSpy.mock.calls.slice(initialEmitCount).filter((call) => call[0] === 'updateTheme')
-
-        // Should not emit updateTheme when theme is already the same
-        expect(updateThemeCalls.length).toBe(0)
-        expect(document.documentElement.className).toBe('theme-light')
-      }
-    })
-  })
-
   describe('Background Image Selection Edge Cases', () => {
     beforeEach(async () => {
       wrapper = createWrapper()
@@ -1393,71 +1217,6 @@ describe('General Component', () => {
         error: expect.any(Error)
       })
       consoleErrorSpy.mockRestore()
-    })
-  })
-
-  describe('System Theme Listener with Theme Change', () => {
-    it('should log when system theme changes and updates application theme', async () => {
-      const consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
-      let systemThemeCallback: ((theme: string) => void) | undefined
-
-      mockGetActualTheme.mockImplementation((theme: string) => {
-        if (theme === 'auto') {
-          return 'light' // Return different theme to trigger update
-        }
-        return theme
-      })
-
-      mockAddSystemThemeListener.mockImplementation((callback: (theme: string) => void) => {
-        systemThemeCallback = callback
-        return () => {}
-      })
-
-      wrapper = createWrapper()
-      await nextTick()
-      await nextTick()
-
-      const vm = wrapper.vm as any
-      vm.userConfig.theme = 'auto'
-      document.documentElement.className = 'theme-dark' // Different from what getActualTheme returns
-      await nextTick()
-
-      if (systemThemeCallback) {
-        systemThemeCallback('light')
-        await nextTick()
-        await nextTick()
-
-        expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('System theme changed to light, updating application theme to light'))
-      }
-
-      consoleLogSpy.mockRestore()
-    })
-  })
-
-  describe('System Theme Listener with System Background', () => {
-    it('should re-tune a system background when the system theme changes in auto mode', async () => {
-      let systemThemeCallback: ((theme: string) => void) | undefined
-      mockGetActualTheme.mockImplementation(() => 'dark')
-      mockAddSystemThemeListener.mockImplementation((callback: (theme: string) => void) => {
-        systemThemeCallback = callback
-        return () => {}
-      })
-
-      wrapper = createWrapper()
-      await new Promise((resolve) => setTimeout(resolve, 10))
-
-      const vm = wrapper.vm as any
-      vm.userConfig.theme = 'auto'
-      vm.userConfig.background.mode = 'image'
-      vm.userConfig.background.image = 'system-bg:3'
-      vm.userConfig.background.opacity = 0.1
-      document.documentElement.className = 'theme-light'
-      await nextTick()
-
-      await systemThemeCallback?.('dark')
-
-      expect(vm.userConfig.background.opacity).toBe(0.55)
-      expect(vm.userConfig.background.brightness).toBe(0.7)
     })
   })
 

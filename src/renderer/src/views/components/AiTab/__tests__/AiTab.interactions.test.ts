@@ -1,7 +1,7 @@
 import { computed, defineComponent, h, mergeProps, reactive, ref, nextTick } from 'vue'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { notification } from 'ant-design-vue'
+import { message, notification } from 'ant-design-vue'
 import AiTab from '../index.vue'
 import SubagentsCard from '../components/SubagentsCard.vue'
 import type { ChatTab } from '../composables/useSessionState'
@@ -769,7 +769,7 @@ describe('AiTab changed interactions', () => {
     beforeEach(() => {
       forkTask.mockReset()
       ;(window as unknown as { api: Record<string, unknown> }).api.forkTask = forkTask
-      notifySuccess = vi.spyOn(notification, 'success').mockImplementation(() => undefined)
+      notifySuccess = vi.spyOn(message, 'success').mockImplementation(() => undefined as never)
       notifyError = vi.spyOn(notification, 'error').mockImplementation(() => undefined)
     })
 
@@ -790,8 +790,26 @@ describe('AiTab changed interactions', () => {
         { id: 'fork-1', chatTitle: 'Chat 1 (Fork)', chatContent: [] },
         { forceNewTab: true }
       )
-      expect(notifySuccess).toHaveBeenCalledTimes(1)
+      expect(notifySuccess).toHaveBeenCalledExactlyOnceWith('ai.forkConversationSuccess', 2)
       expect(notifyError).not.toHaveBeenCalled()
+    })
+
+    it('reports copying a completion, and a failed copy, as toasts', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+      await renderCompletion()
+
+      await wrapper.findAll('.completion-action-btn')[0].trigger('click')
+      await flushPromises()
+      expect(writeText).toHaveBeenCalledWith('All good')
+      expect(notifySuccess).toHaveBeenCalledExactlyOnceWith('ai.copyCompletionSuccess', 2)
+
+      const copyFailed = vi.spyOn(message, 'error').mockImplementation(() => undefined as never)
+      writeText.mockRejectedValue(new Error('denied'))
+      await wrapper.findAll('.completion-action-btn')[0].trigger('click')
+      await flushPromises()
+      expect(copyFailed).toHaveBeenCalledExactlyOnceWith('ai.copyCompletionFailed', 2)
+      copyFailed.mockRestore()
     })
 
     it('highlights only the feedback button that matches the recorded feedback', async () => {

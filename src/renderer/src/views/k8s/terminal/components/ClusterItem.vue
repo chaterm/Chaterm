@@ -114,10 +114,10 @@ const handleMenuClick = ({ key }: { key: string }) => {
   display: flex;
   align-items: center;
   padding: 10px 14px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   margin-bottom: 2px;
-  transition: all 0.2s ease;
+  transition: background-color var(--motion-duration-base) var(--motion-ease);
 }
 
 .cluster-item:hover {
@@ -129,7 +129,7 @@ const handleMenuClick = ({ key }: { key: string }) => {
 }
 
 .cluster-item.active .cluster-name {
-  color: #1890ff;
+  color: var(--primary-color);
 }
 
 .cluster-item.connected .cluster-icon {
@@ -138,7 +138,7 @@ const handleMenuClick = ({ key }: { key: string }) => {
 
 .cluster-icon {
   position: relative;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   color: var(--text-color);
   margin-right: 6px;
   flex-shrink: 0;
@@ -178,7 +178,7 @@ const handleMenuClick = ({ key }: { key: string }) => {
   display: flex;
   align-items: center;
   font-weight: 400;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   color: var(--text-color);
   line-height: normal;
   white-space: nowrap;
@@ -216,7 +216,7 @@ const handleMenuClick = ({ key }: { key: string }) => {
 
 .cluster-actions {
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--motion-duration-base) var(--motion-ease);
   flex-shrink: 0;
 }
 
@@ -226,7 +226,10 @@ const handleMenuClick = ({ key }: { key: string }) => {
 
 .cluster-actions :deep(.ant-btn-text) {
   color: var(--text-color-secondary);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    transform var(--motion-duration-base) var(--motion-ease);
 }
 
 :deep(.ant-btn-text:hover) {

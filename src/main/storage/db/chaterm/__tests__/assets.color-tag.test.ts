@@ -140,6 +140,38 @@ describe('asset color tag in asset routes', () => {
     expect(result.data.routers[0].children[0].colorTag).toBe('red')
   })
 
+  it('returns the latest connection time on asset config nodes, also for a bastion reached through its managed hosts', async () => {
+    const { getLocalAssetRouteLogic } = await import('../assets.routes')
+    const rows = [
+      { ...assetRow, uuid: 'asset-1' },
+      { ...assetRow, uuid: 'bastion-1', asset_type: 'organization' },
+      { ...assetRow, uuid: 'never-connected' }
+    ]
+    const history = [
+      { asset_uuid: 'asset-1', organization_id: 'personal', last_connected: '2026-04-20 10:00:00' },
+      { asset_uuid: 'managed-1', organization_id: 'bastion-1', last_connected: '2026-04-19 08:00:00' },
+      { asset_uuid: 'managed-2', organization_id: 'bastion-1', last_connected: '2026-04-21 08:00:00' },
+      { asset_uuid: 'managed-3', organization_id: null, last_connected: null }
+    ]
+    const db = {
+      prepare: (sql: string) => {
+        if (sql.includes('PRAGMA table_info')) return { all: () => [{ name: 'comment' }] }
+        if (sql.includes('sqlite_master')) return { get: () => ({ name: 'exists' }) }
+        if (sql.includes('t_connection_history')) return { all: () => history }
+        if (sql.includes('SELECT DISTINCT group_name')) return { all: () => [{ group_name: 'Hosts' }] }
+        return { all: () => rows }
+      }
+    } as unknown as Database.Database
+
+    const result = await getLocalAssetRouteLogic(db, 'assetConfig')
+
+    expect(result.data.routers[0].children.map((node: { lastConnected: string }) => node.lastConnected)).toEqual([
+      '2026-04-20 10:00:00',
+      '2026-04-21 08:00:00',
+      ''
+    ])
+  })
+
   it('returns the color tag on recent, favorite and group nodes of the personal workspace tree', async () => {
     const { getLocalAssetRouteLogic } = await import('../assets.routes')
 

@@ -67,18 +67,18 @@ watch(
   margin: 0 0 8px;
   padding: 8px 10px;
   overflow: auto;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 1.5;
   white-space: pre;
   color: var(--text-color);
   background: var(--bg-color-secondary);
   border: 1px solid var(--border-color-light);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 
 .paste-confirm-truncated {
   margin-bottom: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color-secondary);
 }
 

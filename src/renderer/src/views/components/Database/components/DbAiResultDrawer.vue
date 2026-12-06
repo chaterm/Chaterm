@@ -484,7 +484,7 @@ function extractSqlBlock(markdown: string): string | null {
   }
 
   &__ctx {
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color);
     white-space: nowrap;
     overflow: hidden;
@@ -537,7 +537,7 @@ function extractSqlBlock(markdown: string): string | null {
   }
 
   &__label {
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color-secondary, #8a94a6);
   }
 
@@ -574,7 +574,7 @@ function extractSqlBlock(markdown: string): string | null {
   &__pre {
     margin: 0;
     font-family: 'JetBrains Mono', Menlo, Consolas, monospace;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     line-height: 1.5;
     white-space: pre-wrap;
     word-break: break-word;
@@ -582,20 +582,20 @@ function extractSqlBlock(markdown: string): string | null {
   }
 
   &__markdown {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     line-height: 1.6;
     word-break: break-word;
 
     :deep(pre) {
       background: var(--bg-color-secondary);
       padding: 10px 12px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       overflow: auto;
     }
 
     :deep(code) {
       font-family: 'JetBrains Mono', Menlo, Consolas, monospace;
-      font-size: 12px;
+      font-size: var(--font-size-xs);
     }
 
     :deep(p) {
@@ -605,7 +605,7 @@ function extractSqlBlock(markdown: string): string | null {
 
   &__empty,
   &__error {
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color-secondary, #8a94a6);
   }
 
@@ -624,7 +624,7 @@ function extractSqlBlock(markdown: string): string | null {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color-secondary, #8a94a6);
     margin-bottom: 8px;
   }
@@ -634,9 +634,9 @@ function extractSqlBlock(markdown: string): string | null {
     padding: 10px 12px;
     background: var(--bg-color);
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-family: 'JetBrains Mono', Menlo, Consolas, monospace;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     line-height: 1.5;
     white-space: pre-wrap;
     word-break: break-word;

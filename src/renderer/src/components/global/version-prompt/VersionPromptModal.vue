@@ -90,7 +90,7 @@ const { store } = props
 .version-prompt-card {
   width: 400px;
   background: var(--bg-color);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   box-shadow:
     0 8px 32px rgba(0, 0, 0, 0.12),
     0 2px 8px rgba(0, 0, 0, 0.08);
@@ -119,14 +119,14 @@ const { store } = props
 
 .version-title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: 600;
   color: var(--text-color);
   line-height: 1;
 }
 
 .version-date {
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   color: var(--text-color-secondary);
   font-weight: 400;
   line-height: 1;
@@ -140,13 +140,16 @@ const { store } = props
   background: transparent;
   color: var(--text-color-secondary);
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: all 0.2s ease;
-  font-size: 13px;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    transform var(--motion-duration-base) var(--motion-ease);
+  font-size: var(--font-size-sm);
 }
 
 .close-btn:hover {
@@ -171,7 +174,7 @@ const { store } = props
 
 .section-title {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--text-color);
 }
@@ -190,7 +193,7 @@ const { store } = props
   align-items: flex-start;
   gap: 8px;
   color: var(--text-color-secondary);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   line-height: 1.5;
 }
 
@@ -202,7 +205,7 @@ const { store } = props
   align-items: center;
   justify-content: center;
   color: #52c41a;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   margin-top: 1px;
 }
 
@@ -221,22 +224,24 @@ const { store } = props
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   font-weight: 500;
-  color: var(--color-primary, #1890ff);
+  color: var(--color-primary, var(--primary-color));
   text-decoration: none;
-  transition: all 0.2s ease;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    gap var(--motion-duration-base) var(--motion-ease);
   padding: 4px 0;
 }
 
 .release-notes-link:hover {
-  color: var(--color-primary-hover, #40a9ff);
+  color: var(--color-primary-hover, var(--primary-color-hover));
   gap: 8px;
 }
 
 .link-arrow {
-  transition: transform 0.2s ease;
-  font-size: 14px;
+  transition: transform var(--motion-duration-base) var(--motion-ease);
+  font-size: var(--font-size-md);
 }
 
 .release-notes-link:hover .link-arrow {

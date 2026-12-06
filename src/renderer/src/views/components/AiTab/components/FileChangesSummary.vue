@@ -42,7 +42,7 @@ const totals = computed(() => sumFileChangeLines(props.changes))
 <style scoped lang="less">
 .file-changes-summary {
   margin-bottom: 6px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .file-changes-summary-header {

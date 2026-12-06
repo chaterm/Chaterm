@@ -541,8 +541,8 @@ const handleSave = () => {
   background: var(--bg-color-secondary, #1e1e1e);
   color: var(--text-color, #e0e0e0);
   border: 1px solid var(--border-color-light, #464647);
-  border-radius: 8px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
   // Whole panel scrolls as one; header/footer flow with content.
   overflow-y: auto;
   overflow-x: hidden;
@@ -552,7 +552,7 @@ const handleSave = () => {
   scrollbar-color: var(--scrollbar-thumb-color, #555) transparent;
 
   &::-webkit-scrollbar {
-    width: 10px;
+    width: var(--scrollbar-size-wide);
   }
   &::-webkit-scrollbar-track {
     background: transparent;
@@ -560,7 +560,7 @@ const handleSave = () => {
   &::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb-color, #555);
     border: 2px solid transparent;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background-clip: padding-box;
   }
   &::-webkit-scrollbar-thumb:hover {
@@ -584,7 +584,7 @@ const handleSave = () => {
     font-size: 22px;
     line-height: 1;
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     z-index: 2;
 
     &:hover {
@@ -638,7 +638,7 @@ const handleSave = () => {
 
   &__label {
     flex: 0 0 @label-width;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--text-color, #e0e0e0);
   }
 }
@@ -651,24 +651,24 @@ const handleSave = () => {
   background: var(--bg-color, #141414);
   color: var(--text-color, #e0e0e0);
   border: 1px solid var(--border-color-light, #464647);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font: inherit;
   outline: none;
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color var(--motion-duration-fast) var(--motion-ease),
+    box-shadow var(--motion-duration-fast) var(--motion-ease);
 
   &::placeholder {
     color: var(--text-color-tertiary, #666);
   }
 
   &:hover:not(:disabled) {
-    border-color: #1890ff;
+    border-color: var(--primary-color);
   }
 
   &:focus {
-    border-color: #1890ff;
-    box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.18);
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 18%, transparent);
   }
 
   &:disabled {
@@ -717,7 +717,7 @@ select.db-conn-input {
   }
 
   &__port-label {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--text-color, #e0e0e0);
     padding-left: 4px;
   }
@@ -751,8 +751,8 @@ select.db-conn-input {
     border: none;
     color: var(--text-color-secondary, #cbd5e1);
     cursor: pointer;
-    border-radius: 4px;
-    font-size: 14px;
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-md);
 
     &:hover {
       background: var(--hover-bg-color, rgba(255, 255, 255, 0.1));
@@ -780,7 +780,7 @@ select.db-conn-input {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   color: var(--text-color, #e0e0e0);
 
   input {
@@ -791,7 +791,7 @@ select.db-conn-input {
 
 .db-conn-section {
   border: 1px solid var(--border-color, #1d1d1d);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--bg-color, #141414);
   overflow: hidden;
 
@@ -805,7 +805,7 @@ select.db-conn-input {
     border: none;
     color: var(--text-color, #e0e0e0);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     cursor: pointer;
     text-align: left;
 
@@ -831,7 +831,7 @@ select.db-conn-input {
 
   &__placeholder {
     color: var(--text-color-secondary, #8a94a6);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 
   &__actions {
@@ -841,7 +841,7 @@ select.db-conn-input {
 }
 
 .db-conn-feedback {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color, #e0e0e0);
 
   &--error {
@@ -855,18 +855,18 @@ select.db-conn-input {
   background: var(--bg-color, #141414);
   color: var(--text-color, #e0e0e0);
   border: 1px solid var(--border-color-light, #464647);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    color 0.15s ease,
-    background-color 0.15s ease;
+    border-color var(--motion-duration-fast) var(--motion-ease),
+    color var(--motion-duration-fast) var(--motion-ease),
+    background-color var(--motion-duration-fast) var(--motion-ease);
 
   &:hover:not(:disabled) {
-    border-color: #1890ff;
-    color: #1890ff;
+    border-color: var(--primary-color);
+    color: var(--primary-color);
   }
 
   &:disabled {
@@ -875,13 +875,13 @@ select.db-conn-input {
   }
 
   &--primary {
-    background: #1890ff;
-    border-color: #1890ff;
+    background: var(--primary-color);
+    border-color: var(--primary-color);
     color: #fff;
 
     &:hover:not(:disabled) {
-      background: #40a9ff;
-      border-color: #40a9ff;
+      background: var(--primary-color-hover);
+      border-color: var(--primary-color-hover);
       color: #fff;
     }
   }
@@ -890,12 +890,12 @@ select.db-conn-input {
 // Transition: fade + slight zoom.
 .db-conn-fade-enter-active,
 .db-conn-fade-leave-active {
-  transition: opacity 0.18s ease;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease);
 
   .db-conn-panel {
     transition:
-      opacity 0.18s ease,
-      transform 0.18s ease;
+      opacity var(--motion-duration-fast) var(--motion-ease),
+      transform var(--motion-duration-fast) var(--motion-ease);
   }
 }
 

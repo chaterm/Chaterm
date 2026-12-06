@@ -1,4 +1,4 @@
-import { notification } from 'ant-design-vue'
+import { message, notification } from 'ant-design-vue'
 import { useSessionState } from './useSessionState'
 import type { ChatMessage, MessageContent } from '../types'
 import { parseFileChange } from '../fileChanges'
@@ -118,7 +118,7 @@ export function useExportChat() {
   const exportChat = async (): Promise<void> => {
     const messages = chatHistory.value
     if (!messages?.length) {
-      notification.warning({ message: t('ai.exportChatEmpty'), duration: 3 })
+      message.warning(t('ai.exportChatEmpty'), 3)
       return
     }
 
@@ -129,7 +129,7 @@ export function useExportChat() {
 
       const markdown = convertToMarkdown(messages)
       await window.api.writeLocalFile(filePath, markdown)
-      notification.success({ message: t('ai.exportChatSuccess'), duration: 3 })
+      message.success(t('ai.exportChatSuccess'), 3)
     } catch (error) {
       logger.error('Export chat failed', { error: error })
       notification.error({

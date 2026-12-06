@@ -162,7 +162,7 @@ function onOverflowSelect(tabId: string): void {
     align-items: center;
     gap: 6px;
     padding: 0 12px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color-secondary, #8a94a6);
     cursor: pointer;
     border-right: 1px solid var(--border-color);
@@ -176,7 +176,7 @@ function onOverflowSelect(tabId: string): void {
     &--active {
       color: var(--text-color);
       background: var(--bg-color);
-      border-bottom: 2px solid var(--primary-color, #3b82f6);
+      border-bottom: 2px solid var(--primary-color);
     }
   }
 
@@ -188,7 +188,7 @@ function onOverflowSelect(tabId: string): void {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     line-height: 1;
     color: var(--text-color-secondary, #8a94a6);
   }
@@ -202,7 +202,7 @@ function onOverflowSelect(tabId: string): void {
     padding: 0;
     background: transparent;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     color: inherit;
     cursor: pointer;
 
@@ -254,7 +254,7 @@ function onOverflowSelect(tabId: string): void {
     }
 
     &--active {
-      color: var(--primary-color, #3b82f6);
+      color: var(--primary-color);
       background: var(--active-bg-color);
     }
   }

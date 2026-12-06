@@ -478,7 +478,7 @@ defineExpose({ buildRowKey })
     justify-content: center;
     height: 100%;
     color: var(--text-color-secondary, #8a94a6);
-    font-size: 13px;
+    font-size: var(--font-size-sm);
   }
 
   &__table-wrapper {
@@ -490,7 +490,7 @@ defineExpose({ buildRowKey })
     width: max-content;
     min-width: 100%;
     border-collapse: collapse;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 
   &__th {
@@ -534,12 +534,12 @@ defineExpose({ buildRowKey })
     font-size: 11px;
     color: var(--text-color-secondary, #8a94a6);
     cursor: pointer;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     opacity: 0.55;
     transition:
-      opacity 0.15s ease,
-      color 0.15s ease,
-      background 0.15s ease;
+      opacity var(--motion-duration-fast) var(--motion-ease),
+      color var(--motion-duration-fast) var(--motion-ease),
+      background var(--motion-duration-fast) var(--motion-ease);
 
     &:hover {
       background: var(--hover-bg-color);
@@ -574,8 +574,8 @@ defineExpose({ buildRowKey })
   }
 
   &__tr--selected {
-    background: rgba(24, 144, 255, 0.08);
-    border-left: 2px solid var(--primary-color, #1890ff);
+    background: color-mix(in srgb, var(--primary-color) 8%, transparent);
+    border-left: 2px solid var(--primary-color);
   }
 
   &__td {
@@ -615,10 +615,10 @@ defineExpose({ buildRowKey })
   &__cell-input {
     width: 100%;
     padding: 2px 4px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color);
     background: var(--bg-color);
-    border: 1px solid var(--primary-color, #1890ff);
+    border: 1px solid var(--primary-color);
     border-radius: 2px;
     outline: none;
   }
@@ -634,19 +634,19 @@ defineExpose({ buildRowKey })
 
 .db-result__table-wrapper::-webkit-scrollbar {
   display: block;
-  width: 14px;
-  height: 14px;
+  width: var(--scrollbar-size-wide);
+  height: var(--scrollbar-size-wide);
 }
 
 .db-result__table-wrapper::-webkit-scrollbar-track {
   background: var(--scrollbar-track-color, var(--bg-color-secondary));
-  border-radius: 7px;
+  border-radius: var(--radius-md);
 }
 
 .db-result__table-wrapper::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb-color, var(--border-color-light));
-  border-radius: 7px;
-  border: 3px solid transparent;
+  border-radius: var(--radius-md);
+  border: 2px solid transparent;
   background-clip: padding-box;
   min-height: 40px;
   min-width: 40px;

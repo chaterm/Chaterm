@@ -42,7 +42,7 @@ const hasError = computed(() => !!props.error)
   align-items: center;
   gap: 18px;
   padding: 4px 12px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: #ef4444;
   background: var(--bg-color-secondary);
   border-top: 1px solid var(--border-color);

@@ -24,46 +24,52 @@
       </a-button>
     </div>
     <div class="agents-workspace-content">
-      <div
-        v-if="paginatedConversations.length === 0 && !isLoadingMore"
-        class="empty-state"
-      >
-        <div class="empty-text">{{ t('common.noData') }}</div>
-      </div>
+      <SkeletonRows
+        v-if="!hasLoaded"
+        :label="t('ai.loading')"
+        :rows="6"
+      />
+      <EmptyState
+        v-else-if="paginatedConversations.length === 0 && !isLoadingMore"
+        compact
+        :title="t('common.noData')"
+      />
       <div
         v-else
         class="conversation-list"
       >
-        <div
-          v-for="conversation in paginatedConversations"
-          :key="conversation.id"
-          class="conversation-item"
-          :class="{ active: conversation.id === activeConversationId }"
-          @click="handleConversationClick(conversation)"
-        >
-          <div class="conversation-content">
-            <div class="conversation-title">{{ conversation.title }}</div>
-            <div class="conversation-meta">
-              <span class="conversation-time">{{ formatTime(conversation.ts) }}</span>
-              <span
-                v-if="conversation.ipAddress"
-                class="conversation-ip"
-              >
-                {{ conversation.ipAddress }}
-              </span>
-            </div>
-          </div>
-          <a-button
-            type="text"
-            size="small"
-            class="delete-btn"
-            @click.stop="handleDeleteConversation(conversation.id)"
+        <TransitionGroup name="motion-list">
+          <div
+            v-for="conversation in paginatedConversations"
+            :key="conversation.id"
+            class="conversation-item"
+            :class="{ active: conversation.id === activeConversationId }"
+            @click="handleConversationClick(conversation)"
           >
-            <template #icon>
-              <DeleteOutlined />
-            </template>
-          </a-button>
-        </div>
+            <div class="conversation-content">
+              <div class="conversation-title">{{ conversation.title }}</div>
+              <div class="conversation-meta">
+                <span class="conversation-time">{{ formatTime(conversation.ts) }}</span>
+                <span
+                  v-if="conversation.ipAddress"
+                  class="conversation-ip"
+                >
+                  {{ conversation.ipAddress }}
+                </span>
+              </div>
+            </div>
+            <a-button
+              type="text"
+              size="small"
+              class="delete-btn"
+              @click.stop="handleDeleteConversation(conversation.id)"
+            >
+              <template #icon>
+                <DeleteOutlined />
+              </template>
+            </a-button>
+          </div>
+        </TransitionGroup>
         <div
           v-if="hasMoreConversations"
           class="load-more-btn"
@@ -77,6 +83,8 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/global/empty-state/EmptyState.vue'
+import SkeletonRows from '@/components/global/skeleton/SkeletonRows.vue'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PlusOutlined, SearchOutlined, DeleteOutlined } from '@ant-design/icons-vue'
@@ -109,6 +117,8 @@ const activeConversationId = ref<string | null>(null)
 const PAGE_SIZE = 20
 const currentPage = ref(1)
 const isLoadingMore = ref(false)
+// False until the first load settles, so the list shows placeholder rows instead of the empty state.
+const hasLoaded = ref(false)
 
 const emit = defineEmits(['conversation-select', 'new-chat', 'conversation-delete'])
 
@@ -186,6 +196,7 @@ const loadConversations = async () => {
     logger.error('Failed to load conversations', { error: error })
   } finally {
     isLoading = false
+    hasLoaded.value = true
   }
 }
 
@@ -339,23 +350,18 @@ defineExpose({
     .search-input {
       background-color: var(--bg-color-secondary);
       border: 1px solid var(--border-color);
-      border-radius: 6px;
+      border-radius: var(--radius-md);
       box-shadow: none;
-      transition: all 0.3s ease;
+      transition:
+        border-color var(--motion-duration-slow) var(--motion-ease),
+        box-shadow var(--motion-duration-slow) var(--motion-ease);
 
       :deep(.ant-input) {
-        background-color: var(--bg-color-secondary);
-        color: var(--text-color);
         border: none;
         box-shadow: none;
 
-        &::placeholder {
-          color: var(--text-color-tertiary);
-        }
-
         &:hover,
         &:focus {
-          background-color: var(--bg-color-secondary);
           border: none;
           box-shadow: none;
         }
@@ -378,19 +384,22 @@ defineExpose({
       }
 
       &:focus-within {
-        border-color: #1890ff;
-        box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.1);
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 10%, transparent);
       }
     }
 
     .new-chat-btn {
-      border-radius: 6px;
-      font-size: 13px;
+      border-radius: var(--radius-md);
+      font-size: var(--font-size-sm);
       font-weight: 500;
       background-color: var(--bg-color);
       border-color: var(--border-color);
       color: var(--text-color);
-      transition: all 0.2s ease;
+      transition:
+        color var(--motion-duration-base) var(--motion-ease),
+        background-color var(--motion-duration-base) var(--motion-ease),
+        border-color var(--motion-duration-base) var(--motion-ease);
 
       &:hover {
         background-color: var(--button-bg-color);
@@ -418,14 +427,6 @@ defineExpose({
 
     .empty-state {
       flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-
-      .empty-text {
-        color: var(--text-color-tertiary);
-        font-size: 13px;
-      }
     }
 
     .conversation-list {
@@ -440,7 +441,7 @@ defineExpose({
       scrollbar-color: var(--border-color-light) transparent;
 
       &::-webkit-scrollbar {
-        width: 6px;
+        width: var(--scrollbar-size);
       }
 
       &::-webkit-scrollbar-track {
@@ -449,7 +450,7 @@ defineExpose({
 
       &::-webkit-scrollbar-thumb {
         background-color: var(--border-color-light);
-        border-radius: 3px;
+        border-radius: var(--radius-sm);
       }
 
       &::-webkit-scrollbar-thumb:hover {
@@ -461,9 +462,11 @@ defineExpose({
         text-align: center;
         cursor: pointer;
         color: var(--text-color-tertiary);
-        font-size: 12px;
-        border-radius: 6px;
-        transition: all 0.2s ease;
+        font-size: var(--font-size-xs);
+        border-radius: var(--radius-md);
+        transition:
+          color var(--motion-duration-base) var(--motion-ease),
+          background-color var(--motion-duration-base) var(--motion-ease);
         margin-top: 4px;
 
         &:hover {
@@ -474,9 +477,11 @@ defineExpose({
 
       .conversation-item {
         padding: 6px 10px;
-        border-radius: 6px;
+        border-radius: var(--radius-md);
         cursor: pointer;
-        transition: all 0.2s ease;
+        transition:
+          background-color var(--motion-duration-base) var(--motion-ease),
+          border-color var(--motion-duration-base) var(--motion-ease);
         border: 1px solid transparent;
         display: flex;
         align-items: center;
@@ -492,12 +497,12 @@ defineExpose({
         }
 
         &.active {
-          background: rgba(24, 144, 255, 0.1);
-          border-color: rgba(24, 144, 255, 0.2);
+          background: color-mix(in srgb, var(--primary-color) 10%, transparent);
+          border-color: color-mix(in srgb, var(--primary-color) 20%, transparent);
 
           .conversation-content {
             .conversation-title {
-              color: #1890ff;
+              color: var(--primary-color);
             }
 
             .conversation-time {
@@ -523,7 +528,7 @@ defineExpose({
           gap: 2px;
 
           .conversation-title {
-            font-size: 12px;
+            font-size: var(--font-size-xs);
             font-weight: 500;
             color: var(--text-color);
             overflow: hidden;
@@ -552,7 +557,7 @@ defineExpose({
 
         .delete-btn {
           opacity: 0;
-          transition: opacity 0.2s ease;
+          transition: opacity var(--motion-duration-base) var(--motion-ease);
           color: var(--text-color-tertiary);
           padding: 2px;
           height: 20px;

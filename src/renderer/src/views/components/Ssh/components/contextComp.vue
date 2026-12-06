@@ -314,7 +314,7 @@ onMounted(async () => {
 :deep(.v-contextmenu) {
   background-color: var(--bg-color) !important;
   border: 1px solid var(--border-color) !important;
-  border-radius: 8px !important;
+  border-radius: var(--radius-lg) !important;
   box-shadow:
     0 4px 20px rgba(0, 0, 0, 0.15),
     0 2px 8px rgba(0, 0, 0, 0.1) !important;
@@ -329,10 +329,13 @@ onMounted(async () => {
   padding: 6px 12px !important;
   margin: 1px 0;
   color: var(--text-color) !important;
-  border-radius: 6px !important;
-  font-size: 13px;
+  border-radius: var(--radius-md) !important;
+  font-size: var(--font-size-sm);
   font-weight: 400;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    transform var(--motion-duration-base) var(--motion-ease) !important;
   position: relative;
   user-select: none;
   display: flex;
@@ -356,7 +359,7 @@ onMounted(async () => {
   color: var(--text-secondary-color, #888);
   background-color: var(--shortcut-bg-color, rgba(0, 0, 0, 0.1));
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-weight: 400;
   opacity: 0.8;
 }
@@ -368,10 +371,13 @@ onMounted(async () => {
     padding: 6px 12px !important;
     margin: 1px 0;
     color: var(--text-color) !important;
-    border-radius: 6px !important;
-    font-size: 13px;
+    border-radius: var(--radius-md) !important;
+    font-size: var(--font-size-sm);
     font-weight: 400;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    transition:
+      color var(--motion-duration-base) var(--motion-ease),
+      background-color var(--motion-duration-base) var(--motion-ease),
+      transform var(--motion-duration-base) var(--motion-ease) !important;
     position: relative;
     user-select: none;
 
@@ -391,7 +397,7 @@ onMounted(async () => {
 :deep(.v-contextmenu-submenu-content) {
   background-color: var(--bg-color) !important;
   border: 1px solid var(--border-color) !important;
-  border-radius: 8px !important;
+  border-radius: var(--radius-lg) !important;
   box-shadow:
     0 4px 20px rgba(0, 0, 0, 0.15),
     0 2px 8px rgba(0, 0, 0, 0.1) !important;

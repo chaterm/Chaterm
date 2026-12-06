@@ -313,7 +313,25 @@ describe('AgentsSidebar Component', () => {
       await nextTick()
 
       expect(wrapper.find('.empty-state').exists()).toBe(true)
-      expect(wrapper.find('.empty-text').text()).toBe('No Data')
+      expect(wrapper.find('.empty-title').text()).toBe('No Data')
+    })
+
+    it('should show placeholder rows until the first load settles', async () => {
+      let resolveTaskList: (value: { success: boolean; data: unknown[] }) => void = () => {}
+      mockGetTaskList.mockReturnValueOnce(new Promise((resolve) => (resolveTaskList = resolve)))
+
+      wrapper = createWrapper()
+      await nextTick()
+
+      expect(wrapper.find('.skeleton-rows').exists()).toBe(true)
+      expect(wrapper.find('.empty-state').exists()).toBe(false)
+
+      resolveTaskList({ success: true, data: [] })
+      await nextTick()
+      await nextTick()
+
+      expect(wrapper.find('.skeleton-rows').exists()).toBe(false)
+      expect(wrapper.find('.empty-state').exists()).toBe(true)
     })
 
     it('should display conversation list', async () => {

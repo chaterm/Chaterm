@@ -19,7 +19,7 @@
 
 .panel_title {
   color: var(--text-color);
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: 600;
 }
 
@@ -39,11 +39,6 @@
 
   :deep(.ant-input) {
     background-color: var(--bg-color-secondary) !important;
-    color: var(--text-color) !important;
-
-    &::placeholder {
-      color: var(--text-color-tertiary) !important;
-    }
   }
 
   :deep(.ant-input-suffix) {
@@ -60,7 +55,7 @@
   height: 30px;
   padding: 0;
   border: 1px solid var(--border-color) !important;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--bg-color-secondary) !important;
   color: var(--text-color) !important;
 
@@ -84,7 +79,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   cursor: pointer;
 
   &:hover {
@@ -115,19 +110,19 @@
 
 .item-row-title {
   color: var(--text-color);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 
 .item-row-sub {
   margin-top: 2px;
   color: var(--text-color-secondary-light);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .item-empty {
   padding: 24px 12px;
   color: var(--text-color-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   text-align: center;
 }
 
@@ -163,21 +158,21 @@
   margin-bottom: 16px;
   padding: 16px;
   border: 1px solid var(--card-border);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--card-bg);
 }
 
 .item-detail-section-title {
   margin-bottom: 12px;
   color: var(--text-color);
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: 600;
 }
 
 .item-detail-hint {
   margin: 4px 0 0;
   color: var(--text-color-secondary-light);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .item-detail-root {

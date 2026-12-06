@@ -89,7 +89,7 @@ const {
   // Same surface as the input box below so the card follows the theme and any custom background.
   background-color: var(--bg-color-secondary);
   border: 1px solid var(--border-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   width: calc(100% - 16px);
   margin: 4px 8px 0 8px;
   overflow: hidden;
@@ -104,11 +104,11 @@ const {
     border-bottom: 1px solid var(--border-color-light);
     background: transparent;
     color: var(--text-color);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     line-height: 1.5;
     text-align: left;
     cursor: pointer;
-    transition: background-color 0.15s ease;
+    transition: background-color var(--motion-duration-fast) var(--motion-ease);
 
     &:hover:not(:disabled) {
       background-color: var(--hover-bg-color);
@@ -123,7 +123,7 @@ const {
       min-width: 18px;
       height: 18px;
       line-height: 18px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       background-color: var(--bg-color-quaternary);
       color: var(--text-color-tertiary);
       font-size: 11px;
@@ -163,7 +163,7 @@ const {
       background-color: transparent;
       box-shadow: none;
       color: var(--text-color);
-      font-size: 12px;
+      font-size: var(--font-size-xs);
       line-height: 1.5;
       resize: none;
 
@@ -179,8 +179,8 @@ const {
 
     .followup-action-btn {
       flex-shrink: 0;
-      font-size: 12px;
-      border-radius: 6px;
+      font-size: var(--font-size-xs);
+      border-radius: var(--radius-md);
 
       &.ant-btn-primary {
         background-color: var(--button-bg-color);

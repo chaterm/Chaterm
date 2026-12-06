@@ -36,7 +36,7 @@ const images = computed(() => (props.parts ?? []).filter((part): part is ImageCo
     max-height: 180px;
     object-fit: contain;
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
 }
 </style>

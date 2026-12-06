@@ -567,12 +567,12 @@ const handleCommandGenerationResponse = (response: { tabId?: string; command?: s
   background: var(--bg-color-secondary);
   backdrop-filter: blur(20px);
   border: 1px solid var(--border-color-light);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   min-width: 280px;
   max-width: 600px;
   box-shadow: var(--box-shadow);
   color: var(--text-color);
-  transition: border-color 0.2s;
+  transition: border-color var(--motion-duration-base) var(--motion-ease);
 
   &:focus-within {
     border-color: #007aff;
@@ -591,11 +591,14 @@ const handleCommandGenerationResponse = (response: { tabId?: string; command?: s
   color: var(--text-color-tertiary);
   cursor: pointer;
   padding: 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    transform var(--motion-duration-base) var(--motion-ease);
   z-index: 1;
 
   &:hover {
@@ -620,7 +623,7 @@ const handleCommandGenerationResponse = (response: { tabId?: string; command?: s
     border: none;
     padding: 6px 40px 6px 16px;
     color: var(--text-color);
-    font-size: 14px;
+    font-size: var(--font-size-md);
     line-height: 1.5;
     resize: none;
     outline: none;
@@ -659,8 +662,7 @@ const handleCommandGenerationResponse = (response: { tabId?: string; command?: s
   :deep(.ant-select-selector) {
     background: var(--hover-bg-color) !important;
     border-color: var(--border-color-light) !important;
-    color: var(--text-color) !important;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     width: auto;
   }
 }
@@ -670,7 +672,7 @@ const handleCommandGenerationResponse = (response: { tabId?: string; command?: s
   align-items: center;
   gap: 6px;
   opacity: 0;
-  transition: opacity 0.2s;
+  transition: opacity var(--motion-duration-base) var(--motion-ease);
 
   &.visible {
     opacity: 1;
@@ -702,7 +704,7 @@ const handleCommandGenerationResponse = (response: { tabId?: string; command?: s
   kbd {
     background: var(--hover-bg-color);
     border: 1px solid var(--border-color-light);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     padding: 1px 3px;
     font-family: monospace;
     font-size: 9px;

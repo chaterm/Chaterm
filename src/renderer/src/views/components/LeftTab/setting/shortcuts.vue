@@ -343,7 +343,7 @@ const resetAllShortcuts = async () => {
 
   h3 {
     margin: 0;
-    font-size: 20px;
+    font-size: var(--font-size-xl);
     font-weight: bold;
     line-height: 1.3;
     color: var(--text-color);
@@ -351,14 +351,14 @@ const resetAllShortcuts = async () => {
 
   .section-description {
     margin: 6px 0 0 0;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     color: var(--text-color-secondary);
   }
 }
 
 .shortcuts-section {
   background-color: var(--bg-color);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   box-shadow: none !important;
 
   :deep(.ant-card-body) {
@@ -373,13 +373,13 @@ const resetAllShortcuts = async () => {
     gap: 8px;
     padding: 8px 6px;
     background-color: var(--hover-bg-color);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     margin-bottom: 6px;
     border: 1px solid var(--border-color);
 
     .header-shortcut,
     .header-action {
-      font-size: 13px;
+      font-size: var(--font-size-sm);
       font-weight: 600;
       color: var(--text-color);
     }
@@ -392,7 +392,7 @@ const resetAllShortcuts = async () => {
       gap: 8px;
       padding: 6px;
       border-bottom: 1px solid var(--border-color);
-      transition: background-color 0.2s;
+      transition: background-color var(--motion-duration-base) var(--motion-ease);
 
       &:hover {
         background-color: var(--hover-bg-color);
@@ -435,10 +435,12 @@ const resetAllShortcuts = async () => {
           min-height: 30px;
           padding: 3px 6px;
           border: 1px solid transparent;
-          border-radius: 6px;
+          border-radius: var(--radius-md);
           background-color: transparent;
           cursor: pointer;
-          transition: all 0.2s;
+          transition:
+            background-color var(--motion-duration-base) var(--motion-ease),
+            border-color var(--motion-duration-base) var(--motion-ease);
 
           &:hover {
             border-color: var(--border-color);
@@ -451,8 +453,8 @@ const resetAllShortcuts = async () => {
           }
 
           &.recording {
-            border-color: #1890ff;
-            background-color: rgba(24, 144, 255, 0.08);
+            border-color: var(--primary-color);
+            background-color: color-mix(in srgb, var(--primary-color) 8%, transparent);
             animation: recording-pulse 1s infinite;
           }
 
@@ -464,25 +466,25 @@ const resetAllShortcuts = async () => {
             height: 24px;
             padding: 0 8px;
             font-family: 'SFMono-Regular', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
-            font-size: 12px;
+            font-size: var(--font-size-xs);
             font-weight: 500;
             line-height: 1;
             color: var(--text-color);
             background-color: var(--hover-bg-color);
             border: 1px solid var(--border-color);
-            border-radius: 5px;
+            border-radius: var(--radius-md);
             box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
             white-space: nowrap;
             user-select: none;
           }
 
           .recording-text {
-            font-size: 13px;
-            color: #1890ff;
+            font-size: var(--font-size-sm);
+            color: var(--primary-color);
           }
 
           .placeholder-text {
-            font-size: 13px;
+            font-size: var(--font-size-sm);
             color: var(--text-color-secondary);
           }
         }
@@ -494,14 +496,14 @@ const resetAllShortcuts = async () => {
         justify-content: center;
 
         .action-name {
-          font-size: 14px;
+          font-size: var(--font-size-md);
           font-weight: 500;
           color: var(--text-color);
           margin-bottom: 2px;
         }
 
         .action-description {
-          font-size: 13px;
+          font-size: var(--font-size-sm);
           color: var(--text-color-secondary);
           line-height: 1.3;
         }
@@ -519,13 +521,19 @@ const resetAllShortcuts = async () => {
   .reset-button {
     padding: 4px 16px;
     height: 32px;
-    border-radius: 6px;
-    font-size: 13px;
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-sm);
     font-weight: 500;
     background: var(--bg-color-octonary);
     border: none;
     color: var(--text-color-secondary);
-    transition: all 0.2s ease;
+    transition:
+      color var(--motion-duration-base) var(--motion-ease),
+      background-color var(--motion-duration-base) var(--motion-ease),
+      border-color var(--motion-duration-base) var(--motion-ease),
+      outline-color var(--motion-duration-base) var(--motion-ease),
+      box-shadow var(--motion-duration-base) var(--motion-ease),
+      transform var(--motion-duration-base) var(--motion-ease);
 
     &:hover:not(:disabled) {
       background: var(--bg-color-default);
@@ -545,7 +553,7 @@ const resetAllShortcuts = async () => {
 
     &:focus {
       outline: none;
-      box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent);
     }
   }
 
@@ -571,8 +579,7 @@ const resetAllShortcuts = async () => {
 
 .shortcut-modal {
   :deep(.ant-modal-content) {
-    border-radius: 8px;
-    background-color: var(--bg-color);
+    border-radius: var(--radius-lg);
     border: 1px solid var(--border-color);
   }
 
@@ -588,7 +595,7 @@ const resetAllShortcuts = async () => {
     margin-bottom: 20px;
 
     p {
-      font-size: 14px;
+      font-size: var(--font-size-md);
       color: var(--text-color);
       margin-bottom: 12px;
       font-weight: 500;
@@ -599,16 +606,15 @@ const resetAllShortcuts = async () => {
       padding: 10px 14px;
       background-color: var(--hover-bg-color);
       border: 1px solid var(--border-color);
-      border-radius: 6px;
+      border-radius: var(--radius-md);
       font-family: 'SFMono-Regular', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
-      font-size: 14px;
+      font-size: var(--font-size-md);
       color: var(--text-color);
       min-height: 36px;
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: all 0.2s ease;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      box-shadow: var(--shadow-sm);
 
       &:empty::before {
         content: 'Waiting for input...';
@@ -626,10 +632,14 @@ const resetAllShortcuts = async () => {
     .ant-btn {
       height: 32px;
       padding: 4px 16px;
-      font-size: 13px;
-      border-radius: 6px;
+      font-size: var(--font-size-sm);
+      border-radius: var(--radius-md);
       font-weight: 500;
-      transition: all 0.2s ease;
+      transition:
+        color var(--motion-duration-base) var(--motion-ease),
+        background-color var(--motion-duration-base) var(--motion-ease),
+        border-color var(--motion-duration-base) var(--motion-ease),
+        opacity var(--motion-duration-base) var(--motion-ease);
 
       &:not(.ant-btn-primary) {
         background-color: var(--bg-color);
@@ -643,12 +653,12 @@ const resetAllShortcuts = async () => {
       }
 
       &.ant-btn-primary {
-        background-color: #1890ff;
-        border-color: #1890ff;
+        background-color: var(--primary-color);
+        border-color: var(--primary-color);
 
         &:hover:not(:disabled) {
-          background-color: #40a9ff;
-          border-color: #40a9ff;
+          background-color: var(--primary-color-hover);
+          border-color: var(--primary-color-hover);
         }
 
         &:disabled {
@@ -664,10 +674,10 @@ const resetAllShortcuts = async () => {
 @keyframes recording-pulse {
   0%,
   100% {
-    border-color: #1890ff;
+    border-color: var(--primary-color);
   }
   50% {
-    border-color: #40a9ff;
+    border-color: var(--primary-color-hover);
   }
 }
 

@@ -55,7 +55,7 @@ const { t } = useI18n()
   background: var(--bg-color-secondary);
   border: 1px solid var(--border-color-light);
   border-radius: 50%;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-md);
 
   &:hover {
     color: var(--text-color);
@@ -68,7 +68,7 @@ const { t } = useI18n()
   right: -2px;
   width: 8px;
   height: 8px;
-  background: #1677ff;
+  background: var(--primary-color);
   border-radius: 50%;
 }
 </style>

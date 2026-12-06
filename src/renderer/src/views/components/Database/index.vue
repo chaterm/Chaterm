@@ -94,12 +94,11 @@
                   @apply-order-by="(v) => store.setTableOrderByRaw(activeTab!.id, v)"
                 />
                 <div class="db-workspace__grid">
-                  <div
+                  <SkeletonRows
                     v-if="activeTab.loading"
-                    class="db-workspace__status"
-                  >
-                    {{ $t('database.loading') }}
-                  </div>
+                    :label="$t('database.loading')"
+                    :rows="8"
+                  />
                   <DatabaseResultPane
                     v-else
                     :columns="activeTab.resultColumns"
@@ -207,6 +206,7 @@ import { Pane, Splitpanes } from 'splitpanes'
 import 'splitpanes/dist/splitpanes.css'
 import { Modal, message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
+import SkeletonRows from '@/components/global/skeleton/SkeletonRows.vue'
 import DatabaseSidebar from './components/DatabaseSidebar.vue'
 import DatabaseWorkspaceTabs from './components/DatabaseWorkspaceTabs.vue'
 import DatabaseOverview from './components/DatabaseOverview.vue'
@@ -1023,7 +1023,7 @@ const handleTableAction = async (payload: { action: TableActionKind; ctx: TableA
 
   &__hint {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color-secondary, #8a94a6);
   }
 }
@@ -1103,7 +1103,7 @@ const handleTableAction = async (payload: { action: TableActionKind; ctx: TableA
 
   &__status {
     padding: 12px 16px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color-secondary, #8a94a6);
 
     &--error {

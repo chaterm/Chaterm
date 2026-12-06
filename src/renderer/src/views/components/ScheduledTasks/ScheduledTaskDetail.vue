@@ -207,7 +207,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Modal, notification } from 'ant-design-vue'
+import { Modal, message, notification } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import type { Host } from '@shared/WebviewMessage'
 import {
@@ -472,7 +472,7 @@ const save = async () => {
   saving.value = true
   try {
     const id = await window.api.saveScheduledTask(toInput(form.value), props.taskId || undefined)
-    notification.success({ message: t('common.saved'), duration: 2 })
+    message.success(t('common.saved'), 2)
     eventBus.emit('scheduledTasksChanged')
     if (isNew.value) {
       // Replace the "new task" tab with the tab of the task that now exists.
@@ -491,7 +491,7 @@ const save = async () => {
 const runNow = async () => {
   try {
     await window.api.runScheduledTaskNow(props.taskId)
-    notification.success({ message: t('scheduledTask.runStarted'), duration: 3 })
+    message.success(t('scheduledTask.runStarted'), 3)
     eventBus.emit('scheduledTasksChanged')
     await loadTask(false)
   } catch (error) {
@@ -552,10 +552,10 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   padding: 0 8px;
   border: 1px solid var(--card-border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--bg-color-quaternary);
   color: var(--text-color-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 20px;
 
   &.is-write {
@@ -604,7 +604,7 @@ onBeforeUnmount(() => {
 .run-row {
   padding: 10px 0;
   border-top: 1px solid var(--card-border);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .next-run,
@@ -654,7 +654,7 @@ onBeforeUnmount(() => {
     display: block;
     margin-top: 2px;
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background: var(--command-output-bg);
     color: var(--text-color-secondary);
     white-space: pre-wrap;

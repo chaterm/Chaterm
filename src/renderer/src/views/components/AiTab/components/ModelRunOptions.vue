@@ -73,7 +73,7 @@ const { effort, fastMode, toggleEffort, toggleFastMode } = useModelRunOptions()
 
 .model-run-options-label {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color-tertiary);
 }
 
@@ -90,15 +90,15 @@ const { effort, fastMode, toggleEffort, toggleFastMode } = useModelRunOptions()
   height: 22px;
   padding: 0 7px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 22px;
   color: var(--text-color-tertiary);
   cursor: pointer;
   transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--motion-duration-fast) var(--motion-ease),
+    color var(--motion-duration-fast) var(--motion-ease);
 
   &:hover {
     color: var(--text-color);
@@ -106,8 +106,8 @@ const { effort, fastMode, toggleEffort, toggleFastMode } = useModelRunOptions()
   }
 
   &.active {
-    color: #1890ff;
-    background-color: rgba(24, 144, 255, 0.15);
+    color: var(--primary-color);
+    background-color: color-mix(in srgb, var(--primary-color) 15%, transparent);
   }
 }
 

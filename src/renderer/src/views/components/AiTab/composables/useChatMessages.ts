@@ -1,6 +1,6 @@
 import { ref, onMounted, watch, isProxy, toRaw } from 'vue'
 import { v4 as uuidv4 } from 'uuid'
-import { notification } from 'ant-design-vue'
+import { message as antMessage, notification } from 'ant-design-vue'
 import eventBus from '@/utils/eventBus'
 
 import type { ChatMessage, Host } from '../types'
@@ -748,7 +748,7 @@ export function useChatMessages(
     } else if (message?.type === 'fileChangeReverted') {
       const target = session.chatHistory.find((item) => item.say === 'file_changed' && item.ts === message.messageTs)
       if (message.error || !message.text || !target) {
-        notification.error({ message: t(`ai.fileChangeRevertError.${message.error ?? 'failed'}`), duration: 5 })
+        antMessage.error(t(`ai.fileChangeRevertError.${message.error ?? 'failed'}`), 5)
       } else {
         target.content = message.text
       }

@@ -83,7 +83,7 @@ import {
 } from './plugin/pluginManager'
 import { getPluginDetailsByName, getLocalizedStrings, getUserLanguage } from './plugin/pluginDetails'
 import { capabilityRegistry } from './ssh/capabilityRegistry'
-import { getActualTheme, loadUserTheme } from './themeManager'
+import { applyThemeToWindowBackgrounds, getActualTheme, loadUserTheme, onSystemAppearanceChanged } from './themeManager'
 import { getLoginBaseUrl, getEdition, getProtocolPrefix, getProtocolName, isEnterpriseDeployEnabled } from './config/edition'
 import { getBrandingConfig } from './config/branding'
 import { TelemetrySetting } from '@shared/TelemetrySetting'
@@ -1982,17 +1982,14 @@ function setupIPC(): void {
   ipcMain.handle('update-theme', (_, theme) => {
     // Notify renderer processes that theme has been updated
     const actualTheme = getActualTheme(theme)
+    applyThemeToWindowBackgrounds(theme)
     return sendToRendererWindows('theme-updated', actualTheme)
   })
 
-  // Add system theme change listener for Windows
-  if (process.platform === 'win32') {
-    const { nativeTheme } = require('electron')
-    nativeTheme.on('updated', () => {
-      // Check if current theme is auto mode. We'll get this from the renderer process.
-      sendToRendererWindows('system-theme-changed', nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
-    })
-  }
+  // The renderer decides whether to follow the change (only in auto mode).
+  onSystemAppearanceChanged((appearance) => {
+    sendToRendererWindows('system-theme-changed', appearance)
+  })
 
   // Security configuration handler
   ipcMain.handle('security-open-config', async () => {

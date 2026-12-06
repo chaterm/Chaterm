@@ -141,7 +141,7 @@ const canRun = computed(() => {
     height: 24px;
     background: transparent;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     color: var(--text-color);
 

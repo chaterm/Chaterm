@@ -231,18 +231,18 @@ const handleCheckUpdate = async () => {
   width: 400px;
   background-color: var(--bg-color);
   color: var(--text-color);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   text-align: center;
   box-shadow: none;
 }
 .about-title {
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: bold;
   margin-bottom: 4px;
   color: var(--text-color);
 }
 .about-description {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   margin-bottom: 4px;
   color: var(--text-color-secondary);
 }
@@ -257,10 +257,10 @@ const handleCheckUpdate = async () => {
   margin-top: 32px;
 }
 .about-progress-text {
-  font-size: 14px;
+  font-size: var(--font-size-md);
 }
 .about-latest-version {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   color: var(--text-color-secondary);
   margin-top: 4px;
 }
@@ -277,10 +277,10 @@ const handleCheckUpdate = async () => {
   background: var(--bg-color-octonary);
   color: var(--text-color-secondary);
   border: none;
-  border-radius: 8px;
-  font-size: 14px;
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-md);
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background var(--motion-duration-base) var(--motion-ease);
 }
 .about-update-btn:hover:not(:disabled) {
   background: var(--bg-color-default);
@@ -309,16 +309,16 @@ const handleCheckUpdate = async () => {
   margin: 32px auto 0;
   padding: 16px;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 .log-diagnostics-title {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: 600;
   color: var(--text-color);
   margin-bottom: 6px;
 }
 .log-diagnostics-desc {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color-secondary);
   margin-bottom: 12px;
   line-height: 1.5;
@@ -330,10 +330,10 @@ const handleCheckUpdate = async () => {
   background: var(--bg-color-octonary);
   color: var(--text-color-secondary);
   border: none;
-  border-radius: 6px;
-  font-size: 13px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background var(--motion-duration-base) var(--motion-ease);
 }
 .log-diagnostics-btn:hover {
   background: var(--bg-color-default);
@@ -353,18 +353,18 @@ const handleCheckUpdate = async () => {
   margin: 16px auto 0;
   padding: 16px;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 .feedback-title {
   display: flex;
   align-items: center;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: 600;
   color: var(--text-color);
   margin-bottom: 6px;
 }
 .feedback-desc {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color-secondary);
   margin-bottom: 12px;
   line-height: 1.5;
@@ -374,15 +374,18 @@ const handleCheckUpdate = async () => {
   align-items: center;
   padding: 6px 14px;
   background: transparent;
-  color: #1890ff;
-  border: 1px solid #1890ff;
-  border-radius: 6px;
-  font-size: 13px;
+  color: var(--primary-color);
+  border: 1px solid var(--primary-color);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    border-color var(--motion-duration-base) var(--motion-ease);
 }
 .feedback-btn:hover {
-  background: rgba(24, 144, 255, 0.1);
+  background: color-mix(in srgb, var(--primary-color) 10%, transparent);
 }
 .theme-light .feedback-btn {
   background: #e2e8f0 !important;

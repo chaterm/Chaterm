@@ -680,10 +680,7 @@ const handleSendClick = async (type: string) => {
   if (props.mode !== 'edit' && isBusy && props.interruptAndSendIfBusy) {
     const content = extractPlainTextFromParts(inputParts.value).trim()
     if (!content && !hasSendableContent()) {
-      notification.warning({
-        message: t('ai.sendContentEmpty'),
-        duration: 2
-      })
+      message.warning(t('ai.sendContentEmpty'), 2)
       return
     }
     await props.interruptAndSendIfBusy(type)
@@ -694,10 +691,7 @@ const handleSendClick = async (type: string) => {
     const hasParts = hasSendableContent()
     const content = extractPlainTextFromParts(inputParts.value).trim()
     if (!content && !hasParts) {
-      notification.warning({
-        message: t('ai.sendContentEmpty'),
-        duration: 2
-      })
+      message.warning(t('ai.sendContentEmpty'), 2)
       return
     }
     // Pass the complete Host objects (not just host strings) along with contentParts
@@ -1292,17 +1286,17 @@ onBeforeUnmount(() => {
   scrollbar-color: var(--border-color) var(--bg-color-secondary);
 
   &::-webkit-scrollbar {
-    width: 6px;
+    width: var(--scrollbar-size);
   }
 
   &::-webkit-scrollbar-track {
     background: var(--bg-color-secondary);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
   }
 
   &::-webkit-scrollbar-thumb {
     background-color: var(--border-color);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
 
     &:hover {
       background-color: var(--border-color-light);
@@ -1324,7 +1318,7 @@ onBeforeUnmount(() => {
     color: var(--text-color) !important;
 
     .chat-icon[data-icon='host'] {
-      color: #1890ff !important;
+      color: var(--primary-color) !important;
     }
 
     .chat-icon[data-icon='file'] {
@@ -1358,7 +1352,9 @@ onBeforeUnmount(() => {
       cursor: pointer;
       padding: 1px;
       border-radius: 2px;
-      transition: all 0.2s ease;
+      transition:
+        color var(--motion-duration-base) var(--motion-ease),
+        background-color var(--motion-duration-base) var(--motion-ease);
 
       &:hover {
         color: #ff4d4f;
@@ -1378,10 +1374,12 @@ onBeforeUnmount(() => {
   border: 1px solid var(--border-color) !important;
   color: var(--text-color) !important;
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   padding: 2px 6px;
-  border-radius: 4px;
-  transition: all 0.2s ease;
+  border-radius: var(--radius-sm);
+  transition:
+    background-color var(--motion-duration-base) var(--motion-ease),
+    border-color var(--motion-duration-base) var(--motion-ease);
   height: 20px;
   line-height: 20px;
   display: inline-flex;
@@ -1402,12 +1400,12 @@ onBeforeUnmount(() => {
   gap: 4px;
   // Make the input area stand out from the message list while staying theme-friendly.
   background-color: var(--bg-color-secondary);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-color-light);
   transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease,
-    background-color 0.2s ease;
+    border-color var(--motion-duration-base) var(--motion-ease),
+    box-shadow var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease);
   width: calc(100% - 16px);
   margin: 4px 8px 8px 8px;
 
@@ -1419,11 +1417,11 @@ onBeforeUnmount(() => {
   }
 
   .theme-dark & {
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--shadow-lg);
   }
 
   .theme-light & {
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--shadow-lg);
 
     :deep(.mention-chip) {
       background-image: none;
@@ -1450,7 +1448,7 @@ onBeforeUnmount(() => {
     outline: none;
     background-color: transparent;
     color: var(--text-color);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     line-height: 1.5;
   }
 
@@ -1471,7 +1469,7 @@ onBeforeUnmount(() => {
     margin: 0;
     height: 18px;
     line-height: 18px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background-color: var(--hover-bg-color);
     background-image: linear-gradient(135deg, rgba(59, 130, 246, 0.32), rgba(59, 130, 246, 0.12));
     border: 1px solid transparent;
@@ -1539,7 +1537,7 @@ onBeforeUnmount(() => {
     position: relative;
     width: 64px;
     height: 64px;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     border: 1px solid var(--border-color);
     overflow: hidden;
     background-color: var(--hover-bg-color);
@@ -1573,7 +1571,7 @@ onBeforeUnmount(() => {
     display: flex;
     gap: 4px;
     opacity: 0;
-    transition: opacity 0.15s ease;
+    transition: opacity var(--motion-duration-fast) var(--motion-ease);
   }
 
   .image-attachment-action {
@@ -1616,7 +1614,7 @@ onBeforeUnmount(() => {
 
   .attach-button {
     flex-shrink: 0;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
   }
 
   .ai-mode-select {
@@ -1648,8 +1646,7 @@ onBeforeUnmount(() => {
     :deep(.ant-select-selector) {
       background-color: transparent !important;
       border: none !important;
-      border-radius: 4px !important;
-      color: var(--text-color) !important;
+      border-radius: var(--radius-sm) !important;
       height: 24px !important;
       line-height: 24px !important;
       // Tighter than the Ant Design default so the model name keeps more of the row.
@@ -1658,8 +1655,7 @@ onBeforeUnmount(() => {
 
     :deep(.ant-select-selection-item) {
       pointer-events: none;
-      font-size: 12px !important;
-      color: var(--text-color) !important;
+      font-size: var(--font-size-xs) !important;
       padding-inline-end: 16px !important;
     }
 
@@ -1693,7 +1689,7 @@ onBeforeUnmount(() => {
     justify-content: center;
     cursor: default;
     opacity: 0.7;
-    transition: opacity 0.2s;
+    transition: opacity var(--motion-duration-base) var(--motion-ease);
 
     &:hover {
       opacity: 1;
@@ -1704,12 +1700,16 @@ onBeforeUnmount(() => {
     height: 18px;
     width: 18px;
     padding: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-size: 10px;
     background-color: transparent;
     border: none;
     color: var(--text-color);
-    transition: all 0.2s ease;
+    transition:
+      background-color var(--motion-duration-base) var(--motion-ease),
+      box-shadow var(--motion-duration-base) var(--motion-ease),
+      opacity var(--motion-duration-base) var(--motion-ease),
+      transform var(--motion-duration-base) var(--motion-ease);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1770,16 +1770,16 @@ onBeforeUnmount(() => {
 
 .model-run-badge {
   padding: 0 3px;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   font-size: 10px;
   line-height: 14px;
-  color: #1890ff;
-  background-color: rgba(24, 144, 255, 0.15);
+  color: var(--primary-color);
+  background-color: color-mix(in srgb, var(--primary-color) 15%, transparent);
 }
 
 .model-run-badge-icon {
   font-size: 10px;
-  color: #1890ff;
+  color: var(--primary-color);
 }
 
 .locked-label {
@@ -1796,9 +1796,9 @@ onBeforeUnmount(() => {
   margin-left: 6px;
   font-size: 10px;
   padding: 0 4px;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background-color: rgba(42, 130, 228, 0.15);
-  color: #1890ff;
+  color: var(--primary-color);
   font-weight: 600;
   line-height: 16px;
 }
@@ -1809,12 +1809,12 @@ onBeforeUnmount(() => {
 }
 
 .locked-model-upgrade-link:hover {
-  color: #1890ff;
+  color: var(--primary-color);
 }
 
 .thinking-icon {
   margin-right: 6px;
-  font-size: 14px;
+  font-size: var(--font-size-md);
 }
 
 .processing-indicator {
@@ -1828,8 +1828,8 @@ onBeforeUnmount(() => {
   height: 12px;
   border-radius: 50%;
   border: 2px solid transparent;
-  border-top-color: #1890ff;
-  border-right-color: #40a9ff;
+  border-top-color: var(--primary-color);
+  border-right-color: var(--primary-color-hover);
   border-bottom-color: #69c0ff;
   animation: processing-spin 0.8s linear infinite;
 }
@@ -1845,7 +1845,7 @@ onBeforeUnmount(() => {
 
 .processing-text {
   font-size: 10px;
-  background: linear-gradient(90deg, #1890ff, #40a9ff, #69c0ff, #1890ff);
+  background: linear-gradient(90deg, var(--primary-color), var(--primary-color-hover), #69c0ff, var(--primary-color));
   background-size: 300% auto;
   -webkit-background-clip: text;
   background-clip: text;
@@ -1869,7 +1869,7 @@ onBeforeUnmount(() => {
 .input-controls-select-dropdown {
   .ant-select-item,
   .ant-select-item-option {
-    font-size: 12px !important;
+    font-size: var(--font-size-xs) !important;
     white-space: nowrap !important;
   }
 
@@ -1885,19 +1885,12 @@ onBeforeUnmount(() => {
   display: none;
 }
 
-// Locked model tooltip - match dropdown dark theme
+// Locked model tooltip: surface, text color and border come from the shared tooltip style
 .locked-model-tooltip {
   .ant-tooltip-inner {
-    background-color: var(--bg-color-secondary) !important;
-    border: 1px solid var(--border-color) !important;
-    color: var(--text-color) !important;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     box-shadow: var(--box-shadow);
     white-space: pre-line;
-  }
-  .ant-tooltip-arrow::before {
-    background: var(--bg-color-secondary) !important;
-    border-color: var(--border-color) !important;
   }
 }
 

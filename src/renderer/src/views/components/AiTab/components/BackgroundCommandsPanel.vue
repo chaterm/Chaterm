@@ -1,53 +1,55 @@
 <template>
-  <div
-    v-if="commands.length > 0"
-    class="background-commands-panel"
-    data-testid="background-commands-panel"
-  >
+  <Transition name="motion-pop-in">
     <div
-      class="background-header"
-      data-testid="background-commands-toggle"
-      role="button"
-      tabindex="0"
-      :aria-expanded="!collapsed"
-      @click="collapsed = !collapsed"
-      @keydown.enter.prevent="collapsed = !collapsed"
-      @keydown.space.prevent="collapsed = !collapsed"
-    >
-      <span>{{ $t('ai.backgroundCommands', { count: commands.length }) }}</span>
-      <ChatIcon
-        name="chevronDown"
-        class="background-chevron"
-        :class="{ collapsed }"
-      />
-    </div>
-    <div
-      v-if="!collapsed"
-      class="background-list"
+      v-if="commands.length > 0"
+      class="background-commands-panel"
+      data-testid="background-commands-panel"
     >
       <div
-        v-for="command in commands"
-        :key="command.id"
-        class="background-item"
-        data-testid="background-command-item"
+        class="background-header"
+        data-testid="background-commands-toggle"
+        role="button"
+        tabindex="0"
+        :aria-expanded="!collapsed"
+        @click="collapsed = !collapsed"
+        @keydown.enter.prevent="collapsed = !collapsed"
+        @keydown.space.prevent="collapsed = !collapsed"
       >
-        <span
-          class="background-command"
-          :title="command.command"
-          >{{ command.command }}</span
+        <span>{{ $t('ai.backgroundCommands', { count: commands.length }) }}</span>
+        <ChatIcon
+          name="chevronDown"
+          class="background-chevron"
+          :class="{ collapsed }"
+        />
+      </div>
+      <div
+        v-if="!collapsed"
+        class="background-list"
+      >
+        <div
+          v-for="command in commands"
+          :key="command.id"
+          class="background-item"
+          data-testid="background-command-item"
         >
-        <span class="background-host">{{ command.host }}</span>
-        <button
-          type="button"
-          class="background-stop"
-          data-testid="background-command-stop"
-          @click="emit('stop', command.id)"
-        >
-          {{ $t('ai.backgroundCommandStop') }}
-        </button>
+          <span
+            class="background-command"
+            :title="command.command"
+            >{{ command.command }}</span
+          >
+          <span class="background-host">{{ command.host }}</span>
+          <button
+            type="button"
+            class="background-stop"
+            data-testid="background-command-stop"
+            @click="emit('stop', command.id)"
+          >
+            {{ $t('ai.backgroundCommandStop') }}
+          </button>
+        </div>
       </div>
     </div>
-  </div>
+  </Transition>
 </template>
 
 <script setup lang="ts">
@@ -74,8 +76,8 @@ const collapsed = ref(false)
   margin: 4px 8px 0 8px;
   background-color: var(--bg-color-secondary);
   border: 1px solid var(--border-color-light);
-  border-radius: 8px;
-  font-size: 12px;
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-xs);
   color: var(--text-color);
   overflow: hidden;
 }
@@ -92,7 +94,7 @@ const collapsed = ref(false)
 
 .background-chevron {
   font-size: 10px;
-  transition: transform 0.2s ease;
+  transition: transform var(--motion-duration-base) var(--motion-ease);
 
   &.collapsed {
     transform: rotate(-90deg);
@@ -136,10 +138,10 @@ const collapsed = ref(false)
   flex-shrink: 0;
   padding: 2px 6px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-color-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   cursor: pointer;
 
   &:hover {

@@ -155,8 +155,8 @@ onBeforeUnmount(stopRefreshing)
   margin: 6px 12px;
   overflow: hidden;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
-  font-size: 12px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-xs);
 }
 
 .subagents-title {
@@ -193,7 +193,7 @@ onBeforeUnmount(stopRefreshing)
   padding: 6px 8px;
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.15s;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease);
 
   &:hover {
     background: var(--hover-bg-color);
@@ -203,7 +203,7 @@ onBeforeUnmount(stopRefreshing)
 .subagent-status {
   display: inline-flex;
   flex-shrink: 0;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 
   &.status-running {
     color: var(--info-color);
@@ -249,7 +249,7 @@ onBeforeUnmount(stopRefreshing)
   flex-shrink: 0;
   color: var(--text-color-tertiary);
   font-size: 10px;
-  transition: transform 0.15s;
+  transition: transform var(--motion-duration-fast) var(--motion-ease);
 
   .subagent.expanded & {
     transform: rotate(90deg);
@@ -285,7 +285,7 @@ onBeforeUnmount(stopRefreshing)
   border-radius: 0;
   color: var(--text-color);
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
@@ -312,7 +312,7 @@ onBeforeUnmount(stopRefreshing)
     // Command output is often a table; wrapping would break its columns, so it scrolls sideways instead.
     white-space: pre;
     background: var(--command-output-bg);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
 
   &.step-error {
@@ -329,6 +329,6 @@ onBeforeUnmount(stopRefreshing)
 .subagent-open {
   height: auto;
   padding: 0;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 </style>

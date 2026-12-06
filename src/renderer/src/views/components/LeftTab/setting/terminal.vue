@@ -534,7 +534,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick, toRaw } from 'vue'
-import { notification } from 'ant-design-vue'
+import { message, notification } from 'ant-design-vue'
 import { userConfigStore, remoteApplyGuard } from '@/services/userConfigStoreService'
 import { useI18n } from 'vue-i18n'
 import eventBus from '@/utils/eventBus'
@@ -858,9 +858,7 @@ const importItermScheme = async (event: Event) => {
     userConfig.value.terminalColorScheme = scheme.id
   } catch (error) {
     logger.error('Failed to import terminal color scheme', { error: error })
-    notification.error({
-      message: t('user.terminalColorSchemeImportFailed')
-    })
+    message.error(t('user.terminalColorSchemeImportFailed'))
   }
 }
 
@@ -1017,9 +1015,7 @@ const addKey = async () => {
           passphrase: res.passphrase
         })
         .then(() => {
-          notification.success({
-            message: t('user.addSuccess')
-          })
+          message.success(t('user.addSuccess'))
           let sshAgentKey = JSON.parse(userConfig.value.sshAgentsMap)
           sshAgentKey.push(keyChainData.value)
           sshAgentKey = Array.from(new Set(sshAgentKey))
@@ -1028,9 +1024,7 @@ const addKey = async () => {
           getAgentKeys()
         })
         .catch(() => {
-          notification.error({
-            message: t('user.addFailed')
-          })
+          message.error(t('user.addFailed'))
           keyChainData.value = null
         })
     })
@@ -1134,7 +1128,7 @@ onBeforeUnmount(() => {
 .userInfo-container {
   width: 100%;
   background-color: var(--bg-color) !important;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   padding: 4px;
   box-shadow: none;
   color: var(--text-color);
@@ -1172,19 +1166,14 @@ onBeforeUnmount(() => {
   color: var(--text-color);
 }
 
-.custom-form :deep(.ant-switch) {
-  background-color: var(--bg-color-switch);
-}
-
-.custom-form :deep(.ant-switch.ant-switch-checked) {
-  background: #1890ff !important;
-}
-
 .custom-form :deep(.ant-input-number) {
   background-color: var(--input-number-bg);
   border: 1px solid var(--border-color) !important;
-  border-radius: 6px;
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   width: 100px !important;
 }
 
@@ -1192,8 +1181,8 @@ onBeforeUnmount(() => {
 .custom-form :deep(.ant-input-number:focus),
 .custom-form :deep(.ant-input-number-focused) {
   background-color: var(--input-number-hover-bg);
-  border-color: #1890ff !important;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+  border-color: var(--primary-color) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent);
 }
 
 .custom-form :deep(.ant-input-number-input) {
@@ -1204,7 +1193,7 @@ onBeforeUnmount(() => {
 }
 
 .label-text {
-  font-size: 20px;
+  font-size: var(--font-size-xl);
   font-weight: bold;
   line-height: 1.3;
 }
@@ -1232,29 +1221,16 @@ onBeforeUnmount(() => {
 }
 
 .terminal-type-select :deep(.ant-select-selector) {
-  background-color: var(--select-bg);
-  border: 1px solid var(--select-border);
-  border-radius: 6px;
-  color: var(--text-color);
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   height: 32px;
 }
 
-.terminal-type-select :deep(.ant-select-selector:hover) {
-  border-color: #1890ff;
-  background-color: var(--select-hover-bg);
-}
-
-.terminal-type-select :deep(.ant-select-focused .ant-select-selector),
-.terminal-type-select :deep(.ant-select-selector:focus) {
-  border-color: #1890ff;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
-  background-color: var(--select-hover-bg);
-}
-
 .terminal-type-select :deep(.ant-select-selection-item) {
-  color: var(--text-color);
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 32px;
 }
 
@@ -1269,29 +1245,16 @@ onBeforeUnmount(() => {
 }
 
 .font-family-select :deep(.ant-select-selector) {
-  background-color: var(--select-bg);
-  border: 1px solid var(--select-border);
-  border-radius: 6px;
-  color: var(--text-color);
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   height: 32px;
 }
 
-.font-family-select :deep(.ant-select-selector:hover) {
-  border-color: #1890ff;
-  background-color: var(--select-hover-bg);
-}
-
-.font-family-select :deep(.ant-select-focused .ant-select-selector),
-.font-family-select :deep(.ant-select-selector:focus) {
-  border-color: #1890ff;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
-  background-color: var(--select-hover-bg);
-}
-
 .font-family-select :deep(.ant-select-selection-item) {
-  color: var(--text-color);
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 32px;
 }
 
@@ -1332,18 +1295,8 @@ onBeforeUnmount(() => {
   height: 20px;
 }
 
-.telemetry-description-item {
-  margin-top: -15px;
-  margin-bottom: 14px;
-}
-
-.telemetry-description-item :deep(.ant-form-item-control) {
-  margin-left: 0 !important;
-  max-width: 100% !important;
-}
-
 .telemetry-description {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color-secondary);
   line-height: 1.4;
   opacity: 0.8;
@@ -1355,13 +1308,13 @@ onBeforeUnmount(() => {
 }
 
 .telemetry-description a {
-  color: #1890ff;
+  color: var(--primary-color);
   text-decoration: none;
-  transition: color 0.3s;
+  transition: color var(--motion-duration-slow) var(--motion-ease);
 }
 
 .telemetry-description a:hover {
-  color: #40a9ff;
+  color: var(--primary-color-hover);
   text-decoration: underline;
 }
 
@@ -1371,7 +1324,7 @@ onBeforeUnmount(() => {
 }
 
 .mouse-event-label {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   color: var(--text-color);
   min-width: 110px;
   text-align: left;
@@ -1385,7 +1338,7 @@ onBeforeUnmount(() => {
   padding: 2px;
   background-color: var(--bg-color-octonary);
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   gap: 2px;
 }
 
@@ -1398,12 +1351,12 @@ onBeforeUnmount(() => {
   padding: 0;
   background-color: transparent;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   color: var(--text-color);
   transition:
-    background-color 0.2s,
-    box-shadow 0.2s;
+    background-color var(--motion-duration-base) var(--motion-ease),
+    box-shadow var(--motion-duration-base) var(--motion-ease);
 }
 
 .cursor-style-item:hover {
@@ -1412,7 +1365,7 @@ onBeforeUnmount(() => {
 
 .cursor-style-item.active {
   background-color: var(--bg-color);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-sm);
 }
 
 .cursor-style-icon {
@@ -1443,44 +1396,22 @@ onBeforeUnmount(() => {
 }
 
 .mouse-event-select :deep(.ant-select-selector) {
-  background-color: var(--select-bg);
-  border: 1px solid var(--select-border);
-  border-radius: 6px;
-  color: var(--text-color);
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   height: 32px;
 }
 
-.mouse-event-select :deep(.ant-select-selector:hover),
-.mouse-event-select :deep(.ant-select-focused .ant-select-selector) {
-  background-color: var(--select-hover-bg);
-  border-color: #1890ff;
-}
-
 .mouse-event-select :deep(.ant-select-selection-item) {
-  color: var(--text-color);
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 32px;
 }
 
 .mouse-event-select :deep(.ant-select-arrow) {
   color: var(--text-color);
   opacity: 0.7;
-}
-
-:deep(.ant-select) {
-  .ant-select-selector {
-    background-color: var(--bg-color-secondary) !important;
-    border: 1px solid var(--border-color);
-    color: var(--text-color);
-  }
-
-  &.ant-select-focused {
-    .ant-select-selector {
-      background-color: var(--bg-color-secondary) !important;
-      border-color: #1890ff !important;
-    }
-  }
 }
 
 .agent-table .ant-table-tbody > tr {
@@ -1498,7 +1429,7 @@ onBeforeUnmount(() => {
   color: var(--text-color) !important;
   border: none !important;
   box-shadow: none !important;
-  transition: background 0.2s;
+  transition: background var(--motion-duration-base) var(--motion-ease);
 }
 
 .setting-button:hover,
@@ -1536,64 +1467,35 @@ onBeforeUnmount(() => {
 
 .proxy-form-select :deep(.ant-select-selector) {
   background-color: var(--bg-color-octonary) !important;
-  border: 1px solid var(--border-color) !important;
-  border-radius: 6px;
-  color: var(--text-color) !important;
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   height: 32px;
 }
 
 .proxy-form-select :deep(.ant-select-selector:hover) {
-  border-color: #1890ff !important;
   background-color: var(--select-hover-bg) !important;
 }
 
-.proxy-form-select :deep(.ant-select-focused .ant-select-selector),
-.proxy-form-select :deep(.ant-select-selector:focus) {
-  border-color: #1890ff !important;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2) !important;
+.proxy-form-select.ant-select-focused :deep(.ant-select-selector) {
   background-color: var(--select-hover-bg) !important;
 }
 
 .proxy-form-select :deep(.ant-select-selection-item) {
-  color: var(--text-color) !important;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 32px;
 }
 
 .proxy-form-select :deep(.ant-select-selection-placeholder) {
-  color: var(--text-color-tertiary) !important;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 32px;
 }
 
 .proxy-form-select :deep(.ant-select-arrow) {
   color: var(--text-color) !important;
   opacity: 0.7;
-}
-
-/* Proxy form select dropdown styles */
-.proxy-form-select :deep(.ant-select-dropdown) {
-  background-color: var(--bg-color-secondary) !important;
-  border: 1px solid var(--border-color) !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
-}
-
-.proxy-form-select :deep(.ant-select-item) {
-  color: var(--text-color) !important;
-  background-color: var(--bg-color-secondary) !important;
-  font-size: 14px;
-}
-
-.proxy-form-select :deep(.ant-select-item-option-active),
-.proxy-form-select :deep(.ant-select-item-option-selected) {
-  color: var(--text-color) !important;
-  background-color: var(--hover-bg-color) !important;
-}
-
-.proxy-form-select :deep(.ant-select-item-option:hover) {
-  color: var(--text-color) !important;
-  background-color: var(--hover-bg-color) !important;
 }
 
 /* SSH Agent modal key selection styles - dark theme overrides */
@@ -1604,28 +1506,24 @@ onBeforeUnmount(() => {
 /* Key selection select styles - white background for dark theme */
 .key-selection-select :deep(.ant-select-selector) {
   background-color: var(--bg-color-octonary) !important;
-  border: 1px solid var(--border-color) !important;
-  border-radius: 6px;
-  color: var(--text-color) !important;
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   height: 32px;
 }
 
 .key-selection-select :deep(.ant-select-selector:hover) {
-  border-color: #1890ff !important;
   background-color: var(--select-hover-bg) !important;
 }
 
-.key-selection-select :deep(.ant-select-focused .ant-select-selector),
-.key-selection-select :deep(.ant-select-selector:focus) {
-  border-color: #1890ff !important;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2) !important;
+.key-selection-select.ant-select-focused :deep(.ant-select-selector) {
   background-color: var(--select-hover-bg) !important;
 }
 
 .key-selection-select :deep(.ant-select-selection-item) {
-  color: var(--text-color) !important;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 32px;
 }
 
@@ -1634,46 +1532,8 @@ onBeforeUnmount(() => {
   opacity: 0.7;
 }
 
-/* Key selection select dropdown styles */
-.key-selection-select :deep(.ant-select-dropdown) {
-  background-color: var(--bg-color-secondary) !important;
-  border: 1px solid var(--border-color) !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
-}
-
-.key-selection-select :deep(.ant-select-item) {
-  color: var(--text-color) !important;
-  background-color: var(--bg-color-secondary) !important;
-  font-size: 14px;
-}
-
-.key-selection-select :deep(.ant-select-item-option-active),
-.key-selection-select :deep(.ant-select-item-option-selected) {
-  color: var(--text-color) !important;
-  background-color: var(--hover-bg-color) !important;
-}
-
-.key-selection-select :deep(.ant-select-item-option:hover) {
-  color: var(--text-color) !important;
-  background-color: var(--hover-bg-color) !important;
-}
-
 /* More specific styles for key form item */
 .key-form-item :deep(.ant-form-item-label > label) {
-  color: var(--text-color) !important;
-}
-
-.key-form-item .key-selection-select :deep(.ant-select-selector) {
-  background-color: var(--bg-color-octonary) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-color) !important;
-}
-
-.key-form-item .key-selection-select :deep(.ant-select-selection-item) {
-  color: var(--text-color) !important;
-}
-
-.key-form-item .key-selection-select :deep(.ant-select-arrow) {
   color: var(--text-color) !important;
 }
 </style>
@@ -1684,7 +1544,6 @@ onBeforeUnmount(() => {
 .proxy-config-modal .ant-modal-content,
 .proxy-config-add-modal .ant-modal-content {
   background-color: var(--bg-color-secondary) !important;
-  color: var(--text-color) !important;
   border: 1px solid var(--border-color-light) !important;
 }
 
@@ -1693,12 +1552,6 @@ onBeforeUnmount(() => {
 .proxy-config-add-modal .ant-modal-header {
   background-color: var(--bg-color-secondary) !important;
   border-bottom: none !important;
-}
-
-.agent-config-modal .ant-modal-title,
-.proxy-config-modal .ant-modal-title,
-.proxy-config-add-modal .ant-modal-title {
-  color: var(--text-color) !important;
 }
 
 .agent-config-modal .ant-modal-close,
@@ -1768,7 +1621,6 @@ onBeforeUnmount(() => {
 .agent-config-modal .ant-input-password,
 .proxy-config-add-modal .ant-input-password {
   background-color: var(--bg-color-octonary) !important;
-  color: var(--text-color) !important;
   border-color: var(--border-color) !important;
 
   &::placeholder {
@@ -1780,15 +1632,15 @@ onBeforeUnmount(() => {
 .proxy-config-add-modal .ant-input-number {
   background-color: var(--bg-color-octonary) !important;
   border: 1px solid var(--border-color) !important;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 
 .agent-config-modal .ant-input-number:hover,
 .agent-config-modal .ant-input-number:focus,
 .proxy-config-add-modal .ant-input-number:hover,
 .proxy-config-add-modal .ant-input-number:focus {
-  border-color: #1890ff !important;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2) !important;
+  border-color: var(--primary-color) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent) !important;
 }
 
 .agent-config-modal .ant-input-number-input,

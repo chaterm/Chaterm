@@ -1,5 +1,7 @@
 // src/renderer/src/themes/applyTheme.ts
-import type { ThemePreset, UiTokens } from '../../../shared/themes/types'
+import { shallowRef } from 'vue'
+import { BOOT_THEME_STORAGE_KEY, type ThemePreset, type UiTokens } from '../../../shared/themes/types'
+import { THEME_PRESETS } from '../../../shared/themes/presets'
 import { hexToRgb, mix, rgba } from '../../../shared/themes/colorUtils'
 
 // Only the large-surface background tokens become semi-transparent under
@@ -31,7 +33,7 @@ function toTranslucent(hex: string): string {
 // toward the primary text color.
 const CUSTOM_BG_BORDER_ALPHA: Record<string, number> = {
   '--border-color': 0.12,
-  '--splitter-color': 0.12,
+  '--splitter-color': 0.06,
   '--border-color-light': 0.2,
   '--select-border': 0.2,
   '--card-border': 0.2
@@ -49,6 +51,10 @@ function customBgTokenValue(cssVar: string, value: string, tokens: UiTokens): st
   if (cssVar in CUSTOM_BG_TEXT_MIX) return mix(text, bg, CUSTOM_BG_TEXT_MIX[cssVar])
   return value
 }
+
+// The applied preset. Ant Design derives its palette in JS, so it cannot read
+// the CSS variables and needs the concrete colors (see App.vue).
+export const activeThemePreset = shallowRef(THEME_PRESETS.dark)
 
 export function isCustomBgActive(): boolean {
   return typeof document !== 'undefined' && document.body?.classList.contains('has-custom-bg') === true
@@ -72,6 +78,11 @@ export function applyThemeToDocument(preset: ThemePreset, hasCustomBg: boolean =
   const root = document.documentElement
   root.className = `theme-${preset.appearance}`
   root.dataset.themeId = preset.id
+  activeThemePreset.value = preset
+  // The boot script in index.html paints <html> with the cached color until
+  // the theme is applied; from here on body's var(--bg-color) owns it.
+  root.style.removeProperty('background-color')
+  localStorage.setItem(BOOT_THEME_STORAGE_KEY, JSON.stringify({ appearance: preset.appearance, background: preset.uiTokens['--bg-color'] }))
 
   const translucentSet = new Set<string>(TRANSLUCENT_BG_KEYS)
 

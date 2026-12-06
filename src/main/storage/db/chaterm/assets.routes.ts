@@ -293,6 +293,25 @@ export async function getLocalAssetRouteLogic(db: Database, searchType: string, 
       `)
       const groups = groupsStmt.all() || []
 
+      // Latest connection time per host. A bastion's history rows carry its uuid as organization_id.
+      const historyRows = db
+        .prepare(
+          `
+        SELECT asset_uuid, organization_id, MAX(connected_at) AS last_connected
+        FROM t_connection_history
+        GROUP BY asset_uuid, organization_id
+      `
+        )
+        .all() as Array<{ asset_uuid: string; organization_id: string | null; last_connected: string | null }>
+      const lastConnectedByUuid = new Map<string, string>()
+      for (const row of historyRows) {
+        for (const uuid of [row.asset_uuid, row.organization_id]) {
+          if (uuid && row.last_connected && row.last_connected > (lastConnectedByUuid.get(uuid) || '')) {
+            lastConnectedByUuid.set(uuid, row.last_connected)
+          }
+        }
+      }
+
       for (const group of groups) {
         const assetsStmt = db.prepare(`
           SELECT label, asset_ip, uuid, group_name, auth_type, port, username, password, key_chain_id, asset_type, favorite, need_proxy, proxy_name, jump_host_uuid, color_tag
@@ -324,7 +343,8 @@ export async function getLocalAssetRouteLogic(db: Database, searchType: string, 
               needProxy: item.need_proxy === 1,
               proxyName: item.proxy_name,
               jumpHostUuid: item.jump_host_uuid || '',
-              colorTag: item.color_tag || ''
+              colorTag: item.color_tag || '',
+              lastConnected: lastConnectedByUuid.get(item.uuid) || ''
             }))
           })
         }

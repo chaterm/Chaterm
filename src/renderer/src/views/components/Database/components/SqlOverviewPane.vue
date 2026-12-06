@@ -70,7 +70,7 @@ const onRowClick = (id: string | null) => {
 .sql-overview {
   height: 100%;
   overflow: auto;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .sql-overview__empty {

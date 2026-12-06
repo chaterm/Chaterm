@@ -1592,7 +1592,10 @@ export const registerSSHHandlers = () => {
     const result = await new Promise((resolve, reject) => {
       handleAttemptConnection(_event, connectionInfo, resolve, reject, retryCount)
     })
-    captureDesktopSshConnected(result)
+    // "Test connection" in the host form opens a throwaway connection; it is not a session the user worked in.
+    if (connectionInfo?.source !== 'connection-test') {
+      captureDesktopSshConnected(result)
+    }
     return result
   })
 

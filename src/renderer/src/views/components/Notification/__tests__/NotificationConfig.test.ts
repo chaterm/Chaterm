@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
-const { confirmMock, notifyMock } = vi.hoisted(() => ({
-  confirmMock: vi.fn(),
+const { messageMock, notifyMock } = vi.hoisted(() => ({
+  messageMock: { success: vi.fn() },
   notifyMock: { success: vi.fn(), error: vi.fn() }
 }))
 
 const translate = (key: string) => key
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: translate }) }))
-vi.mock('ant-design-vue', () => ({ Modal: { confirm: confirmMock }, notification: notifyMock }))
+vi.mock('ant-design-vue', () => ({ message: messageMock, notification: notifyMock }))
 
 import NotificationConfig from '../NotificationConfig.vue'
 
@@ -49,6 +49,10 @@ const mountConfig = async () => {
         'a-form': { template: '<form><slot /></form>' },
         'a-form-item': { template: '<div><slot /></div>' },
         'a-button': { template: '<button><slot /></button>' },
+        'a-popconfirm': {
+          template: '<span><slot /><button class="popconfirm-ok" @click="$emit(\'confirm\')"></button></span>',
+          emits: ['confirm']
+        },
         'a-input': valueStub('input'),
         'a-input-password': valueStub('input'),
         'a-select': {
@@ -139,7 +143,7 @@ describe('NotificationConfig', () => {
       },
       undefined
     )
-    expect(notifyMock.success).toHaveBeenCalledWith(expect.objectContaining({ message: 'common.saved' }))
+    expect(messageMock.success).toHaveBeenCalledWith('common.saved', 2)
     expect(wrapper.find('.channel-form').exists()).toBe(false)
     expect(api.listNotificationChannels).toHaveBeenCalledTimes(2)
   })
@@ -181,7 +185,7 @@ describe('NotificationConfig', () => {
     await wrapper.find('.row-test-btn').trigger('click')
     await flushPromises()
     expect(api.testNotificationChannel).toHaveBeenCalledWith(expect.objectContaining({ webhookUrl: channel().webhookUrl, secret: 'SEC' }))
-    expect(notifyMock.success).toHaveBeenCalledWith(expect.objectContaining({ message: 'notification.testSent' }))
+    expect(messageMock.success).toHaveBeenCalledWith('notification.testSent', 3)
 
     api.testNotificationChannel.mockRejectedValue(new Error('HTTP 404'))
     await wrapper.find('.add-channel-btn').trigger('click')
@@ -196,14 +200,15 @@ describe('NotificationConfig', () => {
 
     await wrapper.find('.row-delete-btn').trigger('click')
     expect(api.deleteNotificationChannel).not.toHaveBeenCalled()
-    await confirmMock.mock.calls[0][0].onOk()
+    await wrapper.find('.popconfirm-ok').trigger('click')
     await flushPromises()
 
     expect(api.deleteNotificationChannel).toHaveBeenCalledWith('channel-1')
     expect(wrapper.find('.channel-form').exists()).toBe(false)
 
     api.deleteNotificationChannel.mockRejectedValue(new Error('db closed'))
-    await confirmMock.mock.calls[0][0].onOk()
+    await wrapper.find('.popconfirm-ok').trigger('click')
+    await flushPromises()
     expect(notifyMock.error).toHaveBeenCalledTimes(1)
   })
 })

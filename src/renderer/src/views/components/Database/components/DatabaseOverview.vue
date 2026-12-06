@@ -107,17 +107,17 @@ const dbTypeOptions = DATABASE_TYPE_OPTIONS
     display: inline-flex;
     align-items: center;
     padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 12px;
+    border-radius: var(--radius-full);
+    font-size: var(--font-size-xs);
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--primary-color, #60a5fa);
+    color: var(--primary-color);
     background: rgb(59 130 246 / 12%);
   }
 
   &__lead {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     line-height: 1.7;
     color: var(--text-color-secondary, #8a94a6);
   }
@@ -138,7 +138,7 @@ const dbTypeOptions = DATABASE_TYPE_OPTIONS
     border-radius: 14px;
     background: rgb(15 23 42 / 30%);
     color: var(--text-color-secondary, #8a94a6);
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     line-height: 1.5;
   }
 
@@ -152,7 +152,7 @@ const dbTypeOptions = DATABASE_TYPE_OPTIONS
     border-radius: 10px;
     color: var(--text-color);
     background: rgb(255 255 255 / 8%);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     font-weight: 600;
   }
 
@@ -184,7 +184,7 @@ const dbTypeOptions = DATABASE_TYPE_OPTIONS
 
   &__panel-copy {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--text-color-secondary, #8a94a6);
   }
 
@@ -195,10 +195,10 @@ const dbTypeOptions = DATABASE_TYPE_OPTIONS
     min-width: 36px;
     height: 36px;
     padding: 0 12px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: rgb(255 255 255 / 6%);
     color: var(--text-color);
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     font-weight: 600;
   }
 
@@ -218,9 +218,9 @@ const dbTypeOptions = DATABASE_TYPE_OPTIONS
     border-radius: 14px;
     background: rgb(255 255 255 / 3%);
     transition:
-      border-color 0.18s ease,
-      transform 0.18s ease,
-      background-color 0.18s ease;
+      border-color var(--motion-duration-fast) var(--motion-ease),
+      transform var(--motion-duration-fast) var(--motion-ease),
+      background-color var(--motion-duration-fast) var(--motion-ease);
 
     &:hover {
       transform: translateY(-1px);
@@ -264,7 +264,7 @@ const dbTypeOptions = DATABASE_TYPE_OPTIONS
   &__engine-badge {
     flex: 0 0 auto;
     padding: 4px 8px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: rgb(255 255 255 / 7%);
     color: var(--text-color-secondary, #8a94a6);
     font-size: 11px;
@@ -275,7 +275,7 @@ const dbTypeOptions = DATABASE_TYPE_OPTIONS
     margin: 0;
     padding-left: 18px;
     color: var(--text-color-secondary, #8a94a6);
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     line-height: 1.7;
   }
 

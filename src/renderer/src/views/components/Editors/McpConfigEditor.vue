@@ -292,7 +292,9 @@ const saveConfig = async (isManualSave = false) => {
     padding: 0 12px;
     background-color: var(--bg-color-vim-editor);
     border-bottom: 1px solid var(--border-color-light);
-    transition: all 0.3s ease;
+    transition:
+      background-color var(--motion-duration-slow) var(--motion-ease),
+      border-color var(--motion-duration-slow) var(--motion-ease);
 
     .toolbar-left {
       display: flex;
@@ -320,7 +322,7 @@ const saveConfig = async (isManualSave = false) => {
       justify-content: center;
       overflow: hidden;
       margin: 0 10px;
-      transition: opacity 0.3s ease;
+      transition: opacity var(--motion-duration-slow) var(--motion-ease);
     }
   }
 
@@ -337,7 +339,7 @@ const saveConfig = async (isManualSave = false) => {
     background-color: var(--error-bg, #fef2f2);
     border-top: 1px solid var(--error-border, #fecaca);
     color: var(--error-text, #dc2626);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
     min-height: 32px;
     max-height: 80px;

@@ -573,10 +573,10 @@ const handleDeactivateAccount = async () => {
   width: 100%;
   height: 100%;
   background-color: var(--bg-color) !important;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   padding: 4px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-md);
   color: var(--text-color);
 }
 
@@ -614,8 +614,11 @@ const handleDeactivateAccount = async () => {
 .custom-form :deep(.ant-input-number) {
   background-color: var(--input-number-bg);
   border: 1px solid var(--border-color);
-  border-radius: 6px;
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   width: 100px !important;
 }
 
@@ -623,8 +626,8 @@ const handleDeactivateAccount = async () => {
 .custom-form :deep(.ant-input-number:focus),
 .custom-form :deep(.ant-input-number-focused) {
   background-color: var(--input-number-hover-bg);
-  border-color: #1890ff;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent);
 }
 
 .custom-form :deep(.ant-input-number-input) {
@@ -635,7 +638,7 @@ const handleDeactivateAccount = async () => {
 }
 
 .label-text {
-  font-size: 20px;
+  font-size: var(--font-size-xl);
   font-weight: bold;
   line-height: 1.3;
 }
@@ -687,7 +690,7 @@ const handleDeactivateAccount = async () => {
 }
 
 .description {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color-secondary);
   line-height: 1.4;
   opacity: 0.8;
@@ -699,14 +702,14 @@ const handleDeactivateAccount = async () => {
 
 .description a,
 .privacy-link {
-  color: #1890ff;
+  color: var(--primary-color);
   text-decoration: none;
-  transition: color 0.3s;
+  transition: color var(--motion-duration-slow) var(--motion-ease);
 }
 
 .description a:hover,
 .privacy-link:hover {
-  color: #40a9ff;
+  color: var(--primary-color-hover);
   text-decoration: underline;
 }
 
@@ -730,7 +733,7 @@ const handleDeactivateAccount = async () => {
 }
 
 .account-management-header {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: 600;
   color: var(--text-color);
 }
@@ -784,7 +787,6 @@ const handleDeactivateAccount = async () => {
 
 .deactivate-modal-content :deep(.ant-input) {
   background-color: var(--bg-color);
-  color: var(--text-color);
   border: 1px solid var(--border-color);
 }
 
@@ -810,7 +812,7 @@ const handleDeactivateAccount = async () => {
 .patterns-collapse {
   margin-top: 12px;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background-color: var(--bg-color-secondary);
 }
 
@@ -818,7 +820,7 @@ const handleDeactivateAccount = async () => {
   background-color: var(--bg-color-secondary);
   color: var(--text-color);
   padding: 8px 12px;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   font-weight: 500;
 }
 
@@ -836,7 +838,7 @@ const handleDeactivateAccount = async () => {
   margin-bottom: 8px;
   padding: 8px;
   background-color: var(--bg-color-secondary);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-color);
 }
 
@@ -845,7 +847,7 @@ const handleDeactivateAccount = async () => {
 }
 
 .pattern-name {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   font-weight: 500;
   color: var(--text-color);
   margin-bottom: 4px;
@@ -855,7 +857,7 @@ const handleDeactivateAccount = async () => {
   background-color: var(--bg-color);
   color: var(--text-color-secondary);
   padding: 2px 4px;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
   font-size: 10px;
   word-break: break-all;
@@ -866,7 +868,6 @@ const handleDeactivateAccount = async () => {
 <style>
 .deactivate-account-modal .ant-modal-content {
   background-color: var(--bg-color-secondary) !important;
-  color: var(--text-color);
 }
 
 .deactivate-account-modal .ant-modal-header,
@@ -946,12 +947,7 @@ const handleDeactivateAccount = async () => {
 
 .deactivate-account-modal .ant-input {
   background-color: var(--bg-color);
-  color: var(--text-color);
   border-color: var(--border-color);
-}
-
-.deactivate-account-modal .ant-input::placeholder {
-  color: var(--text-color-tertiary);
 }
 
 .deactivate-account-modal .ant-input:hover,

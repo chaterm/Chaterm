@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { reactive } from 'vue'
+import { message } from 'ant-design-vue'
 import InputSendContainer from '../InputSendContainer.vue'
 import { useSessionState, type ChatTab } from '../../composables/useSessionState'
 import i18n from '@/locales'
@@ -90,5 +91,21 @@ describe('InputSendContainer queueing', () => {
 
     expect(handleInterrupt).toHaveBeenCalledTimes(1)
     expect(sendMessage).not.toHaveBeenCalled()
+  })
+
+  it('warns with a toast instead of sending empty content', async () => {
+    const warning = vi.spyOn(message, 'warning').mockImplementation(() => undefined as never)
+    const interruptAndSendIfBusy = vi.fn()
+    const onConfirmEdit = vi.fn()
+
+    await sendButton(setup(false, '', { interactionActive: true, interruptAndSendIfBusy })).trigger('click')
+    expect(warning).toHaveBeenCalledExactlyOnceWith(i18n.global.t('ai.sendContentEmpty'), 2)
+    expect(interruptAndSendIfBusy).not.toHaveBeenCalled()
+
+    await sendButton(setup(false, '', { mode: 'edit', onConfirmEdit })).trigger('click')
+    expect(warning).toHaveBeenCalledTimes(2)
+    expect(onConfirmEdit).not.toHaveBeenCalled()
+
+    warning.mockRestore()
   })
 })

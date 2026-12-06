@@ -257,10 +257,10 @@ const openKeywordHighlightConfig = async () => {
   width: 100%;
   height: 100%;
   background-color: var(--bg-color);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   padding: 4px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-md);
   color: var(--text-color);
 }
 
@@ -326,14 +326,6 @@ const openKeywordHighlightConfig = async () => {
   color: var(--text-color);
 }
 
-.custom-form :deep(.ant-switch) {
-  background-color: var(--bg-color-switch);
-}
-
-.custom-form :deep(.ant-switch.ant-switch-checked) {
-  background: #1890ff !important;
-}
-
 .custom-form :deep(.ant-radio-wrapper) {
   color: var(--text-color);
 }
@@ -391,7 +383,7 @@ const openKeywordHighlightConfig = async () => {
 }
 
 .label-text {
-  font-size: 20px;
+  font-size: var(--font-size-xl);
   font-weight: bold;
   line-height: 1.3;
 }
@@ -407,7 +399,7 @@ const openKeywordHighlightConfig = async () => {
   color: var(--text-color) !important;
   border: none !important;
   box-shadow: none !important;
-  transition: background 0.2s;
+  transition: background var(--motion-duration-base) var(--motion-ease);
 }
 
 .keyword-highlight-config-btn:hover,

@@ -27,7 +27,7 @@ defineProps<{
   margin-left: 8px;
   padding: 1px 6px;
   background: rgba(0, 0, 0, 0.1);
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 
 .host-color-dot {

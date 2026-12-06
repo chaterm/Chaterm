@@ -29,6 +29,11 @@ vi.mock('@/locales', () => ({
 
 // Mock ant-design-vue notification
 vi.mock('ant-design-vue', () => ({
+  message: {
+    error: vi.fn(),
+    warning: vi.fn(),
+    success: vi.fn()
+  },
   notification: {
     error: vi.fn(),
     warning: vi.fn(),
@@ -144,7 +149,7 @@ describe('useUserInteractions', () => {
 
   describe('handleFileUpload', () => {
     it('should warn when no task id', async () => {
-      const { notification } = await import('ant-design-vue')
+      const { message } = await import('ant-design-vue')
       const { handleFileUpload } = useUserInteractions({
         sendMessage: mockSendMessage,
         insertChipAtCursor: mockInsertChipAtCursor,
@@ -153,7 +158,7 @@ describe('useUserInteractions', () => {
 
       await handleFileUpload()
 
-      expect(notification.warning).toHaveBeenCalled()
+      expect(message.warning).toHaveBeenCalledWith('ai.chatAttachmentNeedSession', 3)
       expect(mockShowOpenDialog).not.toHaveBeenCalled()
       expect(mockInsertChipAtCursor).not.toHaveBeenCalled()
     })

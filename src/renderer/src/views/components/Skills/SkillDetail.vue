@@ -196,6 +196,6 @@ onMounted(load)
 
 .skill-content-input {
   font-family: Menlo, Monaco, Consolas, monospace;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 </style>

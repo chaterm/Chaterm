@@ -95,14 +95,14 @@ const message = computed(() => {
   gap: 8px;
   max-width: calc(100% - 48px);
   padding: 6px 8px 6px 12px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 20px;
   color: var(--text-color);
   background: var(--bg-color-secondary);
   border: 1px solid var(--border-color-light);
   border-left: 3px solid #faad14;
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
   transform: translateX(-50%);
 
   &.is-disconnected,
@@ -122,7 +122,7 @@ const message = computed(() => {
   width: 12px;
   height: 12px;
   border: 2px solid var(--border-color-light);
-  border-top-color: #1677ff;
+  border-top-color: var(--primary-color);
   border-radius: 50%;
   animation: reconnect-banner-spin 0.8s linear infinite;
 }
@@ -130,16 +130,16 @@ const message = computed(() => {
 .reconnect-banner-button {
   flex: none;
   padding: 0 10px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 22px;
   color: #fff;
   cursor: pointer;
-  background: #1677ff;
+  background: var(--primary-color);
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 
   &:hover {
-    background: #4096ff;
+    background: var(--primary-color-hover);
   }
 }
 

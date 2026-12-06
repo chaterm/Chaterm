@@ -261,7 +261,7 @@ onBeforeUnmount(() => {
 
 .user-config-title {
   line-height: 30px;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: 600;
   margin-left: 10px;
   flex-shrink: 0;
@@ -341,9 +341,9 @@ onBeforeUnmount(() => {
     padding: 4px 10px !important;
     margin: 0 !important;
     min-height: 30px;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     color: var(--text-color-secondary);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
 
     &:hover {
       background-color: var(--hover-bg-color);
@@ -353,7 +353,7 @@ onBeforeUnmount(() => {
   :deep(.ant-tabs-tab-active) {
     background-color: var(--hover-bg-color);
     .ant-tabs-tab-btn {
-      color: #1890ff !important;
+      color: var(--primary-color) !important;
     }
   }
 
@@ -370,7 +370,7 @@ onBeforeUnmount(() => {
 // Compact density shared by every settings page. The pages keep their own layout;
 // this only tightens titles, row spacing and control heights so they all match.
 .user-config-tab :deep(.ant-tabs-tabpane) {
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 
   // Page and section titles
   .label-text,
@@ -385,7 +385,7 @@ onBeforeUnmount(() => {
 
   .section-header .section-description {
     margin-top: 2px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 
   .ant-card-body {
@@ -400,7 +400,7 @@ onBeforeUnmount(() => {
 
   .ant-form-item-label > label {
     height: 28px;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
   }
 
   .ant-form-item-control-input {
@@ -425,22 +425,22 @@ onBeforeUnmount(() => {
 
   .ant-select-single .ant-select-selector .ant-select-selection-item,
   .ant-select-single .ant-select-selector .ant-select-selection-placeholder {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     line-height: 24px;
   }
 
   .ant-select-single {
     height: 26px;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
   }
 
   .ant-select-single .ant-select-selector .ant-select-selection-search-input {
     height: 24px;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
   }
 
   .ant-input-number {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
   }
 
   .ant-input-number .ant-input-number-input {
@@ -452,7 +452,7 @@ onBeforeUnmount(() => {
   .ant-input-affix-wrapper,
   .ant-radio-wrapper,
   .ant-checkbox-wrapper {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
   }
 
   .ant-input:not(textarea),
@@ -464,7 +464,7 @@ onBeforeUnmount(() => {
   .ant-btn:not(.ant-btn-sm):not(.ant-btn-icon-only):not(.ant-btn-circle):not(.ant-btn-text):not(.ant-btn-link) {
     height: 26px;
     padding: 0 12px;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     line-height: 24px;
   }
 
@@ -501,7 +501,7 @@ onBeforeUnmount(() => {
   }
 
   .shortcuts-container .action-name {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
   }
 
   // MCP
@@ -510,7 +510,7 @@ onBeforeUnmount(() => {
   }
 
   .mcp-container .toolbar-title {
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 
   .mcp-container .server-list {
@@ -528,7 +528,7 @@ onBeforeUnmount(() => {
 
   .about-container .about-update-btn {
     height: 30px;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
   }
 
   .about-container .log-diagnostics {
@@ -552,7 +552,7 @@ onBeforeUnmount(() => {
 }
 
 .export-outlined-icon {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   opacity: 0.4;
   color: var(--text-color-secondary);
 }

@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import TerminalComponent from '../terminal.vue'
+import { message } from 'ant-design-vue'
 import { userConfigStore } from '@/services/userConfigStoreService'
 import eventBus from '@/utils/eventBus'
 import { TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT } from '@/utils/terminalRuntimeConfig'
@@ -19,6 +20,10 @@ vi.mock('vue-i18n', () => ({
 }))
 
 vi.mock('ant-design-vue', () => ({
+  message: {
+    success: vi.fn(),
+    error: vi.fn()
+  },
   notification: {
     success: vi.fn(),
     error: vi.fn()
@@ -319,5 +324,25 @@ describe('Terminal Settings Component', () => {
     vm.userConfig.fontFamily = 'My Local Mono'
     await vm.saveConfig()
     expect(userConfigStore.saveConfig).toHaveBeenCalledWith(expect.objectContaining({ fontFamily: 'My Local Mono' }))
+  })
+
+  it('reports adding a key to the SSH agent, and a failed add, as toasts', async () => {
+    wrapper = createWrapper()
+    await flushPromises()
+    const vm = wrapper.vm as any
+
+    vm.keyChainData = 'key-1'
+    await vm.addKey()
+    await flushPromises()
+    expect(message.success).toHaveBeenCalledWith('user.addSuccess')
+    expect(JSON.parse(vm.userConfig.sshAgentsMap)).toEqual(['key-1'])
+    expect(vm.keyChainData).toBeNull()
+
+    ;(window.api.addKey as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('agent not running'))
+    vm.keyChainData = 'key-2'
+    await vm.addKey()
+    await flushPromises()
+    expect(message.error).toHaveBeenCalledWith('user.addFailed')
+    expect(vm.keyChainData).toBeNull()
   })
 })

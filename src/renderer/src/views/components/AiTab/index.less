@@ -1,62 +1,14 @@
-:root {
-  // Dark theme variables
-  .theme-dark {
-    --bg-color: #141414;
-    --bg-color-secondary: #1f1f1f;
-    --bg-color-quaternary: #3a3a3a;
-    --bg-color-quinary: #2a2a2a;
-    --text-color: #ffffff;
-    --text-color-secondary: #e0e0e0;
-    --text-color-tertiary: #666666;
-    --border-color: #333333;
-    --border-color-light: #3a3a3a;
-    --hover-bg-color: #2a2a2a;
-    --scrollbar-thumb: #2a2a2a;
-    --scrollbar-track: #1a1a1a;
-    --scrollbar-thumb-hover: #3a3a3a;
-    --icon-filter: invert(0.25);
-    --icon-filter-hover: invert(0.1);
-    --tab-active-bg: #2a2a2a;
-    --tab-active-border: #404040;
-    --tab-active-shadow: rgba(255, 255, 255, 0.05);
-  }
-
-  // Light theme variables
-  .theme-light {
-    --bg-color: #ffffff;
-    --bg-color-secondary: #f5f5f5;
-    --bg-color-quaternary: #d9d9d9;
-    --bg-color-quinary: #e8e8e8;
-    --text-color: #000000;
-    --text-color-secondary: #333333;
-    --text-color-tertiary: #666666;
-    --border-color: #d9d9d9;
-    --border-color-light: #e8e8e8;
-    --hover-bg-color: #f0f0f0;
-    --scrollbar-thumb: #e8e8e8;
-    --scrollbar-track: #f5f5f5;
-    --scrollbar-thumb-hover: #d9d9d9;
-    --icon-filter: invert(0.75);
-    --icon-filter-hover: invert(0.9);
-    --tab-active-bg: #ffffff;
-    --tab-active-border: #d0d0d0;
-    --tab-active-shadow: rgba(0, 0, 0, 0.1);
-  }
-}
-
 .history-dropdown-menu {
   .ant-input {
     background-color: var(--bg-color) !important;
-    border: 1px solid var(--border-color) !important;
-    color: var(--text-color) !important;
-    font-size: 12px !important;
+    font-size: var(--font-size-xs) !important;
     padding: 0 4px !important;
     height: 16px !important;
     line-height: 16px !important;
 
     &:focus {
-      border-color: #1890ff !important;
-      box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2) !important;
+      border-color: var(--primary-color) !important;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent) !important;
     }
   }
 }
@@ -70,7 +22,7 @@
     display: flex;
     align-items: center;
     padding: 0 8px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
 
   // Hide underline indicator, use background color instead
@@ -84,7 +36,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 
   .tab-title-container {
@@ -101,18 +53,18 @@
   :deep(.tab-title-input .ant-input) {
     height: 20px;
     padding: 0 4px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 
   .tab-close-icon {
     margin: 0;
     flex-shrink: 0; // Prevent close button from being compressed
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     cursor: pointer;
     opacity: 0;
     color: var(--text-color-tertiary);
     // padding: 2px;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     margin: 0px 0px 0px 4px;
     display: flex;
     align-items: center;
@@ -130,7 +82,7 @@
     padding: 0 !important;
     height: 32px;
     line-height: 32px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     background-color: transparent;
     border: none;
     position: relative;
@@ -217,17 +169,17 @@
   min-height: 0;
 
   &::-webkit-scrollbar {
-    width: 6px;
+    width: var(--scrollbar-size);
   }
 
   &::-webkit-scrollbar-track {
     background: transparent;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
   }
 
   &::-webkit-scrollbar-thumb {
     background-color: var(--border-color-light);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
 
     &:hover {
       background-color: var(--text-color-tertiary);
@@ -246,8 +198,8 @@
   align-self: center;
   margin: 8px 0 4px;
   padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 12px;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
   line-height: 1.4;
   color: var(--text-color-secondary);
   background: color-mix(in srgb, var(--bg-color-secondary) 82%, transparent);
@@ -274,7 +226,7 @@
     display: inline-block;
     padding: 8px 12px;
     border-radius: 2px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     line-height: 1.5;
     box-sizing: border-box;
     user-select: text;
@@ -303,9 +255,9 @@
 
   &.last-message {
     padding: 0px 12px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     overflow: hidden;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--shadow-sm);
 
     .message-header {
       background-color: var(--bg-color-secondary);
@@ -324,14 +276,14 @@
       display: flex;
       align-items: center;
       gap: 6px;
-      font-size: 12px;
+      font-size: var(--font-size-xs);
       font-weight: 500;
       color: var(--text-color);
     }
 
     .message-title-icon {
       color: var(--success-color);
-      font-size: 13px;
+      font-size: var(--font-size-sm);
     }
 
     .message-feedback {
@@ -348,12 +300,12 @@
         padding: 0;
         margin: 0;
         border: none;
-        border-radius: 4px;
+        border-radius: var(--radius-sm);
         color: var(--text-color-tertiary);
         background: transparent;
         transition:
-          color 0.15s,
-          background-color 0.15s;
+          color var(--motion-duration-fast) var(--motion-ease),
+          background-color var(--motion-duration-fast) var(--motion-ease);
 
         &:hover {
           color: var(--text-color);
@@ -388,7 +340,7 @@
   .followup-title {
     margin-bottom: 4px;
     color: var(--text-color);
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     font-weight: 600;
     line-height: 1.5;
   }
@@ -413,11 +365,15 @@
         text-align: left;
         padding: 8px 12px;
         line-height: 1.4;
-        font-size: 12px;
+        font-size: var(--font-size-xs);
         background-color: #2a2a2a;
         border: 1px solid #3a3a3a;
         color: #e0e0e0;
-        transition: all 0.2s ease;
+        transition:
+          color var(--motion-duration-base) var(--motion-ease),
+          background-color var(--motion-duration-base) var(--motion-ease),
+          border-color var(--motion-duration-base) var(--motion-ease),
+          transform var(--motion-duration-base) var(--motion-ease);
 
         &:hover {
           background-color: #3a3a3a;
@@ -450,7 +406,7 @@
       padding: 2px 0 2px 10px;
       border-left: 2px solid var(--button-bg-color);
       color: var(--text-color);
-      font-size: 12px;
+      font-size: var(--font-size-xs);
       line-height: 1.5;
       white-space: pre-wrap;
       word-break: break-word;
@@ -480,12 +436,16 @@
     .action-btn {
       height: 18px;
       padding: 0 6px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       font-size: 10px;
       display: flex;
       align-items: center;
       gap: 3px;
-      transition: all 0.3s ease;
+      transition:
+        color var(--motion-duration-slow) var(--motion-ease),
+        background-color var(--motion-duration-slow) var(--motion-ease),
+        box-shadow var(--motion-duration-slow) var(--motion-ease),
+        transform var(--motion-duration-slow) var(--motion-ease);
       border: none;
 
       &.copy-btn {
@@ -495,7 +455,7 @@
         &:hover {
           background-color: #3a3a3a;
           transform: translateY(-1px);
-          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+          box-shadow: var(--shadow-sm);
         }
 
         &:active {
@@ -510,7 +470,7 @@
         &:hover {
           background-color: #45a049;
           transform: translateY(-1px);
-          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+          box-shadow: var(--shadow-sm);
         }
 
         &:active {
@@ -519,7 +479,7 @@
       }
 
       .chat-icon {
-        font-size: 12px;
+        font-size: var(--font-size-xs);
       }
     }
   }
@@ -539,11 +499,11 @@
     align-items: center;
     justify-content: center;
     color: var(--text-color);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     transition:
-      background-color 0.16s ease,
-      color 0.16s ease,
-      filter 0.16s ease;
+      background-color var(--motion-duration-fast) var(--motion-ease),
+      color var(--motion-duration-fast) var(--motion-ease),
+      filter var(--motion-duration-fast) var(--motion-ease);
     filter: var(--icon-filter);
 
     &:hover {
@@ -571,8 +531,8 @@
   padding: 4px 0 4px 4px;
   background-color: var(--bg-color);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
   width: 280px !important;
 
   :deep(.ant-dropdown-menu-item) {
@@ -596,7 +556,7 @@
       color: var(--text-color-tertiary);
       background: transparent;
       border: none;
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       cursor: pointer;
 
       &:hover,
@@ -627,11 +587,11 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: background-color 0.16s ease;
+      transition: background-color var(--motion-duration-fast) var(--motion-ease);
 
       &:hover {
         background-color: var(--hover-bg-color);
-        border-radius: 4px;
+        border-radius: var(--radius-sm);
 
         .star-outline-icon {
           color: #faad14;
@@ -646,7 +606,7 @@
 
     .star-outline-icon {
       color: #999999;
-      transition: color 0.2s ease;
+      transition: color var(--motion-duration-base) var(--motion-ease);
     }
   }
 
@@ -657,7 +617,6 @@
     :deep(.ant-input) {
       background-color: var(--bg-color-senary) !important;
       border: none !important;
-      color: var(--text-color) !important;
       height: 20px !important;
 
       &::placeholder {
@@ -694,7 +653,7 @@
 
 .history-date-header {
   padding: 8px 0px 0px 4px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   font-weight: 400;
   color: #888;
   background-color: transparent;
@@ -721,7 +680,7 @@
   width: 100%;
 
   &::-webkit-scrollbar {
-    width: 4px;
+    width: var(--scrollbar-size-thin);
   }
 
   &::-webkit-scrollbar-track {
@@ -742,10 +701,10 @@
 .history-menu-item {
   padding: 6px 8px !important;
   margin: 2px 0 !important;
-  border-radius: 4px !important;
+  border-radius: var(--radius-sm) !important;
   transition:
-    background-color 0.16s ease,
-    transform 0.16s ease !important;
+    background-color var(--motion-duration-fast) var(--motion-ease),
+    transform var(--motion-duration-fast) var(--motion-ease) !important;
   min-height: unset !important;
   width: 100% !important;
   max-width: 100% !important;
@@ -753,7 +712,7 @@
 
   .menu-action-buttons {
     opacity: 0;
-    transition: opacity 0.12s ease;
+    transition: opacity var(--motion-duration-fast) var(--motion-ease);
   }
 
   // Idle rows give the title the full width; the buttons take space only on hover
@@ -795,9 +754,7 @@
 
   :deep(.ant-input) {
     background-color: var(--bg-color-secondary) !important;
-    border: 1px solid var(--border-color) !important;
-    color: var(--text-color) !important;
-    font-size: 13px !important;
+    font-size: var(--font-size-sm) !important;
     padding: 0 4px !important;
     height: 20px !important;
     line-height: 20px !important;
@@ -821,7 +778,7 @@
 
   .history-title {
     color: var(--text-color);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
@@ -838,9 +795,9 @@
     font-size: 10px;
     font-weight: 600;
     line-height: 16px;
-    color: var(--primary-color, #3b82f6);
+    color: var(--primary-color);
     background: rgba(59, 130, 246, 0.12);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     vertical-align: middle;
     text-transform: uppercase;
     letter-spacing: 0.03em;
@@ -854,7 +811,7 @@
     line-height: 16px;
     color: var(--text-color-tertiary);
     background: var(--bg-color-secondary);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     vertical-align: middle;
     cursor: pointer;
 
@@ -881,7 +838,7 @@
     font-size: 10px;
     padding: 1px 4px;
     background-color: #333;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     display: inline-block;
     width: fit-content;
     flex-shrink: 0;
@@ -893,8 +850,8 @@
 
   .action-status {
     padding: 4px 8px;
-    border-radius: 4px;
-    font-size: 12px;
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-xs);
 
     &.approved {
       background-color: #52c41a20;
@@ -956,14 +913,14 @@
   flex-wrap: wrap;
   margin: 0 8px 0 8px;
   border: 1px solid var(--border-color-light);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background-color: var(--bg-color-secondary);
 
   .db-picker {
     height: 22px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     padding: 0 20px 0 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     border: 1px solid var(--border-color);
     background-color: var(--bg-color-secondary);
     color: var(--text-color);
@@ -1018,8 +975,11 @@
     justify-content: center;
     gap: 4px;
     font-size: 10px;
-    border-radius: 4px;
-    transition: all 0.3s ease;
+    border-radius: var(--radius-sm);
+    transition:
+      color var(--motion-duration-slow) var(--motion-ease),
+      background-color var(--motion-duration-slow) var(--motion-ease),
+      border-color var(--motion-duration-slow) var(--motion-ease);
   }
 
   .reject-btn {
@@ -1095,13 +1055,13 @@
     }
 
     .theme-light & {
-      background-color: #1890ff;
-      border-color: #1890ff;
+      background-color: var(--primary-color);
+      border-color: var(--primary-color);
       color: #fff;
 
       &:hover {
-        background-color: #40a9ff;
-        border-color: #40a9ff;
+        background-color: var(--primary-color-hover);
+        border-color: var(--primary-color-hover);
       }
 
       &[disabled] {
@@ -1190,8 +1150,8 @@
       color: #666;
 
       &:hover {
-        color: #40a9ff;
-        border-color: #40a9ff;
+        color: var(--primary-color-hover);
+        border-color: var(--primary-color-hover);
       }
 
       &[disabled] {
@@ -1219,13 +1179,13 @@
       height: 28px;
       opacity: 0.65;
       filter: var(--icon-filter);
-      transition: filter 0.2s ease;
+      transition: filter var(--motion-duration-base) var(--motion-ease);
     }
   }
 
   .ai-welcome-text {
     color: var(--text-color);
-    font-size: 14px;
+    font-size: var(--font-size-md);
     text-align: center;
     font-weight: 400;
     opacity: 0.65;
@@ -1241,7 +1201,7 @@
   min-width: 0;
   height: 24px !important;
   line-height: 20px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   margin-left: 0;
   margin-right: 0;
   display: flex;
@@ -1262,7 +1222,7 @@
   }
 
   &:hover :deep(.chat-icon) {
-    color: #1890ff !important;
+    color: var(--primary-color) !important;
   }
 
   &.save-btn:hover :deep(.chat-icon) {
@@ -1282,12 +1242,12 @@
   text-align: center;
   padding: 8px;
   color: var(--text-color-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   cursor: pointer;
-  transition: color 0.2s;
+  transition: color var(--motion-duration-base) var(--motion-ease);
 
   &:hover {
-    color: #1890ff;
+    color: var(--primary-color);
     background-color: var(--hover-bg-color);
   }
 }
@@ -1298,14 +1258,14 @@
 
   p {
     color: var(--text-color);
-    font-size: 14px;
+    font-size: var(--font-size-md);
     margin-bottom: 8px;
     font-weight: 500;
   }
 
   .ai-prompt-description {
     color: var(--text-color-secondary);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     margin-bottom: 20px;
     opacity: 0.8;
   }
@@ -1321,7 +1281,7 @@
   .configure-model-button {
     min-width: 120px;
     height: 32px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 }
 
@@ -1341,8 +1301,8 @@
   padding: 12px;
   background-color: var(--bg-color-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 6px;
-  font-size: 13px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
 
   .mcp-info-section {
     margin-bottom: 8px;
@@ -1355,7 +1315,7 @@
       font-weight: 600;
       color: var(--text-color);
       margin-bottom: 4px;
-      font-size: 12px;
+      font-size: var(--font-size-xs);
       text-transform: uppercase;
       letter-spacing: 0.5px;
     }
@@ -1364,29 +1324,29 @@
       color: var(--text-color-secondary);
       padding: 4px 8px;
       background-color: var(--bg-color-quinary);
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-      font-size: 13px;
+      font-size: var(--font-size-sm);
     }
 
     .mcp-info-params {
       padding: 8px;
       background-color: var(--bg-color-quinary);
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
 
       .mcp-param-item {
         display: flex;
         gap: 8px;
         margin-bottom: 6px;
         font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-        font-size: 12px;
+        font-size: var(--font-size-xs);
 
         &:last-child {
           margin-bottom: 0;
         }
 
         .mcp-param-key {
-          color: #1890ff;
+          color: var(--primary-color);
           font-weight: 500;
           min-width: 100px;
           flex-shrink: 0;
@@ -1412,15 +1372,6 @@
   }
 }
 
-:deep(.ant-tooltip .ant-tooltip-inner) {
-  font-size: 12px !important;
-  line-height: 1.2 !important;
-  padding: 6px 8px !important;
-  min-height: auto !important;
-  background-color: var(--bg-color-secondary) !important;
-  color: var(--text-color) !important;
-}
-
 .run-summary-toggle {
   display: inline-flex;
   align-items: center;
@@ -1428,10 +1379,10 @@
   margin: 4px 0;
   padding: 2px 6px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-color-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 1.5;
   cursor: pointer;
 
@@ -1442,7 +1393,7 @@
 
   .run-summary-arrow {
     font-size: 10px;
-    transition: transform 0.15s ease;
+    transition: transform var(--motion-duration-fast) var(--motion-ease);
   }
 
   &.is-expanded .run-summary-arrow {
@@ -1457,7 +1408,7 @@
   width: 100%;
   margin: 8px 0 12px;
   color: var(--text-color-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   line-height: 1.4;
 
   .context-truncated-line {
@@ -1475,7 +1426,7 @@
   }
 
   .context-truncated-icon {
-    font-size: 14px;
+    font-size: var(--font-size-md);
     color: currentColor;
   }
 

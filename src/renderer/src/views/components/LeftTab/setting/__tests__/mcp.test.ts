@@ -3,14 +3,14 @@ import { mount, flushPromises, VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import McpComponent from '../mcp.vue'
 import type { McpServer } from '@shared/mcp'
-import { Modal, notification } from 'ant-design-vue'
+import { message, notification } from 'ant-design-vue'
 import eventBus from '@/utils/eventBus'
 import { mcpConfigService } from '@/services/mcpService'
 
 // Mock ant-design-vue components
 vi.mock('ant-design-vue', () => ({
-  Modal: {
-    confirm: vi.fn()
+  message: {
+    success: vi.fn()
   },
   notification: {
     success: vi.fn(),
@@ -107,9 +107,9 @@ describe('McpComponent', () => {
           'a-button': {
             template: '<button class="a-button ant-btn"><slot /></button>'
           },
-          'a-empty': {
-            template: '<div class="a-empty">{{ description }}</div>',
-            props: ['description']
+          'a-popconfirm': {
+            template: '<span><slot /><button class="popconfirm-ok" @click="$emit(\'confirm\')"></button></span>',
+            emits: ['confirm']
           },
           'a-badge': {
             template: '<div class="a-badge" :data-status="status"><slot /></div>',
@@ -446,7 +446,7 @@ describe('McpComponent', () => {
       expect(vi.mocked(mcpConfigService.toggleServerDisabled)).toHaveBeenCalledWith('test-server', true)
     })
 
-    it('should show confirmation modal when delete button is clicked', async () => {
+    it('should delete the server only after the popconfirm is confirmed', async () => {
       const mockServers: McpServer[] = [
         {
           name: 'test-server',
@@ -463,13 +463,12 @@ describe('McpComponent', () => {
       await nextTick()
       await nextTick()
 
-      const vm = wrapper.vm as unknown as {
-        confirmDeleteServer: (name: string) => void
-      }
+      vi.mocked(mcpConfigService.deleteServer).mockResolvedValue(undefined)
+      expect(mcpConfigService.deleteServer).not.toHaveBeenCalled()
 
-      vm.confirmDeleteServer('test-server')
+      await wrapper.find('.popconfirm-ok').trigger('click')
 
-      expect(vi.mocked(Modal.confirm)).toHaveBeenCalled()
+      expect(mcpConfigService.deleteServer).toHaveBeenCalledWith('test-server')
     })
 
     it('should call deleteServer and show success notification on successful delete', async () => {
@@ -485,9 +484,7 @@ describe('McpComponent', () => {
       await vm.deleteServer('test-server')
 
       expect(vi.mocked(mcpConfigService.deleteServer)).toHaveBeenCalledWith('test-server')
-      expect(vi.mocked(notification.success)).toHaveBeenCalledWith({
-        message: 'Server deleted successfully'
-      })
+      expect(message.success).toHaveBeenCalledWith('Server deleted successfully')
     })
 
     it('should show error notification when delete fails', async () => {
@@ -935,6 +932,16 @@ describe('McpComponent', () => {
       expect(text).toContain('call the chaterm_list_targets tool')
     })
 
+    it('should copy the client configuration for the current endpoint', async () => {
+      const wrapper = await mountWithEndpoint()
+
+      await wrapper.find('.external-mcp-copy').trigger('click')
+      await flushPromises()
+
+      expect(JSON.parse(writeText.mock.calls[0][0])).toEqual({ mcpServers: { chaterm: { type: 'http', url: endpoint } } })
+      expect(message.success).toHaveBeenCalledWith('mcp.copied')
+    })
+
     it('should copy the full instructions without propagating the click to the collapse header', async () => {
       const wrapper = await mountWithEndpoint()
       const headerClick = vi.fn()
@@ -945,7 +952,7 @@ describe('McpComponent', () => {
 
       expect(writeText).toHaveBeenCalledWith(wrapper.find('.external-mcp-install-text').text())
       expect(writeText.mock.calls[0][0]).toContain(`- URL: ${endpoint}`)
-      expect(notification.success).toHaveBeenCalledWith({ message: 'mcp.copied' })
+      expect(message.success).toHaveBeenCalledWith('mcp.copied')
       expect(headerClick).not.toHaveBeenCalled()
     })
   })

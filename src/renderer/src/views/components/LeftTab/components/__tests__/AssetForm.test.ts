@@ -2,12 +2,18 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
-import { message } from 'ant-design-vue'
+import { Modal } from 'ant-design-vue'
 import AssetForm from '../AssetForm.vue'
 import eventBus from '@/utils/eventBus'
+import { testAssetConnection } from '../../utils/testConnection'
+
+vi.mock('../../utils/testConnection', () => ({
+  testAssetConnection: vi.fn()
+}))
 
 // Mock ant-design-vue
 vi.mock('ant-design-vue', () => ({
+  Modal: { confirm: vi.fn() },
   message: {
     success: vi.fn(),
     error: vi.fn()
@@ -63,6 +69,12 @@ const translations: Record<string, string> = {
   'personal.goToProxyConfig': 'Go to proxy config',
   'personal.validationRemoteHostRequired': 'Remote host cannot be empty',
   'personal.validationPortRequired': 'Port cannot be empty',
+  'personal.validationPortRange': 'Port must be a whole number from 1 to 65535',
+  'personal.testConnection': 'Test connection',
+  'personal.testConnectionSuccess': 'Connected successfully',
+  'personal.testConnectionBastionSuccess': 'Signed in to the bastion',
+  'personal.testConnectionFailed': 'Connection failed',
+  'personal.testConnectionTimeout': 'Connection timed out',
   'personal.validationUsernameRequired': 'Username cannot be empty',
   'personal.validationPasswordRequired': 'Password cannot be empty',
   'personal.validationKeychainRequired': 'Keychain cannot be empty',
@@ -168,8 +180,7 @@ describe('AssetForm Validation', () => {
           'a-cascader': { template: '<div class="a-cascader"></div>', props: ['modelValue'] },
           'a-radio-group': { template: '<div class="a-radio-group"><slot /></div>', props: ['modelValue'] },
           'a-radio-button': { template: '<div class="a-radio-button"><slot /></div>', props: ['value'] },
-          'a-switch': { template: '<div class="a-switch"></div>', props: ['checked'] },
-          ToTopOutlined: { template: '<span class="close-icon" />' }
+          'a-switch': { template: '<div class="a-switch"></div>', props: ['checked'] }
         }
       }
     })
@@ -183,7 +194,7 @@ describe('AssetForm Validation', () => {
    */
   const clickSubmit = async (w: VueWrapper<any>) => {
     const footer = w.find('.form-footer')
-    const btn = footer.find('.a-button')
+    const btn = footer.find('.submit-button')
     // Use native click to avoid jsdom SupportedEventInterface issue
     ;(btn.element as HTMLElement).click()
     await nextTick()
@@ -481,7 +492,7 @@ describe('AssetForm Validation', () => {
       await nextTick()
       await clickSubmit(wrapper)
 
-      expect(message.error).toHaveBeenCalledWith('Password credential cannot be empty')
+      expect(wrapper.vm.validationErrors.keyChain).toBe('Password credential cannot be empty')
       expect(wrapper.emitted('submit')).toBeUndefined()
     })
 
@@ -551,7 +562,7 @@ describe('AssetForm Validation', () => {
       await wrapper.vm.handlePasswordChainChange(8)
       await clickSubmit(wrapper)
 
-      expect(message.error).toHaveBeenCalledWith('Password credential is missing a username. Please update it in credential management.')
+      expect(wrapper.vm.validationErrors.keyChain).toBe('Password credential is missing a username. Please update it in credential management.')
       expect(wrapper.emitted('submit')).toBeUndefined()
     })
 
@@ -695,6 +706,8 @@ describe('AssetForm Validation', () => {
         initialData: baseValidData
       })
       await nextTick()
+      ;(wrapper.find('.section-toggle').element as HTMLElement).click()
+      await nextTick()
 
       const selects = wrapper.findAll('select.a-select')
       const jumpSelect = selects.find((s) => s.attributes('data-placeholder') === 'Select jump host')
@@ -714,6 +727,8 @@ describe('AssetForm Validation', () => {
         jumpHostOptions: options,
         initialData: baseValidData
       })
+      await nextTick()
+      ;(wrapper.find('.section-toggle').element as HTMLElement).click()
       await nextTick()
 
       const selects = wrapper.findAll('select.a-select')
@@ -757,10 +772,10 @@ describe('AssetForm Validation', () => {
       auth_type: 'password'
     }
 
-    it('should emit close when clicking close icon', async () => {
+    it('should emit close when clicking the close button', async () => {
       wrapper = createWrapper({ initialData: baseValidData })
       await nextTick()
-      ;(wrapper.find('.close-icon').element as HTMLElement).click()
+      ;(wrapper.find('.panel-close').element as HTMLElement).click()
       await nextTick()
 
       expect(wrapper.emitted('close')).toBeTruthy()
@@ -919,7 +934,11 @@ describe('AssetForm Validation', () => {
 
       await clickSubmit(wrapper)
 
-      expect(message.error).toHaveBeenCalledWith('Keychain cannot be empty')
+      expect(wrapper.vm.validationErrors.keyChain).toBe('Keychain cannot be empty')
+
+      wrapper.vm.formData.keyChain = 7
+      await nextTick()
+      expect(wrapper.vm.validationErrors.keyChain).toBe('')
       expect(wrapper.emitted('submit')).toBeUndefined()
     })
 
@@ -950,6 +969,184 @@ describe('AssetForm Validation', () => {
       expect(wrapper.vm.formData.password).toBe('new-secret')
       expect(wrapper.vm.formData.group_name).toBe('Hosts')
       expect(wrapper.vm.formData.jumpHostUuid).toBe('')
+    })
+  })
+
+  describe('panel interactions', () => {
+    const baseValidData = {
+      ip: '192.168.1.1',
+      port: 22,
+      username: 'root',
+      password: 'pass',
+      asset_type: 'person' as const,
+      auth_type: 'password'
+    }
+    // Native events: the suite replaces global.window, which breaks test-utils' trigger().
+    const press = async (selector: string, key: string) => {
+      wrapper.find(selector).element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+      await nextTick()
+    }
+    const click = async (selector: string) => {
+      ;(wrapper.find(selector).element as HTMLElement).click()
+      await nextTick()
+    }
+    const jumpSelect = () => wrapper.findAll('select.a-select').find((s) => s.attributes('data-placeholder') === 'Select jump host')
+
+    it('rejects a port outside 1-65535 or that is not a whole number', async () => {
+      wrapper = createWrapper({ initialData: { ...baseValidData, port: 65536 } })
+      await clickSubmit(wrapper)
+      expect(wrapper.vm.validationErrors.port).toBe('Port must be a whole number from 1 to 65535')
+
+      wrapper.vm.formData.port = '22.5'
+      await clickSubmit(wrapper)
+      expect(wrapper.vm.validationErrors.port).toBe('Port must be a whole number from 1 to 65535')
+      expect(wrapper.emitted('submit')).toBeUndefined()
+
+      wrapper.vm.formData.port = '65535'
+      await clickSubmit(wrapper)
+      expect(wrapper.emitted('submit')).toBeTruthy()
+    })
+
+    it('keeps advanced options folded until the host uses one', async () => {
+      wrapper = createWrapper({ initialData: baseValidData })
+      expect(jumpSelect()).toBeUndefined()
+      expect(wrapper.find('.section-toggle').attributes('aria-expanded')).toBe('false')
+
+      await wrapper.setProps({ initialData: { ...baseValidData, needProxy: true } })
+      expect(jumpSelect()).toBeTruthy()
+
+      wrapper.unmount()
+      wrapper = createWrapper({ initialData: { ...baseValidData, jumpHostUuid: 'jump-1' } })
+      expect(jumpSelect()).toBeTruthy()
+    })
+
+    it('closes straight away with Escape when nothing was edited', async () => {
+      wrapper = createWrapper({ initialData: baseValidData })
+      await press('input.a-input', 'Escape')
+
+      expect(Modal.confirm).not.toHaveBeenCalled()
+      expect(wrapper.emitted('close')).toHaveLength(1)
+    })
+
+    it('asks before discarding edits and closes only once confirmed', async () => {
+      wrapper = createWrapper({ initialData: baseValidData })
+      wrapper.vm.formData.label = 'edited'
+      await click('.panel-close')
+
+      expect(wrapper.emitted('close')).toBeUndefined()
+      const options = vi.mocked(Modal.confirm).mock.calls[0][0]
+      expect(options.title).toBe('common.unsavedChangesTitle')
+      ;(options.onOk as () => void)()
+      expect(wrapper.emitted('close')).toHaveLength(1)
+    })
+
+    it('does not count a reloaded password credential as an edit', async () => {
+      mockWindowApi.getKeyChainInfo.mockResolvedValue({ chain_type: 'PASSWORD', public_key: 'deploy', passphrase: 'secret' })
+      wrapper = createWrapper({ initialData: baseValidData })
+      await wrapper.setProps({ initialData: { ...baseValidData, username: '', password: '', auth_type: 'passwordCredential', keyChain: 9 } })
+      await vi.waitFor(() => expect(wrapper.vm.formData.username).toBe('deploy'))
+      await nextTick()
+
+      await click('.panel-close')
+      expect(Modal.confirm).not.toHaveBeenCalled()
+      expect(wrapper.emitted('close')).toHaveLength(1)
+    })
+
+    it('leaves Escape and Enter to an open dropdown', async () => {
+      wrapper = createWrapper({ initialData: baseValidData })
+      const input = wrapper.find('input.a-input')
+      input.element.parentElement!.classList.add('ant-select')
+
+      await press('input.a-input', 'Escape')
+      await press('input.a-input', 'Enter')
+
+      expect(wrapper.emitted('close')).toBeUndefined()
+      expect(wrapper.emitted('submit')).toBeUndefined()
+    })
+
+    it('submits with Enter from a text field only', async () => {
+      wrapper = createWrapper({ initialData: baseValidData })
+
+      await press('.color-tag-item--none', 'Enter')
+      expect(wrapper.emitted('submit')).toBeUndefined()
+
+      await press('input.a-input', 'Enter')
+      expect(wrapper.emitted('submit')).toHaveLength(1)
+    })
+
+    it('fills host, port and username from a pasted ssh address', async () => {
+      wrapper = createWrapper({ initialData: { ...baseValidData, ip: '', username: '' } })
+      const paste = (text: string) => {
+        const event = new Event('paste', { bubbles: true, cancelable: true })
+        Object.assign(event, { clipboardData: { getData: () => text } })
+        wrapper.find('input.a-input').element.dispatchEvent(event)
+        return event
+      }
+
+      expect(paste('example.com').defaultPrevented).toBe(false)
+      expect(wrapper.vm.formData.ip).toBe('')
+
+      expect(paste('deploy@example.com:2222').defaultPrevented).toBe(true)
+      expect(wrapper.vm.formData).toMatchObject({ ip: 'example.com', port: 2222, username: 'deploy' })
+
+      wrapper.vm.formData.auth_type = 'passwordCredential'
+      paste('other@10.0.0.9')
+      expect(wrapper.vm.formData).toMatchObject({ ip: '10.0.0.9', port: 2222, username: 'deploy' })
+    })
+
+    it('tests the connection with the current values and shows the outcome', async () => {
+      const run = vi.mocked(testAssetConnection)
+      wrapper = createWrapper({ initialData: { ...baseValidData, ip: '' } })
+      const result = () => wrapper.find('.test-result')
+
+      await click('.test-button')
+      expect(run).not.toHaveBeenCalled()
+      expect(wrapper.vm.validationErrors.ip).toBe('Remote host cannot be empty')
+
+      wrapper.vm.formData.ip = '192.168.1.1'
+      let finish: (value: { ok: boolean }) => void = () => {}
+      run.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+      await click('.test-button')
+      await click('.test-button')
+      expect(run).toHaveBeenCalledOnce()
+      expect(run.mock.calls[0][0]).toMatchObject({ ip: '192.168.1.1', username: 'root' })
+      finish({ ok: true })
+      await vi.waitFor(() => expect(result().text()).toBe('Connected successfully'))
+      expect(result().classes()).toContain('test-result--success')
+
+      wrapper.vm.formData.port = 2200
+      await nextTick()
+      expect(result().exists()).toBe(false)
+
+      run.mockResolvedValueOnce({ ok: false, error: 'Permission denied' })
+      await click('.test-button')
+      await vi.waitFor(() => expect(result().text()).toBe('Connection failed'))
+      expect(result().classes()).toContain('test-result--error')
+
+      run.mockResolvedValueOnce({ ok: false, timedOut: true })
+      await click('.test-button')
+      await vi.waitFor(() => expect(result().text()).toBe('Connection timed out'))
+    })
+
+    it('offers the connection test for switches and bastions too', async () => {
+      const run = vi.mocked(testAssetConnection)
+      run.mockResolvedValue({ ok: true })
+
+      wrapper = createWrapper({ initialData: { ...baseValidData, asset_type: 'person-switch-cisco' } })
+      await click('.test-button')
+      await vi.waitFor(() => expect(wrapper.find('.test-result').text()).toBe('Connected successfully'))
+
+      wrapper.unmount()
+      wrapper = createWrapper({ initialData: { ...baseValidData, asset_type: 'organization', auth_type: 'keyBased', keyChain: 3 } })
+      await click('.test-button')
+      await vi.waitFor(() => expect(wrapper.find('.test-result').text()).toBe('Signed in to the bastion'))
+    })
+
+    it('ignores another submit while the previous one is still being saved', async () => {
+      wrapper = createWrapper({ initialData: baseValidData, submitting: true })
+      await clickSubmit(wrapper)
+
+      expect(wrapper.emitted('submit')).toBeUndefined()
     })
   })
 })

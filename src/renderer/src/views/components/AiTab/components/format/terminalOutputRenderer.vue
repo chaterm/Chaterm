@@ -3467,7 +3467,7 @@ const highlightSimpleLsColumnsPreserveSpacing = (line: string): string => {
 /* Keep original styles */
 .terminal-output-container {
   margin: 10px 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   overflow-x: auto;
   overflow-y: visible;
   background-color: var(--command-output-bg);
@@ -3524,7 +3524,7 @@ const highlightSimpleLsColumnsPreserveSpacing = (line: string): string => {
 .copy-button-header {
   color: var(--text-color);
   opacity: 0.6;
-  transition: opacity 0.3s;
+  transition: opacity var(--motion-duration-slow) var(--motion-ease);
   padding: 0;
   height: 16px;
   width: 16px;
@@ -3541,7 +3541,7 @@ const highlightSimpleLsColumnsPreserveSpacing = (line: string): string => {
 .tnoggle-butto {
   color: var(--text-color);
   opacity: 0.6;
-  transition: opacity 0.3s;
+  transition: opacity var(--motion-duration-slow) var(--motion-ease);
   padding: 0;
   height: 16px;
   width: 16px;
@@ -3557,7 +3557,7 @@ const highlightSimpleLsColumnsPreserveSpacing = (line: string): string => {
   background-color: var(--command-output-bg) !important;
   color: var(--text-color) !important;
   border-radius: 0 0 8px 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-md);
   border: 1px solid var(--border-color);
   border-top: none;
   overflow-x: auto !important;
@@ -3585,7 +3585,7 @@ const highlightSimpleLsColumnsPreserveSpacing = (line: string): string => {
 :deep(.xterm-viewport)::-webkit-scrollbar,
 :deep(.xterm-screen)::-webkit-scrollbar {
   width: 0px !important; /* Hide vertical */
-  height: 8px !important; /* Show horizontal */
+  height: var(--scrollbar-size) !important; /* Show horizontal */
 }
 
 .terminal-output::-webkit-scrollbar-track,
@@ -3593,7 +3593,7 @@ const highlightSimpleLsColumnsPreserveSpacing = (line: string): string => {
 :deep(.xterm-viewport)::-webkit-scrollbar-track,
 :deep(.xterm-screen)::-webkit-scrollbar-track {
   background: transparent !important;
-  border-radius: 4px !important;
+  border-radius: var(--radius-sm) !important;
 }
 
 .terminal-output::-webkit-scrollbar-thumb,
@@ -3601,7 +3601,7 @@ const highlightSimpleLsColumnsPreserveSpacing = (line: string): string => {
 :deep(.xterm-viewport)::-webkit-scrollbar-thumb,
 :deep(.xterm-screen)::-webkit-scrollbar-thumb {
   background: transparent !important;
-  border-radius: 4px !important;
+  border-radius: var(--radius-sm) !important;
 }
 
 /* Show scrollbar on hover over the terminal container */
@@ -3671,7 +3671,7 @@ const highlightSimpleLsColumnsPreserveSpacing = (line: string): string => {
 
 .copy-icon {
   color: var(--text-color-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   vertical-align: middle;
 }
 

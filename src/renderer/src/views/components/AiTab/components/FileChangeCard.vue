@@ -127,8 +127,8 @@ const diffLineClass = (line: string): string => {
   margin: 4px 12px;
   overflow: hidden;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
-  font-size: 12px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-xs);
 }
 
 .file-change-header {
@@ -138,7 +138,7 @@ const diffLineClass = (line: string): string => {
   padding: 6px 8px;
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.15s;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease);
 
   &:hover {
     background: var(--hover-bg-color);
@@ -190,7 +190,7 @@ const diffLineClass = (line: string): string => {
   line-height: 18px;
   white-space: nowrap;
   background: var(--hover-bg-color);
-  border-radius: 9px;
+  border-radius: var(--radius-lg);
 }
 
 .file-change-host {
@@ -223,13 +223,13 @@ const diffLineClass = (line: string): string => {
 .file-change-revert {
   height: auto;
   padding: 0;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .file-change-arrow {
   flex-shrink: 0;
   font-size: 10px;
-  transition: transform 0.15s;
+  transition: transform var(--motion-duration-fast) var(--motion-ease);
 
   .file-change-card.expanded & {
     transform: rotate(90deg);
@@ -248,7 +248,7 @@ const diffLineClass = (line: string): string => {
   overflow: auto;
   color: var(--text-color);
   font-family: Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 1.5;
   background: transparent;
   border-radius: 0;

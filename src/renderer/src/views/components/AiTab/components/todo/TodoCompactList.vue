@@ -127,7 +127,7 @@ const statusClass = (status?: Todo['status']) => {
 
 <style scoped lang="less">
 .todo-compact-list {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
 }
 
@@ -149,7 +149,7 @@ const statusClass = (status?: Todo['status']) => {
   // Focus Chain: highlight focused todo
   &.is-focused {
     background: linear-gradient(135deg, rgba(250, 173, 20, 0.1) 0%, rgba(250, 140, 22, 0.05) 100%);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     padding: 4px 6px;
     margin-left: -6px;
     margin-right: -6px;
@@ -228,7 +228,7 @@ const statusClass = (status?: Todo['status']) => {
 }
 
 .status-icon {
-  font-size: 12px; // Enlarge icon
+  font-size: var(--font-size-xs); // Enlarge icon
   color: var(--text-color-quaternary);
   width: 16px; // Fixed width to ensure vertical column alignment
   height: 16px;

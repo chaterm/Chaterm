@@ -157,7 +157,7 @@ async function moveToBackground(): Promise<void> {
   padding: 6px 8px;
   background-color: var(--bg-color-secondary);
   border: 1px solid var(--border-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 .command-input {
@@ -169,7 +169,6 @@ async function moveToBackground(): Promise<void> {
 .command-input-bar :deep(.ant-input-affix-wrapper) {
   background-color: transparent;
   border-color: var(--border-color-light);
-  color: var(--text-color);
 }
 
 .command-input-bar :deep(.ant-input::placeholder) {
@@ -179,8 +178,8 @@ async function moveToBackground(): Promise<void> {
 .command-input-bar :deep(.ant-btn) {
   height: 24px;
   padding: 0 8px;
-  font-size: 12px;
-  border-radius: 4px;
+  font-size: var(--font-size-xs);
+  border-radius: var(--radius-sm);
   flex-shrink: 0;
   background-color: transparent;
   border-color: var(--border-color-light);
@@ -198,7 +197,7 @@ async function moveToBackground(): Promise<void> {
 
 .submit-error {
   flex-basis: 100%;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--error-color, #ff4d4f);
 }
 </style>

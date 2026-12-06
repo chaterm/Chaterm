@@ -283,7 +283,7 @@ onUnmounted(() => {
   right: 0;
   bottom: 0;
   background-color: var(--user-message-sticky-bg);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   z-index: 1;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
@@ -298,7 +298,7 @@ onUnmounted(() => {
   max-height: 84px;
   overflow: hidden;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background-color: var(--hover-bg-color);
 
   // Position relative to allow backdrop to be behind
@@ -313,7 +313,7 @@ onUnmounted(() => {
 
   // Editable style
   cursor: pointer;
-  transition: opacity 0.2s;
+  transition: opacity var(--motion-duration-base) var(--motion-ease);
 
   &:hover {
     opacity: 0.85;
@@ -333,8 +333,8 @@ onUnmounted(() => {
   // Visual styles - distinct background to differentiate from AI messages
   background-color: var(--hover-bg-color);
   color: var(--text-color);
-  border-radius: 4px;
-  font-size: 12px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
   line-height: 1.5;
 
   // Text handling
@@ -352,7 +352,7 @@ onUnmounted(() => {
   line-height: 18px;
   padding: 0 6px;
   margin: 0 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background-color: var(--hover-bg-color);
   background-image: linear-gradient(135deg, rgba(59, 130, 246, 0.32), rgba(59, 130, 246, 0.12));
   border: 1px solid transparent;
@@ -377,7 +377,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 1;
   color: var(--vscode-charts-blue);
 
@@ -410,11 +410,11 @@ onUnmounted(() => {
 .user-message-image-thumbnail {
   max-width: 200px;
   max-height: 150px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   object-fit: cover;
   border: 1px solid var(--border-color);
   cursor: pointer;
-  transition: transform 0.2s ease;
+  transition: transform var(--motion-duration-base) var(--motion-ease);
 
   &:hover {
     transform: scale(1.02);
@@ -427,6 +427,6 @@ onUnmounted(() => {
   width: 100%;
   background-color: var(--hover-bg-color);
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 </style>

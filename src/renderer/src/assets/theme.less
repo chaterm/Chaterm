@@ -1,3 +1,185 @@
+// Design tokens shared by every theme. New styles should use these instead of
+// hard-coded values so radius, type, elevation and motion stay on one scale.
+:root {
+  // Primary color. Aliases the active theme preset's accent, so it follows
+  // whichever theme is applied (see src/shared/themes/presets.ts).
+  --primary-color: var(--button-bg-color);
+  --primary-color-hover: var(--button-hover-bg);
+  --primary-color-active: var(--button-active-bg);
+
+  // Radius: controls / inputs / cards and popovers / modals
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-full: 999px;
+
+  // Font size: caption / dense UI / body / title / heading
+  --font-size-xs: 12px;
+  --font-size-sm: 13px;
+  --font-size-md: 14px;
+  --font-size-lg: 16px;
+  --font-size-xl: 20px;
+
+  // Elevation: raised controls / popovers and dropdowns / modals
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
+
+  // Motion: hover and press / panels and popovers / page-level changes
+  --motion-duration-fast: 0.15s;
+  --motion-duration-base: 0.2s;
+  --motion-duration-slow: 0.3s;
+  --motion-ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+  // Scrollbar thickness: thin strips under tabs and code / default / data
+  // grids whose thumb is dragged often
+  --scrollbar-size-thin: 4px;
+  --scrollbar-size: 6px;
+  --scrollbar-size-wide: 10px;
+
+  // Subscription mark: metallic ring around an avatar / fill for the crown
+  // medallion and plan label. Brand colors, the same in every theme.
+  --vip-gold-ring: conic-gradient(from 215deg, #f7e7b8, #c9a45c, #8c6b2e, #ecd597, #b38d48, #f7e7b8);
+  --vip-gold-fill: linear-gradient(135deg, #f7e7b8, #d2ad62 55%, #a57f3b);
+}
+
+// Enter / leave motion for <Transition> and <TransitionGroup>:
+//   motion-pop      popovers that enter and leave
+//   motion-pop-in   panels whose content is cleared as they close, so only the enter is animated
+//   motion-fade-in  full-window overlays, enter only for the same reason
+//   motion-list     list rows: new rows fade in, the rest slide to their new place
+.motion-fade-in-enter-active {
+  transition: opacity var(--motion-duration-base) var(--motion-ease);
+}
+
+.motion-pop-enter-active,
+.motion-pop-leave-active,
+.motion-pop-in-enter-active,
+.motion-list-enter-active {
+  transition:
+    opacity var(--motion-duration-fast) var(--motion-ease),
+    transform var(--motion-duration-fast) var(--motion-ease);
+}
+
+.motion-fade-in-enter-from,
+.motion-pop-enter-from,
+.motion-pop-leave-to,
+.motion-pop-in-enter-from,
+.motion-list-enter-from {
+  opacity: 0;
+}
+
+.motion-pop-enter-from,
+.motion-pop-leave-to,
+.motion-pop-in-enter-from {
+  transform: translateY(4px) scale(0.98);
+}
+
+.motion-list-enter-from {
+  transform: translateY(-4px);
+}
+
+.motion-list-move {
+  transition: transform var(--motion-duration-base) var(--motion-ease);
+}
+
+// Honour the OS "reduce motion" setting: state changes still happen, without
+// the movement. Looping animations run once so spinners do not keep turning.
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+// Shadows need less weight on light surfaces.
+:root.theme-light {
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.14);
+}
+
+// Keyboard focus ring. :focus-visible only matches keyboard navigation, so
+// pointer clicks stay clean. Text fields are left out because they show focus
+// through their border; Monaco and xterm style their own focus.
+:root {
+  button,
+  select,
+  a[href],
+  [role='button'],
+  [role='tab'],
+  [role='menuitem'],
+  [role='switch'],
+  [tabindex='0']:not(input):not(textarea) {
+    &:focus-visible:not(.monaco-editor *):not(.xterm *) {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 1px;
+    }
+  }
+
+  // Ant Design hides the real checkbox / radio input, so ring the visible box.
+  .ant-checkbox-input:focus-visible + .ant-checkbox-inner,
+  .ant-radio-input:focus-visible + .ant-radio-inner {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 1px;
+  }
+}
+
+// message toasts and notification cards render outside the app tree with Ant
+// Design's default white surface. Give both the themed surface that Notice uses
+// so every kind of feedback looks like one family.
+:root {
+  .ant-message .ant-message-notice .ant-message-notice-content,
+  .ant-notification .ant-notification-notice {
+    background: var(--bg-color-quinary);
+    color: var(--text-color);
+    border: 1px solid var(--border-color-light);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+  }
+
+  .ant-notification .ant-notification-notice {
+    .ant-notification-notice-message,
+    .ant-notification-notice-description,
+    .ant-notification-notice-close {
+      color: var(--text-color);
+    }
+
+    .ant-notification-notice-description {
+      color: var(--text-color-secondary);
+    }
+  }
+}
+
+// Notification layout, shared by plain notification.* calls and Notice.
+.ant-notification-notice {
+  padding: 15px !important;
+}
+
+.ant-notification-notice-icon {
+  font-size: var(--font-size-lg) !important;
+}
+
+.ant-notification-notice-content {
+  padding-bottom: 6px;
+  padding-right: 24px;
+}
+
+.ant-notification-notice-description {
+  margin-inline-start: 30px !important;
+}
+
+// Progress track. Kept as CSS because the bar inside Notice.progress renders
+// outside the app tree and never receives the Ant Design theme.
+.ant-progress-inner {
+  background-color: var(--bg-color-tertiary) !important;
+}
+
 // Dark theme variables
 .theme-dark {
   --bg-color: #141414;
@@ -164,26 +346,100 @@ body {
       .ant-card,
       .ant-card-body,
       .shortcuts-container,
-      .empty-state {
+      .empty-state,
+      .account-management-section,
+      .patterns-collapse,
+      .patterns-collapse .ant-collapse-header,
+      .patterns-collapse .ant-collapse-content-box,
+      .pattern-item,
+      .external-mcp-endpoint-row,
+      .external-mcp-install,
+      .model-limits-editor,
+      .rule-textarea,
+      .rule-display,
+      .upload-placeholder,
+      .check-btn:not(:hover):not(:focus),
+      .ant-select .ant-select-selector,
+      .ant-input,
+      .ant-input-affix-wrapper,
+      .ant-input-number,
+      .ant-input-number-input {
         background-color: transparent !important;
+      }
+
+      // Settings buttons, selects and inputs are filled with these opaque
+      // tokens. Over an image they drop the fill, show hover through the
+      // shared hover tint, and get a border so they stay visible.
+      --bg-color-octonary: transparent;
+      --bg-color-novenary: var(--hover-bg-color);
+      --bg-color-default: var(--hover-bg-color);
+
+      .about-update-btn,
+      .log-diagnostics-btn,
+      .security-config-btn,
+      .setting-button,
+      .keyword-highlight-config-btn,
+      .fetch-btn,
+      .check-btn,
+      .save-btn,
+      .header-add-btn,
+      .reset-button,
+      .ant-input-password,
+      .ant-select:not(.ant-select-borderless) .ant-select-selector {
+        border: 1px solid var(--border-color) !important;
+      }
+
+      .ant-select-focused:not(.ant-select-borderless) .ant-select-selector {
+        border-color: var(--primary-color) !important;
+      }
+
+      .ant-slider-rail {
+        background-color: var(--border-color) !important;
       }
     }
 
-    .transfer-side {
-      .right-empty,
+    // File manager: the dock panel itself is see-through, so the panel root
+    // carries the single surface and everything nested in it is transparent.
+    .tabs-content > .tree-container {
+      background-color: var(--bg-color);
+
+      // The mode switch stays opaque in tree mode, where rows scroll under it.
+      &.is-transfer .mode-switch,
+      .mode-radio:not(.ant-radio-button-wrapper-checked),
+      .transfer-side,
       .session-card,
+      .session-header,
+      .session-select .ant-select-selector,
+      .right-empty:not(.drop-active),
+      .dark-tree,
+      .dark-tree .ant-tree-node-content-wrapper,
+      .dark-tree .ant-tree-title,
+      .dark-tree .ant-tree-switcher,
+      .base-file,
+      .input-search,
       .ant-card,
       .ant-spin-container,
+      .ant-table-wrapper,
       .ant-table,
       .ant-table-container,
+      .ant-table-header,
+      .ant-table-header table,
       .ant-table-body,
-      .ant-table-tbody {
-        background-color: transparent !important;
+      .ant-table-content,
+      .ant-table-tbody,
+      .ant-table-thead > tr > th:not(:hover),
+      .ant-table-placeholder td,
+      .ant-table-tbody > tr:not(:hover):not(.file-table-row-hover):not(.file-table-row-drag-hover) > td {
+        background: transparent !important;
       }
     }
 
     .db-workspace {
       .db-sidebar,
+      .db-sidebar__header,
+      .db-sidebar__search,
+      .db-sidebar__search .transparent-Input,
+      .db-sidebar__search .transparent-Input .ant-input,
       .db-sidebar__tree,
       .db-workspace__main,
       .db-overview {
@@ -198,7 +454,8 @@ body {
       background-image: linear-gradient(var(--splitter-color), var(--splitter-color));
     }
 
-    .rigth-sidebar .ai-chat-custom-tabs {
+    .rigth-sidebar .ai-chat-custom-tabs,
+    .agents-chat-container .ai-chat-custom-tabs {
       background-color: transparent !important;
     }
 
@@ -206,14 +463,73 @@ body {
     // as a brighter block. Keep their borders and let the panel show through.
     .ai-chat-custom-tabs .ant-tabs-nav,
     .input-send-container,
+    .followup-options,
+    .message-queue-panel,
+    .background-commands-panel,
+    .db-context-bar,
+    .db-context-bar .db-picker,
     .workspace-tabs .ant-tabs-nav {
       background-color: transparent !important;
     }
 
-    .term_host_list .manage {
+    .term_host_list .manage,
+    .k8s-sidebar-container .manage,
+    .extension_panel,
+    .kb-toolbar {
       .transparent-Input,
       .transparent-Input .ant-input,
-      .workspace-button {
+      .workspace-button,
+      .kb-add-button:not(:hover):not(:focus):not(:active) {
+        background-color: transparent !important;
+      }
+    }
+
+    .item-toolbar {
+      .item-search,
+      .item-search .ant-input,
+      .item-add-button:not(:hover):not(:focus) {
+        background-color: transparent !important;
+      }
+    }
+
+    .term_host_list .workspace-tabs .ant-tabs-tab:not(.ant-tabs-tab-active):not(:hover) {
+      background-color: transparent !important;
+    }
+
+    // Snippet rows have no border of their own, so they get one in exchange
+    // for the fill.
+    .snippets-panel {
+      .search-input,
+      .search-input .ant-input,
+      .snippet-item:not(:hover):not(.editing) {
+        background-color: transparent !important;
+      }
+
+      .snippet-item:not(:hover):not(.editing) {
+        border-color: var(--border-color);
+      }
+    }
+
+    // Host and credential management: .left-section and .right-section carry
+    // the panel surface, so the controls and cards nested in them keep their
+    // borders and drop their own fill.
+    .asset-config-container,
+    .keychain-config-container {
+      .search-input,
+      .search-input .ant-input,
+      .view-filters,
+      .action-button:not(.primary-action):not(:hover),
+      .asset-form-container,
+      .asset-card:not(:hover):not(.asset-card-selected),
+      .keychain-card:not(:hover):not(.active) {
+        background-color: transparent !important;
+      }
+    }
+
+    .agents-workspace-header {
+      .search-input,
+      .search-input .ant-input,
+      .new-chat-btn {
         background-color: transparent !important;
       }
     }
@@ -240,15 +556,6 @@ body {
       .terminal-layout,
       .agents-layout {
         background: transparent !important;
-      }
-
-      .left-tab {
-        background-color: var(--bg-color-secondary) !important;
-      }
-
-      // Fix right sidebar transparency (AiTab)
-      .rigth-sidebar {
-        background: rgba(37, 37, 37, var(--custom-opacity, 0.8)) !important;
       }
 
       // Fix modals transparency
@@ -287,13 +594,16 @@ body {
           background-color: transparent !important;
         }
 
-        .ant-select-item-option-selected {
-          background-color: rgba(255, 255, 255, 0.1) !important;
-        }
-
         .ant-select-item-option:hover,
         .ant-select-item-option-active {
           background-color: rgba(255, 255, 255, 0.08) !important;
+        }
+
+        // Same tint as the Select token for a selected option. Declared after the
+        // hover rule so the selected option keeps it while it is also the active one,
+        // which it is as soon as the dropdown opens.
+        .ant-select-item-option-selected {
+          background-color: var(--active-bg-color) !important;
         }
       }
 
@@ -363,12 +673,14 @@ body {
       .custom_assets_menu {
         background-color: transparent !important;
         backdrop-filter: none !important;
+        border: none !important;
       }
 
       // Extensions menu (inline menu in extensions panel) should be fully transparent
       .custom_extension_menu {
         background-color: transparent !important;
         backdrop-filter: none !important;
+        border: none !important;
       }
 
       // User menu (personal info and logout options in left sidebar)
@@ -403,15 +715,6 @@ body {
       .terminal-layout,
       .agents-layout {
         background: transparent !important;
-      }
-
-      .left-tab {
-        background-color: var(--bg-color-secondary) !important;
-      }
-
-      // Fix right sidebar transparency (AiTab)
-      .rigth-sidebar {
-        background: rgba(241, 245, 249, var(--custom-opacity, 0.8)) !important;
       }
 
       // Fix modals transparency
@@ -450,13 +753,15 @@ body {
           background-color: transparent !important;
         }
 
-        .ant-select-item-option-selected {
-          background-color: rgba(0, 0, 0, 0.06) !important;
-        }
-
         .ant-select-item-option:hover,
         .ant-select-item-option-active {
           background-color: rgba(0, 0, 0, 0.04) !important;
+        }
+
+        // Declared after the hover rule so the selected option keeps its tint while
+        // it is also the active one, which it is as soon as the dropdown opens.
+        .ant-select-item-option-selected {
+          background-color: rgba(0, 0, 0, 0.06) !important;
         }
       }
 
@@ -526,12 +831,14 @@ body {
       .custom_assets_menu {
         background-color: transparent !important;
         backdrop-filter: none !important;
+        border: none !important;
       }
 
       // Extensions menu (inline menu in extensions panel) should be fully transparent
       .custom_extension_menu {
         background-color: transparent !important;
         backdrop-filter: none !important;
+        border: none !important;
       }
 
       // User menu (personal info and logout options in left sidebar)
@@ -553,16 +860,16 @@ body {
 
   color: var(--text-color);
   transition:
-    background-color 0.3s ease,
-    color 0.3s ease;
+    background-color var(--motion-duration-slow) var(--motion-ease),
+    color var(--motion-duration-slow) var(--motion-ease);
 }
 
 // Ensure all elements using theme variables have transition effects
 // * {
 //   transition:
-//     background-color 0.3s ease,
-//     color 0.3s ease,
-//     border-color 0.3s ease;
+//     background-color var(--motion-duration-slow) var(--motion-ease),
+//     color var(--motion-duration-slow) var(--motion-ease),
+//     border-color var(--motion-duration-slow) var(--motion-ease);
 // }
 
 .terminal-layout {
@@ -582,39 +889,6 @@ body {
 
 .custom-form {
   color: var(--text-color) !important;
-}
-
-.custom-form :deep(.ant-form-item-label > label) {
-  color: var(--text-color) !important;
-}
-
-// Ant Design component theme adaptation
-:deep(.ant-radio-wrapper),
-:deep(.ant-checkbox-wrapper),
-:deep(.ant-form-item-label label),
-:deep(.ant-select),
-:deep(.ant-input),
-:deep(.ant-input-password),
-:deep(.ant-select-selection-placeholder) {
-  color: var(--text-color-secondary) !important;
-}
-
-:deep(.ant-radio-inner),
-:deep(.ant-checkbox-inner) {
-  background-color: var(--bg-color) !important;
-  border-color: var(--border-color) !important;
-}
-
-:deep(.ant-radio-checked .ant-radio-inner),
-:deep(.ant-checkbox-checked .ant-checkbox-inner) {
-  border-color: #1890ff !important;
-}
-
-:deep(.ant-select-selector),
-:deep(.ant-input),
-:deep(.ant-input-password) {
-  background-color: var(--bg-color) !important;
-  border-color: var(--border-color) !important;
 }
 
 .ant-input-group-wrapper {
@@ -639,10 +913,6 @@ body {
   }
 }
 
-.rigth-sidebar {
-  background: var(--bg-color-tertiary) !important;
-}
-
 .splitpanes__splitter {
   background-color: var(--splitter-color) !important;
   z-index: 100;
@@ -652,72 +922,46 @@ body {
   background-color: var(--hover-bg-color) !important;
 }
 
-// Menu and tab page styles
-:deep(.ant-tabs-tab),
-:deep(.ant-menu-item) {
-  color: var(--text-color-secondary) !important;
+// Dropdown menus and cascader panels take their colors from the Dropdown and
+// Cascader tokens in themes/antdTheme.ts. A hairline border keeps them distinct
+// from panels of the same color.
+.ant-dropdown-menu,
+.ant-cascader-dropdown {
+  border: 1px solid var(--border-color-light);
 }
 
-:deep(.ant-tabs-tab.ant-tabs-tab-active),
-:deep(.ant-menu-item-selected) {
-  color: #1890ff !important;
+// Tooltips take their surface and text color from the Tooltip tokens. They often
+// sit on a panel of that same color, so they get the hairline border as well.
+.ant-tooltip .ant-tooltip-inner {
+  border: 1px solid var(--border-color-light);
 }
 
-:deep(.ant-tabs-ink-bar) {
-  background: #1890ff !important;
+// The arrow is a clipped shape that cannot carry the border, and on a panel of
+// the tooltip's own color it disappears, so tooltips go without one.
+.ant-tooltip .ant-tooltip-arrow {
+  display: none;
 }
 
-:deep(.ant-tabs-nav::before) {
-  border-bottom-color: var(--border-color) !important;
-}
-
-// Card styles
-:deep(.ant-card) {
-  background-color: var(--bg-color) !important;
-  border-color: var(--border-color) !important;
-}
-
-// Button styles
-:deep(.ant-btn) {
-  color: var(--text-color-secondary) !important;
-  border-color: var(--border-color) !important;
-  background: var(--bg-color) !important;
-
-  &:hover {
-    color: #1890ff !important;
-    border-color: #1890ff !important;
-  }
-}
-
-:deep(.ant-btn-primary) {
-  color: #fff !important;
-  background: #1890ff !important;
-  border-color: #1890ff !important;
-
-  &:hover {
-    background: #40a9ff !important;
-    border-color: #40a9ff !important;
-  }
-}
-
-// Dropdown menu styles - Global base styles
+// Dropdown menu sizing
 .ant-dropdown-menu {
-  border-radius: 8px !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-md) !important;
   backdrop-filter: blur(10px) !important;
   padding: 4px !important;
 }
 
 .ant-dropdown-menu-item {
-  border-radius: 6px !important;
+  border-radius: var(--radius-md) !important;
   margin: 2px 0 !important;
   padding: 8px 12px !important;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease) !important;
   white-space: nowrap !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
   line-height: 1.4 !important;
-  font-size: 13px !important;
+  font-size: var(--font-size-sm) !important;
   font-weight: 500 !important;
   min-height: 32px !important;
   height: auto !important;
@@ -726,63 +970,11 @@ body {
 
   .anticon {
     margin-right: 8px !important;
-    font-size: 14px !important;
+    font-size: var(--font-size-md) !important;
     width: 16px !important;
     text-align: center !important;
     flex-shrink: 0 !important;
   }
-}
-
-// Dark theme dropdown menu styles (dropdown renders at body level, need html selector)
-html.theme-dark .ant-dropdown-menu {
-  background-color: #252526 !important;
-  border: 1px solid #3c3c3c !important;
-}
-
-html.theme-dark .ant-dropdown-menu-item {
-  color: #ffffff !important;
-  background-color: transparent !important;
-
-  &:hover {
-    background-color: rgba(255, 255, 255, 0.08) !important;
-  }
-
-  .anticon {
-    color: #ffffff !important;
-  }
-}
-
-// Dark theme cascader dropdown menu styles
-html.theme-dark .ant-cascader-dropdown {
-  background-color: #252526 !important;
-  border: 1px solid #3c3c3c !important;
-}
-
-html.theme-dark .ant-cascader-menu {
-  background-color: transparent !important;
-  border-right: 1px solid #3c3c3c !important;
-}
-
-html.theme-dark .ant-cascader-menu-item {
-  color: #ffffff !important;
-  background-color: transparent !important;
-
-  &:hover {
-    background-color: rgba(255, 255, 255, 0.08) !important;
-  }
-
-  .anticon {
-    color: #ffffff !important;
-  }
-}
-
-html.theme-dark .ant-cascader-menu-item-active {
-  background-color: rgba(255, 255, 255, 0.08) !important;
-  color: #ffffff !important;
-}
-
-html.theme-dark .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-icon {
-  color: #ffffff !important;
 }
 
 .ant-modal-confirm .ant-modal-confirm-title,
@@ -798,8 +990,8 @@ html.theme-dark .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-ic
 
 .ant-modal-confirm .ant-modal-confirm-btns .ant-btn-primary {
   color: #fff !important;
-  background-color: #1890ff !important;
-  border-color: #1890ff !important;
+  background-color: var(--primary-color) !important;
+  border-color: var(--primary-color) !important;
 }
 
 .ant-modal-confirm .ant-modal-confirm-btns .ant-btn-dangerous {
@@ -808,37 +1000,9 @@ html.theme-dark .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-ic
   border-color: #ff4d4f !important;
 }
 
-// Popconfirm theme adaptation
-html.theme-dark .ant-popover .ant-popover-inner {
-  background-color: rgba(37, 37, 37, 0.95) !important;
-  backdrop-filter: blur(10px);
-}
-
-html.theme-light .ant-popover .ant-popover-inner {
-  background-color: rgba(243, 243, 243, 0.95) !important;
-  backdrop-filter: blur(10px);
-}
-
-html.theme-dark .ant-popover .ant-popover-arrow::before,
-html.theme-dark .ant-popover .ant-popover-arrow::after {
-  background-color: rgba(37, 37, 37, 0.95) !important;
-}
-
-html.theme-light .ant-popover .ant-popover-arrow::before,
-html.theme-light .ant-popover .ant-popover-arrow::after {
-  background-color: rgba(243, 243, 243, 0.95) !important;
-}
-
-.ant-popover .ant-popconfirm-message-title {
-  color: var(--text-color) !important;
-}
-
-.ant-popover .ant-popconfirm-buttons .ant-btn {
-  color: var(--text-color) !important;
-  border-color: var(--border-color) !important;
-  background-color: var(--bg-color-secondary) !important;
-}
-
+// Popconfirm: the surface, title and cancel button come from the Popover,
+// Popconfirm and Button tokens in themes/antdTheme.ts. Every popconfirm in the
+// app confirms a destructive action, so its confirm button is always red.
 .ant-popover .ant-popconfirm-buttons .ant-btn-primary,
 .ant-popover .ant-popconfirm-buttons .ant-btn-dangerous {
   color: #fff !important;
@@ -846,69 +1010,6 @@ html.theme-light .ant-popover .ant-popover-arrow::after {
   border-color: #ff4d4f !important;
 }
 
-// Light theme dropdown menu styles
-html.theme-light .ant-dropdown-menu {
-  background-color: #f8fafc !important;
-  border: 1px solid #e8e8e8 !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
-}
-
-html.theme-light .ant-dropdown-menu-item {
-  color: #334155 !important;
-  background-color: transparent !important;
-
-  &:hover {
-    background-color: rgba(0, 0, 0, 0.06) !important;
-    color: #0f172a !important;
-  }
-
-  .anticon {
-    color: #94a3b8 !important;
-  }
-
-  &:hover .anticon {
-    color: #0f172a !important;
-  }
-}
-
-// Light theme cascader dropdown styles
-html.theme-light .ant-cascader-dropdown {
-  background-color: #f8fafc !important;
-  border: 1px solid #e8e8e8 !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
-}
-
-html.theme-light .ant-cascader-menu {
-  background-color: transparent !important;
-  border-right: 1px solid #e8e8e8 !important;
-}
-
-html.theme-light .ant-cascader-menu-item {
-  color: #334155 !important;
-  background-color: transparent !important;
-
-  &:hover {
-    background-color: rgba(0, 0, 0, 0.06) !important;
-    color: #0f172a !important;
-  }
-
-  .anticon {
-    color: #94a3b8 !important;
-  }
-
-  &:hover .anticon {
-    color: #0f172a !important;
-  }
-}
-
-html.theme-light .ant-cascader-menu-item-active {
-  background-color: rgba(0, 0, 0, 0.06) !important;
-  color: #0f172a !important;
-}
-
-html.theme-light .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-icon {
-  color: #94a3b8 !important;
-}
 // Input box clear icon styles
 .ant-input-clear-icon {
   color: var(--text-color-tertiary) !important;
@@ -917,78 +1018,12 @@ html.theme-light .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-i
   }
 }
 
-.ant-select-dropdown {
-  background-color: var(--bg-color) !important;
-  color: var(--text-color) !important;
-  &:hover {
-    background-color: var(--hover-bg-color);
-  }
-}
-.ant-select-dropdown .ant-select-item-option {
-  font-size: 14px;
-  color: var(--text-color) !important;
-  background-color: var(--bg-color) !important;
-  border: none !important;
+// Select dropdowns take their panel, hover and selected colors from the Select
+// tokens in themes/antdTheme.ts. Light themes use a stronger hover tint.
+.theme-light .ant-select-dropdown .ant-select-item-option-active:not(.ant-select-item-option-disabled) {
+  background-color: rgba(0, 0, 0, 0.12);
 }
 
-.ant-select-dropdown .ant-select-item-option:hover {
-  background-color: var(--hover-bg-color) !important;
-}
-
-.ant-select-dropdown .ant-select-item-option-selected {
-  background-color: var(--bg-color-secondary) !important;
-  color: var(--text-color) !important;
-}
-
-.ant-select-dropdown .ant-select-item-option-active {
-  background-color: var(--hover-bg-color) !important;
-}
-
-/* Higher priority hover styles */
-.ant-select-dropdown .ant-select-item-option.ant-select-item-option-active {
-  background-color: var(--hover-bg-color) !important;
-}
-
-.ant-select-dropdown .ant-select-item-option:hover.ant-select-item-option-active {
-  background-color: var(--hover-bg-color) !important;
-}
-
-/* Light theme specific hover styles */
-.theme-light .ant-select-dropdown .ant-select-item-option:hover {
-  background-color: rgba(0, 0, 0, 0.12) !important;
-}
-
-.theme-light .ant-select-dropdown .ant-select-item-option.ant-select-item-option-active {
-  background-color: rgba(0, 0, 0, 0.12) !important;
-}
-
-.theme-light .ant-select-dropdown .ant-select-item-option:hover.ant-select-item-option-active {
-  background-color: rgba(0, 0, 0, 0.12) !important;
-}
-
-// General Cascader styles (fallback)
-.ant-cascader-dropdown {
-  background-color: var(--bg-color) !important;
-  color: var(--text-color) !important;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1) !important;
-}
-
-.ant-cascader-menu {
-  border-right-color: var(--border-color-light) !important;
-}
-
-.ant-cascader-menu-item {
-  color: var(--text-color) !important;
-}
-
-.ant-cascader-menu-item-active {
-  background-color: var(--hover-bg-color) !important;
-  font-weight: 600;
-}
-
-.ant-cascader-menu-item:hover {
-  background-color: var(--hover-bg-color) !important;
-}
 .ant-input-clear-icon {
   color: var(--text-color-tertiary);
   &:hover {
@@ -1004,7 +1039,7 @@ html.theme-light .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-i
 .v-contextmenu {
   background-color: var(--bg-color) !important;
   border: 1px solid var(--border-color) !important;
-  border-radius: 8px !important;
+  border-radius: var(--radius-lg) !important;
   box-shadow:
     0 4px 20px rgba(0, 0, 0, 0.15),
     0 2px 8px rgba(0, 0, 0, 0.1) !important;
@@ -1019,10 +1054,13 @@ html.theme-light .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-i
   padding: 8px 12px !important;
   margin: 2px 0;
   color: var(--text-color) !important;
-  border-radius: 6px !important;
-  font-size: 13px;
+  border-radius: var(--radius-md) !important;
+  font-size: var(--font-size-sm);
   font-weight: 500;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    transform var(--motion-duration-base) var(--motion-ease) !important;
   position: relative;
   user-select: none;
 }
@@ -1044,10 +1082,13 @@ html.theme-light .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-i
   padding: 8px 12px !important;
   margin: 2px 0;
   color: var(--text-color) !important;
-  border-radius: 6px !important;
-  font-size: 13px;
+  border-radius: var(--radius-md) !important;
+  font-size: var(--font-size-sm);
   font-weight: 500;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    transform var(--motion-duration-base) var(--motion-ease) !important;
   position: relative;
   user-select: none;
 }
@@ -1066,7 +1107,7 @@ html.theme-light .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-i
 .v-contextmenu .v-contextmenu-submenu-content {
   background-color: var(--bg-color) !important;
   border: 1px solid var(--border-color) !important;
-  border-radius: 8px !important;
+  border-radius: var(--radius-lg) !important;
   box-shadow:
     0 4px 20px rgba(0, 0, 0, 0.15),
     0 2px 8px rgba(0, 0, 0, 0.1) !important;
@@ -1079,9 +1120,6 @@ html.theme-light .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-i
     background-color: var(--bg-color) !important;
     border: 1px solid var(--text-color-quinary);
   }
-  .ant-modal-title {
-    color: var(--text-color);
-  }
   .ant-modal-header {
     background: transparent;
   }
@@ -1089,17 +1127,46 @@ html.theme-light .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-i
     color: var(--text-color);
   }
   .ant-input {
-    color: var(--text-color);
-    background-color: var(--bg-color) !important;
-    border-color: var(--bg-color-default) !important;
-    padding: 4px 11px;
+    background-color: var(--bg-color);
+    border-color: var(--bg-color-default);
+  }
+}
 
-    &::placeholder {
-      color: var(--text-color-tertiary) !important;
+// Base surface for every modal, including the static Modal.confirm ones that
+// render outside the app tree and so never receive the Ant Design theme.
+// Modal-specific rules elsewhere build on top of this.
+.ant-modal-wrap {
+  .ant-modal {
+    .ant-modal-content {
+      background-color: var(--bg-color);
+      color: var(--text-color);
     }
-    &:hover,
-    &:focus {
-      border-color: #1890ff;
+
+    .ant-modal-header {
+      background-color: var(--bg-color);
+      border-bottom-color: var(--border-color);
+    }
+
+    .ant-modal-title {
+      color: var(--text-color);
+    }
+
+    // Follows the modal's own text color
+    .ant-modal-close {
+      color: inherit;
+
+      &:hover {
+        color: var(--text-color);
+      }
+    }
+
+    .ant-modal-body {
+      background-color: var(--bg-color);
+    }
+
+    .ant-modal-footer {
+      background-color: var(--bg-color);
+      border-top-color: var(--border-color);
     }
   }
 }
@@ -1112,9 +1179,6 @@ html.theme-light .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-i
   .ant-modal-header {
     background-color: var(--bg-color) !important;
     border-bottom-color: var(--border-color) !important;
-  }
-  .ant-modal-title {
-    color: var(--text-color) !important;
   }
   .ant-modal-close-x {
     color: var(--text-color) !important;
@@ -1132,54 +1196,86 @@ html.theme-light .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-i
 
   .ant-btn-primary[disabled],
   .ant-btn-primary[disabled]:hover {
-    background-color: #1890ff !important;
+    background-color: var(--primary-color) !important;
     color: #fff !important;
-    border-color: #1890ff !important;
+    border-color: var(--primary-color) !important;
   }
 }
 
 .app-region-no-drag {
   -webkit-app-region: no-drag;
 }
+// Switch. One compact size (32x18) and one set of track colors for every
+// <a-switch>, so pages do not restyle it themselves. size="small" keeps Ant
+// Design's 28x16 geometry for dense list rows. The 2px handle inset is Ant
+// Design's own; the pixel values below follow from it and the 14px handle.
+:root .ant-switch {
+  background: color-mix(in srgb, var(--text-color) 22%, transparent);
+
+  &:hover:not(.ant-switch-disabled) {
+    background: color-mix(in srgb, var(--text-color) 32%, transparent);
+  }
+
+  &.ant-switch-checked {
+    background: var(--primary-color);
+
+    &:hover:not(.ant-switch-disabled) {
+      background: var(--primary-color-hover);
+    }
+  }
+
+  .ant-switch-handle::before {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+
+  &:not(.ant-switch-small) {
+    min-width: 32px;
+    height: 18px;
+    line-height: 18px;
+
+    .ant-switch-handle {
+      width: 14px;
+      height: 14px;
+    }
+
+    .ant-switch-loading-icon {
+      top: 2px;
+      font-size: 10px;
+    }
+
+    .ant-switch-inner {
+      padding-inline: 20px 7px;
+
+      .ant-switch-inner-checked {
+        margin-inline: calc(-100% - 22px) calc(100% + 22px);
+      }
+
+      .ant-switch-inner-unchecked {
+        margin-top: -18px;
+      }
+    }
+
+    &.ant-switch-checked {
+      .ant-switch-handle {
+        inset-inline-start: calc(100% - 16px);
+      }
+
+      .ant-switch-inner {
+        padding-inline: 7px 20px;
+
+        .ant-switch-inner-checked {
+          margin-inline: 0;
+        }
+
+        .ant-switch-inner-unchecked {
+          margin-inline: calc(100% + 22px) calc(-100% - 22px);
+        }
+      }
+    }
+  }
+}
+
 // Add more component theme styles as needed
-
-// Form components theme styles using CSS variables
-.custom-form :deep(.ant-input-number) {
-  background-color: var(--input-number-bg);
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  transition: all 0.3s;
-
-  &:hover,
-  &:focus,
-  &.ant-input-number-focused {
-    background-color: var(--input-number-hover-bg);
-    border-color: #1890ff;
-  }
-}
-
-.font-family-select :deep(.ant-select-selector),
-.mouse-event-select :deep(.ant-select-selector) {
-  background-color: var(--select-bg);
-  border: 1px solid var(--select-border);
-  border-radius: 6px;
-  color: var(--text-color);
-  transition: all 0.3s;
-  height: 32px;
-
-  &:hover,
-  &:focus {
-    background-color: var(--select-hover-bg);
-    border-color: #1890ff;
-  }
-}
-
-.font-family-select :deep(.ant-select-focused .ant-select-selector),
-.mouse-event-select :deep(.ant-select-focused .ant-select-selector) {
-  border-color: #1890ff;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
-  background-color: var(--select-hover-bg);
-}
 
 @keyframes scaleIn {
   from {
@@ -1192,133 +1288,30 @@ html.theme-light .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-i
   }
 }
 
-// Enhanced tabs
-.theme-light {
-  :deep(.ant-tabs-tab) {
-    border-radius: 6px 6px 0 0 !important;
-    transition: all 0.3s ease !important;
+// Default scrollbar for every theme. Components that need another thickness
+// pick one of the --scrollbar-size tokens instead of a pixel value.
+:root {
+  ::-webkit-scrollbar {
+    width: var(--scrollbar-size);
+    height: var(--scrollbar-size);
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track-color);
+    border-radius: var(--radius-md);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb-color);
+    border-radius: var(--radius-md);
 
     &:hover {
-      color: var(--button-hover-bg) !important;
-      background-color: var(--hover-bg-color) !important;
+      background: var(--scrollbar-thumb-hover-color);
     }
   }
 
-  :deep(.ant-tabs-tab.ant-tabs-tab-active) {
-    color: var(--button-bg-color) !important;
-    font-weight: 600 !important;
-  }
-
-  :deep(.ant-tabs-ink-bar) {
-    background: var(--button-bg-color) !important;
-    height: 3px !important;
-    border-radius: 2px !important;
-  }
-}
-
-// Enhanced menu
-.theme-light {
-  :deep(.ant-menu-item) {
-    border-radius: 6px !important;
-    margin: 2px 8px !important;
-    transition: all 0.3s ease !important;
-
-    &:hover {
-      background-color: var(--hover-bg-color) !important;
-      transform: translateX(4px) !important;
-    }
-
-    &.ant-menu-item-selected {
-      background-color: var(--button-bg-color) !important;
-      color: white !important;
-      font-weight: 600 !important;
-
-      &:hover {
-        background-color: var(--button-hover-bg) !important;
-      }
-    }
-  }
-}
-
-// Enhanced modal
-.theme-light {
-  :deep(.ant-modal-content) {
-    border-radius: 12px !important;
-    box-shadow:
-      0 20px 25px -5px rgba(0, 0, 0, 0.1),
-      0 10px 10px -5px rgba(0, 0, 0, 0.04) !important;
-    border: 1px solid var(--border-color) !important;
-  }
-
-  :deep(.ant-modal-header) {
-    border-bottom-color: var(--border-color) !important;
-    border-radius: 12px 12px 0 0 !important;
-  }
-
-  :deep(.ant-modal-footer) {
-    border-top-color: var(--border-color) !important;
-    border-radius: 0 0 12px 12px !important;
-  }
-}
-
-// Enhanced table
-.theme-light {
-  :deep(.ant-table) {
-    border-radius: 8px !important;
-    overflow: hidden !important;
-
-    .ant-table-thead > tr > th {
-      background-color: var(--bg-color-secondary) !important;
-      border-bottom-color: var(--border-color) !important;
-      font-weight: 600 !important;
-    }
-
-    .ant-table-tbody > tr {
-      transition: all 0.2s ease !important;
-
-      &:hover > td {
-        background-color: var(--hover-bg-color) !important;
-      }
-    }
-  }
-}
-
-// Enhanced badge
-.theme-light {
-  :deep(.ant-badge) {
-    .ant-badge-count {
-      background: var(--button-bg-color) !important;
-      box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3) !important;
-    }
-  }
-}
-
-// Enhanced progress
-.theme-light {
-  :deep(.ant-progress) {
-    .ant-progress-bg {
-      background: linear-gradient(90deg, var(--button-bg-color), var(--button-hover-bg)) !important;
-    }
-
-    .ant-progress-text {
-      color: var(--text-color-secondary) !important;
-      font-weight: 600 !important;
-    }
-  }
-}
-
-// Enhanced switch
-.theme-light {
-  :deep(.ant-switch) {
-    background-color: var(--border-color) !important;
-
-    &.ant-switch-checked {
-      background-color: var(--success-color) !important;
-    }
-
-    .ant-switch-handle {
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1) !important;
-    }
+  ::-webkit-scrollbar-corner {
+    background: var(--scrollbar-track-color);
   }
 }
 
@@ -1349,55 +1342,9 @@ html.theme-light .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-i
     border-color: rgba(59, 130, 246, 0.3);
   }
 
-  // Enhanced tooltips
-  :deep(.ant-tooltip) {
-    .ant-tooltip-inner {
-      background-color: #1f2937 !important;
-      color: #f9fafb !important;
-      border-radius: 6px !important;
-      font-size: 12px !important;
-      padding: 6px 10px !important;
-      border: 1px solid #374151 !important;
-    }
-
-    .ant-tooltip-arrow::before {
-      background-color: #1f2937 !important;
-      border: 1px solid #374151 !important;
-    }
-  }
-
-  // Enhanced scrollbars
-  ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-
-  ::-webkit-scrollbar-track {
-    background: var(--bg-color-secondary);
-    border-radius: 5px;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background: var(--border-color);
-    border-radius: 5px;
-    border: 2px solid var(--bg-color-secondary);
-
-    &:hover {
-      background: var(--border-color-light);
-    }
-  }
-
-  ::-webkit-scrollbar-corner {
-    background: var(--bg-color-secondary);
-  }
-
   // Enhanced focus states
   *:focus {
     outline: none;
-  }
-
-  .focus-visible {
-    box-shadow: var(--input-focus-shadow) !important;
   }
 
   // Enhanced animations
@@ -1411,43 +1358,6 @@ html.theme-light .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-i
 
   .scale-in {
     animation: scaleInDark 0.2s ease-out;
-  }
-
-  // Enhanced glow effects
-  .glow-effect {
-    box-shadow: 0 0 20px rgba(59, 130, 246, 0.3) !important;
-  }
-
-  .glow-effect-success {
-    box-shadow: 0 0 20px rgba(16, 185, 129, 0.3) !important;
-  }
-
-  .glow-effect-warning {
-    box-shadow: 0 0 20px rgba(245, 158, 11, 0.3) !important;
-  }
-
-  .glow-effect-error {
-    box-shadow: 0 0 20px rgba(239, 68, 68, 0.3) !important;
-  }
-
-  // Enhanced glass morphism
-  .glass-effect {
-    background: rgba(37, 37, 38, 0.8) !important;
-    backdrop-filter: blur(20px) !important;
-    border: 1px solid rgba(255, 255, 255, 0.1) !important;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3) !important;
-  }
-
-  // Enhanced gradients
-  .gradient-bg {
-    background: linear-gradient(135deg, var(--bg-color), var(--bg-color-secondary)) !important;
-  }
-
-  .gradient-border {
-    border: 1px solid transparent !important;
-    background:
-      linear-gradient(var(--bg-color), var(--bg-color)) padding-box,
-      linear-gradient(135deg, var(--button-bg-color), var(--button-hover-bg)) border-box !important;
   }
 }
 
@@ -1487,52 +1397,6 @@ html.theme-light .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-i
 
 // Dark theme specific component overrides
 .theme-dark {
-  // Enhanced card shadows
-  :deep(.ant-card) {
-    box-shadow: var(--card-shadow) !important;
-
-    &:hover {
-      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4) !important;
-      transform: translateY(-2px) !important;
-    }
-  }
-
-  // Enhanced button effects
-  :deep(.ant-btn) {
-    &:hover {
-      transform: translateY(-1px) !important;
-      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3) !important;
-    }
-  }
-
-  // Enhanced input focus
-  :deep(.ant-input),
-  :deep(.ant-select-selector) {
-    &:focus {
-      box-shadow: var(--input-focus-shadow) !important;
-      border-color: var(--input-focus-border) !important;
-    }
-  }
-
-  // Enhanced table styling
-  :deep(.ant-table) {
-    .ant-table-thead > tr > th {
-      background: linear-gradient(135deg, var(--bg-color-secondary), var(--bg-color-tertiary)) !important;
-      border-bottom: 2px solid var(--border-color) !important;
-    }
-
-    .ant-table-tbody > tr:hover > td {
-      background: linear-gradient(135deg, var(--hover-bg-color), rgba(255, 255, 255, 0.05)) !important;
-    }
-  }
-
-  // Enhanced modal styling
-  :deep(.ant-modal-content) {
-    background: linear-gradient(135deg, var(--card-bg), var(--bg-color-secondary)) !important;
-    border: 1px solid var(--border-color) !important;
-    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5) !important;
-  }
-
   // Copy and rollback button hover effects for dark theme
   .copy-button:hover,
   .rollback-button:hover {
@@ -1547,7 +1411,7 @@ html.theme-light .ant-cascader-menu-item-expand .ant-cascader-menu-item-expand-i
   // Copy and rollback button hover effects for light theme
   .copy-button:hover,
   .rollback-button:hover {
-    color: #1890ff;
-    background: rgba(24, 144, 255, 0.1);
+    color: var(--primary-color);
+    background: color-mix(in srgb, var(--primary-color) 10%, transparent);
   }
 }

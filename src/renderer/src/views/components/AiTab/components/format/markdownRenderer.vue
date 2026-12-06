@@ -1921,7 +1921,7 @@ defineExpose({
 <style>
 pre {
   background-color: var(--bg-color-secondary);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 8px;
   overflow-x: auto;
   margin: 1em 0;
@@ -1934,7 +1934,7 @@ code {
 
 .command-editor-container {
   margin: 10px 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   background-color: var(--command-output-bg);
   border: 1px solid var(--border-color);
@@ -1994,25 +1994,28 @@ code {
   background: var(--bg-color-quaternary);
   border: none;
   margin-bottom: 10px;
-  border-radius: 4px !important;
-  font-size: 12px;
+  border-radius: var(--radius-sm) !important;
+  font-size: var(--font-size-xs);
 }
 
 .thinking-collapse.ant-collapse .ant-collapse-item {
   border: none;
   background: var(--bg-color-quaternary);
-  border-radius: 4px !important;
+  border-radius: var(--radius-sm) !important;
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .thinking-collapse.ant-collapse .ant-collapse-header {
   padding: 8px 12px !important;
-  border-radius: 4px !important;
-  transition: all 0.3s;
+  border-radius: var(--radius-sm) !important;
+  transition:
+    color var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease),
+    border-color var(--motion-duration-slow) var(--motion-ease);
   color: var(--text-color) !important;
   background-color: var(--bg-color-secondary) !important;
-  font-size: 12px !important;
+  font-size: var(--font-size-xs) !important;
 }
 
 .thinking-collapse.ant-collapse .ant-collapse-content {
@@ -2032,7 +2035,7 @@ code {
 .thinking-collapse.ant-collapse .ant-typography {
   color: var(--text-color) !important;
   margin-bottom: 0;
-  font-size: 12px !important;
+  font-size: var(--font-size-xs) !important;
 }
 
 .thinking-collapse.ant-collapse .ant-collapse-header:hover {
@@ -2044,13 +2047,13 @@ code {
   margin: 0;
   background-color: var(--bg-color-secondary) !important;
   border-radius: 0 0 4px 4px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 1.5715;
   color: var(--text-color);
 }
 
 .thinking-collapse.ant-collapse .ant-collapse-arrow {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   right: 12px;
   color: var(--text-color);
 }
@@ -2058,14 +2061,14 @@ code {
 .thinking-collapse.ant-collapse .ant-space {
   display: flex;
   align-items: center;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .thinking-collapse.ant-collapse .anticon {
   display: inline-flex;
   align-items: center;
   color: var(--text-color);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .hljs-keyword,
@@ -2109,7 +2112,7 @@ code {
 }
 
 .markdown-content {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 1.6;
   color: var(--text-color);
   word-wrap: break-word;
@@ -2132,9 +2135,9 @@ code {
 .markdown-content code {
   background-color: var(--bg-color-secondary);
   padding: 2px 4px;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .markdown-content p {
@@ -2144,7 +2147,7 @@ code {
 .code-collapse {
   border: none !important;
   margin-bottom: 2px;
-  border-radius: 4px !important;
+  border-radius: var(--radius-sm) !important;
   background: transparent !important;
 }
 
@@ -2158,7 +2161,10 @@ code {
   padding: 0 8px !important;
   background: var(--bg-color-secondary) !important;
   border-bottom: none !important;
-  transition: all 0.3s;
+  transition:
+    color var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease),
+    border-color var(--motion-duration-slow) var(--motion-ease);
   min-height: 18px !important;
   height: 18px !important;
   line-height: 18px !important;
@@ -2295,8 +2301,8 @@ code {
   padding: 0;
   height: 14px;
   width: 14px;
-  font-size: 14px;
-  transition: opacity 0.3s;
+  font-size: var(--font-size-md);
+  transition: opacity var(--motion-duration-slow) var(--motion-ease);
   border-radius: 2px;
   cursor: pointer;
 }
@@ -2304,7 +2310,7 @@ code {
   opacity: 1;
 }
 .code-collapse .code-collapse-expand-icon-wrap .chat-icon {
-  font-size: 14px;
+  font-size: var(--font-size-md);
 }
 
 /* When lines < 10, hide only the expand/collapse icon and prevent header click from toggling */
@@ -2329,10 +2335,6 @@ code {
 }
 
 /* For <10 lines, reserve space on the right for overlay icons to avoid covering text */
-.code-collapse.hide-expand-icon .monaco-wrapper .monaco-container {
-  width: calc(100% - 56px);
-  box-sizing: border-box;
-}
 
 /* Overlay container for buttons (outside monacoContainer to avoid DOM conflicts with Monaco) */
 .monaco-overlay {
@@ -2347,7 +2349,7 @@ code {
 
 .monaco-container {
   margin: 4px 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   min-height: 30px;
   position: relative;
@@ -2373,7 +2375,10 @@ body.has-custom-bg .monaco-editor .margin {
 .copy-button {
   color: var(--text-color);
   opacity: 0.6;
-  transition: all 0.3s;
+  transition:
+    opacity var(--motion-duration-slow) var(--motion-ease),
+    top var(--motion-duration-slow) var(--motion-ease),
+    right var(--motion-duration-slow) var(--motion-ease);
 }
 
 .monaco-container .copy-button {
@@ -2429,30 +2434,17 @@ body.has-custom-bg .monaco-editor .margin {
 
 .command-explain-block {
   padding: 0 10px 6px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background-color: var(--command-output-bg);
 }
 
 /* When code preview is <10 lines, reduce the gap to visually connect blocks */
-.command-editor-container .code-collapse.hide-expand-icon ~ .command-explain-block {
-  margin-top: 0px;
-}
 
 /* Also reduce monaco-wrapper bottom margin when <10 lines to eliminate gap */
-.command-editor-container .code-collapse.hide-expand-icon .monaco-wrapper {
-  margin-bottom: -1px;
-}
 
 /* When <10 lines: align AI explain block with code area (content-box has 5px padding) */
-.command-editor-container .code-collapse.hide-expand-icon ~ .command-explain-block {
-  margin-left: 5px;
-  margin-right: 5px;
-}
 
 /* Top padding for command area when <10 lines for visual breathing room */
-.command-editor-container .code-collapse.hide-expand-icon .monaco-container {
-  padding-top: 3px;
-}
 
 /* Theme-aware styles for AI explain collapse (light/dark) */
 .command-explain-collapse.ant-collapse {
@@ -2488,13 +2480,13 @@ body.has-custom-bg .monaco-editor .margin {
 }
 
 .command-explain-title {
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   font-weight: 500;
   color: var(--text-color);
 }
 
 .command-explain-content {
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   line-height: 1.5;
   color: var(--text-color) !important;
 }
@@ -2517,53 +2509,20 @@ body.has-custom-bg .monaco-editor .margin {
   background: rgba(255, 255, 255, 0.1);
 }
 
-.hidden-header {
-  display: none !important;
-}
-
-.code-collapse .ant-collapse-panel .hidden-header + .ant-collapse-arrow {
-  display: none !important;
-}
-
-.code-collapse .ant-collapse-panel:has(.hidden-header) .ant-collapse-header {
-  padding: 0 !important;
-  height: 0px !important;
-  min-height: 0px !important;
-  line-height: 0px !important;
-  overflow: hidden !important;
-  margin: 0 !important;
-  border: none !important;
-}
-
-.code-collapse.hide-expand-icon .ant-collapse-header {
-  background-color: transparent !important;
-  opacity: 0 !important;
-  pointer-events: none !important;
-}
-
-.code-collapse.hide-expand-icon .ant-collapse-expand-icon {
-  display: none !important;
-}
-
-.code-collapse.hide-expand-icon .ant-collapse-content {
-  margin-top: -35px !important;
-  margin-bottom: -7px !important;
-}
-
 .thinking-icon {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   vertical-align: middle;
 }
 
 .copy-icon {
   color: var(--text-color-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   vertical-align: middle;
 }
 
 .markdown-content pre {
   background-color: var(--bg-color-secondary);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 8px;
   overflow-x: hidden;
   margin: 1em 0;
@@ -2588,7 +2547,7 @@ body.has-custom-bg .monaco-editor .margin {
 
 .command-output-container {
   margin: 4px 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   background-color: var(--command-output-bg);
   border: 1px solid var(--border-color);
@@ -2611,7 +2570,7 @@ body.has-custom-bg .monaco-editor .margin {
 
 .terminal-output-container {
   margin: 10px 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   overflow-x: auto;
   overflow-y: visible;
   background-color: var(--command-output-bg);
@@ -2651,7 +2610,7 @@ body.has-custom-bg .monaco-editor .margin {
 
 .output-title .output-icon {
   margin-right: 6px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   vertical-align: -1px;
 }
 
@@ -2676,7 +2635,7 @@ body.has-custom-bg .monaco-editor .margin {
 .copy-button-header {
   color: var(--text-color);
   opacity: 0.6;
-  transition: opacity 0.3s;
+  transition: opacity var(--motion-duration-slow) var(--motion-ease);
   padding: 0;
   height: 16px;
   width: 16px;
@@ -2693,7 +2652,7 @@ body.has-custom-bg .monaco-editor .margin {
 .toggle-button {
   color: #7e8ba3 !important;
   opacity: 0.6;
-  transition: opacity 0.3s;
+  transition: opacity var(--motion-duration-slow) var(--motion-ease);
   padding: 0;
   height: 16px;
   width: 16px;
@@ -2722,8 +2681,8 @@ body.has-custom-bg .monaco-editor .margin {
   border-radius: 0 0 8px 8px;
   white-space: pre-wrap;
   word-wrap: break-word;
-  font-size: 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  font-size: var(--font-size-xs);
+  box-shadow: var(--shadow-md);
   border: 1px solid var(--border-color);
   border-top: none;
   overflow: hidden;
@@ -2750,7 +2709,7 @@ body.has-custom-bg .monaco-editor .margin {
   padding: 0;
   border: none;
   background: transparent;
-  color: #1677ff;
+  color: var(--primary-color);
   text-align: left;
   cursor: pointer;
   font: inherit;
@@ -2760,7 +2719,7 @@ body.has-custom-bg .monaco-editor .margin {
 }
 
 .kb-search-result-link:hover {
-  color: #4096ff;
+  color: var(--primary-color-hover);
   text-decoration: underline;
 }
 
@@ -2836,7 +2795,7 @@ body.has-custom-bg .monaco-editor .margin {
   margin: 8px 0;
   padding: 8px;
   background-color: rgba(0, 0, 0, 0.2);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   overflow-x: auto;
   white-space: pre;
   width: 100%;
@@ -2844,10 +2803,10 @@ body.has-custom-bg .monaco-editor .margin {
 
 .command-output code {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   padding: 2px 4px;
   background-color: rgba(0, 0, 0, 0.2);
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   white-space: pre;
 }
 
@@ -2891,7 +2850,7 @@ body.has-custom-bg .monaco-editor .margin {
   height: 100%;
   background-color: #61afef;
   border-radius: 2px;
-  transition: width 0.3s ease;
+  transition: width var(--motion-duration-slow) var(--motion-ease);
 }
 
 .command-output .output-line {
@@ -3137,11 +3096,11 @@ body.has-custom-bg .monaco-editor .margin {
   background: var(--command-output-bg);
   color: var(--text-color);
   font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   line-height: 1.5;
   overflow-x: auto;
   border-radius: 0 0 8px 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-md);
   border: 1px solid var(--border-color);
   border-top: none;
 }
@@ -3170,7 +3129,7 @@ body.has-custom-bg .monaco-editor .margin {
 }
 
 .command-output::-webkit-scrollbar {
-  height: 2px;
+  height: var(--scrollbar-size-thin);
 }
 
 .command-output::-webkit-scrollbar-track {
@@ -3179,12 +3138,16 @@ body.has-custom-bg .monaco-editor .margin {
 
 /* Info message styling */
 .info-message {
-  background: linear-gradient(135deg, rgba(24, 144, 255, 0.1), rgba(24, 144, 255, 0.05));
-  border-left: 3px solid #1890ff;
-  border-radius: 6px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--primary-color) 10%, transparent),
+    color-mix(in srgb, var(--primary-color) 5%, transparent)
+  );
+  border-left: 3px solid var(--primary-color);
+  border-radius: var(--radius-md);
   padding: 12px 16px;
   margin: 8px 0;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 1.5;
   color: var(--text-color);
   position: relative;
@@ -3198,7 +3161,7 @@ body.has-custom-bg .monaco-editor .margin {
   left: 0;
   right: 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(24, 144, 255, 0.3), transparent);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary-color) 30%, transparent), transparent);
 }
 
 .info-message p {
@@ -3216,15 +3179,19 @@ body.has-custom-bg .monaco-editor .margin {
 
 /* Dark theme adjustments for info messages */
 .theme-dark .info-message {
-  background: linear-gradient(135deg, rgba(24, 144, 255, 0.15), rgba(24, 144, 255, 0.08));
-  border-left-color: #40a9ff;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--primary-color) 15%, transparent),
+    color-mix(in srgb, var(--primary-color) 8%, transparent)
+  );
+  border-left-color: var(--primary-color-hover);
 }
 
 /* SSH Info message styling - Agent-like appearance */
 .ssh-info-message {
   background-color: transparent;
   color: var(--text-color-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 1.5;
   padding: 4px 0;
   margin: 2px 0;
@@ -3258,16 +3225,16 @@ body.has-custom-bg .monaco-editor .margin {
   gap: 6px;
   margin: 4px 8px;
   padding: 4px 10px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background-color: rgba(245, 158, 11, 0.1);
   border: 1px solid rgba(245, 158, 11, 0.25);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 1.5;
   color: #f59e0b;
 }
 
 .skill-activated-icon {
-  font-size: 14px;
+  font-size: var(--font-size-md);
 }
 
 .skill-activated-text {
@@ -3289,7 +3256,7 @@ body.has-custom-bg .monaco-editor .margin {
   background: transparent;
   gap: 8px;
   color: inherit;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   font-weight: 600;
   text-align: left;
 }
@@ -3314,14 +3281,14 @@ body.has-custom-bg .monaco-editor .margin {
   height: 14px;
   border: 1px solid var(--text-color-tertiary);
   border-radius: 50%;
-  color: var(--ant-primary-color, #1677ff);
+  color: var(--ant-primary-color, var(--primary-color));
   font-size: 9px;
   line-height: 1;
 }
 
 .kb-search-progress-status.loading,
 .kb-search-progress-step.active .kb-search-progress-dot {
-  border-color: var(--ant-primary-color, #1677ff);
+  border-color: var(--ant-primary-color, var(--primary-color));
   border-right-color: transparent;
   animation: kb-search-progress-spin 0.8s linear infinite;
 }
@@ -3363,7 +3330,7 @@ body.has-custom-bg .monaco-editor .margin {
 }
 
 .kb-search-progress-step.completed .kb-search-progress-dot {
-  border-color: var(--ant-primary-color, #1677ff);
+  border-color: var(--ant-primary-color, var(--primary-color));
 }
 
 .kb-search-progress-label {

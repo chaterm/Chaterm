@@ -226,12 +226,10 @@
             class="selected-icon"
           />
         </div>
-        <div
+        <SkeletonRows
           v-if="docsOptionsLoading"
-          class="select-loading"
-        >
-          {{ $t('ai.loading') }}...
-        </div>
+          :label="$t('ai.loading')"
+        />
         <div
           v-if="filteredDocsOptions.length === 0 && !docsOptionsLoading"
           class="select-empty"
@@ -268,12 +266,10 @@
             class="selected-icon"
           />
         </div>
-        <div
+        <SkeletonRows
           v-if="skillsOptionsLoading"
-          class="select-loading"
-        >
-          {{ $t('ai.loading') }}...
-        </div>
+          :label="$t('ai.loading')"
+        />
         <div
           v-if="filteredSkillsOptions.length === 0 && !skillsOptionsLoading"
           class="select-empty"
@@ -310,12 +306,10 @@
             class="selected-icon"
           />
         </div>
-        <div
+        <SkeletonRows
           v-if="chatsOptionsLoading"
-          class="select-loading"
-        >
-          {{ $t('ai.loading') }}...
-        </div>
+          :label="$t('ai.loading')"
+        />
         <div
           v-if="filteredChatsOptions.length === 0 && !chatsOptionsLoading"
           class="select-empty"
@@ -332,6 +326,7 @@ import { computed, inject } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ChatIcon from './ChatIcon.vue'
+import SkeletonRows from '@/components/global/skeleton/SkeletonRows.vue'
 import type { ChatIconName } from '../chatIcons'
 // Outline icons shared with the left sidebar.
 import { contextInjectionKey } from '../composables/useContext'
@@ -475,7 +470,7 @@ void searchInputRef
   --popup-bg-color: var(--bg-color);
 
   width: 240px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.15);
   border: 1px solid var(--border-color);
   max-height: 280px;
@@ -485,9 +480,11 @@ void searchInputRef
   background: var(--popup-bg-color);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  // Fades in once positioned; .is-positioning switches the transition off while measuring.
+  transition: opacity var(--motion-duration-fast) var(--motion-ease);
 
   &.is-edit-mode {
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--shadow-md);
     transition: opacity 0.05s ease-in;
   }
 
@@ -508,10 +505,12 @@ void searchInputRef
   .back-icon {
     cursor: pointer;
     color: var(--text-color-secondary);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     padding: 4px;
-    border-radius: 4px;
-    transition: all 0.2s;
+    border-radius: var(--radius-sm);
+    transition:
+      color var(--motion-duration-base) var(--motion-ease),
+      background-color var(--motion-duration-base) var(--motion-ease);
     flex-shrink: 0;
 
     &:hover {
@@ -527,13 +526,8 @@ void searchInputRef
 
     :deep(.ant-input) {
       height: 24px !important;
-      font-size: 12px !important;
-      background-color: var(--bg-color-secondary) !important;
+      font-size: var(--font-size-xs) !important;
       color: var(--text-color-secondary) !important;
-
-      &::placeholder {
-        color: var(--text-color-tertiary) !important;
-      }
     }
   }
 }
@@ -553,12 +547,14 @@ void searchInputRef
   align-items: center;
   padding: 3px 8px;
   margin: 1px 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   color: var(--text-color);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 18px;
-  transition: all 0.15s;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease),
+    outline-color var(--motion-duration-fast) var(--motion-ease);
 
   &:hover,
   &.keyboard-selected {
@@ -566,13 +562,13 @@ void searchInputRef
   }
 
   &.keyboard-selected {
-    outline: 2px solid rgba(24, 144, 255, 0.4);
+    outline: 2px solid color-mix(in srgb, var(--primary-color) 40%, transparent);
     outline-offset: -2px;
   }
 
   .menu-icon-svg {
     margin-right: 8px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     opacity: 0.8;
   }
 
@@ -608,20 +604,20 @@ void searchInputRef
   }
 
   &::-webkit-scrollbar {
-    width: 6px;
+    width: var(--scrollbar-size);
   }
 
   &::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-    border-radius: 3px;
+    background: var(--scrollbar-track-color);
+    border-radius: var(--radius-sm);
   }
 
   &::-webkit-scrollbar-thumb {
-    background-color: var(--scrollbar-thumb);
-    border-radius: 3px;
+    background-color: var(--scrollbar-thumb-color);
+    border-radius: var(--radius-sm);
 
     &:hover {
-      background-color: var(--scrollbar-thumb-hover);
+      background-color: var(--scrollbar-thumb-hover-color);
     }
   }
 }
@@ -629,19 +625,22 @@ void searchInputRef
 .select-item {
   padding: 3px 8px;
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   margin: 1px 4px;
   background: transparent;
   color: var(--text-color);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 18px;
-  transition: all 0.15s;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease),
+    border-color var(--motion-duration-fast) var(--motion-ease),
+    outline-color var(--motion-duration-fast) var(--motion-ease);
   display: flex;
   align-items: center;
 
   .item-icon-svg {
     margin-right: 8px;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     opacity: 0.8;
   }
 
@@ -672,7 +671,7 @@ void searchInputRef
 
   &.keyboard-selected {
     background: var(--hover-bg-color);
-    outline: 2px solid rgba(24, 144, 255, 0.4);
+    outline: 2px solid color-mix(in srgb, var(--primary-color) 40%, transparent);
     outline-offset: -2px;
   }
 
@@ -708,7 +707,7 @@ void searchInputRef
       .toggle-icon {
         font-size: 10px;
         color: var(--text-color-tertiary);
-        transition: transform 0.2s ease;
+        transition: transform var(--motion-duration-base) var(--motion-ease);
       }
     }
   }
@@ -720,7 +719,7 @@ void searchInputRef
 
     &:hover,
     &.hovered {
-      border-left-color: #1890ff;
+      border-left-color: var(--primary-color);
     }
   }
 }
@@ -730,7 +729,7 @@ void searchInputRef
   color: var(--text-color-tertiary);
   text-align: center;
   padding: 16px 12px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .hosts-container {
@@ -762,8 +761,10 @@ void searchInputRef
     color: var(--text-color-secondary);
     cursor: pointer;
     padding: 2px 4px;
-    border-radius: 3px;
-    transition: all 0.15s;
+    border-radius: var(--radius-sm);
+    transition:
+      color var(--motion-duration-fast) var(--motion-ease),
+      background-color var(--motion-duration-fast) var(--motion-ease);
 
     &:hover {
       color: var(--text-color);
@@ -771,7 +772,7 @@ void searchInputRef
     }
 
     .batch-icon {
-      font-size: 12px;
+      font-size: var(--font-size-xs);
     }
   }
 }

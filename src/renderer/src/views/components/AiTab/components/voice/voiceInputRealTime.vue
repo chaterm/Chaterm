@@ -336,12 +336,15 @@ defineExpose({
 <style>
 /* Voice button base styles */
 .voice-button {
-  transition: all 0.3s ease;
+  transition:
+    color var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease),
+    border-color var(--motion-duration-slow) var(--motion-ease);
 }
 
 .voice-button.recording {
-  background-color: #1890ff;
-  border-color: #1890ff;
+  background-color: var(--primary-color);
+  border-color: var(--primary-color);
   color: white;
 }
 
@@ -389,7 +392,11 @@ defineExpose({
   background-color: transparent;
   border: none;
   color: var(--text-color);
-  transition: all 0.2s ease;
+  transition:
+    background-color var(--motion-duration-base) var(--motion-ease),
+    box-shadow var(--motion-duration-base) var(--motion-ease),
+    opacity var(--motion-duration-base) var(--motion-ease),
+    transform var(--motion-duration-base) var(--motion-ease);
   display: flex;
   align-items: center;
   justify-content: center;

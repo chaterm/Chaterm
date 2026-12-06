@@ -160,7 +160,7 @@
                 <template v-if="editableData[record.key]">
                   <span style="position: absolute; top: 0; left: 0; display: flex; align-items: center; padding-right: 8px">
                     <template v-if="record.isDir">
-                      <FolderFilled style="color: #1890ff; margin-right: 4px" />
+                      <FolderFilled style="color: var(--primary-color); margin-right: 4px" />
                     </template>
                     <template v-else-if="record.isLink">
                       <LinkOutlined style="color: #ff8300; margin-right: 4px" />
@@ -202,7 +202,7 @@
                   >
                     <FolderFilled
                       class="file-name-icon"
-                      style="color: #1890ff"
+                      style="color: var(--primary-color)"
                     />
                     <a-tooltip
                       :title="record.name"
@@ -2083,7 +2083,7 @@ defineExpose({
 .files-table :deep(.file-table-row) {
   .action-buttons {
     opacity: 0;
-    transition: opacity 0.2s ease-in-out;
+    transition: opacity var(--motion-duration-base) var(--motion-ease);
   }
 
   &:hover .action-buttons {
@@ -2173,11 +2173,13 @@ defineExpose({
   gap: 2px;
   opacity: 0;
   visibility: hidden;
-  transition: all 0.2s ease-in-out;
+  transition:
+    opacity var(--motion-duration-base) var(--motion-ease),
+    visibility var(--motion-duration-base) var(--motion-ease);
   background-color: var(--bg-color-secondary);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 2px;
-  /* box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); */
+  /* box-shadow: var(--shadow-md); */
   z-index: 10;
 }
 
@@ -2205,9 +2207,9 @@ defineExpose({
   border: none;
   background: transparent;
   color: var(--text-color);
-  font-size: 12px;
-  border-radius: 3px;
-  transition: background-color 0.2s ease;
+  font-size: var(--font-size-xs);
+  border-radius: var(--radius-sm);
+  transition: background-color var(--motion-duration-base) var(--motion-ease);
 }
 
 .hover-actions .ant-btn:hover {
@@ -2304,7 +2306,7 @@ defineExpose({
 }
 
 .transfer-drop-zone {
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 
 .transfer-drop-zone.drop-active {
@@ -2323,7 +2325,7 @@ defineExpose({
 }
 
 .files-table {
-  --sb-size: 12px;
+  --sb-size: var(--scrollbar-size-wide);
   --sb-thumb: var(--border-color-light);
   --sb-thumb-hover: var(--color-checks-scrollbar-thumb-bg);
 }
@@ -2346,7 +2348,7 @@ defineExpose({
 .files-table :deep(.ant-table-body)::-webkit-scrollbar-track,
 .files-table :deep(.ant-table-content)::-webkit-scrollbar-track {
   background: var(--sb-track) !important;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .files-table :deep(.ant-table-body)::-webkit-scrollbar-thumb,

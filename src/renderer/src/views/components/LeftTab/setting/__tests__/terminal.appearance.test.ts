@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { notification } from 'ant-design-vue'
+import { message, notification } from 'ant-design-vue'
 import TerminalComponent from '../terminal.vue'
 import { userConfigStore } from '@/services/userConfigStoreService'
 
@@ -17,6 +17,10 @@ vi.mock('vue-i18n', () => ({
 }))
 
 vi.mock('ant-design-vue', () => ({
+  message: {
+    success: vi.fn(),
+    error: vi.fn()
+  },
   notification: {
     success: vi.fn(),
     error: vi.fn()
@@ -190,7 +194,7 @@ describe('Terminal settings: appearance', () => {
 
     await chooseFile(itermFile('broken.itermcolors', 'not a plist'))
 
-    expect(notification.error).toHaveBeenCalledWith({ message: 'user.terminalColorSchemeImportFailed' })
+    expect(message.error).toHaveBeenCalledWith('user.terminalColorSchemeImportFailed')
     expect(wrapper.vm.userConfig.customTerminalSchemes).toEqual([])
     expect(wrapper.vm.userConfig.terminalColorScheme).toBe('')
   })

@@ -134,7 +134,7 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   padding: 0 6px;
   border: 1px solid var(--error-color);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   color: var(--error-color);
   font-size: 11px;
   line-height: 18px;

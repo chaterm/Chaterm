@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { notification } from 'ant-design-vue'
+import { message, notification } from 'ant-design-vue'
 import { useSessionState } from './useSessionState'
 import { appendTextToChatInput } from './useChatInputAppend'
 import type { ChatOption, DocOption } from '../types'
@@ -88,10 +88,7 @@ export function useUserInteractions(options: UseUserInteractionsOptions) {
 
     const taskId = getTaskId?.()?.trim()
     if (!taskId) {
-      notification.warning({
-        message: t('ai.chatAttachmentNeedSession'),
-        duration: 3
-      })
+      message.warning(t('ai.chatAttachmentNeedSession'), 3)
       return
     }
 

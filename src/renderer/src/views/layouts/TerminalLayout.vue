@@ -3569,12 +3569,12 @@ defineExpose({
 
   ::-webkit-scrollbar-track {
     background-color: var(--bg-color-secondary) !important;
-    border-radius: 5px;
+    border-radius: var(--radius-md);
   }
 
   ::-webkit-scrollbar-thumb {
     background-color: var(--bg-color-secondary) !important;
-    border-radius: 5px;
+    border-radius: var(--radius-md);
   }
 
   ::-webkit-scrollbar-thumb:hover {
@@ -3598,7 +3598,7 @@ defineExpose({
       position: absolute;
       top: 0;
       left: 0;
-      transition: opacity 0.2s ease;
+      transition: opacity var(--motion-duration-base) var(--motion-ease);
     }
 
     .agents-mode-layout {
@@ -3654,26 +3654,13 @@ defineExpose({
   width: 100%;
   height: 100%;
   background: var(--bg-color) !important;
-  transition: width 0.3s ease;
+  transition: width var(--motion-duration-slow) var(--motion-ease);
   position: relative;
   outline: none;
 }
 
 .rigth-sidebar.collapsed {
   width: 0px;
-}
-
-.bottom-sidebar {
-  width: 100%;
-  height: 100%;
-  background: var(--bg-color) !important;
-  transition: height 0.3s ease;
-  position: relative;
-  outline: none;
-}
-
-.bottom-sidebar:focus-within {
-  box-shadow: inset 0 2px 0 var(--primary-color, #1890ff);
 }
 
 .main-terminal-area {
@@ -3710,28 +3697,6 @@ defineExpose({
   }
 }
 
-.ant-input-group-wrapper {
-  background-color: #202020 !important;
-
-  .ant-input {
-    background-color: #202020 !important;
-    border: none;
-    color: #fff !important;
-  }
-
-  .ant-input-group-addon {
-    background-color: #202020 !important;
-    border: none;
-    color: #fff !important;
-
-    button {
-      background-color: #202020 !important;
-      border: none;
-      color: #fff !important;
-    }
-  }
-}
-
 .toolbar {
   position: absolute;
   left: 0;
@@ -3750,11 +3715,6 @@ defineExpose({
 
   .ant-input {
     background-color: transparent;
-    color: var(--text-color);
-
-    &::placeholder {
-      color: var(--text-color-tertiary);
-    }
   }
 
   .ant-input-affix-wrapper {
@@ -3764,7 +3724,7 @@ defineExpose({
     &:hover,
     &:focus,
     &:active {
-      border-color: var(--primary-color, #1677ff) !important;
+      border-color: var(--primary-color) !important;
       box-shadow: none !important;
     }
   }
@@ -3775,12 +3735,12 @@ defineExpose({
   align-items: center;
   gap: 4px;
   padding: 4px 10px;
-  background: var(--primary-color-light, rgba(22, 119, 255, 0.1));
-  border: 1px solid var(--primary-color, #1677ff);
-  border-radius: 4px;
+  background: var(--primary-color-light, color-mix(in srgb, var(--primary-color) 10%, transparent));
+  border: 1px solid var(--primary-color);
+  border-radius: var(--radius-sm);
   white-space: nowrap;
-  font-size: 12px;
-  color: var(--primary-color, #1677ff);
+  font-size: var(--font-size-xs);
+  color: var(--primary-color);
 }
 
 .broadcast-icon {
@@ -3804,8 +3764,10 @@ defineExpose({
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
-  border-radius: 4px;
-  transition: all 0.2s;
+  border-radius: var(--radius-sm);
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease);
 
   &:hover {
     background: var(--hover-bg-color);
@@ -3895,14 +3857,14 @@ defineExpose({
   position: fixed;
   background-color: var(--bg-color);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 4px;
   z-index: 1000;
   box-shadow:
     0 4px 20px rgba(0, 0, 0, 0.15),
     0 2px 8px rgba(0, 0, 0, 0.1);
   min-width: 180px;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   backdrop-filter: blur(10px);
 }
 
@@ -3911,9 +3873,11 @@ defineExpose({
   margin: 1px 0;
   cursor: pointer;
   color: var(--text-color);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   font-weight: 500;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    background-color var(--motion-duration-base) var(--motion-ease),
+    transform var(--motion-duration-base) var(--motion-ease);
   user-select: none;
 }
 
@@ -3929,7 +3893,7 @@ defineExpose({
 
 .tab-title-input {
   flex: 1;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   border: 1px solid #007acc;
   border-radius: 2px;
   background-color: var(--bg-color);
@@ -3944,7 +3908,7 @@ defineExpose({
 
 .dockview-theme-light {
   --dv-paneview-active-outline-color: dodgerblue;
-  --dv-tabs-and-actions-container-font-size: 13px;
+  --dv-tabs-and-actions-container-font-size: var(--font-size-sm);
   --dv-tabs-and-actions-container-height: 35px;
   --dv-drag-over-background-color: rgba(83, 89, 93, 0.5);
   --dv-drag-over-border-color: transparent;
@@ -3992,7 +3956,7 @@ defineExpose({
 
 .dockview-theme-dark {
   --dv-paneview-active-outline-color: dodgerblue;
-  --dv-tabs-and-actions-container-font-size: 13px;
+  --dv-tabs-and-actions-container-font-size: var(--font-size-sm);
   --dv-tabs-and-actions-container-height: 35px;
   --dv-drag-over-background-color: rgba(83, 89, 93, 0.5);
   --dv-drag-over-border-color: transparent;

@@ -124,14 +124,21 @@
       >
         {{ $t('common.edit') }}
       </a-button>
-      <a-button
-        size="small"
-        danger
-        class="row-delete-btn"
-        @click="confirmDelete(channel)"
+      <a-popconfirm
+        :title="$t('notification.deleteConfirm', { name: channel.name })"
+        :ok-text="$t('common.delete')"
+        :cancel-text="$t('common.cancel')"
+        ok-type="danger"
+        @confirm="deleteChannel(channel)"
       >
-        {{ $t('common.delete') }}
-      </a-button>
+        <a-button
+          size="small"
+          danger
+          class="row-delete-btn"
+        >
+          {{ $t('common.delete') }}
+        </a-button>
+      </a-popconfirm>
     </div>
     <div
       v-if="channels.length === 0 && !form"
@@ -145,7 +152,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Modal, notification } from 'ant-design-vue'
+import { message, notification } from 'ant-design-vue'
 import { MessageFilled } from '@ant-design/icons-vue'
 import {
   NOTIFICATION_CHANNEL_TYPES,
@@ -212,7 +219,7 @@ const save = async () => {
   saving.value = true
   try {
     await window.api.saveNotificationChannel(toInput(form.value), editingId.value || undefined)
-    notification.success({ message: t('common.saved'), duration: 2 })
+    message.success(t('common.saved'), 2)
     form.value = null
     await loadChannels()
   } catch (error) {
@@ -236,7 +243,7 @@ const sendTest = async (channel: NotificationChannelInput | null) => {
   testing.value = true
   try {
     await window.api.testNotificationChannel(toInput(channel))
-    notification.success({ message: t('notification.testSent'), duration: 3 })
+    message.success(t('notification.testSent'), 3)
   } catch (error) {
     showError(error)
   } finally {
@@ -244,22 +251,14 @@ const sendTest = async (channel: NotificationChannelInput | null) => {
   }
 }
 
-const confirmDelete = (channel: NotificationChannel) => {
-  Modal.confirm({
-    title: t('notification.deleteConfirm', { name: channel.name }),
-    okText: t('common.delete'),
-    okType: 'danger',
-    cancelText: t('common.cancel'),
-    onOk: async () => {
-      try {
-        await window.api.deleteNotificationChannel(channel.id)
-        if (editingId.value === channel.id) form.value = null
-        await loadChannels()
-      } catch (error) {
-        showError(error)
-      }
-    }
-  })
+const deleteChannel = async (channel: NotificationChannel) => {
+  try {
+    await window.api.deleteNotificationChannel(channel.id)
+    if (editingId.value === channel.id) form.value = null
+    await loadChannels()
+  } catch (error) {
+    showError(error)
+  }
 }
 
 onMounted(() => {
@@ -332,16 +331,16 @@ onMounted(() => {
   justify-content: center;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   color: #fff;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
 
   &.is-wecom {
     background: #07c160;
   }
 
   &.is-dingtalk {
-    background: #1677ff;
+    background: var(--primary-color);
   }
 
   &.is-feishu {
@@ -363,12 +362,12 @@ onMounted(() => {
 
 .channel-name {
   color: var(--text-color);
-  font-size: 14px;
+  font-size: var(--font-size-md);
 }
 
 .channel-sub {
   margin-top: 2px;
   color: var(--text-color-secondary-light);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 </style>

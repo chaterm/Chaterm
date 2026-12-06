@@ -878,7 +878,7 @@ const openSecurityConfig = async () => {
   margin-left: 16px;
 
   h3 {
-    font-size: 20px;
+    font-size: var(--font-size-xl);
     font-weight: 500;
     margin: 0;
     color: var(--text-color);
@@ -895,14 +895,14 @@ const openSecurityConfig = async () => {
 
 .setting-description {
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
   padding-left: 22px;
 }
 
 .setting-description-no-padding {
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
 }
 
@@ -910,7 +910,7 @@ const openSecurityConfig = async () => {
   margin: 12px 0 0 22px;
   padding: 12px;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 
   :deep(.ant-form-item) {
     margin-bottom: 10px;
@@ -945,7 +945,7 @@ const openSecurityConfig = async () => {
 
   &:hover,
   &:focus {
-    border-color: #1890ff;
+    border-color: var(--primary-color);
   }
 
   &::placeholder {
@@ -955,11 +955,6 @@ const openSecurityConfig = async () => {
 
 // Password input specific styles
 :deep(.ant-input-password) {
-  .ant-input {
-    background-color: var(--bg-color-secondary) !important;
-    color: var(--text-color);
-  }
-
   .anticon {
     color: var(--text-color-tertiary);
   }
@@ -980,51 +975,20 @@ const openSecurityConfig = async () => {
   .ant-select-selector {
     background-color: var(--bg-color-secondary) !important;
     border: 1px solid var(--border-color);
-
-    .ant-select-selection-placeholder {
-      color: var(--text-color-tertiary) !important;
-    }
   }
 
   &.ant-select-focused {
     .ant-select-selector {
       background-color: var(--bg-color-secondary) !important;
-      border-color: #1890ff !important;
+      border-color: var(--primary-color) !important;
     }
   }
 }
 
 :deep(.ant-checkbox-checked .ant-checkbox-inner),
 :deep(.ant-select-focused .ant-select-selector) {
-  background-color: #1890ff;
-  border-color: #1890ff;
-}
-
-// Dropdown menu styles
-:deep(.ant-select-dropdown) {
-  background-color: var(--bg-color);
-  border: 1px solid var(--border-color);
-
-  .ant-select-item {
-    color: var(--text-color);
-    background-color: var(--bg-color);
-
-    &-option-active,
-    &-option-selected {
-      color: var(--text-color) !important;
-      background-color: var(--hover-bg-color);
-    }
-
-    &-option:hover {
-      color: var(--text-color);
-      background-color: var(--hover-bg-color);
-    }
-  }
-}
-
-// Color of selected items in select box
-:deep(.ant-select-selection-item) {
-  color: var(--text-color) !important;
+  background-color: var(--primary-color);
+  border-color: var(--primary-color);
 }
 
 .label-container {
@@ -1055,24 +1019,24 @@ const openSecurityConfig = async () => {
 
     // Styles for selected portion of track
     .ant-slider-track {
-      background-color: #1890ff;
+      background-color: var(--primary-color);
     }
 
     // Slider handle styles
     .ant-slider-handle {
       background-color: var(--bg-color);
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      box-shadow: var(--shadow-sm);
 
       &:focus {
-        box-shadow: 0 0 0 5px rgba(24, 144, 255, 0.2);
+        box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary-color) 20%, transparent);
       }
 
       &:hover {
-        border-color: #40a9ff;
+        border-color: var(--primary-color-hover);
       }
 
       &:active {
-        box-shadow: 0 0 0 5px rgba(24, 144, 255, 0.2);
+        box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary-color) 20%, transparent);
       }
     }
   }
@@ -1080,7 +1044,7 @@ const openSecurityConfig = async () => {
 
 .error-message {
   color: #ff4d4f;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   margin-top: 4px;
 }
 
@@ -1107,8 +1071,8 @@ const openSecurityConfig = async () => {
   .message {
     width: 100%;
     padding: 8px 12px;
-    border-radius: 12px;
-    font-size: 12px;
+    border-radius: var(--radius-xl);
+    font-size: var(--font-size-xs);
     line-height: 1.5;
 
     &.user {
@@ -1137,14 +1101,14 @@ const openSecurityConfig = async () => {
   color: var(--text-color) !important;
   border: 1px solid var(--border-color) !important;
   box-shadow: none !important;
-  transition: background 0.2s;
+  transition: background var(--motion-duration-base) var(--motion-ease);
 }
 
 .check-btn:hover,
 .check-btn:focus {
   background-color: var(--hover-bg-color) !important;
   color: var(--text-color) !important;
-  border-color: #1890ff !important;
+  border-color: var(--primary-color) !important;
 }
 
 // Security configuration styles
@@ -1167,7 +1131,7 @@ const openSecurityConfig = async () => {
   color: var(--text-color) !important;
   border: none !important;
   box-shadow: none !important;
-  transition: background 0.2s;
+  transition: background var(--motion-duration-base) var(--motion-ease);
 
   &:hover,
   &:focus {

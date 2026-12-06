@@ -52,6 +52,9 @@ global.window = {
 
 // Mock ant-design-vue notification
 vi.mock('ant-design-vue', () => ({
+  message: {
+    error: vi.fn()
+  },
   notification: {
     error: vi.fn(),
     success: vi.fn(),
@@ -1206,12 +1209,12 @@ describe('useChatMessages', () => {
         [{ messageTs: 42 }, 'ai.fileChangeRevertError.failed'],
         [{ messageTs: 7, text: '{}' }, 'ai.fileChangeRevertError.failed']
       ])('reports %j as an error and leaves the change alone', async (fields, key) => {
-        const { notification } = await import('ant-design-vue')
+        const { message } = await import('ant-design-vue')
         const { processMainMessage } = setup()
 
         await processMainMessage({ type: 'fileChangeReverted', tabId: 'test-tab-1', messageTs: 42, ...fields } as ExtensionMessage)
 
-        expect(notification.error).toHaveBeenCalledWith(expect.objectContaining({ message: key }))
+        expect(message.error).toHaveBeenCalledWith(key, 5)
         expect(mockTab.session.chatHistory[0].content).toBe('{"path":"a","isNew":false}')
       })
     })

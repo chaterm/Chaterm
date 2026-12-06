@@ -1,19 +1,26 @@
 <template>
-  <div class="asset-form-container">
+  <div
+    ref="rootRef"
+    class="asset-form-container"
+    @keydown.esc="handleEscape"
+  >
     <div class="form-header">
-      <div style="font-size: 14px; font-weight: bold">
-        <h3>{{ isEditMode ? t('personal.editHost') : t('personal.newHost') }}</h3>
-      </div>
-      <ToTopOutlined
-        style="font-size: 20px; transform: rotate(90deg); cursor: pointer"
-        class="close-icon"
+      <h3 class="panel-title">{{ isEditMode ? t('personal.editHost') : t('personal.newHost') }}</h3>
+      <button
+        type="button"
+        class="panel-close"
+        :title="t('common.close')"
+        :aria-label="t('common.close')"
         @click="handleClose"
-      />
+      >
+        <CloseOutlined />
+      </button>
     </div>
 
     <div
       class="form-content"
       data-onboarding-id="asset-form-fields"
+      @keydown.enter="handleEnterSubmit"
     >
       <a-form
         :label-col="{ span: 27 }"
@@ -54,8 +61,7 @@
           <a-radio-group
             v-model:value="switchBrand"
             button-style="solid"
-            size="small"
-            style="width: 100%"
+            class="segmented-control"
             @change="handleSwitchBrandChange"
           >
             <a-radio-button value="cisco">{{ t('personal.switchCisco') }}</a-radio-button>
@@ -66,7 +72,6 @@
         <!-- Address information -->
         <div class="form-section">
           <div class="section-title">
-            <div class="title-indicator"></div>
             {{ t('personal.address') }}
           </div>
 
@@ -74,27 +79,30 @@
             <a-form-item
               class="host-field"
               :label="t('personal.remoteHost')"
+              required
               :validate-status="validationErrors.ip ? 'error' : ''"
               :help="validationErrors.ip"
             >
               <a-input
+                ref="hostInputRef"
                 v-model:value="formData.ip"
                 :placeholder="t('personal.pleaseInputRemoteHost')"
                 :class="{ 'error-input': validationErrors.ip }"
                 @input="handleIpInput"
+                @paste="handleHostPaste"
               />
             </a-form-item>
 
             <a-form-item
               class="port-field"
               :label="t('personal.port')"
+              required
               :validate-status="validationErrors.port ? 'error' : ''"
               :help="validationErrors.port"
             >
               <a-input
                 v-model:value="formData.port"
-                :min="20"
-                :max="65536"
+                inputmode="numeric"
                 :placeholder="t('personal.pleaseInputPort')"
                 :class="{ 'error-input': validationErrors.port }"
                 style="width: 100%"
@@ -107,7 +115,6 @@
         <!-- Authentication information -->
         <div class="form-section">
           <div class="section-title">
-            <div class="title-indicator"></div>
             {{ t('personal.authentication') }}
           </div>
 
@@ -118,8 +125,7 @@
             <a-radio-group
               v-model:value="formData.auth_type"
               button-style="solid"
-              size="small"
-              style="width: 100%"
+              class="segmented-control"
               @change="handleAuthChange"
             >
               <a-radio-button
@@ -143,6 +149,7 @@
           <a-form-item
             v-if="formData.auth_type !== 'passwordCredential'"
             :label="t('personal.username')"
+            required
             :validate-status="validationErrors.username ? 'error' : ''"
             :help="validationErrors.username"
           >
@@ -157,6 +164,9 @@
           <a-form-item
             v-if="formData.auth_type === 'passwordCredential'"
             :label="t('personal.passwordCredential')"
+            required
+            :validate-status="validationErrors.keyChain ? 'error' : ''"
+            :help="validationErrors.keyChain"
           >
             <a-select
               v-model:value="selectedPasswordChain"
@@ -185,6 +195,7 @@
           <a-form-item
             v-if="formData.auth_type === 'password'"
             :label="t('personal.password')"
+            required
             :validate-status="validationErrors.password ? 'error' : ''"
             :help="validationErrors.password"
           >
@@ -197,7 +208,12 @@
           </a-form-item>
 
           <template v-if="formData.auth_type === 'keyBased'">
-            <a-form-item :label="t('personal.key')">
+            <a-form-item
+              :label="t('personal.key')"
+              required
+              :validate-status="validationErrors.keyChain ? 'error' : ''"
+              :help="validationErrors.keyChain"
+            >
               <a-select
                 v-model:value="formData.keyChain"
                 :placeholder="t('personal.pleaseSelectKeychain')"
@@ -240,7 +256,6 @@
         <!-- General information -->
         <div class="form-section">
           <div class="section-title">
-            <div class="title-indicator"></div>
             {{ t('personal.general') }}
           </div>
 
@@ -278,7 +293,7 @@
                 :class="{ active: formData.colorTag === tag.id }"
                 :aria-checked="formData.colorTag === tag.id"
                 :data-color-tag="tag.id"
-                :style="{ backgroundColor: tag.color }"
+                :style="{ backgroundColor: tag.color, '--tag-color': tag.color }"
                 @click="formData.colorTag = tag.id"
               ></button>
             </div>
@@ -350,12 +365,21 @@
 
         <!-- Advanced options -->
         <div class="form-section">
-          <div class="section-title">
-            <div class="title-indicator"></div>
+          <button
+            type="button"
+            class="section-title section-toggle"
+            :aria-expanded="advancedOpen"
+            @click="advancedOpen = !advancedOpen"
+          >
+            <RightOutlined
+              class="section-toggle-icon"
+              :class="{ open: advancedOpen }"
+            />
             {{ t('personal.advancedOptions') }}
-          </div>
+          </button>
 
           <a-form-item
+            v-if="advancedOpen"
             :label="t('personal.proxyConfig')"
             class="user_my-ant-form-item"
           >
@@ -367,7 +391,7 @@
           </a-form-item>
 
           <a-form-item
-            v-if="formData.needProxy"
+            v-if="advancedOpen && formData.needProxy"
             :label="t('personal.pleaseSelectSshProxy')"
           >
             <a-select
@@ -385,16 +409,9 @@
             </a-select>
             <div
               v-else
-              style="
-                width: 100%;
-                padding: 12px;
-                border: 1px solid var(--border-color);
-                border-radius: 4px;
-                text-align: center;
-                background-color: var(--bg-color);
-              "
+              class="proxy-empty"
             >
-              <div style="margin-bottom: 8px; color: var(--text-color-secondary)">
+              <div class="proxy-empty-text">
                 {{ t('personal.noProxyConfigFound') }}
               </div>
               <a-button
@@ -407,7 +424,7 @@
           </a-form-item>
 
           <a-form-item
-            v-if="supportsJumpHost"
+            v-if="advancedOpen && supportsJumpHost"
             :label="t('personal.jumpHost')"
           >
             <a-select
@@ -427,22 +444,43 @@
     </div>
 
     <div class="form-footer">
-      <a-button
-        type="primary"
-        class="submit-button"
-        data-onboarding-id="asset-form-submit"
-        @click="handleSubmit"
+      <div
+        v-if="testResult"
+        class="test-result"
+        :class="testResult.ok ? 'test-result--success' : 'test-result--error'"
+        role="status"
       >
-        {{ isEditMode ? t('personal.saveAsset') : t('personal.createAsset') }}
-      </a-button>
+        <CheckCircleFilled v-if="testResult.ok" />
+        <CloseCircleFilled v-else />
+        <span class="test-result-text">{{ describeTestResult(testResult) }}</span>
+      </div>
+      <div class="footer-actions">
+        <a-button
+          class="test-button"
+          :loading="testing"
+          :disabled="submitting"
+          @click="handleTestConnection"
+        >
+          {{ t('personal.testConnection') }}
+        </a-button>
+        <a-button
+          type="primary"
+          class="submit-button"
+          data-onboarding-id="asset-form-submit"
+          :loading="submitting"
+          @click="handleSubmit"
+        >
+          {{ isEditMode ? t('personal.saveAsset') : t('personal.createAsset') }}
+        </a-button>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { reactive, watch, ref, computed, onMounted, nextTick } from 'vue'
-import { ToTopOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons-vue'
-import { message } from 'ant-design-vue'
+import { CheckCircleFilled, CheckOutlined, CloseCircleFilled, CloseOutlined, RightOutlined } from '@ant-design/icons-vue'
+import { Modal, message } from 'ant-design-vue'
 import i18n from '@/locales'
 import eventBus from '@/utils/eventBus'
 import { ASSET_COLOR_TAGS } from '../../../../../../shared/assetColorTag'
@@ -455,6 +493,8 @@ import type {
   AssetType,
   BastionDefinitionSummary
 } from '../utils/types'
+import { parseHostInput } from '../utils/hostInput'
+import { testAssetConnection, type ConnectionTestResult } from '../utils/testConnection'
 import { getSwitchBrand, isOrganizationAsset, getBastionHostType, getAssetTypeFromBastionType, resolveBastionAuthType } from '../utils/types'
 
 const { t } = i18n.global
@@ -533,6 +573,7 @@ interface Props {
   defaultGroups?: string[]
   jumpHostOptions?: JumpHostOption[]
   editingAssetUuid?: string | null
+  submitting?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -543,7 +584,8 @@ const props = withDefaults(defineProps<Props>(), {
   sshProxyConfigs: () => [],
   defaultGroups: () => ['development', 'production', 'staging', 'testing', 'database'],
   jumpHostOptions: () => [],
-  editingAssetUuid: null
+  editingAssetUuid: null,
+  submitting: false
 })
 
 // Exclude the asset being edited so it cannot reference itself.
@@ -674,7 +716,24 @@ const validationErrors = reactive({
   ip: '',
   port: '',
   username: '',
-  password: ''
+  password: '',
+  keyChain: ''
+})
+
+const rootRef = ref<HTMLElement | null>(null)
+const hostInputRef = ref<{ focus?: () => void } | null>(null)
+
+// Proxy and jump host are rarely needed, so they stay folded away unless the host already uses one.
+const advancedOpen = ref(!!(props.initialData?.needProxy || props.initialData?.jumpHostUuid))
+
+// The form as last loaded, to tell whether closing would throw away edits.
+let cleanSnapshot = ''
+const markClean = () => {
+  cleanSnapshot = JSON.stringify(formData)
+}
+
+watch([() => formData.keyChain, () => formData.auth_type], () => {
+  validationErrors.keyChain = ''
 })
 
 watch(
@@ -692,6 +751,7 @@ const syncAuthType = () => {
   const resolved = resolveBastionAuthType(formData.asset_type, availableBastions.value, formData.auth_type)
   if (resolved !== formData.auth_type) {
     formData.auth_type = resolved
+    markClean()
   }
 }
 
@@ -743,7 +803,31 @@ const handleSwitchBrandChange = () => {
 }
 
 const handleClose = () => {
-  emit('close')
+  if (JSON.stringify(formData) === cleanSnapshot) {
+    emit('close')
+    return
+  }
+  Modal.confirm({
+    title: t('common.unsavedChangesTitle'),
+    content: t('common.unsavedChangesContent'),
+    okText: t('common.discard'),
+    okType: 'danger',
+    cancelText: t('common.cancel'),
+    maskClosable: true,
+    onOk: () => emit('close')
+  })
+}
+
+// Escape inside an open dropdown only closes that dropdown.
+const isInsideSelect = (event: KeyboardEvent) => !!(event.target as HTMLElement).closest('.ant-select')
+
+const handleEscape = (event: KeyboardEvent) => {
+  if (!isInsideSelect(event)) handleClose()
+}
+
+const handleEnterSubmit = (event: KeyboardEvent) => {
+  if (event.isComposing || (event.target as HTMLElement).tagName !== 'INPUT' || isInsideSelect(event)) return
+  handleSubmit()
 }
 
 const handleAuthChange = () => {
@@ -915,8 +999,12 @@ const validateForm = (): boolean => {
     validationErrors.ip = t('personal.validationRemoteHostRequired')
     hasError = true
   }
-  if (!formData.port || formData.port <= 0) {
+  const port = Number(formData.port)
+  if (!formData.port || port <= 0) {
     validationErrors.port = t('personal.validationPortRequired')
+    hasError = true
+  } else if (!Number.isInteger(port) || port > 65535) {
+    validationErrors.port = t('personal.validationPortRange')
     hasError = true
   }
   if (formData.auth_type !== 'passwordCredential' && (!formData.username || !formData.username.trim())) {
@@ -934,15 +1022,15 @@ const validateForm = (): boolean => {
     return false
   }
   if (formData.auth_type === 'passwordCredential' && !formData.keyChain) {
-    message.error(t('personal.validationPasswordCredentialRequired'))
+    validationErrors.keyChain = t('personal.validationPasswordCredentialRequired')
     return false
   }
   if (formData.auth_type === 'passwordCredential' && (!formData.username || !formData.username.trim())) {
-    message.error(t('personal.validationPasswordCredentialUsernameRequired'))
+    validationErrors.keyChain = t('personal.validationPasswordCredentialUsernameRequired')
     return false
   }
   if (formData.auth_type === 'keyBased' && !formData.keyChain) {
-    message.error(t('personal.validationKeychainRequired'))
+    validationErrors.keyChain = t('personal.validationKeychainRequired')
     return false
   }
 
@@ -960,8 +1048,60 @@ const validateForm = (): boolean => {
   return true
 }
 
+const focusFirstError = () => {
+  nextTick(() => rootRef.value?.querySelector<HTMLElement>('.ant-form-item-has-error input')?.focus())
+}
+
+const testing = ref(false)
+const testResult = ref<ConnectionTestResult | null>(null)
+
+const describeTestResult = (result: ConnectionTestResult) => {
+  if (result.ok) return t(isOrganizationAsset(formData.asset_type) ? 'personal.testConnectionBastionSuccess' : 'personal.testConnectionSuccess')
+  if (result.timedOut) return t('personal.testConnectionTimeout')
+  return t('personal.testConnectionFailed', { error: result.error })
+}
+
+// A result only describes the values it was run with.
+watch(formData, () => {
+  testResult.value = null
+})
+
+const handleTestConnection = async () => {
+  if (testing.value) return
+  if (!validateForm()) {
+    focusFirstError()
+    return
+  }
+  testing.value = true
+  testResult.value = null
+  const result = await testAssetConnection({ ...formData })
+  testing.value = false
+  testResult.value = result
+}
+
+// Pasting "user@host:port" or an ssh command fills the host, port and username fields at once.
+const handleHostPaste = (event: ClipboardEvent) => {
+  const parsed = parseHostInput(event.clipboardData?.getData('text') ?? '')
+  if (!parsed) return
+  event.preventDefault()
+  formData.ip = parsed.host
+  validationErrors.ip = ''
+  if (parsed.port) {
+    formData.port = parsed.port
+    validationErrors.port = ''
+  }
+  if (parsed.username && formData.auth_type !== 'passwordCredential') {
+    formData.username = parsed.username
+    validationErrors.username = ''
+  }
+}
+
 const handleSubmit = () => {
-  if (!validateForm()) return
+  if (props.submitting) return
+  if (!validateForm()) {
+    focusFirstError()
+    return
+  }
 
   const submitData = { ...formData }
   if (!submitData.group_name || submitData.group_name.trim() === '') {
@@ -1045,15 +1185,26 @@ watch(
       ip: '',
       port: '',
       username: '',
-      password: ''
+      password: '',
+      keyChain: ''
     })
     selectedPasswordChain.value = cachedAuth.passwordChain
+    if (newData?.needProxy || newData?.jumpHostUuid) {
+      advancedOpen.value = true
+    }
+    markClean()
     if (lastAuthType.value === 'passwordCredential' && cachedAuth.passwordChain) {
-      void handlePasswordChainChange(cachedAuth.passwordChain)
+      void handlePasswordChainChange(cachedAuth.passwordChain).then(markClean)
     }
   },
   { deep: true }
 )
+
+markClean()
+
+onMounted(() => {
+  if (!props.isEditMode) hostInputRef.value?.focus?.()
+})
 </script>
 
 <style lang="less" scoped>
@@ -1068,14 +1219,46 @@ watch(
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px 0 16px;
+  gap: 8px;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--text-color) 8%, transparent);
   flex-shrink: 0;
 }
 
-.close-icon {
-  &:hover {
-    color: #52c41a;
-    transition: color 0.3s;
+.panel-title {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  line-height: 28px;
+  color: var(--text-color);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panel-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-md);
+  color: var(--text-color-tertiary);
+  background-color: transparent;
+  cursor: pointer;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease);
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    color: var(--text-color);
+    background-color: var(--hover-bg-color);
   }
 }
 
@@ -1090,39 +1273,119 @@ watch(
 
 .form-footer {
   padding: 12px 16px;
+  border-top: 1px solid color-mix(in srgb, var(--text-color) 8%, transparent);
   flex-shrink: 0;
 }
 
-.submit-button {
-  width: 100%;
+.footer-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.test-button {
+  flex-shrink: 0;
   height: 36px;
-  border-radius: 4px;
-  background-color: #1890ff;
-  border-color: #1890ff;
+  border-radius: var(--radius-sm);
+  color: var(--text-color);
+  background-color: transparent;
+  border-color: var(--border-color);
+
+  &:hover:not(:disabled) {
+    color: var(--primary-color);
+    border-color: var(--primary-color);
+  }
+}
+
+.test-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+
+  :deep(.anticon) {
+    margin-top: 3px;
+  }
+}
+
+.test-result--success {
+  color: var(--success-color);
+}
+
+.test-result--error {
+  color: var(--error-color);
+}
+
+.test-result-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.submit-button {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background-color: var(--primary-color);
+  border-color: var(--primary-color);
 
   &:hover {
-    background-color: #40a9ff;
-    border-color: #40a9ff;
+    background-color: var(--primary-color-hover);
+    border-color: var(--primary-color-hover);
   }
 }
 
 .form-section {
+  margin-top: 24px;
   margin-bottom: 16px;
 }
 
 .section-title {
   display: flex;
   align-items: center;
-  margin-bottom: 12px;
-  font-weight: 500;
-  color: var(--text-color);
+  gap: 4px;
+  margin-bottom: 10px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-color-tertiary);
 }
 
-.title-indicator {
-  width: 2px;
-  height: 12px;
-  background: #1677ff;
-  margin-right: 4px;
+.section-toggle {
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    color: var(--text-color);
+  }
+}
+
+.section-toggle-icon {
+  font-size: 10px;
+  transition: transform var(--motion-duration-base) var(--motion-ease);
+
+  &.open {
+    transform: rotate(90deg);
+  }
+}
+
+.proxy-empty {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  text-align: center;
+  background-color: var(--bg-color);
+}
+
+.proxy-empty-text {
+  margin-bottom: 8px;
+  color: var(--text-color-secondary);
 }
 
 .host-port-row {
@@ -1173,14 +1436,6 @@ watch(
   color: var(--text-color-secondary);
 }
 
-:global(.light-theme) {
-  .custom-form {
-    :deep(.ant-form-item-label > label) {
-      color: rgba(0, 0, 0, 0.85) !important;
-    }
-  }
-}
-
 .custom-form :deep(.ant-input),
 .custom-form :deep(.ant-input-password),
 .custom-form :deep(.ant-select-selector),
@@ -1194,21 +1449,47 @@ watch(
   }
 }
 
-.custom-form :deep(.ant-select-selection-placeholder) {
-  color: var(--text-color-tertiary);
-}
+/* Same pill-shaped segmented control as the list filters. */
+.custom-form :deep(.segmented-control) {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-color-secondary);
 
-.custom-form :deep(.ant-radio-button-wrapper) {
-  background: var(--bg-color) !important;
-  color: var(--text-color);
+  .ant-radio-button-wrapper {
+    flex: 1;
+    min-width: 0;
+    height: 26px;
+    padding: 0 8px;
+    border: none !important;
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-xs);
+    line-height: 26px;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text-color-secondary) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    transition:
+      color var(--motion-duration-base) var(--motion-ease),
+      background-color var(--motion-duration-base) var(--motion-ease);
 
-  .ant-radio-button-checked {
-    border: #1677ff;
+    &::before {
+      display: none !important;
+    }
+
+    &:hover {
+      color: var(--text-color) !important;
+    }
   }
-}
 
-.custom-form :deep(.ant-radio-button-wrapper-checked) {
-  color: #1677ff;
+  .ant-radio-button-wrapper-checked {
+    color: var(--text-color) !important;
+    background: var(--active-bg-color) !important;
+  }
 }
 
 .custom-form :deep(.ant-select-selector),
@@ -1235,56 +1516,77 @@ watch(
 
 /* Error input styles */
 .error-input {
-  border-color: #ff4d4f !important;
-  box-shadow: 0 0 0 2px rgba(255, 77, 79, 0.2) !important;
+  border-color: var(--error-color) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--error-color) 20%, transparent) !important;
 }
 
 .error-input:focus {
-  border-color: #ff4d4f !important;
-  box-shadow: 0 0 0 2px rgba(255, 77, 79, 0.2) !important;
+  border-color: var(--error-color) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--error-color) 20%, transparent) !important;
 }
 
 .error-input:hover {
-  border-color: #ff4d4f !important;
+  border-color: var(--error-color) !important;
 }
 
 /* Special handling for password input fields */
 :deep(.ant-input-password.error-input .ant-input) {
-  border-color: #ff4d4f !important;
-  box-shadow: 0 0 0 2px rgba(255, 77, 79, 0.2) !important;
+  border-color: var(--error-color) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--error-color) 20%, transparent) !important;
 }
 
 :deep(.ant-input-password.error-input .ant-input:focus) {
-  border-color: #ff4d4f !important;
-  box-shadow: 0 0 0 2px rgba(255, 77, 79, 0.2) !important;
+  border-color: var(--error-color) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--error-color) 20%, transparent) !important;
 }
 
 :deep(.ant-input-password.error-input .ant-input:hover) {
-  border-color: #ff4d4f !important;
+  border-color: var(--error-color) !important;
 }
 
 .color-tag-group {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 4px;
 }
 
 .color-tag-item {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   padding: 0;
-  border: 2px solid transparent;
+  border: none;
   border-radius: 50%;
   cursor: pointer;
-  outline-offset: 2px;
+  transition:
+    transform var(--motion-duration-base) var(--motion-ease),
+    box-shadow var(--motion-duration-base) var(--motion-ease);
 
+  &:hover {
+    transform: scale(1.15);
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &:focus-visible,
   &.active {
-    outline: 2px solid var(--text-color);
+    box-shadow:
+      0 0 0 2px var(--bg-color),
+      0 0 0 4px var(--tag-color, var(--text-color-tertiary));
   }
 }
 
+/* "No tag" is an empty circle with a slash through it. */
 .color-tag-item--none {
-  border-color: var(--border-color-light);
-  background: transparent;
+  border: 1px solid var(--text-color-tertiary);
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1px),
+    var(--text-color-tertiary) calc(50% - 1px),
+    var(--text-color-tertiary) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
 }
 </style>

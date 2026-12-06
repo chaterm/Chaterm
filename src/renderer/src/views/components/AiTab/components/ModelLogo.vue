@@ -32,7 +32,7 @@ const logo = computed(() => getModelLogo(props.modelName, props.apiProvider))
   width: 14px;
   height: 14px;
   margin-right: 6px;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   color: var(--text-color-tertiary);
 }
 

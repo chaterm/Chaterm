@@ -163,20 +163,20 @@ defineExpose({ updateSuggestionsPosition })
   background: var(--bg-color-quinary);
   color: var(--text-color-secondary);
   padding: 0 8px 0px;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
   font-family: monospace;
   z-index: 1000;
   max-width: 400px;
   overflow: hidden;
   border: 2px solid transparent;
-  transition: border-color 0.2s ease-in-out;
+  transition: border-color var(--motion-duration-base) var(--motion-ease);
 }
 
 /* Green border highlight when in keyboard selection mode */
 .suggestions.selection-mode {
   border-color: #52c41a;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-md);
 }
 
 /* Base styles for suggestion list items */
@@ -184,7 +184,7 @@ defineExpose({ updateSuggestionsPosition })
   padding: 0px;
   cursor: pointer;
   line-height: 1.2;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   height: auto;
   margin: 0;
 }
@@ -192,7 +192,7 @@ defineExpose({ updateSuggestionsPosition })
 /* Highlight background for the currently active/selected item */
 .suggestion-list div.active {
   background: var(--bg-color-suggestion);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 /* Scrollable list container - horizontal scroll for long commands, no vertical scroll */
@@ -275,7 +275,8 @@ defineExpose({ updateSuggestionsPosition })
 /* Command text - single line with horizontal scroll instead of wrapping */
 .text {
   flex: 1;
-  font-size: 14px;
+  margin: 0 10px;
+  font-size: var(--font-size-md);
   color: var(--text-color-secondary) !important;
   white-space: nowrap;
   letter-spacing: 0.6px;
@@ -289,7 +290,7 @@ defineExpose({ updateSuggestionsPosition })
 
 .text.explanation-text {
   flex: 0;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color-secondary) !important;
   letter-spacing: 0.2px;
 }
@@ -364,8 +365,7 @@ defineExpose({ updateSuggestionsPosition })
   height: 24px;
   flex-shrink: 0;
   background: var(--bg-color-suggestion);
-  border-radius: 4px;
-  transition: all 0.15s ease;
+  border-radius: var(--radius-sm);
   pointer-events: none;
 }
 
@@ -424,7 +424,7 @@ defineExpose({ updateSuggestionsPosition })
   height: 16px;
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
   font-size: 10px;
   font-weight: 500;
@@ -459,8 +459,8 @@ defineExpose({ updateSuggestionsPosition })
   margin-left: auto;
   cursor: pointer;
   padding: 2px 6px;
-  border-radius: 4px;
-  transition: background 0.2s ease;
+  border-radius: var(--radius-sm);
+  transition: background var(--motion-duration-base) var(--motion-ease);
 }
 
 .ai-trigger:hover {
@@ -480,8 +480,8 @@ defineExpose({ updateSuggestionsPosition })
   mask: url('@/assets/icons/thinking.svg') no-repeat center/contain;
   vertical-align: middle;
   transition:
-    transform 0.2s ease,
-    filter 0.2s ease;
+    transform var(--motion-duration-base) var(--motion-ease),
+    filter var(--motion-duration-base) var(--motion-ease);
 }
 
 .ai-trigger:hover .ai-trigger-icon {
@@ -503,14 +503,14 @@ defineExpose({ updateSuggestionsPosition })
 <style lang="less">
 /* Custom horizontal scrollbar for the suggestion list */
 .terminal-container .suggestions .suggestion-list::-webkit-scrollbar {
-  height: 6px !important;
+  height: var(--scrollbar-size) !important;
   width: auto !important;
 }
 
 .terminal-container .suggestions .suggestion-list::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb-color) !important;
   border: none !important;
-  border-radius: 3px !important;
+  border-radius: var(--radius-sm) !important;
 }
 
 .terminal-container .suggestions .suggestion-list::-webkit-scrollbar-thumb:hover {
@@ -519,7 +519,7 @@ defineExpose({ updateSuggestionsPosition })
 
 .terminal-container .suggestions .suggestion-list::-webkit-scrollbar-track {
   background: var(--scrollbar-track-color) !important;
-  border-radius: 3px !important;
+  border-radius: var(--radius-sm) !important;
 }
 
 /* Improve readability when terminal uses custom background image */

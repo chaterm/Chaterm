@@ -87,17 +87,19 @@
           v-else
           class="chat-area-wrapper"
         >
-          <AiChatSearchBar
-            v-if="isAiChatSearchOpen && tab.id === currentChatId"
-            :search-term="aiChatSearchTerm"
-            :match-count="aiChatMatchCount"
-            :current-match-index="aiChatCurrentMatchIndex"
-            :focus-token="aiChatSearchFocusToken"
-            @update:search-term="aiChatSearchTerm = $event"
-            @find-next="findNextAiChatMatch"
-            @find-previous="findPreviousAiChatMatch"
-            @close="closeAiChatSearch"
-          />
+          <Transition name="motion-pop">
+            <AiChatSearchBar
+              v-if="isAiChatSearchOpen && tab.id === currentChatId"
+              :search-term="aiChatSearchTerm"
+              :match-count="aiChatMatchCount"
+              :current-match-index="aiChatCurrentMatchIndex"
+              :focus-token="aiChatSearchFocusToken"
+              @update:search-term="aiChatSearchTerm = $event"
+              @find-next="findNextAiChatMatch"
+              @find-previous="findPreviousAiChatMatch"
+              @close="closeAiChatSearch"
+            />
+          </Transition>
           <ChatNavRail
             v-if="isNavRailVisible && tab.id === currentChatId"
             :markers="navRailMarkers"
@@ -929,7 +931,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
-import { notification } from 'ant-design-vue'
+import { message as antMessage, notification } from 'ant-design-vue'
 import { useAutoScroll } from './composables/useAutoScroll'
 import { useAiChatSearch } from './composables/useAiChatSearch'
 import { useChatNavRail } from './composables/useChatNavRail'
@@ -1250,9 +1252,9 @@ const handleCopyCompletion = async (message: ChatMessage) => {
   if (!content) return
   try {
     await navigator.clipboard.writeText(content)
-    notification.success({ message: t('ai.copyCompletionSuccess'), duration: 2 })
+    antMessage.success(t('ai.copyCompletionSuccess'), 2)
   } catch (error) {
-    notification.error({ message: t('ai.copyCompletionFailed'), duration: 2 })
+    antMessage.error(t('ai.copyCompletionFailed'), 2)
   }
 }
 
@@ -1280,7 +1282,7 @@ const handleForkConversation = async (tab: ChatTab, message: ChatMessage) => {
     if (!opened) {
       throw new Error('Forked conversation could not be opened')
     }
-    notification.success({ message: t('ai.forkConversationSuccess'), duration: 2 })
+    antMessage.success(t('ai.forkConversationSuccess'), 2)
   } catch (error) {
     notification.error({
       message: t('ai.forkConversationFailed'),

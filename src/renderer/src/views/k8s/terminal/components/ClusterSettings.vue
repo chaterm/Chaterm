@@ -148,16 +148,11 @@ const handleSubmit = async () => {
 <style>
 .cluster-settings-modal .ant-modal-content {
   background-color: var(--bg-color) !important;
-  color: var(--text-color) !important;
 }
 
 .cluster-settings-modal .ant-modal-header {
   background-color: transparent !important;
   border-bottom: 1px solid var(--border-color) !important;
-}
-
-.cluster-settings-modal .ant-modal-title {
-  color: var(--text-color) !important;
 }
 
 .cluster-settings-modal .ant-modal-close {
@@ -181,16 +176,6 @@ const handleSubmit = async () => {
   color: var(--text-color-secondary) !important;
   border-color: var(--border-color) !important;
   opacity: 0.7;
-}
-
-.cluster-settings-modal .ant-switch {
-  background-color: var(--bg-color-tertiary) !important;
-  border: 1px solid var(--border-color) !important;
-}
-
-.cluster-settings-modal .ant-switch-checked {
-  background-color: #1890ff !important;
-  border: 1px solid transparent !important;
 }
 
 .cluster-settings-modal .ant-tag {

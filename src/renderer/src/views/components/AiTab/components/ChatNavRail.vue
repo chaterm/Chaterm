@@ -116,8 +116,8 @@ const onMarkerEnter = (event: Event, ts: number) => {
   background: var(--text-color-secondary);
   opacity: 0.55;
   transition:
-    opacity 0.12s ease,
-    background-color 0.12s ease;
+    opacity var(--motion-duration-fast) var(--motion-ease),
+    background-color var(--motion-duration-fast) var(--motion-ease);
 }
 
 .nav-rail-marker.is-active .nav-rail-marker-line,
@@ -132,13 +132,13 @@ const onMarkerEnter = (event: Event, ts: number) => {
   transform: translateY(-50%);
   width: 260px;
   padding: 6px 9px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   // --card-bg instead of --bg-color-secondary: the latter is rewritten to
   // rgba(..., --custom-opacity) under a background image, which let the message
   // text behind the card show through. --card-bg stays opaque in every theme.
   background: var(--card-bg);
   border: 1px solid var(--border-color-light);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-md);
   font-size: 11px;
   line-height: 1.5;
   color: var(--text-color);

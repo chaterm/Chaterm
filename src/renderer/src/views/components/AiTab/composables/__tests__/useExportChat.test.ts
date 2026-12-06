@@ -14,6 +14,11 @@ vi.mock('@/locales', () => ({
   }
 }))
 vi.mock('ant-design-vue', () => ({
+  message: {
+    error: vi.fn(),
+    warning: vi.fn(),
+    success: vi.fn()
+  },
   notification: {
     error: vi.fn(),
     warning: vi.fn(),
@@ -49,15 +54,12 @@ describe('useExportChat', () => {
 
   describe('exportChat', () => {
     it('should warn when chat history is empty', async () => {
-      const { notification } = await import('ant-design-vue')
+      const { message } = await import('ant-design-vue')
       const { exportChat } = useExportChat()
 
       await exportChat()
 
-      expect(notification.warning).toHaveBeenCalledWith({
-        message: 'ai.exportChatEmpty',
-        duration: 3
-      })
+      expect(message.warning).toHaveBeenCalledWith('ai.exportChatEmpty', 3)
       expect(mockOpenSaveDialog).not.toHaveBeenCalled()
     })
 
@@ -288,7 +290,7 @@ describe('useExportChat', () => {
     })
 
     it('should show success notification after export', async () => {
-      const { notification } = await import('ant-design-vue')
+      const { message } = await import('ant-design-vue')
       chatHistory.value = [{ id: 'msg-1', role: 'user', content: 'test', type: 'message', ask: '', say: '', ts: 100 }]
 
       mockOpenSaveDialog.mockResolvedValue('/path/to/file.md')
@@ -297,10 +299,7 @@ describe('useExportChat', () => {
       const { exportChat } = useExportChat()
       await exportChat()
 
-      expect(notification.success).toHaveBeenCalledWith({
-        message: 'ai.exportChatSuccess',
-        duration: 3
-      })
+      expect(message.success).toHaveBeenCalledWith('ai.exportChatSuccess', 3)
     })
 
     it('should handle export errors', async () => {

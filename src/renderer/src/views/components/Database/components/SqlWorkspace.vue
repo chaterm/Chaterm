@@ -515,7 +515,7 @@ defineExpose({
 
 .sql-workspace__status {
   padding: 12px 16px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color-secondary, #8a94a6);
   display: flex;
   align-items: center;
@@ -553,10 +553,10 @@ defineExpose({
   color: #a78bfa;
   background: transparent;
   border: 1px solid #a78bfa;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.15s ease;
+  transition: background var(--motion-duration-fast) var(--motion-ease);
   display: inline-flex;
   align-items: center;
   justify-content: center;

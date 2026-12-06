@@ -47,7 +47,12 @@
           v-show="activeTab === 'local'"
           class="cluster-list"
         >
-          <a-spin :spinning="k8sStore.loading">
+          <SkeletonRows
+            v-if="k8sStore.loading && localClusters.length === 0"
+            :label="t('ai.loading')"
+            :rows="4"
+          />
+          <template v-else>
             <div
               v-for="cluster in localClusters"
               :key="cluster.id"
@@ -84,7 +89,7 @@
               v-if="localClusters.length === 0"
               :description="t('k8s.terminal.noClusters')"
             />
-          </a-spin>
+          </template>
         </div>
 
         <!-- JumpServer tab -->
@@ -92,7 +97,12 @@
           v-show="activeTab === 'jumpserver'"
           class="cluster-list"
         >
-          <a-spin :spinning="bastionsLoading">
+          <SkeletonRows
+            v-if="bastionsLoading && filteredBastions.length === 0"
+            :label="t('ai.loading')"
+            :rows="4"
+          />
+          <template v-else>
             <div
               v-for="bastion in filteredBastions"
               :key="bastion.uuid"
@@ -161,7 +171,7 @@
               v-if="filteredBastions.length === 0"
               :description="t('k8s.jumpserver.noBastion')"
             />
-          </a-spin>
+          </template>
         </div>
       </div>
 
@@ -312,6 +322,7 @@
 </template>
 
 <script setup lang="ts">
+import SkeletonRows from '@/components/global/skeleton/SkeletonRows.vue'
 import { ref, computed, watch, reactive, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { message, Modal } from 'ant-design-vue'
@@ -579,15 +590,15 @@ onMounted(() => {
 .tab-item {
   flex: 1;
   padding: 10px 0;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   color: var(--text-color-tertiary);
   background: var(--bg-color-secondary);
   border: none;
   border-bottom: 1px solid var(--border-color);
   cursor: pointer;
   transition:
-    color 0.15s,
-    background 0.15s;
+    color var(--motion-duration-fast) var(--motion-ease),
+    background var(--motion-duration-fast) var(--motion-ease);
   white-space: nowrap;
   text-align: center;
 }
@@ -616,18 +627,11 @@ onMounted(() => {
 .search-input.ant-input-affix-wrapper,
 .search-input :deep(.ant-input-affix-wrapper),
 .search-header :deep(.ant-input-affix-wrapper) {
-  background-color: var(--bg-color-secondary) !important;
-  border: 1px solid var(--border-color) !important;
   box-shadow: none !important;
 }
 
 .search-input :deep(.ant-input) {
   background-color: transparent !important;
-  color: var(--text-color) !important;
-}
-
-.search-input :deep(.ant-input::placeholder) {
-  color: var(--text-color-tertiary) !important;
 }
 
 .search-input :deep(.ant-input-suffix) {
@@ -640,13 +644,16 @@ onMounted(() => {
   gap: 4px;
   height: 30px;
   padding: 0 12px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--bg-color);
   border: 1px solid var(--border-color);
   color: var(--text-color);
-  transition: all 0.2s;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    border-color var(--motion-duration-base) var(--motion-ease);
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   cursor: pointer;
 }
 
@@ -672,10 +679,10 @@ onMounted(() => {
   display: flex;
   align-items: center;
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.15s;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease);
   gap: 4px;
 }
 
@@ -693,7 +700,7 @@ onMounted(() => {
 .collapse-arrow {
   font-size: 10px;
   color: var(--text-color-tertiary);
-  transition: transform 0.2s;
+  transition: transform var(--motion-duration-base) var(--motion-ease);
 }
 
 .collapse-arrow.expanded {
@@ -706,13 +713,13 @@ onMounted(() => {
   gap: 6px;
   flex: 1;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   font-weight: 600;
   color: var(--text-color-secondary);
 }
 
 .group-icon {
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   flex-shrink: 0;
 }
 
@@ -732,11 +739,11 @@ onMounted(() => {
 .refresh-button {
   height: 22px;
   padding: 0 8px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   background: transparent;
   border: 1px solid var(--border-color);
   color: var(--text-color-tertiary);
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -751,9 +758,9 @@ onMounted(() => {
   display: flex;
   align-items: center;
   padding: 10px 12px 10px 28px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   cursor: pointer;
-  transition: background-color 0.15s;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease);
   gap: 10px;
   margin-bottom: 2px;
 }
@@ -773,8 +780,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
-  font-size: 16px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-lg);
   flex-shrink: 0;
 }
 
@@ -784,8 +791,8 @@ onMounted(() => {
 }
 
 .cluster-icon.local {
-  background-color: rgba(24, 144, 255, 0.1);
-  color: #1890ff;
+  background-color: color-mix(in srgb, var(--primary-color) 10%, transparent);
+  color: var(--primary-color);
 }
 
 .cluster-icon.jumpserver {
@@ -799,7 +806,7 @@ onMounted(() => {
 }
 
 .cluster-name {
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   font-weight: 500;
   color: var(--text-color);
   display: flex;
@@ -878,8 +885,6 @@ onMounted(() => {
 
 .detail-form :deep(.ant-input) {
   background-color: var(--bg-color-secondary) !important;
-  border-color: var(--border-color) !important;
-  color: var(--text-color) !important;
 }
 
 .detail-form :deep(.ant-tag) {
@@ -922,7 +927,7 @@ onMounted(() => {
   margin-top: 32px;
   padding: 16px 20px;
   border: 1px solid rgba(239, 68, 68, 0.2);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   max-width: 600px;
   background-color: rgba(239, 68, 68, 0.02);
 }
@@ -931,13 +936,13 @@ onMounted(() => {
   margin: 0 0 4px 0;
   color: var(--error-color);
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--font-size-md);
 }
 
 .danger-warning {
   margin: 0;
   color: var(--text-color-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .no-selection {
@@ -960,7 +965,6 @@ onMounted(() => {
 <style>
 .k8s-delete-confirm-modal .ant-modal-content {
   background-color: var(--bg-color) !important;
-  color: var(--text-color) !important;
 }
 
 .k8s-delete-confirm-modal .ant-modal-confirm-title {

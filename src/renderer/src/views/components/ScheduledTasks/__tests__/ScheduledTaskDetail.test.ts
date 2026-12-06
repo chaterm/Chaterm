@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { Modal, notification } from 'ant-design-vue'
+import { Modal, message, notification } from 'ant-design-vue'
 
 import ScheduledTaskDetail from '../ScheduledTaskDetail.vue'
 import eventBus from '@/utils/eventBus'
 
 vi.mock('ant-design-vue', () => ({
   Modal: { confirm: vi.fn() },
+  message: { success: vi.fn() },
   notification: { success: vi.fn(), error: vi.fn() }
 }))
 
@@ -342,7 +343,7 @@ describe('ScheduledTaskDetail', () => {
     await wrapper.find('.run-now-btn').trigger('click')
     await flushPromises()
     expect(api.runScheduledTaskNow).toHaveBeenCalledWith('task-1')
-    expect(notification.success).toHaveBeenCalled()
+    expect(message.success).toHaveBeenCalledWith('scheduledTask.runStarted', 3)
     expect(emitted).toEqual([['scheduledTasksChanged', undefined]])
 
     api.runScheduledTaskNow.mockRejectedValueOnce('This task is already running')
