@@ -78,7 +78,7 @@ export async function runExecuteWriteQuery(
   }
 
   try {
-    const result = await session.executeQuery(sqlParam.value, { maxRows: 200, timeoutMs: 30_000 })
+    const result = await session.executeQuery(sqlParam.value, { maxRows: 200, timeoutMs: 30_000, database: dbOk.value })
     if (session.dbType === 'oracle' && isOracleTransactionalDml(sqlParam.value)) {
       await session.executeQuery('COMMIT', { maxRows: 1, timeoutMs: 30_000 })
     }

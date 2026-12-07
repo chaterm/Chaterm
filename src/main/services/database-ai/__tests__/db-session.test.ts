@@ -383,3 +383,42 @@ describe('buildSession - independence from ConnectionManager.getSession', () => 
     expect(capturedHandle).toBe(uniqueHandle)
   })
 })
+
+describe('buildSession - executeQuery database routing', () => {
+  function makeRoutedSession(databaseName?: string) {
+    const base = { base: true }
+    const executeQuery = vi.fn(async () => ({ columns: [], rows: [], rowCount: 0, durationMs: 0 }))
+    const handleForDatabase = vi.fn(async (_handle: unknown, database: string) => ({ database }))
+    const adapter = { testConnection: vi.fn(), connect: vi.fn(), disconnect: vi.fn(), executeQuery, handleForDatabase } as DatabaseDriverAdapter
+    const session = __testing.buildSession({
+      assetId: 'asset-1',
+      sessionId: 'session-1',
+      dbType: 'postgresql',
+      adapter,
+      handle: base,
+      databaseName,
+      cache: new DbAiMetadataCache(30_000)
+    })
+    return { session, base, executeQuery, handleForDatabase }
+  }
+
+  it('runs on the handle of the session database by default', async () => {
+    const { session, base, executeQuery, handleForDatabase } = makeRoutedSession('appdb')
+    await session.executeQuery('SELECT 1')
+    expect(handleForDatabase).toHaveBeenCalledWith(base, 'appdb')
+    expect(executeQuery).toHaveBeenCalledWith({ database: 'appdb' }, 'SELECT 1', [])
+  })
+
+  it('prefers the database named by the caller', async () => {
+    const { session, executeQuery } = makeRoutedSession('appdb')
+    await session.executeQuery('SELECT 1', { database: 'other' })
+    expect(executeQuery).toHaveBeenCalledWith({ database: 'other' }, 'SELECT 1', [])
+  })
+
+  it('keeps the session handle when no database is known', async () => {
+    const { session, base, executeQuery, handleForDatabase } = makeRoutedSession()
+    await session.executeQuery('SELECT 1')
+    expect(handleForDatabase).not.toHaveBeenCalled()
+    expect(executeQuery).toHaveBeenCalledWith(base, 'SELECT 1', [])
+  })
+})

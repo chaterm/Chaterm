@@ -464,13 +464,13 @@ export function registerDbAssetHandlers(): void {
       // may reject multi-statement strings under their extended protocols.
       if (payload.schemaName && asset?.db_type === 'postgresql') {
         const safeSchema = String(payload.schemaName).replace(/"/g, '""')
-        await mgr.executeQuery(payload.id, `SET search_path TO "${safeSchema}", public`)
+        await mgr.executeQuery(payload.id, `SET search_path TO "${safeSchema}", public`, [], payload.databaseName)
       }
       if (payload.schemaName && asset?.db_type === 'oracle') {
         const safeSchema = String(payload.schemaName).replace(/"/g, '""')
         await mgr.executeQuery(payload.id, `ALTER SESSION SET CURRENT_SCHEMA = "${safeSchema}"`)
       }
-      const result = await mgr.executeQuery(payload.id, payload.sql)
+      const result = await mgr.executeQuery(payload.id, payload.sql, [], payload.databaseName)
       if (asset?.db_type === 'oracle' && isOracleTransactionalDml(payload.sql)) {
         await mgr.executeQuery(payload.id, 'COMMIT')
       }
@@ -544,11 +544,11 @@ export function registerDbAssetHandlers(): void {
           pageSize: payload.pageSize
         })
 
-        const page = await mgr.executeQuery(payload.id, built.sql, built.params)
+        const page = await mgr.executeQuery(payload.id, built.sql, built.params, payload.database)
 
         let total: number | null = null
         if (payload.withTotal) {
-          const countRes = await mgr.executeQuery(payload.id, built.countSql, built.countParams)
+          const countRes = await mgr.executeQuery(payload.id, built.countSql, built.countParams, payload.database)
           const row = countRes.rows?.[0] as Record<string, unknown> | undefined
           if (row) {
             const raw = Object.values(row)[0]
@@ -620,7 +620,7 @@ export function registerDbAssetHandlers(): void {
         })
 
         const start = Date.now()
-        const countRes = await mgr.executeQuery(payload.id, built.countSql, built.countParams)
+        const countRes = await mgr.executeQuery(payload.id, built.countSql, built.countParams, payload.database)
         const row = countRes.rows?.[0] as Record<string, unknown> | undefined
         let total = 0
         if (row) {
@@ -708,7 +708,7 @@ export function registerDbAssetHandlers(): void {
         // postgres: schema-qualify when known so non-public tables resolve.
         const qualified = payload.schema ? `"${payload.schema}"."${payload.table}"` : `"${payload.table}"`
         const sql = `SELECT DISTINCT "${payload.column}" AS v FROM ${qualified} ORDER BY 1 LIMIT ${limit}`
-        const res = await mgr.executeQuery(payload.id, sql)
+        const res = await mgr.executeQuery(payload.id, sql, [], payload.database)
         const values = (res.rows ?? []).map((r) => r.v ?? null)
         return { ok: true, values }
       } catch (error) {
@@ -776,7 +776,7 @@ export function registerDbAssetHandlers(): void {
           await mgr.executeQuery(payload.id, `ALTER SESSION SET CURRENT_SCHEMA = "${safeSchema}"`)
         }
 
-        const result = await mgr.executeMutations(payload.id, payload.statements)
+        const result = await mgr.executeMutations(payload.id, payload.statements, payload.database)
         // Sanitized telemetry: never log statement params, only aggregate counts.
         const affectedTotal = Array.isArray(result.affected) ? result.affected.reduce((acc, n) => acc + (typeof n === 'number' ? n : 0), 0) : 0
         logger.info('db-asset.execute-mutations done', {

@@ -59,7 +59,7 @@ export async function runExecuteReadonlyQuery(
   }
 
   try {
-    const result = await session.executeQuery(sqlParam.value, { maxRows: 200, timeoutMs: 30_000 })
+    const result = await session.executeQuery(sqlParam.value, { maxRows: 200, timeoutMs: 30_000, database: dbOk.value })
     return {
       ok: true,
       data: {
