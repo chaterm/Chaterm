@@ -42,13 +42,13 @@ const hasError = computed(() => !!props.error)
   align-items: center;
   gap: 18px;
   padding: 4px 12px;
-  font-size: 12px;
-  color: #ef4444;
+  font-size: var(--font-size-xs);
+  color: var(--error-color);
   background: var(--bg-color-secondary);
   border-top: 1px solid var(--border-color);
 
   &--error {
-    color: #ef4444;
+    color: var(--error-color);
   }
 
   &__label {

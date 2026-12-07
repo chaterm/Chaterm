@@ -26,6 +26,10 @@ export interface ApiHandlerOptions {
   awsBedrockEndpoint?: string
   thinkingBudgetTokens?: number
   reasoningEffort?: string
+  /** Reasoning effort picked in the chat model selector; unset keeps the model default. */
+  chatReasoningEffort?: string
+  /** Fast output mode picked in the chat model selector. */
+  chatFastMode?: boolean
   requestTimeoutMs?: number
   onRetryAttempt?: (attempt: number, maxRetries: number, delay: number, error: any) => void
   liteLlmBaseUrl?: string
@@ -67,6 +71,27 @@ export interface ApiHandlerOptions {
 export type ApiConfiguration = ApiHandlerOptions & {
   apiProvider?: ApiProvider
   favoritedModelIds?: string[]
+}
+
+export const CHAT_REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
+export type ChatReasoningEffort = (typeof CHAT_REASONING_EFFORTS)[number]
+
+// The value comes from renderer state, so anything outside the known levels is dropped.
+export function resolveChatReasoningEffort(value: unknown): ChatReasoningEffort | undefined {
+  return CHAT_REASONING_EFFORTS.find((effort) => effort === value)
+}
+
+// Fast mode on OpenAI-compatible endpoints: Claude models take Anthropic's
+// `speed`, everything else takes OpenAI's priority service tier.
+export function openAiCompatibleFastModeParams(modelId: string, fastMode: boolean | undefined): { speed?: 'fast'; service_tier?: 'priority' } {
+  if (!fastMode) return {}
+  return modelId.toLowerCase().includes('claude') ? { speed: 'fast' } : { service_tier: 'priority' }
+}
+
+// Identifies the chat run options a handler was built with, so a running task
+// can tell when they changed and rebuild its handler.
+export function chatRunOptionsKey(options: ApiHandlerOptions): string {
+  return `${resolveChatReasoningEffort(options.chatReasoningEffort) ?? ''}|${options.chatFastMode ? 'fast' : ''}`
 }
 
 // Endpoint bound to a single model name. modelId is the ID sent to the API when
@@ -135,6 +160,15 @@ export const PROVIDER_MODEL_KEY_MAP: Record<string, string> = {
 interface PriceTier {
   tokenLimit: number // Upper limit (inclusive) of *input* tokens for this price. Use Infinity for the highest tier.
   price: number // Price per million tokens for this tier.
+}
+
+// Details of a model installed on a local runtime such as Ollama.
+export interface LocalModelDetail {
+  name: string
+  sizeBytes: number // size on disk
+  parameterSize?: string
+  quantization?: string
+  loadedBytes?: number // memory in use; set only while the model is loaded
 }
 
 export interface ModelInfo {

@@ -5,7 +5,8 @@ const { telemetryMocks } = vi.hoisted(() => ({
     captureTaskFeedback: vi.fn(),
     captureOptionSelected: vi.fn(),
     captureOptionsIgnored: vi.fn(),
-    captureTaskCompleted: vi.fn()
+    captureTaskCompleted: vi.fn(),
+    captureApiRequestEvent: vi.fn()
   }
 }))
 
@@ -85,6 +86,7 @@ vi.mock('../../../storage/chat_sync/index', () => ({
 
 import { Task } from '../index'
 import { HostResolutionError } from '../host-resolver'
+import { messagesEN } from '../messages'
 import { ChatermDatabaseService } from '@storage/db/chaterm.service'
 import { getGlobalState } from '@core/storage/state'
 import { connectAssetInfo } from '@storage/database'
@@ -175,6 +177,103 @@ describe('Task interaction-heavy branches', () => {
     })
 
     expect(task.ask).toHaveBeenCalledWith('followup', JSON.stringify({ title: 'Next step', question: 'Choose', options: ['A', 'B'] }), false)
+  })
+
+  it('handleAskFollowupQuestionToolUse should flag a multi-select question and accept several preset options', async () => {
+    task.chatermMessages = [{ ask: 'followup', text: '{}' }]
+    task.ask = vi.fn().mockResolvedValue({ response: 'optionResponse', text: 'A\nB', contentParts: [] })
+
+    await task.handleAskFollowupQuestionToolUse({
+      name: 'ask_followup_question',
+      params: { question: 'Choose', options: '["A","B","C"]', multi_select: ' True ' },
+      partial: false
+    })
+
+    expect(task.ask).toHaveBeenCalledWith(
+      'followup',
+      JSON.stringify({ title: '', question: 'Choose', options: ['A', 'B', 'C'], multiSelect: true }),
+      false
+    )
+    expect(JSON.parse(task.chatermMessages[0].text).selected).toBe('A\nB')
+    expect(telemetryMocks.captureOptionSelected).toHaveBeenCalledWith('task-interactions', 3, 'act')
+    expect(task.pushToolResult).toHaveBeenCalledExactlyOnceWith('[mock-tool]', '<answer>\nA\nB\n</answer>')
+  })
+
+  it('askApproval should name the denied tool in the result sent to the model', async () => {
+    task.responseFormatter.toolDenied = vi.fn((toolName?: string) => `denied:${toolName}`)
+    task.ask = vi.fn().mockResolvedValue({ response: 'noButtonClicked' })
+
+    const approved = await (Task as any).prototype.askApproval.call(task, '[mock-tool]', 'command', 'rm -rf /tmp/x', {
+      command: 'rm -rf /tmp/x',
+      toolName: 'execute_command'
+    })
+
+    expect(approved).toBe(false)
+    expect(task.pushToolResult).toHaveBeenCalledExactlyOnceWith('[mock-tool]', 'denied:execute_command')
+    expect(task.didRejectTool).toBe(true)
+  })
+
+  it('handleUseMcpToolUse should name the denied MCP tool in the result sent to the model', async () => {
+    task.responseFormatter.toolDenied = vi.fn((toolName?: string) => `denied:${toolName}`)
+    task.mcpHub = { getAllServers: () => [{ name: 'srv', status: 'connected', tools: [{ name: 'lookup' }] }] }
+    vi.mocked(ChatermDatabaseService.getInstance).mockResolvedValue({ getAllMcpToolStates: () => ({}) } as any)
+    task.ask = vi.fn().mockResolvedValue({ response: 'noButtonClicked' })
+
+    await task.handleUseMcpToolUse({
+      name: 'use_mcp_tool',
+      params: { server_name: 'srv', tool_name: 'lookup', arguments: '{}' },
+      partial: false
+    })
+
+    expect(task.pushToolResult).toHaveBeenCalledExactlyOnceWith('[mock-tool]', 'denied:use_mcp_tool srv/lookup')
+  })
+
+  it('prepareApiRequest should tell the model when the user switched mode since the last request', async () => {
+    task.responseFormatter.modeSwitched = (from: string, to: string) => `switched:${from}->${to}`
+    task.consumeNextUserInputContentParts = vi.fn()
+    task.processContentParts = vi.fn().mockResolvedValue([])
+    task.api.getModel = () => ({ id: 'model', info: { contextWindow: 1000 } })
+    task.handleFirstRequestCheckpoint = vi.fn().mockResolvedValue(undefined)
+    task.loadContext = vi.fn().mockResolvedValue('<env>')
+    task.addToApiConversationHistory = vi.fn().mockResolvedValue(undefined)
+    task.updateApiRequestMessage = vi.fn().mockResolvedValue(undefined)
+    const texts = (content: Array<{ text: string }>) => content.map((block) => block.text)
+
+    vi.mocked(getGlobalState).mockResolvedValue({ mode: 'agent' })
+    const first = [{ type: 'text', text: 'hello' }]
+    await task.prepareApiRequest(first)
+    expect(texts(first)).toEqual(['hello', '<env>'])
+
+    vi.mocked(getGlobalState).mockResolvedValue({ mode: 'chat' })
+    const second = [{ type: 'text', text: 'again' }]
+    await task.prepareApiRequest(second)
+    expect(texts(second)).toEqual(['again', 'switched:agent->chat', '<env>'])
+
+    const third = [{ type: 'text', text: 'more' }]
+    await task.prepareApiRequest(third)
+    expect(texts(third)).toEqual(['more', '<env>'])
+  })
+
+  it('recordModelUsage should restore the mode of a resumed task before recording the new request', async () => {
+    const calls: string[] = []
+    task.apiProviderId = 'anthropic'
+    task.api.getModel = () => ({ id: 'model', info: { contextWindow: 1000 } })
+    task.modelContextTracker = {
+      getLastRecordedMode: vi.fn(async () => {
+        calls.push('read')
+        return 'agent'
+      }),
+      recordModelUsage: vi.fn(() => calls.push('record'))
+    }
+    vi.mocked(getGlobalState).mockResolvedValue({ mode: 'chat' })
+
+    await task.recordModelUsage()
+    await task.recordModelUsage()
+
+    // The persisted mode is read once, and before the new request overwrites it
+    expect(calls).toEqual(['read', 'record', 'record'])
+    expect(task.lastRequestMode).toBe('agent')
+    expect(task.modelContextTracker.recordModelUsage).toHaveBeenCalledWith('anthropic', 'model', 'chat')
   })
 
   it('handleAskFollowupQuestionToolUse should keep a custom card answer on the question record', async () => {
@@ -743,6 +842,142 @@ describe('Task access to hosts that were not @-selected', () => {
 
       expect(task.handleToolError).toHaveBeenCalledWith('[mock-tool]', 'listing hosts', failure)
       expect(task.saveCheckpoint).toHaveBeenCalled()
+    })
+  })
+
+  describe('handleCreateScheduledTaskToolUse', () => {
+    const params = { name: 'Restart nginx', prompt: 'Restart nginx and report', ip: '10.0.0.1, 10.0.0.9', schedule: '2099-01-15 02:00' }
+    const run = (overrides: Record<string, string | undefined> = {}) =>
+      task.handleCreateScheduledTaskToolUse({ name: 'create_scheduled_task', params: { ...params, ...overrides }, partial: false })
+    const useStore = () => {
+      const dbService = { ...useManaged([managed()]), saveScheduledTask: vi.fn(() => ({ id: 'scheduled-1' })) }
+      vi.mocked(ChatermDatabaseService.getInstance).mockResolvedValue(dbService as any)
+      return dbService
+    }
+    const askedQuestion = () => JSON.parse(task.ask.mock.calls[0][1])
+
+    beforeEach(() => {
+      task.messages = messagesEN
+      task.responseFormatter = { toolError: (text: string) => `error: ${text}` }
+      task.handleMissingParam = vi.fn().mockResolvedValue(undefined)
+      task.recordFollowupAnswer = vi.fn().mockResolvedValue(undefined)
+      task.saveUserMessage = vi.fn().mockResolvedValue(undefined)
+    })
+
+    it('creates a one-time read-only task on selected and managed hosts once the user picks Create', async () => {
+      const dbService = useStore()
+      task.ask.mockResolvedValue({ response: 'optionResponse', text: 'Create' })
+
+      await run()
+
+      const question = askedQuestion()
+      expect(task.ask).toHaveBeenCalledWith('followup', expect.any(String), false)
+      expect(question.options).toEqual(['Create', 'Cancel'])
+      expect(question.question).toContain('- Name: Restart nginx')
+      expect(question.question).toContain('- Schedule: once, at 2099-01-15 02:00')
+      expect(question.question).toContain('- Hosts: 10.0.0.1, 10.0.0.9')
+      expect(question.question).toContain('- Mode: read-only')
+      expect(question.question).toContain('- Prompt: Restart nginx and report')
+      expect(task.recordFollowupAnswer).toHaveBeenCalledWith(question, { selected: 'Create' })
+      expect(dbService.saveScheduledTask).toHaveBeenCalledWith({
+        name: 'Restart nginx',
+        prompt: 'Restart nginx and report',
+        hosts: [
+          { host: '10.0.0.1', uuid: 'asset-1', connection: 'ssh' },
+          { host: '10.0.0.9', uuid: 'asset-9', connection: 'ssh' }
+        ],
+        schedule: { kind: 'once', at: '2099-01-15 02:00' },
+        enabled: true,
+        allowWrites: false,
+        modelName: undefined,
+        timeoutMinutes: 15
+      })
+      expect(task.pushToolResult).toHaveBeenCalledWith('[mock-tool]', expect.stringContaining('was created'))
+      expect(task.saveCheckpoint).toHaveBeenCalled()
+    })
+
+    it('creates a recurring task that may write, and says so in the confirmation', async () => {
+      const dbService = useStore()
+      task.ask.mockResolvedValue({ response: 'optionResponse', text: 'Create' })
+
+      await run({ ip: '10.0.0.1', schedule: ' 0 8 * * 1-5 ', allow_writes: ' TRUE ' })
+
+      expect(askedQuestion().question).toContain('- Schedule: recurring, cron 0 8 * * 1-5')
+      expect(askedQuestion().question).toContain('- Mode: writes allowed')
+      expect(dbService.saveScheduledTask).toHaveBeenCalledWith(
+        expect.objectContaining({ schedule: { kind: 'cron', expression: '0 8 * * 1-5' }, allowWrites: true })
+      )
+    })
+
+    it.each([
+      ['Cancel', { selected: 'Cancel' }],
+      ['', { skipped: true }],
+      [undefined, { skipped: true }]
+    ])('does not create the task when the user answers %j', async (text, recorded) => {
+      const dbService = useStore()
+      task.ask.mockResolvedValue({ response: 'noButtonClicked', text })
+
+      await run()
+
+      expect(task.recordFollowupAnswer).toHaveBeenCalledWith(askedQuestion(), recorded)
+      expect(dbService.saveScheduledTask).not.toHaveBeenCalled()
+      expect(task.pushToolResult).toHaveBeenCalledWith('[mock-tool]', 'The user did not approve the scheduled task, so it was not created.')
+    })
+
+    it('passes a typed answer on to the model instead of creating the task', async () => {
+      const dbService = useStore()
+      const contentParts = [{ type: 'text', text: 'make it 3am' }]
+      task.ask.mockResolvedValue({ response: 'messageResponse', text: 'make it 3am', contentParts })
+
+      await run()
+
+      expect(task.saveUserMessage).toHaveBeenCalledWith('make it 3am', contentParts)
+      expect(task.recordFollowupAnswer).not.toHaveBeenCalled()
+      expect(dbService.saveScheduledTask).not.toHaveBeenCalled()
+      expect(task.pushToolResult.mock.calls[0][1]).toContain('<answer>\nmake it 3am\n</answer>')
+    })
+
+    it.each([
+      [{ name: undefined }, 'name'],
+      [{ prompt: '' }, 'prompt'],
+      [{ ip: undefined }, 'ip'],
+      [{ schedule: undefined }, 'schedule']
+    ])('reports the missing parameter of %j', async (overrides, missing) => {
+      await run(overrides)
+
+      expect(task.handleMissingParam).toHaveBeenCalledWith(missing, '[mock-tool]', 'create_scheduled_task')
+      expect(task.ask).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      [{ schedule: 'every night' }, 'five fields'],
+      [{ schedule: '2020-01-01 02:00' }, 'Run time must be in the future'],
+      [{ ip: ' , ' }, 'Select at least one host'],
+      [{ ip: '10.0.0.77' }, 'not a host managed by Chaterm']
+    ] as Array<[Record<string, string>, string]>)('rejects %j before asking the user', async (overrides, reason) => {
+      const dbService = useStore()
+      if (overrides.ip === '10.0.0.77') dbService.findMcpTargetsByHost.mockReturnValue([])
+
+      await run(overrides)
+
+      expect(task.handleToolError).toHaveBeenCalledWith(
+        '[mock-tool]',
+        'creating scheduled task',
+        expect.objectContaining({ message: expect.stringContaining(reason) })
+      )
+      expect(task.ask).not.toHaveBeenCalled()
+      expect(dbService.saveScheduledTask).not.toHaveBeenCalled()
+    })
+
+    it('refuses inside an unattended scheduled run', async () => {
+      const dbService = useStore()
+      task.unattendedRun = { allowWrites: true }
+
+      await run()
+
+      expect(task.pushToolResult).toHaveBeenCalledWith('[mock-tool]', 'error: A scheduled task cannot create scheduled tasks.')
+      expect(task.ask).not.toHaveBeenCalled()
+      expect(dbService.saveScheduledTask).not.toHaveBeenCalled()
     })
   })
 

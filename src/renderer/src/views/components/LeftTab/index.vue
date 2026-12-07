@@ -106,15 +106,16 @@
 
     <div class="bottom-menu">
       <a-tooltip
-        v-for="i in menuTabsData.slice(-2)"
+        v-for="i in menuTabsData.slice(-BOTTOM_MENU_COUNT)"
         :key="i.key"
         :title="$t(i.nameKey)"
+        placement="right"
         :mouse-enter-delay="1"
       >
         <div v-if="i.key === 'user'">
           <p
             class="setting_menu user-menu-trigger"
-            :class="{ active: activeKey === i.key, 'has-avatar': showUserAvatar }"
+            :class="{ active: activeKey === i.key, 'has-avatar': showUserAvatar, 'is-vip': isVipUser }"
             @click="showUserMenu = !showUserMenu"
           >
             <img
@@ -131,9 +132,10 @@
             />
             <span
               v-if="isVipUser"
-              class="vip-flag"
-              >VIP</span
+              class="vip-crown"
             >
+              <CrownFilled />
+            </span>
           </p>
         </div>
         <div v-else-if="i.key === 'setting'">
@@ -152,8 +154,8 @@
         <div v-else>
           <p
             class="setting_menu"
-            :class="{ active: activeKey === i.key }"
-            @click="menuClick(i.key)"
+            data-testid="notification-entry"
+            @click="notificationConfig"
           >
             <img
               :src="i.icon"
@@ -207,8 +209,9 @@
 <script setup lang="ts">
 import { removeToken } from '@/utils/permission'
 const emit = defineEmits(['toggle-menu', 'open-user-tab'])
+const props = defineProps<{ currentMenu?: string }>()
 import { menuTabsData } from './constants/data'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { userLogOut, getUser } from '@/api/user/user'
 import { userInfoStore } from '@/store/index'
@@ -222,7 +225,7 @@ import { convertFileLocalResourceSrc } from '@/utils/convertFileLocalResourceSrc
 import { getAccountCenterUrl } from '@/utils/edition'
 import { isEnterpriseDeployEnabled } from '@/views/components/AiTab/composables/useModelConfiguration'
 import { captureButtonClick } from '@/utils/telemetry'
-import { DashboardOutlined, LoginOutlined, LogoutOutlined, UserOutlined } from '@ant-design/icons-vue'
+import { CrownFilled, DashboardOutlined, LoginOutlined, LogoutOutlined, UserOutlined } from '@ant-design/icons-vue'
 
 const logger = createRendererLogger('leftTab')
 let storageEventHandler: ((e: StorageEvent) => void) | null = null
@@ -232,12 +235,26 @@ const kbSearchPolicyEnabled =
   String(import.meta.env.RENDERER_KB_SEARCH_ENABLED || '')
     .trim()
     .toLowerCase() !== 'false'
-const visibleMainMenuTabs = computed(() => menuTabsData.slice(0, -2).filter((tab) => kbSearchPolicyEnabled || tab.key !== 'knowledgecenter'))
+// User, settings and notifications sit at the bottom of the bar.
+const BOTTOM_MENU_COUNT = 3
+const visibleMainMenuTabs = computed(() =>
+  menuTabsData.slice(0, -BOTTOM_MENU_COUNT).filter((tab) => kbSearchPolicyEnabled || tab.key !== 'knowledgecenter')
+)
 
 /** file:// URLs cannot be used in img src in the renderer; map via custom protocol (see main process). */
 const pluginViewIconSrc = (icon: string) => convertFileLocalResourceSrc(icon)
 const userStore = userInfoStore(pinia)
 const activeKey = ref('workspace')
+// The layout can change the visible panel without a click here, e.g. opening the
+// settings tab leaves the database view. Follow it so the highlight matches.
+watch(
+  () => props.currentMenu,
+  (menu) => {
+    if (menu && menu !== activeKey.value) {
+      activeKey.value = menu
+    }
+  }
+)
 const showUserMenu = ref<boolean>(false)
 const isSkippedLogin = ref<boolean>(localStorage.getItem('login-skipped') === 'true')
 const showUserAvatar = computed(() => !isSkippedLogin.value && !!userStore.userInfo.avatar)
@@ -336,6 +353,11 @@ const openAccountCenter = async () => {
 
 const userConfig = () => {
   emit('open-user-tab', 'userConfig')
+  showUserMenu.value = false
+}
+
+const notificationConfig = () => {
+  emit('open-user-tab', 'notificationConfig')
   showUserMenu.value = false
 }
 
@@ -441,7 +463,7 @@ onUnmounted(() => {
 .term_left_tab {
   width: 100%;
   height: 100%;
-  padding: 10px 0;
+  padding: 8px 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -457,17 +479,38 @@ onUnmounted(() => {
 
   .term_menu,
   .setting_menu {
+    position: relative;
     width: 100%;
-    height: 28px;
+    height: 30px;
+    // Ant Design's reset gives every <p> a 1em bottom margin, which spread the icons apart.
+    margin: 0;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    border-radius: 8px;
-    transition: all 0.3s ease;
+    border-radius: var(--radius-md);
+    transition:
+      background-color var(--motion-duration-base) var(--motion-ease),
+      transform var(--motion-duration-base) var(--motion-ease);
 
     &:hover {
       background-color: var(--hover-bg-color);
+    }
+
+    &.active {
+      background-color: var(--active-bg-color);
+
+      // Marker on the left edge of the selected item.
+      &::before {
+        content: '';
+        position: absolute;
+        left: -4px;
+        top: 7px;
+        bottom: 7px;
+        width: 2px;
+        border-radius: 0 2px 2px 0;
+        background-color: var(--text-color);
+      }
     }
 
     &:active {
@@ -475,22 +518,21 @@ onUnmounted(() => {
     }
 
     img {
-      width: 20px;
-      height: 20px;
-      transition: all 0.3s ease;
-      opacity: 0.45;
+      width: 18px;
+      height: 18px;
+      transition: opacity var(--motion-duration-base) var(--motion-ease);
+      opacity: 0.55;
       filter: var(--icon-filter);
     }
 
     &:hover img,
     &.active img {
       opacity: 1;
-      transform: scale(1.1);
     }
 
     &.has-avatar img.user-avatar-icon {
-      width: 20px;
-      height: 20px;
+      width: 18px;
+      height: 18px;
       border-radius: 50%;
       object-fit: cover;
       opacity: 1;
@@ -501,19 +543,38 @@ onUnmounted(() => {
   .user-menu-trigger {
     position: relative;
 
-    .vip-flag {
+    // Active subscription: a metallic ring around the avatar with a crown
+    // medallion sitting on its lower right.
+    &.is-vip::after {
+      content: '';
       position: absolute;
-      bottom: 0;
+      top: 50%;
       left: 50%;
-      transform: translateX(-50%);
-      background: linear-gradient(135deg, #ffd700, #ff8f00);
-      color: #000;
-      font-size: 8px;
-      font-weight: bold;
+      width: 24px;
+      height: 24px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: var(--vip-gold-ring);
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+      mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+      pointer-events: none;
+    }
+
+    .vip-crown {
+      position: absolute;
+      top: calc(50% + 3px);
+      left: calc(50% + 4px);
+      width: 11px;
+      height: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: var(--vip-gold-fill);
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+      color: #4a3410;
+      font-size: 7px;
       line-height: 1;
-      padding: 1px 3px;
-      border-radius: 4px;
-      letter-spacing: 0.4px;
       pointer-events: none;
       z-index: 1;
     }
@@ -521,11 +582,11 @@ onUnmounted(() => {
 
   .user-menu {
     position: absolute;
-    bottom: 40px;
+    bottom: 72px;
     left: 40px;
     background: var(--bg-color-secondary);
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
     z-index: 1000;
     min-width: 120px;
     border: 1px solid var(--border-color);
@@ -534,14 +595,14 @@ onUnmounted(() => {
       padding: 4px 12px;
       color: var(--text-color);
       cursor: pointer;
-      transition: all 0.2s ease;
-      font-size: 14px;
+      transition: background-color var(--motion-duration-base) var(--motion-ease);
+      font-size: var(--font-size-md);
       display: flex;
       align-items: center;
       gap: 8px;
 
       .menu-item-icon {
-        font-size: 14px;
+        font-size: var(--font-size-md);
         opacity: 0.85;
       }
 

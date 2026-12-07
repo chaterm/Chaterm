@@ -37,10 +37,10 @@ import {
   updateGlobalState,
   getUserConfig
 } from '../storage/state'
-import { Task } from '../task'
+import { Task, type UnattendedRunHandler } from '../task'
 import type { TaskWorkspace } from '../task/tool-registry'
 import { hasValidDbContext, normaliseWorkspace, type DbTaskContext } from '../task/workspace'
-import { ApiConfiguration } from '@shared/api'
+import { ApiConfiguration, LocalModelDetail, chatRunOptionsKey } from '@shared/api'
 import { TITLE_GENERATION_PROMPT, TITLE_GENERATION_PROMPT_CN } from '../prompts/system'
 import { DEFAULT_LANGUAGE_SETTINGS } from '@shared/Languages'
 import type { CommandGenerationContext } from '@shared/WebviewMessage'
@@ -139,7 +139,8 @@ export class Controller {
     contentParts?: ContentPart[],
     modelName?: string,
     workspace?: TaskWorkspace,
-    dbContext?: DbTaskContext
+    dbContext?: DbTaskContext,
+    unattendedRun?: UnattendedRunHandler
   ) {
     const resolvedTaskId = taskId
     mark('chaterm/agent/willCreateTask')
@@ -199,7 +200,8 @@ export class Controller {
     // and Chat modes keep the prompt-level XML path.
     resolvedApiConfiguration = {
       ...resolvedApiConfiguration,
-      useNativeTools: chatSettings?.mode === 'agent',
+      // Scheduled tasks always run as an agent, whatever mode the chat UI is in.
+      useNativeTools: chatSettings?.mode === 'agent' || !!unattendedRun,
       workspace: resolvedWorkspace
     }
 
@@ -260,6 +262,14 @@ export class Controller {
       resolvedDbContext
     )
 
+    // The constructor only schedules the first request, so this is set before any prompt is raised.
+    newTask.unattendedRun = unattendedRun
+    newTask.subagentLauncher = {
+      start: async ({ taskId: subagentTaskId, prompt, hosts: subagentHosts, modelName: subagentModel, handler }) => {
+        await this.initTask(subagentHosts, prompt, subagentTaskId, undefined, subagentModel, 'server', undefined, handler)
+      },
+      stop: (subagentTaskId) => this.clearTask(subagentTaskId)
+    }
     this.tasks.set(newTask.taskId, newTask)
     mark('chaterm/agent/didCreateTask')
 
@@ -351,9 +361,12 @@ export class Controller {
               taskId: task.taskId,
               askResponse: message.askResponse
             })
-            if (message.modelName?.trim() && message.modelName.trim() !== task.api.getModel().id) {
+            if (message.modelName?.trim()) {
               const { apiConfiguration, chatSettings } = await getAllExtensionState()
-              if (apiConfiguration) {
+              // Rebuild the handler when the tab switched model, or when the reasoning
+              // effort or fast mode changed since the handler was built.
+              const modelChanged = message.modelName.trim() !== task.api.getModel().id
+              if (apiConfiguration && (modelChanged || chatRunOptionsKey(apiConfiguration) !== task.apiRunOptionsKey)) {
                 const perTabConfig = {
                   ...(await buildApiConfigurationForModel(apiConfiguration, message.modelName)),
                   useNativeTools: chatSettings?.mode === 'agent',
@@ -361,6 +374,7 @@ export class Controller {
                 }
                 task.api = buildApiHandler(perTabConfig)
                 task.setApiProvider(perTabConfig.apiProvider)
+                task.apiRunOptionsKey = chatRunOptionsKey(apiConfiguration)
               }
             }
             if (message.hosts) {
@@ -405,6 +419,18 @@ export class Controller {
           break
         }
         await targetTask.injectUserMessage(message.queuedMessageId, message.text ?? '', message.contentParts)
+        break
+      case 'revertFileChange':
+        if (targetTaskId && message.messageTs !== undefined) {
+          // A chat opened from history has no Task yet; create it the same way a reply would.
+          await this.showTaskWithId(targetTaskId, message.hosts || [])
+          await this.getTaskFromId(targetTaskId)?.revertFileChange(message.messageTs)
+        }
+        break
+      case 'stopBackgroundCommand':
+        if (message.backgroundCommandId) {
+          this.getTaskFromId(targetTaskId)?.stopBackgroundCommand(message.backgroundCommandId)
+        }
         break
       case 'showTaskWithId':
         this.showTaskWithId(message.text!, message.hosts || [])
@@ -587,7 +613,7 @@ export class Controller {
   }
   // updateTaskHistory removed - task metadata now persisted via agent_task_metadata_v1
 
-  async fetchProviderModels(configuration: ApiConfiguration): Promise<{ models: string[]; error?: string }> {
+  async fetchProviderModels(configuration: ApiConfiguration): Promise<{ models: string[]; error?: string; details?: LocalModelDetail[] }> {
     let api: ApiHandler
     try {
       if (configuration.apiProvider === 'litellm' || configuration.apiProvider === 'default') {

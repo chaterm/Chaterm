@@ -445,7 +445,13 @@ const handleBatchDelete = () => {
   min-width: 280px;
   border-left: 1px solid var(--border-color);
   background-color: var(--bg-color);
-  transition: all 0.25s ease;
+  transition:
+    flex var(--motion-duration-slow) var(--motion-ease),
+    width var(--motion-duration-slow) var(--motion-ease),
+    max-width var(--motion-duration-slow) var(--motion-ease),
+    min-width var(--motion-duration-slow) var(--motion-ease),
+    opacity var(--motion-duration-slow) var(--motion-ease),
+    visibility var(--motion-duration-slow) var(--motion-ease);
   overflow: hidden;
 }
 
@@ -515,7 +521,7 @@ const handleBatchDelete = () => {
 :deep(.asset-search-input .ant-input-group .ant-input:focus),
 :deep(.asset-search-input .ant-input-affix-wrapper:hover),
 :deep(.asset-search-input .ant-input-affix-wrapper-focused) {
-  border-color: var(--primary-color, #1677ff) !important;
+  border-color: var(--primary-color) !important;
   box-shadow: none !important;
 }
 
@@ -525,17 +531,20 @@ const handleBatchDelete = () => {
   gap: 4px;
   height: 32px;
   padding: 0 12px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--bg-color) !important;
   border: 1px solid var(--border-color) !important;
   color: var(--text-color) !important;
-  transition: all 0.3s ease;
+  transition:
+    color var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease),
+    border-color var(--motion-duration-slow) var(--motion-ease);
 }
 
 :deep(.asset-toolbar-actions .asset-add-button:hover) {
   background: var(--hover-bg-color) !important;
-  border-color: var(--primary-color, #1677ff) !important;
-  color: var(--primary-color, #1677ff) !important;
+  border-color: var(--primary-color) !important;
+  color: var(--primary-color) !important;
 }
 
 :deep(.asset-toolbar-actions .asset-add-button:active) {
@@ -624,12 +633,12 @@ const handleBatchDelete = () => {
     scrollbar-color: var(--border-color-light) transparent;
 
     &::-webkit-scrollbar {
-      width: 6px;
+      width: var(--scrollbar-size);
     }
 
     &::-webkit-scrollbar-thumb {
       background-color: var(--border-color-light);
-      border-radius: 3px;
+      border-radius: var(--radius-sm);
     }
   }
 }
@@ -650,10 +659,10 @@ const handleBatchDelete = () => {
     }
 
     &-active {
-      border-color: #1890ff !important;
+      border-color: var(--primary-color) !important;
 
       a {
-        color: #1890ff !important;
+        color: var(--primary-color) !important;
       }
     }
   }
@@ -702,14 +711,14 @@ const handleBatchDelete = () => {
 }
 
 :deep(.data-source-tag.manual-tag) {
-  background-color: rgba(82, 196, 26, 0.12) !important;
-  border-color: rgba(82, 196, 26, 0.24) !important;
+  background-color: color-mix(in srgb, var(--success-color) 12%, transparent) !important;
+  border-color: color-mix(in srgb, var(--success-color) 24%, transparent) !important;
   color: #6ea73f !important;
 }
 
 :deep(.data-source-tag.refresh-tag) {
-  background-color: rgba(24, 144, 255, 0.12) !important;
-  border-color: rgba(24, 144, 255, 0.24) !important;
+  background-color: color-mix(in srgb, var(--primary-color) 12%, transparent) !important;
+  border-color: color-mix(in srgb, var(--primary-color) 24%, transparent) !important;
   color: #4f92d8 !important;
 }
 

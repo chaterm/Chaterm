@@ -255,11 +255,11 @@ onUnmounted(() => {
   max-height: 360px;
   background: var(--bg-color);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
   color: var(--text-color);
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 
   &__search {
     position: relative;
@@ -273,7 +273,7 @@ onUnmounted(() => {
     left: 16px;
     transform: translateY(-50%);
     color: var(--text-color-secondary, #8a94a6);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     pointer-events: none;
   }
 
@@ -281,11 +281,11 @@ onUnmounted(() => {
     width: 100%;
     height: 26px;
     padding: 0 8px 0 26px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color);
     background: var(--bg-color-secondary);
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     outline: none;
 
     &::placeholder {
@@ -353,7 +353,7 @@ onUnmounted(() => {
   &__clear {
     margin-left: auto;
     padding: 0;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color-secondary, #8a94a6);
     background: transparent;
     border: none;
@@ -376,11 +376,11 @@ onUnmounted(() => {
   &__btn {
     height: 24px;
     padding: 0 10px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color);
     background: transparent;
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
 
     &:hover {

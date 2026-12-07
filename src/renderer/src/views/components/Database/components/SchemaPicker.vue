@@ -58,13 +58,13 @@ const onChange = (e: Event) => {
 
 <style scoped lang="less">
 .db-picker {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   padding: 2px 6px;
   min-width: 120px;
   background: var(--bg-color);
   color: var(--text-color);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 
   &:disabled {
     opacity: 0.5;

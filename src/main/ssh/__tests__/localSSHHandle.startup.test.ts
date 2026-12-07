@@ -124,6 +124,22 @@ describe('localSSHHandle - local shell startup', () => {
     )
   })
 
+  it('never starts a Windows shell by bare name', async () => {
+    vi.mocked(os.platform).mockReturnValue('win32')
+    process.env.SYSTEMROOT = 'C:\\Windows'
+    const { registerLocalSSHHandlers } = await import('../localSSHHandle')
+    registerLocalSSHHandlers()
+    const connectHandler = ipcHandleMock.mock.calls.find(([channel]) => channel === 'local:connect')?.[1]
+
+    // Not installed anywhere on this machine: fall back to the system cmd.exe by absolute path
+    await connectHandler(null, { id: 'local-bare', shell: 'no-such-shell.exe' })
+    expect(spawnMock).toHaveBeenLastCalledWith('C:\\Windows\\System32\\cmd.exe', expect.any(Array), expect.any(Object))
+
+    // An absolute path is used as given
+    await connectHandler(null, { id: 'local-absolute', shell: 'D:\\shells\\nu.exe' })
+    expect(spawnMock).toHaveBeenLastCalledWith('D:\\shells\\nu.exe', expect.any(Array), expect.any(Object))
+  })
+
   it('does not inherit IDE terminal identity into local shells', async () => {
     process.env.TERM_PROGRAM = 'vscode'
     process.env.VSCODE_GIT_ASKPASS_NODE = '/Applications/Cursor.app/Contents/Frameworks/Cursor'

@@ -47,7 +47,7 @@
             :label-col="{ span: 0 }"
             :wrapper-col="{ span: 24 }"
           >
-            <a-spin />
+            <SkeletonRows :label="$t('ai.loading')" />
           </a-form-item>
           <a-form-item
             v-else-if="devices.length === 0"
@@ -162,6 +162,7 @@
 </template>
 
 <script setup lang="ts">
+import SkeletonRows from '@/components/global/skeleton/SkeletonRows.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
@@ -311,20 +312,20 @@ onMounted(() => {
     box-shadow: none !important;
   }
   .label-text {
-    font-size: 20px;
+    font-size: var(--font-size-xl);
     font-weight: bold;
     line-height: 1.3;
     color: var(--text-color);
   }
   .description {
     color: var(--text-color-secondary);
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
   .description-item {
     margin-bottom: 8px;
   }
   .trusted-count {
-    font-size: 14px;
+    font-size: var(--font-size-md);
     color: var(--text-color-secondary);
   }
   .trusted-count--right {
@@ -336,7 +337,7 @@ onMounted(() => {
   }
   .trusted-max-hint {
     margin-top: 4px;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     color: var(--warning-color);
     font-style: italic;
   }
@@ -354,7 +355,7 @@ onMounted(() => {
     justify-content: space-between;
     padding: 10px 12px;
     background-color: var(--hover-bg-color);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     border: 1px solid var(--border-color);
   }
   .device-info {
@@ -378,7 +379,7 @@ onMounted(() => {
       }
       &.device-info-row--sub,
       &.device-info-row--ua {
-        font-size: 13px;
+        font-size: var(--font-size-sm);
         color: var(--text-color-secondary);
       }
       .device-location {
@@ -391,15 +392,15 @@ onMounted(() => {
         color: var(--text-color-secondary);
       }
       .device-mac {
-        font-size: 13px;
+        font-size: var(--font-size-sm);
         color: var(--text-color-secondary);
       }
       .device-ip {
-        font-size: 13px;
+        font-size: var(--font-size-sm);
         color: var(--text-color-secondary);
       }
       .device-ua {
-        font-size: 12px;
+        font-size: var(--font-size-xs);
         color: var(--text-color-secondary, var(--text-color));
         max-width: 100%;
         overflow: hidden;

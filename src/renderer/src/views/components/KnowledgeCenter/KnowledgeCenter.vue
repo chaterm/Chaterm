@@ -65,6 +65,11 @@
           @drop.capture="handleTreeAreaDrop"
           @dragover.prevent
         >
+          <EmptyState
+            v-if="treeLoaded && filteredTreeData.length === 0"
+            compact
+            :title="nameSearch ? $t('common.noSearchResults') : $t('common.noData')"
+          />
           <a-directory-tree
             v-model:expanded-keys="expandedKeys"
             v-model:selected-keys="selectedKeys"
@@ -275,6 +280,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'v
 import { useI18n } from 'vue-i18n'
 import { message, Modal } from 'ant-design-vue'
 import eventBus from '@/utils/eventBus'
+import EmptyState from '@/components/global/empty-state/EmptyState.vue'
 import { getUser } from '@/api/user/user'
 import {
   CloudOutlined,
@@ -374,6 +380,8 @@ function importErrorMessage(err: unknown, forFolder: boolean): string {
 const expandedKeys = ref<string[]>([])
 const selectedKeys = ref<string[]>([])
 const treeData = ref<TreeNode[]>([])
+// False until the first load settles, so the empty state does not flash while loading.
+const treeLoaded = ref(false)
 const nameSearch = ref('')
 
 const editingKey = ref<string | null>(null)
@@ -434,6 +442,7 @@ async function refreshDir(relDir: string) {
   if (!relDir) {
     // Load entire tree from root
     treeData.value = await loadFullTree('')
+    treeLoaded.value = true
     return
   }
 
@@ -1273,8 +1282,8 @@ onBeforeUnmount(() => {
 
 <style scoped lang="less">
 // Local variables for consistent theme management
-@kb-primary-color: #1890ff;
-@kb-primary-hover: #40a9ff;
+@kb-primary-color: var(--primary-color);
+@kb-primary-hover: var(--primary-color-hover);
 
 // Mixin for common input styles in Knowledge Center
 .kb-transparent-input() {
@@ -1307,7 +1316,7 @@ onBeforeUnmount(() => {
 }
 
 .panel_title {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: 600;
   color: var(--text-color);
 }
@@ -1322,7 +1331,6 @@ onBeforeUnmount(() => {
 .transparent-Input {
   flex: 1;
   min-width: 0;
-  .kb-transparent-input();
 
   :deep(.ant-input-suffix) {
     color: var(--text-color-tertiary) !important;
@@ -1336,11 +1344,14 @@ onBeforeUnmount(() => {
   width: 30px !important;
   height: 30px;
   padding: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--bg-color-secondary) !important;
   border: 1px solid var(--border-color) !important;
   color: var(--text-color) !important;
-  transition: all 0.2s ease;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    border-color var(--motion-duration-base) var(--motion-ease);
   flex-shrink: 0;
 
   &:hover,
@@ -1375,7 +1386,7 @@ onBeforeUnmount(() => {
 
   /* Scrollbar styles - align with Workspace */
   &::-webkit-scrollbar {
-    width: 10px;
+    width: var(--scrollbar-size);
   }
 
   &::-webkit-scrollbar-track {
@@ -1385,7 +1396,7 @@ onBeforeUnmount(() => {
   &::-webkit-scrollbar-thumb {
     background-color: transparent;
     border-radius: 0;
-    transition: background-color 0.3s;
+    transition: background-color var(--motion-duration-slow) var(--motion-ease);
   }
 
   &.scrollbar-visible::-webkit-scrollbar-thumb {
@@ -1399,7 +1410,7 @@ onBeforeUnmount(() => {
   /* Firefox scrollbar styles */
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
-  transition: scrollbar-color 0.3s;
+  transition: scrollbar-color var(--motion-duration-slow) var(--motion-ease);
 
   &.scrollbar-visible {
     scrollbar-color: var(--border-color-light) transparent;
@@ -1413,7 +1424,7 @@ onBeforeUnmount(() => {
   padding: 10px 12px;
   margin: 0 8px 8px;
   background: var(--hover-bg-color, rgba(0, 0, 0, 0.04));
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   flex-shrink: 0;
 }
 
@@ -1446,19 +1457,19 @@ onBeforeUnmount(() => {
 }
 
 .kb-capacity-label {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
   font-weight: 500;
 }
 
 .kb-capacity-value {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color-secondary);
   margin-top: 2px;
 }
 
 .kb-capacity-detail-link {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--kb-primary-color);
   flex-shrink: 0;
   cursor: pointer;
@@ -1471,7 +1482,7 @@ onBeforeUnmount(() => {
 .kb-capacity-total {
   margin-top: 12px;
   text-align: right;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   color: var(--text-color);
 }
 
@@ -1506,7 +1517,7 @@ onBeforeUnmount(() => {
 
   .ant-tree-treenode {
     width: 100%;
-    // border-radius: 4px;
+    // border-radius: var(--radius-sm);
     border: 1px solid transparent;
     padding: 0 !important;
 
@@ -1522,7 +1533,7 @@ onBeforeUnmount(() => {
     // Node content wrapper styles
     .ant-tree-node-content-wrapper {
       width: 100%;
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       padding: 0;
 
       &:hover {
@@ -1535,7 +1546,7 @@ onBeforeUnmount(() => {
     &.ant-tree-treenode-selected,
     &:has(.context-menu-active) {
       background-color: rgba(24, 143, 255, 0.154) !important;
-      box-shadow: inset 0 0 0 1px rgba(24, 144, 255, 0.1);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-color) 10%, transparent);
       border-color: rgba(24, 143, 255, 0.75);
     }
   }
@@ -1601,7 +1612,7 @@ onBeforeUnmount(() => {
 }
 
 .kb-transfer-title {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1622,7 +1633,7 @@ onBeforeUnmount(() => {
   .shortcut-hint {
     margin-left: 16px;
     color: var(--text-color-tertiary);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     flex-shrink: 0;
   }
 }

@@ -1,7 +1,7 @@
 <template>
   <div
     class="input-send-container"
-    :class="{ 'is-edit-mode': mode === 'edit' }"
+    :class="{ 'is-edit-mode': mode === 'edit', 'is-collapsed': !hasAvailableModels }"
   >
     <div
       class="ai-tab-test-hook"
@@ -38,11 +38,12 @@
           :data-onboarding-id="item.uuid === 'localhost' || item.host === '127.0.0.1' ? 'ai-localhost-context' : undefined"
         >
           <template #icon>
-            <LaptopOutlined />
+            <ChatIcon name="host" />
           </template>
           {{ item.host }}
-          <CloseOutlined
+          <ChatIcon
             v-if="chatTypeValue === 'agent'"
+            name="close"
             class="tag-delete-btn"
             @click.stop="removeHost(item)"
           />
@@ -104,13 +105,20 @@
                   :aria-label="$t('ai.removeImage')"
                   @click.stop="removeImagePart(index)"
                 >
-                  <CloseOutlined />
+                  <ChatIcon name="close" />
                 </button>
               </a-tooltip>
             </div>
           </div>
         </div>
       </a-image-preview-group>
+      <div
+        v-if="imageParts.length > 0 && selectedModelIsTextOnly"
+        class="image-model-warning"
+        data-testid="ai-image-model-warning"
+      >
+        {{ $t('ai.modelNoImageSupport') }}
+      </div>
       <div class="chat-editable-wrapper">
         <div
           ref="editableRef"
@@ -132,6 +140,42 @@
         ></div>
       </div>
       <div class="input-controls">
+        <a-dropdown
+          :trigger="['click']"
+          placement="topLeft"
+          :disabled="responseLoading"
+        >
+          <a-button
+            :disabled="responseLoading"
+            size="small"
+            class="custom-round-button compact-button attach-button"
+            data-testid="attach-btn"
+            :title="attachButtonTitle"
+            :aria-label="attachButtonTitle"
+          >
+            <ChatIcon name="plus" />
+          </a-button>
+          <template #overlay>
+            <a-menu class="input-attach-menu">
+              <a-menu-item
+                key="image"
+                data-testid="attach-image"
+                @click="handleImageUpload"
+              >
+                <template #icon><ChatIcon name="image" /></template>
+                {{ $t('ai.uploadImage') }}
+              </a-menu-item>
+              <a-menu-item
+                key="file"
+                data-testid="attach-file"
+                @click="handleFileUpload"
+              >
+                <template #icon><ChatIcon name="paperclip" /></template>
+                {{ $t('ai.uploadFile') }}
+              </a-menu-item>
+            </a-menu>
+          </template>
+        </a-dropdown>
         <a-tooltip
           v-if="!isDatabaseWorkspace"
           :title="$t('ai.switchAiModeHint')"
@@ -175,10 +219,13 @@
           </a-select>
         </a-tooltip>
         <a-select
+          ref="modelSelectRef"
           v-model:value="chatAiModelValue"
           v-model:open="modelSelectOpen"
           size="small"
           class="model-select-responsive"
+          :class="{ 'show-selected-logo': showSelectedModelLogo }"
+          :title="chatAiModelValue"
           :style="{ width: `${modelSelectWidthPx}px` }"
           show-search
           :dropdown-match-select-width="false"
@@ -189,6 +236,10 @@
           @change="handleChatAiModelChange"
           @keydown.esc.stop
         >
+          <template #dropdownRender="{ menuNode }">
+            <component :is="menuNode" />
+            <ModelRunOptions :supported="runOptionsSupported" />
+          </template>
           <a-select-option
             v-for="(model, index) in AgentAiModelsOptions"
             :key="model.value"
@@ -198,13 +249,33 @@
               class="model-label select-option-label"
               :data-onboarding-id="index === 0 ? 'ai-model-option' : undefined"
             >
-              <img
+              <ModelLogo
+                :model-name="model.value"
+                :api-provider="model.apiProvider"
+              />
+              <ChatIcon
                 v-if="model.label.endsWith('-Thinking')"
-                src="@/assets/icons/thinking.svg"
-                alt="Thinking"
+                name="thinking"
                 class="thinking-icon"
               />
-              {{ model.label.replace(/-Thinking$/, '') }}
+              <span class="model-name">{{ model.label.replace(/-Thinking$/, '') }}</span>
+              <span
+                v-if="model.value === chatAiModelValue && runOptionsSupported && (selectedEffortLabel || fastMode)"
+                class="model-run-badges"
+                data-testid="model-run-badges"
+              >
+                <span
+                  v-if="selectedEffortLabel"
+                  class="model-run-badge"
+                  >{{ selectedEffortLabel }}</span
+                >
+                <ChatIcon
+                  v-if="fastMode"
+                  name="bolt"
+                  filled
+                  class="model-run-badge-icon"
+                />
+              </span>
             </span>
           </a-select-option>
           <a-select-option
@@ -231,7 +302,10 @@
                 </span>
               </template>
               <span class="model-label locked-label">
-                <LockOutlined class="locked-model-icon" />
+                <ChatIcon
+                  name="lock"
+                  class="locked-model-icon"
+                />
                 {{ name }}
                 <span
                   v-if="showLockedModelUpgradeTag"
@@ -275,36 +349,6 @@
                 />
               </svg>
             </div>
-          </a-tooltip>
-          <a-tooltip :title="$t('ai.uploadImage')">
-            <a-button
-              :disabled="responseLoading"
-              size="small"
-              class="custom-round-button compact-button"
-              @click="handleImageUpload"
-            >
-              <img
-                :src="imageIcon"
-                alt="image"
-                class="action-icon"
-                style="width: 14px; height: 14px"
-              />
-            </a-button>
-          </a-tooltip>
-          <a-tooltip :title="$t('ai.uploadFile')">
-            <a-button
-              :disabled="responseLoading"
-              size="small"
-              class="custom-round-button compact-button"
-              @click="handleFileUpload"
-            >
-              <img
-                :src="uploadIcon"
-                alt="upload"
-                class="action-icon"
-                style="width: 14px; height: 14px"
-              />
-            </a-button>
           </a-tooltip>
           <a-tooltip
             v-if="showVoiceInput"
@@ -357,6 +401,7 @@
 import { computed, ref, watch, provide, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useElementSize } from '@vueuse/core'
 import { message, notification } from 'ant-design-vue'
 import VoiceInput from '../components/voice/voiceInput.vue'
 import ContextSelectPopup from '../components/ContextSelectPopup.vue'
@@ -365,18 +410,20 @@ import { useSessionState } from '../composables/useSessionState'
 import { useContext, contextInjectionKey } from '../composables/useContext'
 import { useCommandSelect, commandSelectInjectionKey } from '../composables/useCommandSelect'
 import { useModelConfiguration } from '../composables/useModelConfiguration'
+import { EFFORT_LEVELS, supportsRunOptions, useModelRunOptions } from '../composables/useModelRunOptions'
+import ModelLogo from './ModelLogo.vue'
+import ModelRunOptions from './ModelRunOptions.vue'
 import { useUserInteractions } from '../composables/useUserInteractions'
 import { parseContextDragPayload, useEditableContent } from '../composables/useEditableContent'
 import { AiTypeOptions } from '../composables/useEventBusListeners'
 import { AI_TAB_DEFAULT_WORKSPACE, type AiTabWorkspace } from '../workspace'
-import { copyImageToClipboard, formatTokenCount, getImageMediaType } from '../utils'
+import { copyImageToClipboard, formatTokenCount, getImageMediaType, isKnownTextOnlyModel, isSupportedImageType } from '../utils'
 import eventBus from '@/utils/eventBus'
 import type { ChatermApiReqInfo, ChatermMessage as StateChatermMessage } from '@shared/ExtensionMessage'
 import type { ContentPart, ContextDocRef, ContextPastChatRef, ContextCommandRef, ContextSkillRef, ImageContentPart } from '@shared/WebviewMessage'
 import type { HistoryItem, Host } from '../types'
-import { CloseOutlined, CopyOutlined, LaptopOutlined, LockOutlined } from '@ant-design/icons-vue'
-import uploadIcon from '@/assets/icons/upload.svg'
-import imageIcon from '@/assets/icons/image.svg'
+import { CopyOutlined } from '@ant-design/icons-vue'
+import ChatIcon from './ChatIcon.vue'
 import sendIcon from '@/assets/icons/send.svg'
 import stopIcon from '@/assets/icons/stop.svg'
 import { getAccountCenterUrl, getDeployStatus } from '@/utils/edition'
@@ -475,26 +522,33 @@ const resolveContextUsageFromMessages = (messages: Array<{ say?: string; text?: 
   return null
 }
 
+// Accumulated API cost of the conversation, summed over every request record.
+const sumApiCost = (messages: Array<{ say?: string; text?: unknown; content?: unknown }>): number => {
+  return messages.reduce((total, msg) => {
+    if (msg.say !== 'api_req_started' && msg.say !== 'deleted_api_reqs') return total
+    const cost = parseApiReqInfo(msg.text ?? msg.content)?.cost
+    return typeof cost === 'number' ? total + cost : total
+  }, 0)
+}
+
 // Context usage computed from latest api_req_started message.
 // Use the cached lastStateChatermMessages which persists across partialMessage updates,
 // then try current state, and finally fallback to chatHistory.
 const contextUsage = computed(() => {
-  // Prefer cached state chatermMessages (stable across partialMessage overwrites)
-  const cachedMessages = (currentTab.value?.session.lastStateChatermMessages ?? []) as StateChatermMessage[]
-  const cachedUsage = resolveContextUsageFromMessages(cachedMessages)
-  if (cachedUsage) return cachedUsage
+  const sources = [
+    // Prefer cached state chatermMessages (stable across partialMessage overwrites)
+    (currentTab.value?.session.lastStateChatermMessages ?? []) as StateChatermMessage[],
+    // Try current lastStreamMessage state (for initial load before any state is cached)
+    (currentTab.value?.session.lastStreamMessage?.state?.chatermMessages ?? []) as StateChatermMessage[],
+    // Fallback to local chat history (restored tabs)
+    currentTab.value?.session.chatHistory ?? []
+  ]
+  for (const messages of sources) {
+    const usage = resolveContextUsageFromMessages(messages)
+    if (usage) return { ...usage, cost: sumApiCost(messages) }
+  }
 
-  // Try current lastStreamMessage state (for initial load before any state is cached)
-  const stateMessages = (currentTab.value?.session.lastStreamMessage?.state?.chatermMessages ?? []) as StateChatermMessage[]
-  const stateUsage = resolveContextUsageFromMessages(stateMessages)
-  if (stateUsage) return stateUsage
-
-  // Fallback to local chat history (restored tabs)
-  const history = currentTab.value?.session.chatHistory ?? []
-  const historyUsage = resolveContextUsageFromMessages(history)
-  if (historyUsage) return historyUsage
-
-  return { used: 0, contextWindow: 0, percent: 0 }
+  return { used: 0, contextWindow: 0, percent: 0, cost: 0 }
 })
 
 const contextUsageColor = computed(() => {
@@ -509,8 +563,10 @@ const contextUsageTrackColor = computed(() => {
 })
 
 const contextUsageTooltip = computed(() => {
-  const { used, contextWindow, percent } = contextUsage.value
-  return `${percent}% - ${formatTokenCount(used)} / ${formatTokenCount(contextWindow)} context used`
+  const { used, contextWindow, percent, cost } = contextUsage.value
+  const usage = `${percent}% - ${formatTokenCount(used)} / ${formatTokenCount(contextWindow)} context used`
+  // Sub-dollar totals keep four decimals so a few cents of usage do not round to zero
+  return cost > 0 ? `${usage} · ${t('ai.sessionCost', { cost: `$${cost.toFixed(cost < 1 ? 4 : 2)}` })}` : usage
 })
 
 // Local hosts state for edit mode
@@ -624,10 +680,7 @@ const handleSendClick = async (type: string) => {
   if (props.mode !== 'edit' && isBusy && props.interruptAndSendIfBusy) {
     const content = extractPlainTextFromParts(inputParts.value).trim()
     if (!content && !hasSendableContent()) {
-      notification.warning({
-        message: t('ai.sendContentEmpty'),
-        duration: 2
-      })
+      message.warning(t('ai.sendContentEmpty'), 2)
       return
     }
     await props.interruptAndSendIfBusy(type)
@@ -638,10 +691,7 @@ const handleSendClick = async (type: string) => {
     const hasParts = hasSendableContent()
     const content = extractPlainTextFromParts(inputParts.value).trim()
     if (!content && !hasParts) {
-      notification.warning({
-        message: t('ai.sendContentEmpty'),
-        duration: 2
-      })
+      message.warning(t('ai.sendContentEmpty'), 2)
       return
     }
     // Pass the complete Host objects (not just host strings) along with contentParts
@@ -712,6 +762,7 @@ const {
 })
 
 const imageParts = computed(() => inputParts.value.filter((part): part is ImageContentPart => part.type === 'image'))
+const selectedModelIsTextOnly = computed(() => isKnownTextOnlyModel(String(chatAiModelValue.value ?? '')))
 
 // The preview mounts into a dedicated host so its toolbar can be styled and
 // extended without touching image previews elsewhere in the app.
@@ -757,7 +808,16 @@ const resolveKbAbsPath = async (relPath: string): Promise<string> => {
 
 const handleEditableDrop = async (e: DragEvent) => {
   const dragPayload = parseContextDragPayload(e.dataTransfer)
-  if (!dragPayload) return
+  if (!dragPayload) {
+    // Files dragged in from the operating system
+    const files = Array.from(e.dataTransfer?.files ?? [])
+    if (files.length === 0) return
+    e.preventDefault()
+    editableRef.value?.focus()
+    saveSelection()
+    await handleDroppedFiles(files)
+    return
+  }
 
   e.preventDefault()
   editableRef.value?.focus()
@@ -772,8 +832,12 @@ const handleEditableDrop = async (e: DragEvent) => {
 
   if (dragPayload.contextType === 'image') {
     try {
-      const res = await window.api.kbReadFile(dragPayload.relPath, 'base64')
       const mediaType = getImageMediaType(dragPayload.relPath)
+      if (!isSupportedImageType(mediaType)) {
+        notification.warning({ message: t('ai.imageUploadFailed'), description: t('ai.unsupportedImageType'), duration: 3 })
+        return
+      }
+      const res = await window.api.kbReadFile(dragPayload.relPath, 'base64')
       appendImagePart({
         type: 'image',
         mediaType,
@@ -937,8 +1001,8 @@ const hasAnyContext = computed(() => {
 const { AgentAiModelsOptions, lockedModels, budgetResetAt, showLockedModelUpgradeTag, hasAvailableModels, handleChatAiModelChange } =
   useModelConfiguration()
 
-/** Horizontal padding, arrow, and borders for Ant Design small Select (matches ~12px label). */
-const SELECT_CHROME_PX = 48
+/** Horizontal padding and arrow of the selects in the input controls (see the .input-controls select styles). */
+const SELECT_CHROME_PX = 32
 /** Extra width when the Thinking icon is shown in the selector (icon + margin). */
 const THINKING_ICON_SELECT_EXTRA_PX = 22
 /** Padding, scrollbars, and option chrome for dropdown list rows (beyond label text). */
@@ -947,6 +1011,21 @@ const DROPDOWN_ROW_CHROME_PX = 52
 const LOCK_ROW_ICON_EXTRA_PX = 22
 /** VIP tag width when shown in locked rows. */
 const VIP_TAG_ROW_EXTRA_PX = 36
+/** Narrowest model dropdown that fits the reasoning effort row in its footer. */
+const MODEL_DROPDOWN_MIN_WIDTH_PX = 300
+/** Vendor logo + margin in front of a model name. */
+const MODEL_LOGO_EXTRA_PX = 20
+/** Gap, horizontal padding and the 10px font scale of the effort badge in the selector. */
+const EFFORT_BADGE_CHROME_PX = 10
+const EFFORT_BADGE_FONT_SCALE = 10 / 12
+/** Fast mode icon + gap in the selector. */
+const FAST_BADGE_EXTRA_PX = 14
+
+const { effort, fastMode } = useModelRunOptions()
+const attachButtonTitle = computed(() => `${t('ai.uploadImage')} / ${t('ai.uploadFile')}`)
+const selectedModelOption = computed(() => AgentAiModelsOptions.value.find((m) => m.value === chatAiModelValue.value))
+const runOptionsSupported = computed(() => supportsRunOptions(selectedModelOption.value?.apiProvider))
+const selectedEffortLabel = computed(() => EFFORT_LEVELS.find((level) => level.value === effort.value)?.label)
 
 function measureUiTextWidthPx(text: string): number {
   if (!text) return 0
@@ -962,18 +1041,31 @@ const modeSelectWidthPx = computed(() => {
   const opt = AiTypeOptions.find((o) => o.value === chatTypeValue.value)
   const label = opt?.label ?? ''
   const w = Math.ceil(measureUiTextWidthPx(label)) + SELECT_CHROME_PX
-  return Math.min(Math.max(w, 72), 160)
+  return Math.min(Math.max(w, 56), 160)
 })
 
-const modelSelectWidthPx = computed(() => {
-  const v = chatAiModelValue.value
-  const opt = AgentAiModelsOptions.value.find((m) => m.value === v)
-  const raw = opt?.label ?? String(v ?? '')
+/** Width the selector needs for the full model name and badges, without the vendor logo. */
+const modelSelectContentWidthPx = computed(() => {
+  const raw = selectedModelOption.value?.label ?? String(chatAiModelValue.value ?? '')
   const display = raw.replace(/-Thinking$/, '')
   const thinkingExtra = raw.endsWith('-Thinking') ? THINKING_ICON_SELECT_EXTRA_PX : 0
-  const w = Math.ceil(measureUiTextWidthPx(display)) + SELECT_CHROME_PX + thinkingExtra
-  return Math.min(Math.max(w, 88), 360)
+  let badgesExtra = 0
+  if (runOptionsSupported.value) {
+    if (selectedEffortLabel.value) {
+      badgesExtra += Math.ceil(measureUiTextWidthPx(selectedEffortLabel.value) * EFFORT_BADGE_FONT_SCALE) + EFFORT_BADGE_CHROME_PX
+    }
+    if (fastMode.value) badgesExtra += FAST_BADGE_EXTRA_PX
+  }
+  return Math.ceil(measureUiTextWidthPx(display)) + SELECT_CHROME_PX + thinkingExtra + badgesExtra
 })
+
+// The selector asks for room for the logo too, but may be shrunk by the row or capped.
+const modelSelectWidthPx = computed(() => Math.min(Math.max(modelSelectContentWidthPx.value + MODEL_LOGO_EXTRA_PX, 88), 360))
+
+// Show the logo in the selector only when the width it actually got still fits the full name next to it.
+const modelSelectRef = ref()
+const { width: modelSelectActualWidthPx } = useElementSize(modelSelectRef, undefined, { box: 'border-box' })
+const showSelectedModelLogo = computed(() => modelSelectActualWidthPx.value >= modelSelectContentWidthPx.value + MODEL_LOGO_EXTRA_PX)
 
 const modeDropdownListWidthPx = computed(() => {
   let max = 0
@@ -990,7 +1082,7 @@ const modelDropdownListWidthPx = computed(() => {
     const raw = model.label
     const display = raw.replace(/-Thinking$/, '')
     const thinkingExtra = raw.endsWith('-Thinking') ? THINKING_ICON_SELECT_EXTRA_PX : 0
-    const w = Math.ceil(measureUiTextWidthPx(display)) + DROPDOWN_ROW_CHROME_PX + thinkingExtra
+    const w = Math.ceil(measureUiTextWidthPx(display)) + DROPDOWN_ROW_CHROME_PX + MODEL_LOGO_EXTRA_PX + thinkingExtra
     max = Math.max(max, w)
   }
   const vipExtra = showLockedModelUpgradeTag.value ? VIP_TAG_ROW_EXTRA_PX : 0
@@ -998,7 +1090,7 @@ const modelDropdownListWidthPx = computed(() => {
     const w = Math.ceil(measureUiTextWidthPx(name)) + DROPDOWN_ROW_CHROME_PX + LOCK_ROW_ICON_EXTRA_PX + vipExtra
     max = Math.max(max, w)
   }
-  return Math.min(Math.max(max, 120), 720)
+  return Math.min(Math.max(max, MODEL_DROPDOWN_MIN_WIDTH_PX), 720)
 })
 
 const modeDropdownStyle = computed((): CSSProperties => {
@@ -1046,6 +1138,7 @@ const {
   handleTranscriptionComplete,
   handleTranscriptionError,
   handleFileUpload,
+  handleDroppedFiles,
   handleImageUpload,
   handleImageSelected,
   hasClipboardImages,
@@ -1193,17 +1286,17 @@ onBeforeUnmount(() => {
   scrollbar-color: var(--border-color) var(--bg-color-secondary);
 
   &::-webkit-scrollbar {
-    width: 6px;
+    width: var(--scrollbar-size);
   }
 
   &::-webkit-scrollbar-track {
     background: var(--bg-color-secondary);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
   }
 
   &::-webkit-scrollbar-thumb {
     background-color: var(--border-color);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
 
     &:hover {
       background-color: var(--border-color-light);
@@ -1211,59 +1304,70 @@ onBeforeUnmount(() => {
   }
 
   :deep(.ant-tag) {
-    font-size: 10px;
-    padding: 0 6px;
+    font-size: var(--font-size-2xs);
+    padding: 0 8px;
     height: 16px;
     line-height: 16px;
     display: flex;
     align-items: center;
-    margin-left: 2px;
-    margin-bottom: 2px;
+    gap: 4px;
+    margin: 0;
     vertical-align: middle;
-    background-color: var(--bg-color-secondary) !important;
-    border: 1px solid var(--border-color) !important;
+    // A filled pill, so a tag reads as a chip against the input surface.
+    background-color: var(--hover-bg-color) !important;
+    border: none !important;
+    border-radius: var(--radius-full);
     color: var(--text-color) !important;
 
-    .anticon-laptop {
-      color: #1890ff !important;
+    .chat-icon[data-icon='host'] {
+      color: var(--primary-color) !important;
     }
 
-    .anticon-file-text {
-      color: #52c41a !important;
+    .chat-icon[data-icon='file'] {
+      color: var(--success-color) !important;
     }
 
-    .anticon-message {
+    .chat-icon[data-icon='message'] {
       color: #722ed1 !important;
     }
   }
 
   .context-tag {
     position: relative;
-    padding-right: 20px !important;
     height: 20px !important;
     line-height: 20px !important;
-    padding-top: 2px !important;
-    padding-bottom: 2px !important;
     max-width: 150px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 
+    // The remove button takes the place of the host icon while the tag is
+    // hovered, so no room is reserved for it and tags keep an even padding.
     .tag-delete-btn {
       position: absolute;
-      right: 4px;
+      left: 7px;
       top: 50%;
       transform: translateY(-50%);
-      font-size: 8px;
-      color: var(--text-color-tertiary);
+      font-size: var(--font-size-xs);
+      color: var(--text-color-secondary);
       cursor: pointer;
-      padding: 1px;
-      border-radius: 2px;
-      transition: all 0.2s ease;
+      opacity: 0;
+      transition:
+        color var(--motion-duration-fast) var(--motion-ease),
+        opacity var(--motion-duration-fast) var(--motion-ease);
 
       &:hover {
-        color: #ff4d4f;
-        background-color: rgba(255, 77, 79, 0.1);
+        color: var(--error-color, #ff4d4f);
+      }
+    }
+
+    &:has(.tag-delete-btn):hover {
+      .chat-icon[data-icon='host'] {
+        visibility: hidden;
+      }
+
+      .tag-delete-btn {
+        opacity: 1;
       }
     }
   }
@@ -1279,10 +1383,12 @@ onBeforeUnmount(() => {
   border: 1px solid var(--border-color) !important;
   color: var(--text-color) !important;
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   padding: 2px 6px;
-  border-radius: 4px;
-  transition: all 0.2s ease;
+  border-radius: var(--radius-sm);
+  transition:
+    background-color var(--motion-duration-base) var(--motion-ease),
+    border-color var(--motion-duration-base) var(--motion-ease);
   height: 20px;
   line-height: 20px;
   display: inline-flex;
@@ -1303,12 +1409,12 @@ onBeforeUnmount(() => {
   gap: 4px;
   // Make the input area stand out from the message list while staying theme-friendly.
   background-color: var(--bg-color-secondary);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-color-light);
   transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease,
-    background-color 0.2s ease;
+    border-color var(--motion-duration-base) var(--motion-ease),
+    box-shadow var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease);
   width: calc(100% - 16px);
   margin: 4px 8px 8px 8px;
 
@@ -1319,12 +1425,22 @@ onBeforeUnmount(() => {
     background-color: transparent;
   }
 
+  // Without a model there is no input to show; hide the empty box so its border
+  // does not remain as a stray line under the "no model" notice.
+  &.is-collapsed {
+    display: none;
+  }
+
+  // A faint top highlight lifts the surface on dark themes, where a drop
+  // shadow is barely visible.
   .theme-dark & {
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.04),
+      var(--shadow-sm);
   }
 
   .theme-light & {
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--shadow-sm);
 
     :deep(.mention-chip) {
       background-image: none;
@@ -1333,7 +1449,8 @@ onBeforeUnmount(() => {
   }
 
   &:focus-within {
-    border-color: rgba(24, 143, 255, 0.75);
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 10%, transparent);
   }
 
   .chat-editable-wrapper {
@@ -1351,8 +1468,8 @@ onBeforeUnmount(() => {
     outline: none;
     background-color: transparent;
     color: var(--text-color);
-    font-size: 12px;
-    line-height: 1.5;
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
   }
 
   .chat-editable.is-empty::before {
@@ -1372,12 +1489,12 @@ onBeforeUnmount(() => {
     margin: 0;
     height: 18px;
     line-height: 18px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background-color: var(--hover-bg-color);
     background-image: linear-gradient(135deg, rgba(59, 130, 246, 0.32), rgba(59, 130, 246, 0.12));
     border: 1px solid transparent;
     color: var(--text-color);
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     user-select: none;
     vertical-align: middle;
     transform: translateY(-1px);
@@ -1393,15 +1510,15 @@ onBeforeUnmount(() => {
   }
 
   :deep(.mention-chip-doc) .mention-icon {
-    color: #52c41a;
+    color: var(--success-color);
   }
 
   :deep(.mention-chip-chat) .mention-icon {
-    color: #52c41a;
+    color: var(--success-color);
   }
 
   :deep(.mention-icon-svg) {
-    filter: var(--icon-filter);
+    color: var(--text-color);
   }
 
   :deep(.mention-label) {
@@ -1413,13 +1530,13 @@ onBeforeUnmount(() => {
 
   :deep(.mention-remove) {
     cursor: pointer;
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     color: var(--text-color-tertiary);
     padding: 0 2px;
   }
 
   :deep(.mention-remove:hover) {
-    color: #ff4d4f;
+    color: var(--error-color);
   }
 
   // Attached images sit in a strip above the text, like Codex desktop.
@@ -1430,11 +1547,17 @@ onBeforeUnmount(() => {
     padding: 8px 12px 0;
   }
 
+  .image-model-warning {
+    padding: 4px 12px 0;
+    font-size: var(--font-size-2xs);
+    color: var(--warning-color);
+  }
+
   .image-attachment {
     position: relative;
     width: 64px;
     height: 64px;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     border: 1px solid var(--border-color);
     overflow: hidden;
     background-color: var(--hover-bg-color);
@@ -1468,7 +1591,7 @@ onBeforeUnmount(() => {
     display: flex;
     gap: 4px;
     opacity: 0;
-    transition: opacity 0.15s ease;
+    transition: opacity var(--motion-duration-fast) var(--motion-ease);
   }
 
   .image-attachment-action {
@@ -1482,7 +1605,7 @@ onBeforeUnmount(() => {
     border-radius: 50%;
     background-color: rgba(0, 0, 0, 0.65);
     color: #fff;
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     cursor: pointer;
 
     &:hover {
@@ -1509,9 +1632,13 @@ onBeforeUnmount(() => {
     gap: 4px;
   }
 
-  .ant-select:first-child {
+  .attach-button {
     flex-shrink: 0;
-    min-width: 72px;
+    font-size: var(--font-size-sm);
+  }
+
+  .ai-mode-select {
+    flex-shrink: 0;
   }
 
   .model-select-responsive {
@@ -1527,7 +1654,11 @@ onBeforeUnmount(() => {
       text-overflow: ellipsis;
       white-space: nowrap;
       overflow: hidden;
-      padding-right: 24px !important;
+    }
+
+    // In the selector the vendor logo gives way to the model name when the row is too narrow for both.
+    &:not(.show-selected-logo) :deep(.ant-select-selection-item .model-logo) {
+      display: none;
     }
   }
 
@@ -1535,20 +1666,22 @@ onBeforeUnmount(() => {
     :deep(.ant-select-selector) {
       background-color: transparent !important;
       border: none !important;
-      border-radius: 4px !important;
-      color: var(--text-color) !important;
+      border-radius: var(--radius-sm) !important;
       height: 24px !important;
       line-height: 24px !important;
+      // Tighter than the Ant Design default so the model name keeps more of the row.
+      padding: 0 6px !important;
     }
 
     :deep(.ant-select-selection-item) {
       pointer-events: none;
-      font-size: 12px !important;
-      color: var(--text-color) !important;
+      font-size: var(--font-size-xs) !important;
+      padding-inline-end: 16px !important;
     }
 
     :deep(.ant-select-arrow) {
       color: var(--text-color-tertiary) !important;
+      inset-inline-end: 6px;
     }
 
     &:hover {
@@ -1576,7 +1709,7 @@ onBeforeUnmount(() => {
     justify-content: center;
     cursor: default;
     opacity: 0.7;
-    transition: opacity 0.2s;
+    transition: opacity var(--motion-duration-base) var(--motion-ease);
 
     &:hover {
       opacity: 1;
@@ -1587,12 +1720,16 @@ onBeforeUnmount(() => {
     height: 18px;
     width: 18px;
     padding: 0;
-    border-radius: 4px;
-    font-size: 10px;
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-3xs);
     background-color: transparent;
     border: none;
     color: var(--text-color);
-    transition: all 0.2s ease;
+    transition:
+      background-color var(--motion-duration-base) var(--motion-ease),
+      box-shadow var(--motion-duration-base) var(--motion-ease),
+      opacity var(--motion-duration-base) var(--motion-ease),
+      transform var(--motion-duration-base) var(--motion-ease);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1626,22 +1763,43 @@ onBeforeUnmount(() => {
         filter: none;
       }
     }
-
-    .action-icon {
-      .theme-dark & {
-        filter: none;
-      }
-      .theme-light & {
-        filter: brightness(0) saturate(100%);
-        opacity: 0.6;
-      }
-    }
   }
 }
 
 .model-label {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: top;
+}
+
+.model-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.model-run-badges {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+}
+
+.model-run-badge {
+  padding: 0 3px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-3xs);
+  line-height: 14px;
+  color: var(--primary-color);
+  background-color: color-mix(in srgb, var(--primary-color) 15%, transparent);
+}
+
+.model-run-badge-icon {
+  font-size: var(--font-size-3xs);
+  color: var(--primary-color);
 }
 
 .locked-label {
@@ -1650,17 +1808,17 @@ onBeforeUnmount(() => {
 
 .locked-model-icon {
   margin-right: 6px;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: var(--text-color-tertiary, #8c8c8c);
 }
 
 .locked-vip-tag {
   margin-left: 6px;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   padding: 0 4px;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background-color: rgba(42, 130, 228, 0.15);
-  color: #1890ff;
+  color: var(--primary-color);
   font-weight: 600;
   line-height: 16px;
 }
@@ -1671,15 +1829,12 @@ onBeforeUnmount(() => {
 }
 
 .locked-model-upgrade-link:hover {
-  color: #1890ff;
+  color: var(--primary-color);
 }
 
 .thinking-icon {
-  width: 16px;
-  height: 16px;
   margin-right: 6px;
-  filter: var(--icon-filter);
-  transition: filter 0.2s ease;
+  font-size: var(--font-size-md);
 }
 
 .processing-indicator {
@@ -1693,8 +1848,8 @@ onBeforeUnmount(() => {
   height: 12px;
   border-radius: 50%;
   border: 2px solid transparent;
-  border-top-color: #1890ff;
-  border-right-color: #40a9ff;
+  border-top-color: var(--primary-color);
+  border-right-color: var(--primary-color-hover);
   border-bottom-color: #69c0ff;
   animation: processing-spin 0.8s linear infinite;
 }
@@ -1709,8 +1864,8 @@ onBeforeUnmount(() => {
 }
 
 .processing-text {
-  font-size: 10px;
-  background: linear-gradient(90deg, #1890ff, #40a9ff, #69c0ff, #1890ff);
+  font-size: var(--font-size-2xs);
+  background: linear-gradient(90deg, var(--primary-color), var(--primary-color-hover), #69c0ff, var(--primary-color));
   background-size: 300% auto;
   -webkit-background-clip: text;
   background-clip: text;
@@ -1734,7 +1889,7 @@ onBeforeUnmount(() => {
 .input-controls-select-dropdown {
   .ant-select-item,
   .ant-select-item-option {
-    font-size: 12px !important;
+    font-size: var(--font-size-xs) !important;
     white-space: nowrap !important;
   }
 
@@ -1745,19 +1900,17 @@ onBeforeUnmount(() => {
   }
 }
 
-// Locked model tooltip - match dropdown dark theme
+// The effort and fast mode badges belong to the selector only; the dropdown has its own footer for them.
+.input-controls-model-dropdown .model-run-badges {
+  display: none;
+}
+
+// Locked model tooltip: surface, text color and border come from the shared tooltip style
 .locked-model-tooltip {
   .ant-tooltip-inner {
-    background-color: var(--bg-color-secondary) !important;
-    border: 1px solid var(--border-color) !important;
-    color: var(--text-color) !important;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     box-shadow: var(--box-shadow);
     white-space: pre-line;
-  }
-  .ant-tooltip-arrow::before {
-    background: var(--bg-color-secondary) !important;
-    border-color: var(--border-color) !important;
   }
 }
 

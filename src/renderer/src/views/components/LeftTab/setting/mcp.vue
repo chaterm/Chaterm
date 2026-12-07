@@ -101,9 +101,9 @@
     </a-card>
 
     <div class="server-list">
-      <a-empty
+      <EmptyState
         v-if="displayServers.length === 0"
-        :description="$t('mcp.noServers')"
+        :title="$t('mcp.noServers')"
       />
 
       <a-card
@@ -145,15 +145,23 @@
                   >
                     <EditOutlined />
                   </a-button>
-                  <a-button
-                    size="small"
-                    type="text"
-                    danger
+                  <a-popconfirm
+                    :title="$t('mcp.deleteServerConfirm', { name: server.name })"
+                    :ok-text="$t('common.delete')"
+                    :cancel-text="$t('common.cancel')"
+                    ok-type="danger"
                     :disabled="loadingServers.has(server.name)"
-                    @click="confirmDeleteServer(server.name)"
+                    @confirm="deleteServer(server.name)"
                   >
-                    <DeleteOutlined />
-                  </a-button>
+                    <a-button
+                      size="small"
+                      type="text"
+                      danger
+                      :disabled="loadingServers.has(server.name)"
+                    >
+                      <DeleteOutlined />
+                    </a-button>
+                  </a-popconfirm>
                   <a-switch
                     :checked="!server.disabled"
                     :loading="loadingServers.has(server.name)"
@@ -203,6 +211,11 @@
                           :status="isToolEnabled(server.name, tool.name) ? 'success' : 'default'"
                           class="tool-state-badge"
                         />
+                        <span
+                          v-if="tool.readOnly"
+                          class="tool-readonly-badge"
+                          >{{ $t('mcp.readOnly') }}</span
+                        >
                       </div>
                       <div
                         v-if="tool.description"
@@ -243,12 +256,11 @@
                       </a-collapse>
                     </div>
                   </div>
-                  <div
+                  <EmptyState
                     v-else
-                    class="empty-state"
-                  >
-                    {{ $t('mcp.noTools') }}
-                  </div>
+                    compact
+                    :title="$t('mcp.noTools')"
+                  />
                 </a-tab-pane>
 
                 <a-tab-pane
@@ -283,12 +295,11 @@
                       </div>
                     </div>
                   </div>
-                  <div
+                  <EmptyState
                     v-else
-                    class="empty-state"
-                  >
-                    {{ $t('mcp.noResources') }}
-                  </div>
+                    compact
+                    :title="$t('mcp.noResources')"
+                  />
                 </a-tab-pane>
               </a-tabs>
             </div>
@@ -300,8 +311,9 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/global/empty-state/EmptyState.vue'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { Modal, notification } from 'ant-design-vue'
+import { message, notification } from 'ant-design-vue'
 import { mcpConfigService } from '@/services/mcpService'
 import { useI18n } from 'vue-i18n'
 import eventBus from '@/utils/eventBus'
@@ -399,7 +411,7 @@ const copyExternalConfig = async () => {
       2
     )
   )
-  notification.success({ message: t('mcp.copied') })
+  message.success(t('mcp.copied'))
 }
 
 // Prompt for coding agents; kept in English on purpose so every agent parses it the same way
@@ -423,7 +435,7 @@ const installInstructions = computed(() =>
 
 const copyInstallInstructions = async () => {
   await navigator.clipboard.writeText(installInstructions.value)
-  notification.success({ message: t('mcp.copied') })
+  message.success(t('mcp.copied'))
 }
 
 // Get status badge color
@@ -493,22 +505,11 @@ const toggleServerDisabled = async (name: string, disabled: boolean) => {
   }
 }
 
-// Confirm delete server
-const confirmDeleteServer = (name: string) => {
-  Modal.confirm({
-    title: t('mcp.confirmDelete'),
-    content: t('mcp.deleteServerConfirm', { name }),
-    onOk: () => deleteServer(name)
-  })
-}
-
 // Delete server
 const deleteServer = async (name: string) => {
   try {
     await mcpConfigService.deleteServer(name)
-    notification.success({
-      message: t('mcp.deleteSuccess')
-    })
+    message.success(t('mcp.deleteSuccess'))
   } catch (error) {
     logger.error('Failed to delete server', { error: error })
     const errorMessage = error instanceof Error ? error.message : String(error)
@@ -638,15 +639,15 @@ onBeforeUnmount(() => {
 .mcp-toolbar-card {
   margin-bottom: 20px;
   background-color: var(--bg-color);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
 
   :deep(.ant-card-body) {
     background-color: var(--card-bg);
-    transition: background-color 0.3s ease;
+    transition: background-color var(--motion-duration-slow) var(--motion-ease);
     padding: 20px;
     border: 1px solid rgba(128, 128, 128, 0.1);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
   }
 
   .mcp-toolbar {
@@ -662,14 +663,14 @@ onBeforeUnmount(() => {
       gap: 4px;
 
       .toolbar-title {
-        font-size: 16px;
+        font-size: var(--font-size-lg);
         font-weight: 600;
         color: var(--text-color);
         line-height: 1.4;
       }
 
       .toolbar-description {
-        font-size: 12px;
+        font-size: var(--font-size-xs);
         color: var(--text-color-secondary);
         line-height: 1.5;
         opacity: 0.8;
@@ -680,17 +681,22 @@ onBeforeUnmount(() => {
       height: 36px;
       padding: 0 20px;
       font-weight: 500;
-      border-radius: 6px;
+      border-radius: var(--radius-md);
       display: flex;
       align-items: center;
       gap: 8px;
-      box-shadow: 0 2px 4px rgba(24, 144, 255, 0.15);
-      transition: all 0.3s ease;
+      box-shadow: 0 2px 4px color-mix(in srgb, var(--primary-color) 15%, transparent);
+      transition:
+        color var(--motion-duration-slow) var(--motion-ease),
+        background-color var(--motion-duration-slow) var(--motion-ease),
+        box-shadow var(--motion-duration-slow) var(--motion-ease),
+        opacity var(--motion-duration-slow) var(--motion-ease),
+        transform var(--motion-duration-slow) var(--motion-ease);
       flex-shrink: 0;
 
       &:hover {
         transform: translateY(-1px);
-        box-shadow: 0 4px 8px rgba(24, 144, 255, 0.25);
+        box-shadow: 0 4px 8px color-mix(in srgb, var(--primary-color) 25%, transparent);
       }
 
       &:active {
@@ -725,9 +731,9 @@ onBeforeUnmount(() => {
     flex: 0 0 36px;
     height: 36px;
     place-items: center;
-    border-radius: 8px;
-    background: rgba(24, 144, 255, 0.12);
-    color: #1890ff;
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+    color: var(--primary-color);
     font-size: 18px;
   }
 
@@ -739,14 +745,14 @@ onBeforeUnmount(() => {
     gap: 4px;
 
     .toolbar-title {
-      font-size: 16px;
+      font-size: var(--font-size-lg);
       font-weight: 600;
       color: var(--text-color);
       line-height: 1.4;
     }
 
     .toolbar-description {
-      font-size: 12px;
+      font-size: var(--font-size-xs);
       color: var(--text-color-secondary);
       line-height: 1.5;
       opacity: 0.8;
@@ -760,11 +766,11 @@ onBeforeUnmount(() => {
 
   .external-mcp-status {
     color: var(--text-color-secondary);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     white-space: nowrap;
 
     &.enabled {
-      color: #52c41a;
+      color: var(--success-color);
     }
   }
 
@@ -777,7 +783,7 @@ onBeforeUnmount(() => {
   .external-mcp-field-label {
     margin-bottom: 8px;
     color: var(--text-color-secondary);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 
   .external-mcp-endpoint-row {
@@ -786,14 +792,14 @@ onBeforeUnmount(() => {
     padding: 0 4px 0 12px;
     gap: 8px;
     border: 1px solid rgba(128, 128, 128, 0.2);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: var(--bg-color-secondary);
   }
 
   .external-mcp-endpoint-icon {
     flex: 0 0 auto;
     color: var(--text-color-secondary);
-    font-size: 13px;
+    font-size: var(--font-size-sm);
   }
 
   .external-mcp-endpoint {
@@ -802,7 +808,7 @@ onBeforeUnmount(() => {
     overflow: hidden;
     color: var(--text-color);
     font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     text-overflow: ellipsis;
     white-space: nowrap;
     user-select: all;
@@ -814,7 +820,7 @@ onBeforeUnmount(() => {
     align-items: center;
     gap: 4px;
     color: var(--text-color);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
 
     &:hover {
       background-color: var(--hover-bg-color);
@@ -824,7 +830,7 @@ onBeforeUnmount(() => {
   .external-mcp-install {
     margin-top: 12px;
     border: 1px solid rgba(128, 128, 128, 0.2);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: var(--bg-color-secondary);
 
     :deep(.ant-collapse-item) {
@@ -835,7 +841,7 @@ onBeforeUnmount(() => {
       align-items: center;
       padding: 4px 4px 4px 12px;
       color: var(--text-color);
-      font-size: 12px;
+      font-size: var(--font-size-xs);
     }
 
     :deep(.ant-collapse-header-text) {
@@ -874,7 +880,7 @@ onBeforeUnmount(() => {
     overflow-x: auto;
     color: var(--text-color);
     font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     line-height: 1.6;
     white-space: pre-wrap;
     word-break: break-word;
@@ -904,15 +910,15 @@ onBeforeUnmount(() => {
 
 .server-card {
   background-color: var(--bg-color);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   transition:
-    opacity 0.3s ease,
-    transform 0.3s ease;
+    opacity var(--motion-duration-slow) var(--motion-ease),
+    transform var(--motion-duration-slow) var(--motion-ease);
 
   :deep(.ant-card-body) {
     background-color: var(--card-bg);
-    transition: background-color 0.3s ease;
+    transition: background-color var(--motion-duration-slow) var(--motion-ease);
     padding: 0;
   }
 
@@ -997,7 +1003,7 @@ onBeforeUnmount(() => {
         padding: 12px 0;
         margin: 0 20px 0 0;
         color: var(--text-color-secondary);
-        font-size: 13px;
+        font-size: var(--font-size-sm);
         font-weight: 500;
 
         &:hover {
@@ -1024,7 +1030,7 @@ onBeforeUnmount(() => {
         .resource-item {
           padding: 10px 0;
           // border-bottom: 1px solid rgba(128, 128, 128, 0.2);
-          transition: all 0.3s ease;
+          transition: border-color var(--motion-duration-slow) var(--motion-ease);
 
           &:last-child {
             border-bottom: none;
@@ -1056,16 +1062,16 @@ onBeforeUnmount(() => {
 
           .tool-icon,
           .resource-icon {
-            font-size: 14px;
+            font-size: var(--font-size-md);
           }
 
           .tool-name {
             font-weight: 500;
             color: var(--text-color);
-            font-size: 14px;
+            font-size: var(--font-size-md);
             cursor: pointer;
             user-select: none;
-            transition: opacity 0.2s ease;
+            transition: opacity var(--motion-duration-base) var(--motion-ease);
 
             &:hover {
               opacity: 0.7;
@@ -1075,18 +1081,27 @@ onBeforeUnmount(() => {
           .resource-name {
             font-weight: 500;
             color: var(--text-color);
-            font-size: 14px;
+            font-size: var(--font-size-md);
           }
 
           .tool-state-badge {
             margin-left: 4px;
+          }
+
+          .tool-readonly-badge {
+            padding: 0 6px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            color: var(--text-color-secondary);
+            font-size: var(--font-size-xs);
+            line-height: 18px;
           }
         }
 
         .tool-description,
         .resource-description {
           color: var(--text-color-secondary);
-          font-size: 13px;
+          font-size: var(--font-size-sm);
           line-height: 1.6;
           margin-bottom: 12px;
         }
@@ -1095,7 +1110,7 @@ onBeforeUnmount(() => {
           margin-top: 12px;
           background: transparent;
           border: 1px solid rgba(128, 128, 128, 0.15);
-          border-radius: 6px;
+          border-radius: var(--radius-md);
 
           :deep(.ant-collapse-item) {
             border: none;
@@ -1126,7 +1141,7 @@ onBeforeUnmount(() => {
           }
 
           .parameters-header {
-            font-size: 11px;
+            font-size: var(--font-size-2xs);
             font-weight: 600;
             color: var(--text-color-secondary);
             letter-spacing: 0.5px;
@@ -1145,7 +1160,7 @@ onBeforeUnmount(() => {
             }
 
             .parameter-name {
-              font-size: 13px;
+              font-size: var(--font-size-sm);
               font-weight: 500;
               color: #d97706;
               font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
@@ -1159,7 +1174,7 @@ onBeforeUnmount(() => {
             }
 
             .parameter-description {
-              font-size: 12px;
+              font-size: var(--font-size-xs);
               color: var(--text-color-secondary);
               line-height: 1.5;
               flex: 1;
@@ -1172,7 +1187,7 @@ onBeforeUnmount(() => {
           display: flex;
           gap: 8px;
           align-items: baseline;
-          font-size: 12px;
+          font-size: var(--font-size-xs);
 
           .uri-label {
             font-weight: 500;
@@ -1186,14 +1201,6 @@ onBeforeUnmount(() => {
             word-break: break-all;
           }
         }
-      }
-
-      .empty-state {
-        color: var(--text-color-secondary);
-        font-style: italic;
-        font-size: 13px;
-        text-align: center;
-        padding: 20px 0;
       }
     }
 
@@ -1212,12 +1219,12 @@ onBeforeUnmount(() => {
 
         .server-loading-spinner {
           :deep(.ant-spin-dot) {
-            font-size: 14px;
+            font-size: var(--font-size-md);
           }
         }
 
         .server-name {
-          font-size: 16px;
+          font-size: var(--font-size-lg);
           font-weight: 600;
           color: var(--text-color);
         }
@@ -1240,7 +1247,12 @@ onBeforeUnmount(() => {
           padding: 4px 8px;
           height: 28px;
           color: var(--text-color-secondary);
-          transition: all 0.2s ease;
+          transition:
+            color var(--motion-duration-base) var(--motion-ease),
+            background-color var(--motion-duration-base) var(--motion-ease),
+            box-shadow var(--motion-duration-base) var(--motion-ease),
+            opacity var(--motion-duration-base) var(--motion-ease),
+            transform var(--motion-duration-base) var(--motion-ease);
 
           &:hover:not(:disabled) {
             color: var(--text-color);
@@ -1269,16 +1281,16 @@ onBeforeUnmount(() => {
 
     .server-error {
       padding: 8px 12px;
-      background-color: rgba(239, 68, 68, 0.1);
+      background-color: color-mix(in srgb, var(--error-color) 10%, transparent);
       border: 1px solid var(--error-color);
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       color: var(--error-color);
       margin: 0 12px 12px 12px;
       display: flex;
       align-items: flex-start;
       gap: 8px;
-      transition: background-color 0.3s ease;
-      font-size: 13px;
+      transition: background-color var(--motion-duration-slow) var(--motion-ease);
+      font-size: var(--font-size-sm);
 
       span {
         flex: 1;

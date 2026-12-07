@@ -591,11 +591,11 @@ onBeforeUnmount(() => {
   right: 20px;
   width: 320px;
   bottom: 20px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 12px;
   z-index: 100;
   background: linear-gradient(0deg, var(--hover-bg-color), var(--hover-bg-color)), var(--bg-color);
-  --sb-size: 10px;
+  --sb-size: var(--scrollbar-size-wide);
   --sb-track: rgba(0, 0, 0, 0.06);
   --sb-thumb: #bfbfbf;
   --sb-thumb-hover: #a8a8a8;
@@ -632,7 +632,7 @@ onBeforeUnmount(() => {
 }
 
 .collapse-btn :deep(.anticon) {
-  font-size: 14px;
+  font-size: var(--font-size-md);
 }
 
 .transfer-fab {
@@ -648,8 +648,8 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   background: var(--bg-color);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
-  transition: transform 0.15s ease;
+  box-shadow: var(--shadow-md);
+  transition: transform var(--motion-duration-fast) var(--motion-ease);
 }
 
 .transfer-fab:hover {
@@ -694,10 +694,10 @@ onBeforeUnmount(() => {
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 9px;
-  background: #ff4d4f;
+  border-radius: var(--radius-lg);
+  background: var(--error-color);
   color: #fff;
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   line-height: 18px;
   text-align: center;
   font-weight: 600;
@@ -717,7 +717,7 @@ onBeforeUnmount(() => {
 }
 
 .label {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
   margin-bottom: 10px;
 }
@@ -729,7 +729,7 @@ onBeforeUnmount(() => {
 }
 
 .subgroup-title {
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   color: var(--text-color);
   opacity: 0.85;
   margin: 6px 0;
@@ -767,7 +767,7 @@ onBeforeUnmount(() => {
 }
 
 .file-name {
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   flex: 1;
   white-space: nowrap;
   overflow: hidden;
@@ -777,7 +777,7 @@ onBeforeUnmount(() => {
 }
 
 .speed {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--button-bg-color) !important;
   font-family: tabular-nums, monospace;
   flex-shrink: 0;
@@ -857,18 +857,18 @@ onBeforeUnmount(() => {
 }
 
 .expand-btn :deep(.anticon) {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   transition: none !important;
 }
 
 .cancel-btn :deep(.anticon) {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   transition: none !important;
 }
 
 .message-row {
-  font-size: 12px;
-  color: #ff4d4f;
+  font-size: var(--font-size-xs);
+  color: var(--error-color);
   margin-top: 2px;
 }
 
@@ -880,7 +880,7 @@ onBeforeUnmount(() => {
 .file-progress.ant-progress-status-success :deep(.ant-progress-text),
 .file-progress.ant-progress-status-success :deep(.ant-progress-text .anticon),
 .file-progress.ant-progress-status-success :deep(.anticon) {
-  color: #52c41a !important;
+  color: var(--success-color) !important;
 }
 
 .file-progress :deep(.ant-progress:not(.ant-progress-status-success) .ant-progress-bg) {
@@ -888,15 +888,15 @@ onBeforeUnmount(() => {
 }
 
 .file-progress :deep(.ant-progress-status-success .ant-progress-bg) {
-  background-color: #52c41a !important;
+  background-color: var(--success-color) !important;
 }
 
 .file-progress :deep(.ant-progress-status-success .ant-progress-text) {
-  color: #52c41a !important;
+  color: var(--success-color) !important;
 }
 
 .file-progress :deep(.ant-progress-status-success .anticon) {
-  color: #52c41a !important;
+  color: var(--success-color) !important;
 }
 
 .transferBody::-webkit-scrollbar {

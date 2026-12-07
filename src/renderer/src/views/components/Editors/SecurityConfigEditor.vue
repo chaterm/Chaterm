@@ -251,7 +251,9 @@ const saveConfig = async () => {
     padding: 0 12px;
     background-color: var(--bg-color-vim-editor);
     border-bottom: 1px solid var(--border-color-light);
-    transition: all 0.3s ease;
+    transition:
+      background-color var(--motion-duration-slow) var(--motion-ease),
+      border-color var(--motion-duration-slow) var(--motion-ease);
 
     .toolbar-left {
       display: flex;
@@ -262,7 +264,7 @@ const saveConfig = async () => {
 
       .editor-title {
         cursor: default;
-        font-size: 11px;
+        font-size: var(--font-size-2xs);
         font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
         color: var(--text-color-secondary);
         overflow: hidden;
@@ -279,7 +281,7 @@ const saveConfig = async () => {
       justify-content: center;
       overflow: hidden;
       margin: 0 10px;
-      transition: opacity 0.3s ease;
+      transition: opacity var(--motion-duration-slow) var(--motion-ease);
     }
   }
 
@@ -297,7 +299,7 @@ const saveConfig = async () => {
       align-items: center;
       justify-content: center;
       color: var(--text-color-secondary);
-      font-size: 14px;
+      font-size: var(--font-size-md);
     }
 
     :deep(.monaco-editor-container) {
@@ -318,9 +320,9 @@ const saveConfig = async () => {
     padding: 8px 12px;
     background-color: #fff2f0;
     border: 1px solid #ffccc7;
-    border-radius: 4px;
-    color: #ff4d4f;
-    font-size: 12px;
+    border-radius: var(--radius-sm);
+    color: var(--error-color);
+    font-size: var(--font-size-xs);
     display: flex;
     align-items: center;
     gap: 8px;
@@ -328,9 +330,9 @@ const saveConfig = async () => {
 
     /* Adapt to theme */
     .theme-dark & {
-      background-color: rgba(255, 77, 79, 0.1);
-      border-color: rgba(255, 77, 79, 0.3);
-      color: #ff7875;
+      background-color: color-mix(in srgb, var(--error-color) 10%, transparent);
+      border-color: color-mix(in srgb, var(--error-color) 30%, transparent);
+      color: color-mix(in srgb, var(--error-color) 80%, white);
     }
   }
 }

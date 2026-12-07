@@ -299,7 +299,9 @@ const editorFilter = (action) => {
   padding: 0 10px;
   background-color: var(--bg-color-vim-editor);
   border-bottom: 1px solid var(--border-color-light);
-  transition: all 0.3s ease;
+  transition:
+    background-color var(--motion-duration-slow) var(--motion-ease),
+    border-color var(--motion-duration-slow) var(--motion-ease);
 }
 
 .toolbar-left,
@@ -315,12 +317,12 @@ const editorFilter = (action) => {
   justify-content: center;
   overflow: hidden;
   margin: 0 10px;
-  transition: opacity 0.3s ease;
+  transition: opacity var(--motion-duration-slow) var(--motion-ease);
 }
 
 .file-path {
   cursor: default;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   color: var(--text-color-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -333,20 +335,20 @@ const editorFilter = (action) => {
   align-items: center;
   padding: 4px 12px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  font-size: 13px;
-  transition: background-color 0.2s;
+  font-size: var(--font-size-sm);
+  transition: background-color var(--motion-duration-base) var(--motion-ease);
   margin-right: 4px;
 }
 
 .save-btn {
-  background-color: #1890ff;
+  background-color: var(--primary-color);
   color: white;
 }
 
 .save-btn:hover {
-  background-color: #40a9ff;
+  background-color: var(--primary-color-hover);
   color: white;
 }
 
@@ -364,16 +366,16 @@ const editorFilter = (action) => {
 
 .btn-icon {
   margin-right: 6px;
-  font-size: 14px;
+  font-size: var(--font-size-md);
 }
 
 .file-vim-content {
   background: var(--bg-color-vim-editor);
   padding: 4px;
   box-sizing: border-box;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   width: 1000px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-md);
   position: fixed;
   top: 12px;
   z-index: 1000;

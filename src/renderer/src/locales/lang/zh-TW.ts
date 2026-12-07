@@ -38,6 +38,9 @@ export default {
     saved: '已儲存',
     create: '建立',
     cancel: '取消',
+    discard: '放棄',
+    unsavedChangesTitle: '放棄未儲存的修改？',
+    unsavedChangesContent: '關閉後，已填寫的內容不會儲存。',
     done: '完成',
     remove: '刪除',
     noData: '暫無數據',
@@ -141,7 +144,33 @@ export default {
     welcome: '歡迎使用 Chaterm',
     searchPlaceholder: '搜尋終端內容...',
     searchPrevious: '上一個 (Shift+Enter)',
-    searchNext: '下一個 (Enter)'
+    searchNext: '下一個 (Enter)',
+    searchCaseSensitive: '區分大小寫',
+    searchWholeWord: '全字匹配',
+    searchRegex: '使用正規表示式',
+    selectAll: '全選',
+    explainSelection: '用 AI 解釋選取內容',
+    explainSelectionPrompt: '請解釋以下終端輸出：',
+    saveSelectionAsSnippet: '將選取內容儲存為快捷命令',
+    downloadSelectedPath: '下載選取的路徑',
+    exportScrollback: '匯出回捲內容到檔案',
+    exportScrollbackSuccess: '回捲內容已匯出',
+    exportScrollbackFailed: '匯出回捲內容失敗',
+    startSessionLog: '開始錄製工作階段日誌',
+    stopSessionLog: '停止錄製工作階段日誌',
+    sessionLogStarted: '工作階段日誌開始錄製：{path}',
+    sessionLogStopped: '工作階段日誌已儲存：{path}',
+    sessionLogFailed: '工作階段日誌錄製啟動失敗',
+    snippetSaved: '已儲存為快捷命令',
+    snippetSaveFailed: '儲存快捷命令失敗',
+    statusConnected: '已連線',
+    statusDisconnected: '已中斷',
+    statusRecording: '錄製中',
+    statusLatency: '連線延遲',
+    statusEncoding: '編碼',
+    statusSize: '終端尺寸（列 x 行）',
+    bellReceived: '終端響鈴',
+    commandFinished: '命令已完成，耗時 {duration}：{command}'
   },
   login: {
     enterprise: '企業版',
@@ -179,6 +208,12 @@ export default {
     deviceVerificationRequired: '在陌生設備上登錄，請使用驗證碼登錄的方式',
     loginFailed: '登錄失敗',
     externalLoginFailed: '啟動外部登錄失敗',
+    waitingForBrowser: '正在等待瀏覽器完成登入',
+    waitingForBrowserHint: '登入頁已在瀏覽器中開啟，完成後會自動回到這裡。',
+    reopenBrowser: '重新開啟',
+    cancelLogin: '取消',
+    showPassword: '顯示密碼',
+    hidePassword: '隱藏密碼',
     loginProcessFailed: '登錄處理失敗',
     accountLoginNotImplemented: '賬號密碼登錄功能暫未實現',
     databaseInitFailed: '數據庫初始化失敗',
@@ -260,7 +295,19 @@ export default {
     cursorStyleUnderline: '下劃線',
     cursorBlink: '是否開啟游標閃爍',
     lineHeight: '行高',
+    terminalPadding: '終端內邊距',
+    terminalColorScheme: '終端配色',
+    terminalColorSchemeFollowApp: '跟隨應用主題',
+    terminalColorSchemeImport: '匯入 iTerm2 配色',
+    terminalColorSchemeRemove: '刪除此配色',
+    terminalColorSchemeImportFailed: '匯入失敗：不是有效的 iTerm2 配色檔案',
+    contrastProtection: '對比度保護',
     localEcho: '啟用本地回顯',
+    terminalStatusBar: '顯示終端狀態列',
+    terminalNotification: '響鈴和長命令結束時提醒',
+    sessionLogAuto: '自動錄製工作階段日誌',
+    copyOnSelect: '選取文字時自動複製',
+    multilinePasteConfirm: '貼上多行內容前確認',
     mouseEvent: '滑鼠事件',
     middleMouseEvent: '鼠標中鍵事件',
     rightMouseEvent: '鼠標右鍵事件',
@@ -497,6 +544,8 @@ export default {
     ollamaBaseUrl: 'Ollama URL地址',
     ollamaBaseUrlPh: '請輸入URL地址',
     ollamaBaseUrlDescribe: 'Ollama 服務的基礎URL地址，默認為 http://localhost:11434',
+    ollamaInstalledModels: '已安裝的模型',
+    ollamaModelLoaded: '佔用記憶體：{size}',
     checkModelConfigFailMessage: '缺少必要的模型配置',
     checkModelConfigFailDescription: '請填寫必要的模型配置，設置->模型->添加模型->API 配置',
     noAvailableModelMessage: '沒有可用的模型',
@@ -569,6 +618,7 @@ export default {
     backgroundCustomUpload: '自訂上傳（支援JPG、PNG、WebP、GIF）',
     backgroundOpacity: '透明度',
     backgroundBrightness: '亮度',
+    backgroundBlur: '模糊度',
     saveBackgroundFailed: '保存背景圖片失敗'
   },
   extensions: {
@@ -672,7 +722,9 @@ export default {
   quickJump: {
     placeholder: '搜尋主機、標籤頁、快捷命令、知識庫',
     hosts: '主機',
-    tabs: '標籤頁'
+    tabs: '標籤頁',
+    navigate: '選擇',
+    open: '開啟'
   },
   shortcuts: {
     actions: {
@@ -890,6 +942,7 @@ export default {
     password: '密碼',
     copyPassword: '複製密碼',
     copyIp: '複製IP',
+    copySshCommand: '複製 SSH 指令',
     copyHostname: '複製主機名',
     copyPasswordSuccess: '密碼已複製',
     copySuccess: '已複製',
@@ -910,6 +963,8 @@ export default {
     validationPasswordCredentialRequired: '密碼憑據不能為空',
     validationPasswordCredentialUsernameRequired: '密碼憑據缺少用戶名，請前往憑據管理補充',
     pleaseInputAlias: '如 生產資料庫',
+    colorTag: '顏色標籤',
+    colorTagNone: '無',
     pleaseSelectGroup: '選擇或新建分組',
     newGroup: '新建分組',
     newGroupPlaceholder: '輸入分組名稱後按 Enter',
@@ -979,6 +1034,12 @@ export default {
     selectAllMatchingHosts: '全選搜尋結果',
     validationRemoteHostRequired: '遠程連接地址不能為空',
     validationPortRequired: '端口不能為空',
+    validationPortRange: '連接埠必須是 1 到 65535 之間的整數',
+    testConnection: '測試連線',
+    testConnectionSuccess: '連線成功',
+    testConnectionBastionSuccess: '已登入堡壘機，驗證通過',
+    testConnectionFailed: '連線失敗：{error}',
+    testConnectionTimeout: '連線逾時，請檢查位址、連接埠和網路',
     validationUsernameRequired: '用戶名不能為空',
     validationPasswordRequired: '密碼不能為空',
     validationKeychainRequired: '密鑰不能為空',
@@ -1088,6 +1149,9 @@ export default {
     importSuccessNeedPassword: '成功導入 {count} 個會話，請為需要的會話手動設置密碼'
   },
   ai: {
+    reasoningEffort: '推理強度',
+    outputSpeed: '速度',
+    fastMode: '快速',
     today: '今天',
     yesterday: '昨天',
     favorite: '收藏',
@@ -1137,12 +1201,22 @@ export default {
     addHost: '添加主機',
     processing: '處理中...',
     queuedMessages: '已排隊 · {count}',
+    backgroundCommands: '背景命令 · {count}',
+    backgroundCommandStop: '停止',
     queueSendNow: '立即傳送',
     queueRemove: '刪除排隊訊息',
     queueMore: '更多操作',
     queueEdit: '編輯',
     queueDragHandle: '拖曳排序',
-    searchHistoryPH: '請輸入',
+    searchHistoryPH: '搜尋標題或對話內容',
+    historySource: {
+      all: '全部',
+      manual: '手動',
+      scheduled: '排程任務'
+    },
+    historyRunCount: '{count} 次執行',
+    toolResultImage: '工具回傳的圖片',
+    modelNoImageSupport: '目前模型可能不支援圖片輸入，圖片可能被忽略或導致請求失敗',
     loading: '載入中...',
     loadMore: '載入更多',
     historyLoadHint: '還有更早的歷史訊息，向上捲動可繼續載入',
@@ -1155,6 +1229,10 @@ export default {
     forkConversationFailed: '建立分叉對話失敗',
     retry: '重試',
     taskCompleted: '任務已完成',
+    runSummary: '用時 {duration}，{count} 次工具呼叫',
+    runDurationMinutes: '{minutes} 分 {seconds} 秒',
+    runDurationSeconds: '{seconds} 秒',
+    sessionCost: '累計費用：{cost}',
     kbSearchProgressRunning: '正在檢索知識庫 · {seconds}秒',
     kbSearchProgressCompleted: '已完成知識庫檢索 · {seconds}秒',
     kbSearchProgressFailed: '知識庫檢索失敗 · {seconds}秒',
@@ -1288,10 +1366,37 @@ export default {
     selectAll: '全選',
     deselectAll: '取消全選',
     clearSelection: '清空',
+    selectedHostCount: '已選 {count} 台',
+    toggleGroupSelection: '選擇或取消該分組的全部主機',
     addSelected: '新增所選({count})',
     switchNotSupportAgent: '網路設備不支持 Agent 模式，已自動切換為 Command 模式',
     contextTruncating: '正在自動壓縮上下文資訊',
-    contextTruncated: '上下文資訊已自動壓縮'
+    contextTruncated: '上下文資訊已自動壓縮',
+    fileChangeNew: '新建',
+    fileChangeNoDiff: '無法顯示差異',
+    fileChangesSummary: '{count} 處檔案變更',
+    fileChangeRevert: '復原',
+    fileChangeRevertConfirm: '將該檔案還原為寫入前的內容？',
+    fileChangeReverted: '已復原',
+    fileChangeRevertError: {
+      conflict: '檔案在寫入後又被修改，未還原。',
+      failed: '檔案還原失敗。',
+      busy: '請等待 Agent 執行完成後再試。',
+      unavailable: '此變更已無法復原。'
+    },
+    subagentsTitle: '{count} 個子代理',
+    subagentStatus: {
+      queued: '排隊中',
+      running: '執行中',
+      success: '完成',
+      failed: '失敗',
+      timeout: '逾時',
+      cancelled: '已停止'
+    },
+    subagentLoading: '載入中...',
+    subagentNoSteps: '暫無內容',
+    subagentLoadFailed: '步驟載入失敗',
+    subagentOpenConversation: '開啟完整對話'
   },
   keyChain: {
     keyChain: '密鑰',
@@ -1317,6 +1422,12 @@ export default {
     alias: '別名',
     key: '密鑰',
     pleaseInput: '請輸入',
+    namePlaceholder: '如 prod-root',
+    usernamePlaceholder: '如 root',
+    privateKeyPlaceholder: '貼上私鑰內容，或在下方匯入金鑰檔案',
+    passwordCredentialHint: '儲存一組登入使用者名稱和密碼，新增主機時可直接選用，多台主機共用一份。',
+    keyCredentialHint: '儲存 SSH 私鑰，新增主機時可直接選用，多台主機共用一份。',
+    optional: '選填',
     name: '名稱',
     type: '類型：',
     deleteSuccess: '刪除憑據 {name} 成功',
@@ -1337,6 +1448,9 @@ export default {
     publicKeyContainsSpace: '公鑰不能包含空格',
     passphraseContainsSpace: '私鑰密碼不能包含空格',
     noKeys: '暫無密鑰',
+    hostCount: '使用主機：{count}',
+    unused: '未使用',
+    deleteInUseWarning: '有 {count} 台主機正在使用此憑據。',
     noCredentials: '暫無憑據'
   },
   userInfo: {
@@ -1492,6 +1606,15 @@ export default {
     collapseTransferList: '收起傳輸列表',
     expandTransferList: '展開傳輸列表',
     doubleClickToOpen: '雙擊打開',
+    bookmarks: '書籤',
+    addBookmark: '收藏目前目錄',
+    removeBookmark: '取消收藏',
+    noBookmarks: '尚無書籤',
+    recentDirectories: '最近造訪的目錄',
+    renameBookmark: '重新命名書籤',
+    bookmarkName: '書籤名稱',
+    imageTooLarge: '圖片過大，無法預覽（最大 20 MB）',
+    imagePreviewFailed: '圖片預覽失敗',
     sftpConnectFailed: 'SFTP連接失敗',
     noDataAvailable: '暫無數據，請先連接到服務器',
     pleaseInputNewFileName: '請輸入新檔名',
@@ -1583,6 +1706,13 @@ export default {
     connectingTo: '連接到 {ip}',
     welcomeMessage: '{username}, 歡迎您使用 Chaterm 智能終端',
     reconnecting: '正在重新連接...',
+    scrollToBottom: '回到底部',
+    pasteConfirm: {
+      title: '確認貼上多行內容',
+      description: '即將貼上 {count} 行內容，其中的換行可能會讓命令立即執行。',
+      truncated: '僅顯示前 {max} 行',
+      dontAskAgain: '不再提示'
+    },
     terminalConnectionError: '連接錯誤。請檢查終端服務器是否運行。',
     autoReconnect: {
       tag: '自動重連',
@@ -1715,6 +1845,123 @@ export default {
     seconds: '秒數',
     milliseconds: '毫秒數'
   },
+  notification: {
+    title: '通知',
+    description: '透過企業微信、釘釘或飛書的群組機器人 Webhook 接收排程任務和 AI 任務的通知。若機器人啟用了關鍵字驗證，請將關鍵字設為 Chaterm。',
+    add: '新增通知管道',
+    edit: '編輯通知管道',
+    empty: '尚無通知管道',
+    type: '類型',
+    types: {
+      wecom: '企業微信',
+      dingtalk: '釘釘',
+      feishu: '飛書'
+    },
+    name: '名稱',
+    namePlaceholder: '例如：維運告警群',
+    webhookUrl: 'Webhook 位址',
+    secret: '簽章密鑰',
+    secretPlaceholder: '機器人未啟用簽章時留空',
+    events: '通知事件',
+    event: {
+      scheduledTask: '排程任務執行結束',
+      aiTaskCompleted: 'AI 任務完成',
+      aiApprovalRequired: 'AI 任務等待審批'
+    },
+    noEvents: '未選擇事件',
+    test: '傳送測試',
+    testSent: '測試訊息已傳送',
+    deleteConfirm: '確定刪除通知管道「{name}」嗎？',
+    operationFailed: '操作失敗'
+  },
+  scheduledTask: {
+    title: '排程任務',
+    description: '依排程執行 Agent 任務。任務只在 Chaterm 開啟時執行，關閉期間錯過的執行不會補跑。',
+    add: '新增任務',
+    empty: '尚無排程任務',
+    name: '名稱',
+    prompt: '提示詞',
+    promptPlaceholder: '讓 Agent 做什麼，例如：檢查磁碟使用率，回報超過 80% 的分割區',
+    hosts: '主機',
+    hostsPlaceholder: '選擇主機',
+    schedule: '執行週期',
+    minute: '分鐘',
+    enabled: '啟用',
+    runHistory: '執行歷史',
+    noRuns: '尚無執行紀錄',
+    model: '模型',
+    modelDefault: '預設模型',
+    timeout: '執行時限（分鐘）',
+    cronPlaceholder: '分 時 日 月 週，例如 0 8 * * 1-5',
+    allowWrites: '允許寫入操作',
+    allowWritesDescription: '關閉時只執行唯讀指令，其餘指令一律拒絕並記錄在執行結果中。',
+    allowWritesConfirmTitle: '允許此任務修改你的主機？',
+    allowWritesConfirmContent:
+      '開啟後，此任務會在無人審批的情況下執行會修改所選主機的指令。被安全策略標記為危險的指令仍然會被拒絕。只對你完全信任的提示詞開啟。',
+    allowWritesConfirmOk: '允許寫入',
+    writesAllowedTag: '允許寫入',
+    readOnlyTag: '唯讀',
+    runNow: '立即執行',
+    deleteConfirm: '刪除排程任務「{name}」？',
+    nextRun: '下次執行',
+    lastRun: '上次執行',
+    neverRun: '尚未執行',
+    blockedCommands: '拒絕了 {count} 條指令',
+    runStarted: '已開始執行',
+    operationFailed: '操作失敗',
+    templates: {
+      title: '從範本開始',
+      systemHealth: {
+        name: '系統健康巡檢',
+        prompt:
+          '檢查 CPU 負載、記憶體和 swap 使用率、磁碟使用率以及運行時間。給出簡要總結，並標出異常的指標，例如負載高於 CPU 核心數、記憶體使用率超過 90% 或磁碟使用率超過 80%。'
+      },
+      diskUsage: {
+        name: '磁碟空間巡檢',
+        prompt: '檢查每個已掛載檔案系統的磁碟空間和 inode 使用率。對使用率超過 80% 的檔案系統，列出佔用最大的目錄和檔案，說明空間被什麼佔用。'
+      },
+      serviceStatus: {
+        name: '服務狀態巡檢',
+        prompt: '列出處於 failed 狀態的 systemd 單元，並檢查本機的關鍵服務是否在運行、連接埠是否在監聽。對未正常運行的服務，附上它最近的幾行日誌。'
+      },
+      securityAudit: {
+        name: '登入安全稽核',
+        prompt:
+          '審查最近 24 小時的登入情況：按來源 IP 統計的 SSH 登入失敗次數、來自異常位址的成功登入、sudo 使用記錄，以及新建或被修改的使用者帳號。報告所有可疑之處。'
+      },
+      logErrors: {
+        name: '系統日誌巡檢',
+        prompt:
+          '掃描最近 24 小時的系統日誌和核心日誌中的錯誤：OOM 終止行程、磁碟或檔案系統錯誤、服務當機和重啟。按問題類型彙總，給出次數和一條範例日誌。'
+      },
+      certExpiry: {
+        name: '憑證到期檢查',
+        prompt: '找出本機 Web 服務使用的 TLS 憑證並檢查到期時間。列出 30 天內到期的憑證，包括路徑、網域和剩餘天數。'
+      }
+    },
+    kind: {
+      once: '僅一次',
+      hourly: '每小時',
+      daily: '每天',
+      weekly: '每週',
+      cron: 'Cron 運算式'
+    },
+    weekday: {
+      0: '週日',
+      1: '週一',
+      2: '週二',
+      3: '週三',
+      4: '週四',
+      5: '週五',
+      6: '週六'
+    },
+    status: {
+      running: '執行中',
+      success: '成功',
+      failed: '失敗',
+      timeout: '逾時'
+    }
+  },
   mcp: {
     installInstructions: '安裝指令',
     copyInstallInstructions: '複製安裝指令',
@@ -1764,6 +2011,7 @@ export default {
     restartSuccess: '重啟成功',
     restartFailed: '重啟失敗',
     noTools: '暫無工具',
+    readOnly: '唯讀',
     noResources: '暫無資源',
     toolDescription: '工具描述',
     autoApproveHelp: '自動批准的工具將不需要用戶確認即可執行'
@@ -1900,6 +2148,8 @@ export default {
     manualInput: '手動',
     tuiNoticeNoAutoCancel: '檢測到全螢幕程式，請在終端中直接交互',
     cancelTip: '發送 Ctrl+C',
+    background: '轉背景',
+    backgroundTip: '不再等待該命令，命令繼續執行，AI 繼續後續步驟',
     exitKeyTip: '發送退出鍵: {key}'
   },
   k8s: {
