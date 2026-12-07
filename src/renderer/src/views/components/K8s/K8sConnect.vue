@@ -3,6 +3,7 @@
     ref="containerRef"
     class="k8s-terminal-container"
     :class="{ 'transparent-bg': isTransparent, 'theme-light': isLightTheme }"
+    :style="containerStyle"
   >
     <div
       ref="terminalRef"
@@ -22,7 +23,7 @@ import { userConfigStore } from '@/store/userConfigStore'
 import { useK8sStore } from '@/store/k8sStore'
 import { userConfigStore as serviceUserConfig } from '@/services/userConfigStoreService'
 import { getActualTheme } from '@/utils/themeUtils'
-import { getResolvedTerminalTheme } from '@/themes/terminalTheme'
+import { getResolvedTerminalTheme, withZeroAlpha } from '@/themes/terminalTheme'
 import type { ThemeId, ThemeChangePayload } from '../../../../../shared/themes/types'
 import eventBus from '@/utils/eventBus'
 import { getLastNonEmptyLine, isTerminalPromptLine } from '@views/components/Ssh/utils/terminalPrompt'
@@ -72,6 +73,13 @@ const cleanupFns: Array<() => void> = []
 let userConfig: any = null
 
 const isTransparent = computed(() => !!configStore.getUserConfig.background.image)
+// Background of the theme last handed to xterm, before it is cleared over an image.
+const terminalBackground = ref('')
+// Over a background image the stylesheets force xterm's layers transparent, so
+// the container paints the translucent terminal background instead.
+const containerStyle = computed(() =>
+  isTransparent.value && terminalBackground.value ? { backgroundColor: `${terminalBackground.value} !important` } : {}
+)
 const currentTheme = ref(getActualTheme(configStore.getUserConfig.theme || 'dark'))
 const isLightTheme = computed(() => currentTheme.value === 'light')
 
@@ -118,7 +126,15 @@ const debounce = (func: (...args: any[]) => void, wait: number, immediate = fals
 // Get terminal theme using unified resolver
 const getTerminalTheme = (themeOverride?: string) => {
   const themeId = (themeOverride || userConfig?.theme || configStore.getUserConfig.theme || 'dark') as ThemeId
-  return getResolvedTerminalTheme(themeId, { hasCustomBg: isTransparent.value === true })
+  const theme = getResolvedTerminalTheme(themeId, {
+    hasCustomBg: isTransparent.value === true,
+    opacity: configStore.getUserConfig.background.opacity
+  })
+  terminalBackground.value = theme.background
+  if (isTransparent.value) {
+    theme.background = withZeroAlpha(theme.background)
+  }
+  return theme
 }
 
 const handleTerminalRuntimeConfigChanged = (updatedConfig: Partial<TerminalRuntimeConfig>) => {
@@ -428,16 +444,13 @@ onMounted(() => {
   eventBus.on(TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT, handleTerminalRuntimeConfigChanged)
   cleanupFns.push(() => eventBus.off(TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT, handleTerminalRuntimeConfigChanged))
 
-  // Re-apply terminal theme when the custom background image is toggled so
-  // the xterm surface picks up the new transparent/opaque state immediately.
-  const stopBgWatch = watch(
-    () => configStore.getUserConfig.background.image,
-    () => {
-      if (terminal.value) {
-        terminal.value.options.theme = getTerminalTheme()
-      }
+  // Re-apply terminal theme when the custom background image or its opacity
+  // changes so the xterm surface picks up the new translucency immediately.
+  const stopBgWatch = watch([() => configStore.getUserConfig.background.image, () => configStore.getUserConfig.background.opacity], () => {
+    if (terminal.value) {
+      terminal.value.options.theme = getTerminalTheme()
     }
-  )
+  })
   cleanupFns.push(stopBgWatch)
 
   // Handle executeTerminalCommand for AI command mode

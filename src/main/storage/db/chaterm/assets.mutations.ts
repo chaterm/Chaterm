@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3'
 import { v4 as uuidv4 } from 'uuid'
 import type { BatchDeleteAssetsResult } from '../../../../shared/asset-types'
+import { normalizeAssetColorTag } from '../../../../shared/assetColorTag'
 const logger = createLogger('db')
 
 // Helper function to check if asset type is an organization type
@@ -259,10 +260,11 @@ export function createAssetLogic(db: Database.Database, params: any): any {
           need_proxy,
           proxy_name,
           jump_host_uuid,
+          color_tag,
           created_at,
           updated_at,
           version
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
 
     const result = insertStmt.run(
@@ -280,6 +282,7 @@ export function createAssetLogic(db: Database.Database, params: any): any {
       form.needProxy ? 1 : 0,
       form.proxyName,
       form.jumpHostUuid || null,
+      normalizeAssetColorTag(form.colorTag),
       now,
       now,
       1
@@ -389,6 +392,7 @@ export function updateAssetLogic(db: Database.Database, params: any): any {
             need_proxy = ?,
             proxy_name = ?,
             jump_host_uuid = ?,
+            color_tag = ?,
             updated_at = ?
         WHERE uuid = ?
       `)
@@ -405,6 +409,7 @@ export function updateAssetLogic(db: Database.Database, params: any): any {
       form.needProxy ? 1 : 0,
       form.proxyName || '',
       form.jumpHostUuid || null,
+      normalizeAssetColorTag(form.colorTag),
       now,
       form.uuid
     )

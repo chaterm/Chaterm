@@ -25,6 +25,7 @@ export class ContextManager {
   // The truncation notice or context summary that replaces the first assistant message's
   // text content when conversation history is truncated to free context window space.
   private truncationNotice: TruncationNotice | null = null
+  private truncationRequested = false
   private responseFormatter: ReturnType<typeof getFormatResponse>
 
   constructor(language: string = 'en-US') {
@@ -96,11 +97,20 @@ export class ContextManager {
   }
 
   /**
+   * Force the next context build to summarize and truncate, regardless of token usage.
+   * Used by the manual /compact command.
+   */
+  requestTruncation(): void {
+    this.truncationRequested = true
+  }
+
+  /**
    * Check whether the conversation needs truncation based on the previous API request's token usage.
    * Call this before getNewContextMessagesAndMetadata() to send a UI notification before the
    * potentially slow truncation + summarization process begins.
    */
   needsTruncation(chatermMessages: ChatermMessage[], api: ApiHandler, previousApiReqIndex: number): boolean {
+    if (this.truncationRequested) return true
     if (previousApiReqIndex < 0) return false
     const previousRequest = chatermMessages[previousApiReqIndex]
     if (!previousRequest?.text) return false
@@ -123,12 +133,15 @@ export class ContextManager {
     api: ApiHandler,
     conversationHistoryDeletedRange: [number, number] | undefined,
     previousApiReqIndex: number,
-    taskId: string
+    taskId: string,
+    shouldCancel?: () => boolean
   ) {
     let updatedConversationHistoryDeletedRange = false
 
     if (this.needsTruncation(chatermMessages, api, previousApiReqIndex)) {
-      const timestamp = chatermMessages[previousApiReqIndex].ts
+      this.truncationRequested = false
+      // A manual request can arrive before any API request has been recorded.
+      const timestamp = chatermMessages[previousApiReqIndex]?.ts ?? Date.now()
 
       const keepCount = 2
       const nextRange = this.getNextTruncationRange(apiConversationHistory, conversationHistoryDeletedRange, 'lastN', keepCount)
@@ -138,7 +151,22 @@ export class ContextManager {
         let anyContextUpdates = false
 
         const existingSummary = this.getExistingSummary()
-        const summary = await this.summarizeMessagesBeforeTruncation(apiConversationHistory, nextRange[0], nextRange[1], api, existingSummary)
+        const summary = await this.summarizeMessagesBeforeTruncation(
+          apiConversationHistory,
+          nextRange[0],
+          nextRange[1],
+          api,
+          existingSummary,
+          shouldCancel
+        )
+        if (shouldCancel?.()) {
+          // Stopped while summarizing: leave the history exactly as it was.
+          return {
+            conversationHistoryDeletedRange,
+            updatedConversationHistoryDeletedRange: false,
+            truncatedConversationHistory: this.getAndAlterTruncatedMessages(apiConversationHistory, conversationHistoryDeletedRange)
+          }
+        }
         if (summary) {
           anyContextUpdates = this.updateContextSummary(timestamp, summary)
         }
@@ -318,7 +346,8 @@ export class ContextManager {
     rangeStart: number,
     rangeEnd: number,
     api: ApiHandler,
-    existingSummary?: string | null
+    existingSummary?: string | null,
+    shouldCancel?: () => boolean
   ): Promise<string | null> {
     try {
       const serialized = this.serializeMessagesForSummary(apiMessages, rangeStart, rangeEnd)
@@ -361,7 +390,25 @@ export class ContextManager {
         }, 30_000)
       })
 
-      const summary = await Promise.race([collectResponse(), timeoutPromise])
+      // Poll for cancellation so a stalled summarizer can be stopped without waiting for the timeout.
+      let cancelPoll: NodeJS.Timeout | undefined
+      const cancelPromise = new Promise<string>((resolve) => {
+        if (!shouldCancel) return
+        cancelPoll = setInterval(() => {
+          if (shouldCancel()) {
+            timedOut = true
+            stream.return(undefined as never).catch(() => {})
+            resolve('')
+          }
+        }, 100)
+      })
+
+      let summary: string
+      try {
+        summary = await Promise.race([collectResponse(), timeoutPromise, cancelPromise])
+      } finally {
+        clearInterval(cancelPoll)
+      }
 
       if (!summary || summary.length < 50) {
         return null

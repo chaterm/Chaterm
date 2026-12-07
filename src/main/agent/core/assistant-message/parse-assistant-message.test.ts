@@ -658,3 +658,30 @@ describe('parseAssistantMessageV2 inline reasoning blocks', () => {
     expect(hasUsableAssistantContent(parseAssistantMessageV2('Use the <think> tag for reasoning.'))).toBe(true)
   })
 })
+
+describe('parseAssistantMessageV2 create_scheduled_task', () => {
+  it('parses the name, prompt, hosts, schedule and write flag', () => {
+    const message = `<create_scheduled_task>
+<name>Restart nginx</name>
+<prompt>Restart nginx with systemctl and report the result.</prompt>
+<ip>10.0.0.1,10.0.0.2</ip>
+<schedule>2026-12-06 02:00</schedule>
+<allow_writes>true</allow_writes>
+</create_scheduled_task>`
+
+    expect(parseAssistantMessageV2(message)).toEqual([
+      {
+        type: 'tool_use',
+        name: 'create_scheduled_task',
+        params: {
+          name: 'Restart nginx',
+          prompt: 'Restart nginx with systemctl and report the result.',
+          ip: '10.0.0.1,10.0.0.2',
+          schedule: '2026-12-06 02:00',
+          allow_writes: 'true'
+        },
+        partial: false
+      }
+    ])
+  })
+})

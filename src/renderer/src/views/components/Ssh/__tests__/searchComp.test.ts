@@ -28,7 +28,14 @@ const i18n = createI18n({
   locale: 'en-US',
   messages: {
     'en-US': {
-      term: { searchPlaceholder: 'Search', searchPrevious: 'Previous', searchNext: 'Next' },
+      term: {
+        searchPlaceholder: 'Search',
+        searchPrevious: 'Previous',
+        searchNext: 'Next',
+        searchCaseSensitive: 'Match case',
+        searchWholeWord: 'Match whole word',
+        searchRegex: 'Use regular expression'
+      },
       common: { close: 'Close' }
     }
   }
@@ -156,6 +163,84 @@ describe('searchComp', () => {
     const wrapper = mountSearch(searchAddon)
     wrapper.unmount()
     expect(searchAddon.dispose).toHaveBeenCalled()
+  })
+
+  it('searches with plain, case-insensitive options by default', async () => {
+    const wrapper = mountSearch(searchAddon)
+
+    await wrapper.find('input.search-input').setValue('error')
+
+    const [, options] = searchAddon.findNext.mock.calls[0]
+    expect(options).toMatchObject({ caseSensitive: false, wholeWord: false, regex: false })
+    // Typing alone does not need the cache reset that an option toggle does.
+    expect(searchAddon.clearDecorations).not.toHaveBeenCalled()
+
+    wrapper.unmount()
+  })
+
+  it.each(['caseSensitive', 'wholeWord', 'regex'])('re-runs the search with %s when its toggle is clicked', async (key) => {
+    const wrapper = mountSearch(searchAddon)
+    await wrapper.find('input.search-input').setValue('error')
+    searchAddon.findNext.mockClear()
+
+    searchAddon.clearDecorations.mockClear()
+
+    const toggle = wrapper.find(`[data-toggle="${key}"]`)
+    await toggle.trigger('click')
+
+    // The addon keeps its old matches unless its cache is dropped first.
+    expect(searchAddon.clearDecorations).toHaveBeenCalledTimes(1)
+    expect(searchAddon.clearDecorations.mock.invocationCallOrder[0]).toBeLessThan(searchAddon.findNext.mock.invocationCallOrder[0])
+
+    expect(toggle.classes()).toContain('active')
+    expect(toggle.attributes('aria-pressed')).toBe('true')
+    expect(searchAddon.findNext).toHaveBeenCalledTimes(1)
+    const [term, options] = searchAddon.findNext.mock.calls[0]
+    expect(term).toBe('error')
+    expect(options[key]).toBe(true)
+    expect(options.incremental).toBe(true)
+
+    // Enter and the previous button use the same options.
+    await wrapper.find('input.search-input').trigger('keydown.enter')
+    expect(searchAddon.findNext.mock.calls[1][1][key]).toBe(true)
+    searchAddon.emitResults(0, 2)
+    await wrapper.vm.$nextTick()
+    await wrapper.findAll('button.search-button:not(.search-toggle)')[0].trigger('click')
+    expect(searchAddon.findPrevious.mock.calls[0][1][key]).toBe(true)
+
+    await toggle.trigger('click')
+    expect(toggle.classes()).not.toContain('active')
+
+    wrapper.unmount()
+  })
+
+  it('does not hand a malformed regular expression to the addon', async () => {
+    const wrapper = mountSearch(searchAddon)
+    const input = wrapper.find('input.search-input')
+    await wrapper.find('[data-toggle="regex"]').trigger('click')
+    await input.setValue('err')
+    searchAddon.emitResults(0, 2)
+    await wrapper.vm.$nextTick()
+    searchAddon.findNext.mockClear()
+    searchAddon.clearDecorations.mockClear()
+
+    await input.setValue('err(')
+
+    expect(input.classes()).toContain('invalid')
+    expect(searchAddon.findNext).not.toHaveBeenCalled()
+    // The matches of the previous, valid pattern are no longer accurate.
+    expect(searchAddon.clearDecorations).toHaveBeenCalled()
+    expect(wrapper.find('.results-text').exists()).toBe(false)
+
+    await input.trigger('keydown.enter')
+    expect(searchAddon.findNext).not.toHaveBeenCalled()
+
+    // The same text is a valid plain-text search once regex mode is off.
+    await wrapper.find('[data-toggle="regex"]').trigger('click')
+    expect(input.classes()).not.toContain('invalid')
+    expect(searchAddon.findNext).toHaveBeenCalledTimes(1)
+
+    wrapper.unmount()
   })
 
   it('mounts without a search addon', async () => {

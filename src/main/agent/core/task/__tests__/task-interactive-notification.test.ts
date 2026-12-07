@@ -33,6 +33,7 @@ vi.mock('@api/index', () => ({
   buildApiHandler: vi.fn(() => ({}))
 }))
 vi.mock('@integrations/notifications', () => ({ showSystemNotification: vi.fn() }))
+vi.mock('@integrations/notifications/webhook', () => ({ notifyChannels: vi.fn(async () => undefined) }))
 vi.mock('@core/storage/state', () => ({
   getGlobalState: vi.fn(async (key?: string) => {
     if (key === 'chatSettings') {
@@ -63,6 +64,7 @@ vi.mock('../../services/todo_tool_call_tracker', () => ({
 
 import { Task } from '../index'
 import { showSystemNotification } from '@integrations/notifications'
+import { notifyChannels } from '@integrations/notifications/webhook'
 
 describe('Task interactive command notification', () => {
   beforeEach(() => {
@@ -142,5 +144,16 @@ describe('Task interactive command notification', () => {
       message: 'df -hT',
       taskId: 'task-approval'
     })
+    expect(notifyChannels).toHaveBeenCalledWith('aiApprovalRequired', { title: 'Approval Required', message: 'df -hT' })
+  })
+
+  it('does not announce an approval to the notification channels during an unattended run', () => {
+    const task = Object.create((Task as unknown as { prototype: object }).prototype) as any
+    task.autoApprovalSettings = { enableNotifications: false }
+    task.unattendedRun = { allowWrites: false, onBlockedCommand: vi.fn(), onFinished: vi.fn() }
+
+    task.showNotificationIfNeeded('Chaterm needs your approval: df -hT')
+
+    expect(notifyChannels).not.toHaveBeenCalled()
   })
 })

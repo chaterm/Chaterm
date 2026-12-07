@@ -1,106 +1,113 @@
 <template>
-  <div
-    v-if="items.length > 0"
-    class="message-queue-panel"
-    data-testid="message-queue-panel"
-  >
+  <Transition name="motion-pop-in">
     <div
-      class="queue-header"
-      data-testid="message-queue-toggle"
-      role="button"
-      tabindex="0"
-      :aria-expanded="!collapsed"
-      @click="collapsed = !collapsed"
-      @keydown.enter.prevent="collapsed = !collapsed"
-      @keydown.space.prevent="collapsed = !collapsed"
-    >
-      <span class="queue-title">{{ $t('ai.queuedMessages', { count: items.length }) }}</span>
-      <DownOutlined
-        class="queue-chevron"
-        :class="{ collapsed }"
-      />
-    </div>
-    <div
-      v-if="!collapsed"
-      class="queue-list"
+      v-if="items.length > 0"
+      class="message-queue-panel"
+      data-testid="message-queue-panel"
     >
       <div
-        v-for="item in items"
-        :key="item.id"
-        class="queue-item"
-        :class="{ injecting: item.injecting, 'drag-over': dragOverId === item.id }"
-        data-testid="message-queue-item"
-        :draggable="!item.injecting"
-        @dragstart="handleDragStart($event, item.id)"
-        @dragover.prevent="dragOverId = item.id"
-        @dragleave="dragOverId = null"
-        @drop.prevent="handleDrop(item.id)"
-        @dragend="resetDrag"
+        class="queue-header"
+        data-testid="message-queue-toggle"
+        role="button"
+        tabindex="0"
+        :aria-expanded="!collapsed"
+        @click="collapsed = !collapsed"
+        @keydown.enter.prevent="collapsed = !collapsed"
+        @keydown.space.prevent="collapsed = !collapsed"
       >
-        <HolderOutlined
-          class="queue-drag-handle"
-          :aria-label="$t('ai.queueDragHandle')"
+        <span class="queue-title">{{ $t('ai.queuedMessages', { count: items.length }) }}</span>
+        <ChatIcon
+          name="chevronDown"
+          class="queue-chevron"
+          :class="{ collapsed }"
         />
-        <span
-          class="queue-text"
-          :title="item.content"
-          >{{ item.content }}</span
+      </div>
+      <div
+        v-if="!collapsed"
+        class="queue-list"
+      >
+        <div
+          v-for="item in items"
+          :key="item.id"
+          class="queue-item"
+          :class="{ injecting: item.injecting, 'drag-over': dragOverId === item.id }"
+          data-testid="message-queue-item"
+          :draggable="!item.injecting"
+          @dragstart="handleDragStart($event, item.id)"
+          @dragover.prevent="dragOverId = item.id"
+          @dragleave="dragOverId = null"
+          @drop.prevent="handleDrop(item.id)"
+          @dragend="resetDrag"
         >
-        <div class="queue-actions">
-          <button
-            type="button"
-            class="queue-action send-now"
-            data-testid="message-queue-send-now"
-            :disabled="item.injecting"
-            @click="emit('send-now', item.id)"
+          <ChatIcon
+            name="grip"
+            class="queue-drag-handle"
+            :aria-label="$t('ai.queueDragHandle')"
+          />
+          <span
+            class="queue-text"
+            :title="item.content"
+            >{{ item.content }}</span
           >
-            <EnterOutlined class="send-now-icon" />
-            <span>{{ $t('ai.queueSendNow') }}</span>
-          </button>
-          <button
-            type="button"
-            class="queue-action icon-only"
-            data-testid="message-queue-remove"
-            :aria-label="$t('ai.queueRemove')"
-            :disabled="item.injecting"
-            @click="emit('remove', item.id)"
-          >
-            <DeleteOutlined />
-          </button>
-          <a-dropdown
-            :trigger="['click']"
-            :disabled="item.injecting"
-          >
+          <div class="queue-actions">
+            <button
+              type="button"
+              class="queue-action send-now"
+              data-testid="message-queue-send-now"
+              :disabled="item.injecting"
+              @click="emit('send-now', item.id)"
+            >
+              <ChatIcon
+                name="enter"
+                class="send-now-icon"
+              />
+              <span>{{ $t('ai.queueSendNow') }}</span>
+            </button>
             <button
               type="button"
               class="queue-action icon-only"
-              data-testid="message-queue-more"
-              :aria-label="$t('ai.queueMore')"
+              data-testid="message-queue-remove"
+              :aria-label="$t('ai.queueRemove')"
+              :disabled="item.injecting"
+              @click="emit('remove', item.id)"
+            >
+              <ChatIcon name="trash" />
+            </button>
+            <a-dropdown
+              :trigger="['click']"
               :disabled="item.injecting"
             >
-              <EllipsisOutlined />
-            </button>
-            <template #overlay>
-              <a-menu>
-                <a-menu-item
-                  key="edit"
-                  data-testid="message-queue-edit"
-                  @click="emit('edit', item.id)"
-                >
-                  {{ $t('ai.queueEdit') }}
-                </a-menu-item>
-              </a-menu>
-            </template>
-          </a-dropdown>
+              <button
+                type="button"
+                class="queue-action icon-only"
+                data-testid="message-queue-more"
+                :aria-label="$t('ai.queueMore')"
+                :disabled="item.injecting"
+              >
+                <ChatIcon name="more" />
+              </button>
+              <template #overlay>
+                <a-menu>
+                  <a-menu-item
+                    key="edit"
+                    data-testid="message-queue-edit"
+                    @click="emit('edit', item.id)"
+                  >
+                    {{ $t('ai.queueEdit') }}
+                  </a-menu-item>
+                </a-menu>
+              </template>
+            </a-dropdown>
+          </div>
         </div>
       </div>
     </div>
-  </div>
+  </Transition>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { DeleteOutlined, DownOutlined, EllipsisOutlined, EnterOutlined, HolderOutlined } from '@ant-design/icons-vue'
+import ChatIcon from './ChatIcon.vue'
 import type { QueuedMessage } from '../composables/useSessionState'
 
 defineProps<{
@@ -146,8 +153,8 @@ const handleDrop = (targetId: string) => {
   margin: 4px 8px 0 8px;
   background-color: var(--bg-color-secondary);
   border: 1px solid var(--border-color-light);
-  border-radius: 8px;
-  font-size: 12px;
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-xs);
   color: var(--text-color);
   overflow: hidden;
 }
@@ -163,8 +170,8 @@ const handleDrop = (targetId: string) => {
 }
 
 .queue-chevron {
-  font-size: 10px;
-  transition: transform 0.2s ease;
+  font-size: var(--font-size-3xs);
+  transition: transform var(--motion-duration-base) var(--motion-ease);
 
   &.collapsed {
     transform: rotate(-90deg);
@@ -226,10 +233,10 @@ const handleDrop = (targetId: string) => {
   gap: 4px;
   padding: 2px 6px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-color-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   cursor: pointer;
 
   &:hover:not(:disabled) {

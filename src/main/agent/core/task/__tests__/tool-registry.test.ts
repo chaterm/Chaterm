@@ -17,6 +17,8 @@ const expectedVisibility: Record<ToolUseName, readonly TaskWorkspace[]> = {
   glob_search: ['server'],
   grep_search: ['server'],
   list_hosts: ['server'],
+  create_scheduled_task: ['server'],
+  spawn_agents: ['server'],
   ask_followup_question: ['server', 'database'],
   attempt_completion: ['server', 'database'],
   new_task: ['server', 'database'],
@@ -45,7 +47,16 @@ const expectedVisibility: Record<ToolUseName, readonly TaskWorkspace[]> = {
   suggest_indexes: ['database']
 }
 
-const serverOnlyTools: readonly ToolUseName[] = ['execute_command', 'write_to_file', 'read_file', 'glob_search', 'grep_search', 'list_hosts']
+const serverOnlyTools: readonly ToolUseName[] = [
+  'execute_command',
+  'write_to_file',
+  'read_file',
+  'glob_search',
+  'grep_search',
+  'list_hosts',
+  'create_scheduled_task',
+  'spawn_agents'
+]
 
 const commonTools: readonly ToolUseName[] = [
   'ask_followup_question',
@@ -89,8 +100,8 @@ describe('ToolRegistry - metadata and name list', () => {
     expect([...toolUseNames]).toEqual(toolMetadata.map((m) => m.name))
   })
 
-  it('registers 20 pre-existing + 11 DB-AI tools = 31 total', () => {
-    expect(toolMetadata).toHaveLength(31)
+  it('registers 22 server and common tools + 11 DB-AI tools = 33 total', () => {
+    expect(toolMetadata).toHaveLength(33)
   })
 
   it('has no duplicate tool names', () => {
@@ -117,9 +128,9 @@ describe('ToolRegistry - per-tool whitelist (table 2.1)', () => {
 })
 
 describe('ToolRegistry - getAllowedTools()', () => {
-  it('returns all 20 server+common tools for workspace=server (DB tools hidden)', () => {
+  it('returns all 22 server+common tools for workspace=server (DB tools hidden)', () => {
     const serverTools = getAllowedTools('server')
-    expect(serverTools).toHaveLength(20)
+    expect(serverTools).toHaveLength(22)
     const names = new Set(serverTools.map((m) => m.name))
     for (const name of [...serverOnlyTools, ...commonTools]) {
       expect(names.has(name)).toBe(true)

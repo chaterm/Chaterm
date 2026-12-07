@@ -7,6 +7,7 @@
 import { Anthropic } from '@anthropic-ai/sdk'
 import {
   ApiConfiguration,
+  LocalModelDetail,
   ModelInfo,
   applyAnthropicModelConfig,
   applyLiteLlmModelConfig,
@@ -26,7 +27,7 @@ export interface ApiHandler {
   getModel(): { id: string; info: ModelInfo }
   getApiStreamUsage?(): Promise<ApiStreamUsageChunk | undefined>
   validateApiKey(): Promise<{ isValid: boolean; error?: string }>
-  fetchModels?(): Promise<{ models: string[]; error?: string }>
+  fetchModels?(): Promise<{ models: string[]; error?: string; details?: LocalModelDetail[] }>
 }
 
 export interface SingleCompletionHandler {

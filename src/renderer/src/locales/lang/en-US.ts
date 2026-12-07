@@ -38,6 +38,9 @@ export default {
     saved: 'Saved',
     create: 'Create',
     cancel: 'Cancel',
+    discard: 'Discard',
+    unsavedChangesTitle: 'Discard unsaved changes?',
+    unsavedChangesContent: 'What you have entered will not be saved.',
     done: 'Done',
     remove: 'Remove',
     noData: 'No Data',
@@ -141,7 +144,33 @@ export default {
     welcome: 'Welcome to use Chaterm',
     searchPlaceholder: 'Search terminal content...',
     searchPrevious: 'Previous (Shift+Enter)',
-    searchNext: 'Next (Enter)'
+    searchNext: 'Next (Enter)',
+    searchCaseSensitive: 'Match case',
+    searchWholeWord: 'Match whole word',
+    searchRegex: 'Use regular expression',
+    selectAll: 'Select all',
+    explainSelection: 'Explain selection with AI',
+    explainSelectionPrompt: 'Explain the following terminal output:',
+    saveSelectionAsSnippet: 'Save selection as quick command',
+    downloadSelectedPath: 'Download selected path',
+    exportScrollback: 'Export scrollback to file',
+    exportScrollbackSuccess: 'Scrollback exported',
+    exportScrollbackFailed: 'Failed to export scrollback',
+    startSessionLog: 'Start session log',
+    stopSessionLog: 'Stop session log',
+    sessionLogStarted: 'Session log started: {path}',
+    sessionLogStopped: 'Session log saved: {path}',
+    sessionLogFailed: 'Failed to start session log',
+    snippetSaved: 'Saved as quick command',
+    snippetSaveFailed: 'Failed to save quick command',
+    statusConnected: 'Connected',
+    statusDisconnected: 'Disconnected',
+    statusRecording: 'Recording',
+    statusLatency: 'Connection latency',
+    statusEncoding: 'Encoding',
+    statusSize: 'Terminal size (columns x rows)',
+    bellReceived: 'Terminal bell',
+    commandFinished: 'Command finished in {duration}: {command}'
   },
   login: {
     enterprise: 'Enterprise',
@@ -179,6 +208,12 @@ export default {
     deviceVerificationRequired: 'Login on an unfamiliar device, please use verification code login',
     loginFailed: 'Login failed',
     externalLoginFailed: 'Failed to start external login',
+    waitingForBrowser: 'Waiting for sign-in in your browser',
+    waitingForBrowserHint: 'The sign-in page is open in your browser. You will return here once you finish.',
+    reopenBrowser: 'Open again',
+    cancelLogin: 'Cancel',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
     loginProcessFailed: 'Login process failed',
     accountLoginNotImplemented: 'Account login feature not implemented yet',
     databaseInitFailed: 'Database initialization failed',
@@ -260,7 +295,19 @@ export default {
     cursorStyleUnderline: 'Underline',
     cursorBlink: 'Cursor blink',
     lineHeight: 'Line height',
+    terminalPadding: 'Terminal padding',
+    terminalColorScheme: 'Terminal color scheme',
+    terminalColorSchemeFollowApp: 'Follow app theme',
+    terminalColorSchemeImport: 'Import iTerm2 colors',
+    terminalColorSchemeRemove: 'Remove this scheme',
+    terminalColorSchemeImportFailed: 'Import failed: not a valid iTerm2 color scheme file',
+    contrastProtection: 'Contrast protection',
     localEcho: 'Enable local echo',
+    terminalStatusBar: 'Show terminal status bar',
+    terminalNotification: 'Notify on bell and long-running commands',
+    sessionLogAuto: 'Record session logs automatically',
+    copyOnSelect: 'Copy on select',
+    multilinePasteConfirm: 'Confirm before pasting multiple lines',
     mouseEvent: 'Mouse Event',
     middleMouseEvent: 'Middle Mouse Event',
     rightMouseEvent: 'Right Mouse Event',
@@ -509,6 +556,8 @@ export default {
     ollamaBaseUrl: 'Ollama Base URL',
     ollamaBaseUrlPh: 'Enter Base URL',
     ollamaBaseUrlDescribe: 'Base URL for Ollama service, defaults to http://localhost:11434',
+    ollamaInstalledModels: 'Installed models',
+    ollamaModelLoaded: 'In memory: {size}',
     checkModelConfigFailMessage: 'Missing configuration parameters',
     checkModelConfigFailDescription: 'Please fill in the necessary model configuration, Setting -> Models -> Add Model -> API Configuration',
     noAvailableModelMessage: 'No available models',
@@ -583,6 +632,7 @@ export default {
     backgroundCustomUpload: 'Custom Upload (JPG, PNG, WebP, GIF)',
     backgroundOpacity: 'Opacity',
     backgroundBrightness: 'Brightness',
+    backgroundBlur: 'Blur',
     saveBackgroundFailed: 'Failed to save background image'
   },
   extensions: {
@@ -691,7 +741,9 @@ export default {
   quickJump: {
     placeholder: 'Search hosts, tabs, snippets, knowledge base',
     hosts: 'Hosts',
-    tabs: 'Tabs'
+    tabs: 'Tabs',
+    navigate: 'Navigate',
+    open: 'Open'
   },
   shortcuts: {
     actions: {
@@ -912,6 +964,7 @@ export default {
     password: 'Password',
     copyPassword: 'Copy Password',
     copyIp: 'Copy IP',
+    copySshCommand: 'Copy SSH command',
     copyHostname: 'Copy Hostname',
     copyPasswordSuccess: 'Password copied',
     copySuccess: 'Copied',
@@ -932,6 +985,8 @@ export default {
     validationPasswordCredentialRequired: 'Password credential cannot be empty',
     validationPasswordCredentialUsernameRequired: 'Password credential is missing a username. Please update it in credential management.',
     pleaseInputAlias: 'e.g. Production DB',
+    colorTag: 'Color tag',
+    colorTagNone: 'None',
     pleaseSelectGroup: 'Select or create a group',
     newGroup: 'New group',
     newGroupPlaceholder: 'Enter group name and press Enter',
@@ -1001,6 +1056,12 @@ export default {
     selectAllMatchingHosts: 'Select All Search Results',
     validationRemoteHostRequired: 'Remote host cannot be empty',
     validationPortRequired: 'Port cannot be empty',
+    validationPortRange: 'Port must be a whole number from 1 to 65535',
+    testConnection: 'Test connection',
+    testConnectionSuccess: 'Connected successfully',
+    testConnectionBastionSuccess: 'Signed in to the bastion host',
+    testConnectionFailed: 'Connection failed: {error}',
+    testConnectionTimeout: 'Connection timed out. Check the address, port and network.',
     validationUsernameRequired: 'Username cannot be empty',
     validationPasswordRequired: 'Password cannot be empty',
     validationKeychainRequired: 'Keychain cannot be empty',
@@ -1113,6 +1174,9 @@ export default {
     importSuccessNeedPassword: 'Successfully imported {count} sessions, please manually set passwords for sessions as needed'
   },
   ai: {
+    reasoningEffort: 'Reasoning',
+    outputSpeed: 'Speed',
+    fastMode: 'Fast',
     today: 'Today',
     yesterday: 'Yesterday',
     favorite: 'Favorites',
@@ -1162,12 +1226,22 @@ export default {
     addHost: 'Add Host',
     processing: 'processing...',
     queuedMessages: 'Queued · {count}',
+    backgroundCommands: 'Background commands · {count}',
+    backgroundCommandStop: 'Stop',
     queueSendNow: 'Send now',
     queueRemove: 'Remove queued message',
     queueMore: 'More actions',
     queueEdit: 'Edit',
     queueDragHandle: 'Drag to reorder',
-    searchHistoryPH: 'Please Input',
+    searchHistoryPH: 'Search titles and messages',
+    historySource: {
+      all: 'All',
+      manual: 'Manual',
+      scheduled: 'Scheduled'
+    },
+    historyRunCount: '{count} runs',
+    toolResultImage: 'Image returned by the tool',
+    modelNoImageSupport: 'The selected model may not accept images; they may be ignored or the request may fail',
     loading: 'loading...',
     loadMore: 'load more',
     historyLoadHint: 'Older messages are available. Scroll up to load them.',
@@ -1180,6 +1254,10 @@ export default {
     forkConversationFailed: 'Failed to create forked conversation',
     retry: 'Retry',
     taskCompleted: 'Task Completed',
+    runSummary: 'Worked for {duration} · {count} tool calls',
+    runDurationMinutes: '{minutes}m {seconds}s',
+    runDurationSeconds: '{seconds}s',
+    sessionCost: 'Total cost: {cost}',
     kbSearchProgressRunning: 'Searching knowledge base · {seconds}s',
     kbSearchProgressCompleted: 'Knowledge base search completed · {seconds}s',
     kbSearchProgressFailed: 'Knowledge base search failed · {seconds}s',
@@ -1313,10 +1391,37 @@ export default {
     selectAll: 'Select all',
     deselectAll: 'Deselect all',
     clearSelection: 'Clear',
+    selectedHostCount: '{count} selected',
+    toggleGroupSelection: 'Select or deselect every host in this group',
     addSelected: 'Add selected({count})',
     switchNotSupportAgent: 'Network devices do not support Agent mode, automatically switched to Command mode',
     contextTruncating: 'Compressing context automatically',
-    contextTruncated: 'Context compressed automatically'
+    contextTruncated: 'Context compressed automatically',
+    fileChangeNew: 'new',
+    fileChangeNoDiff: 'Diff not available',
+    fileChangesSummary: '{count} file change(s)',
+    fileChangeRevert: 'Undo',
+    fileChangeRevertConfirm: 'Restore this file to its content before the write?',
+    fileChangeReverted: 'undone',
+    fileChangeRevertError: {
+      conflict: 'The file changed after the write, so it was not restored.',
+      failed: 'Could not restore the file.',
+      busy: 'Wait for the agent to finish, then try again.',
+      unavailable: 'This change can no longer be undone.'
+    },
+    subagentsTitle: '{count} subagents',
+    subagentStatus: {
+      queued: 'Queued',
+      running: 'running',
+      success: 'done',
+      failed: 'failed',
+      timeout: 'timed out',
+      cancelled: 'stopped'
+    },
+    subagentLoading: 'Loading...',
+    subagentNoSteps: 'Nothing to show yet',
+    subagentLoadFailed: 'Could not load the steps',
+    subagentOpenConversation: 'Open full conversation'
   },
   keyChain: {
     keyChain: 'KeyChain',
@@ -1342,6 +1447,12 @@ export default {
     alias: 'Alias',
     key: 'Key',
     pleaseInput: 'Please Input',
+    namePlaceholder: 'e.g. prod-root',
+    usernamePlaceholder: 'e.g. root',
+    privateKeyPlaceholder: 'Paste the private key, or import a key file below',
+    passwordCredentialHint: 'Stores a login username and password that you can pick when adding a host and share across hosts.',
+    keyCredentialHint: 'Stores an SSH private key that you can pick when adding a host and share across hosts.',
+    optional: 'Optional',
     name: 'Name',
     type: 'Type: ',
     deleteSuccess: 'Credential {name} deleted successfully',
@@ -1362,6 +1473,9 @@ export default {
     publicKeyContainsSpace: 'Public key cannot contain spaces',
     passphraseContainsSpace: 'Passphrase cannot contain spaces',
     noKeys: 'No keys',
+    hostCount: 'Hosts: {count}',
+    unused: 'Unused',
+    deleteInUseWarning: '{count} host(s) currently use this credential.',
     noCredentials: 'No credentials'
   },
   userInfo: {
@@ -1517,6 +1631,15 @@ export default {
     more: 'More',
     download: 'Download',
     doubleClickToOpen: 'Double Click to Open',
+    bookmarks: 'Bookmarks',
+    addBookmark: 'Bookmark Current Directory',
+    removeBookmark: 'Remove Bookmark',
+    noBookmarks: 'No bookmarks yet',
+    recentDirectories: 'Recent Directories',
+    renameBookmark: 'Rename Bookmark',
+    bookmarkName: 'Bookmark name',
+    imageTooLarge: 'The image is too large to preview (max 20 MB)',
+    imagePreviewFailed: 'Failed to preview image',
     sftpConnectFailed: 'SFTP connection failed',
     noDataAvailable: 'No data available, please connect to a server first',
     pleaseInputNewFileName: 'Please enter a new file name',
@@ -1608,6 +1731,13 @@ export default {
     connectingTo: 'Connecting to {ip}',
     welcomeMessage: '{username}, Welcome to use Chaterm',
     reconnecting: 'Reconnecting...',
+    scrollToBottom: 'Scroll to bottom',
+    pasteConfirm: {
+      title: 'Paste multiple lines?',
+      description: 'You are about to paste {count} lines. Line breaks may run commands immediately.',
+      truncated: 'Showing the first {max} lines only',
+      dontAskAgain: "Don't ask again"
+    },
     autoReconnect: {
       tag: 'AutoReconnect',
       networkIssue: 'network issue',
@@ -1742,6 +1872,127 @@ export default {
     seconds: 'seconds',
     milliseconds: 'milliseconds'
   },
+  notification: {
+    title: 'Notifications',
+    description:
+      'Receive notifications about scheduled tasks and AI tasks through a WeCom, DingTalk or Feishu group robot webhook. If the robot checks for a keyword, set the keyword to Chaterm.',
+    add: 'Add channel',
+    edit: 'Edit channel',
+    empty: 'No notification channels yet',
+    type: 'Type',
+    types: {
+      wecom: 'WeCom',
+      dingtalk: 'DingTalk',
+      feishu: 'Feishu'
+    },
+    name: 'Name',
+    namePlaceholder: 'e.g. Ops alerts group',
+    webhookUrl: 'Webhook URL',
+    secret: 'Signing secret',
+    secretPlaceholder: 'Leave empty if the robot does not use signing',
+    events: 'Events',
+    event: {
+      scheduledTask: 'Scheduled task finished',
+      aiTaskCompleted: 'AI task completed',
+      aiApprovalRequired: 'AI task waiting for approval'
+    },
+    noEvents: 'No events selected',
+    test: 'Send test',
+    testSent: 'Test message sent',
+    deleteConfirm: 'Delete the notification channel "{name}"?',
+    operationFailed: 'Operation failed'
+  },
+  scheduledTask: {
+    title: 'Scheduled Tasks',
+    description: 'Run an Agent task on a schedule. Tasks run only while Chaterm is open; runs missed while it is closed are skipped.',
+    add: 'New task',
+    empty: 'No scheduled tasks',
+    name: 'Name',
+    prompt: 'Prompt',
+    promptPlaceholder: 'What the Agent should do, for example: check disk usage and report anything above 80%',
+    hosts: 'Hosts',
+    hostsPlaceholder: 'Select hosts',
+    schedule: 'Schedule',
+    minute: 'Minute',
+    enabled: 'Enabled',
+    runHistory: 'Run history',
+    noRuns: 'No runs yet',
+    model: 'Model',
+    modelDefault: 'Default model',
+    timeout: 'Time limit (minutes)',
+    cronPlaceholder: 'minute hour day month weekday, for example 0 8 * * 1-5',
+    allowWrites: 'Allow write operations',
+    allowWritesDescription: 'Off: only read-only commands run. Everything else is refused and listed in the run result.',
+    allowWritesConfirmTitle: 'Allow this task to change your hosts?',
+    allowWritesConfirmContent:
+      'With writes allowed, this task runs commands that modify the selected hosts while nobody is there to approve them. Commands the security policy flags as dangerous are still refused. Turn this on only for a prompt you fully trust.',
+    allowWritesConfirmOk: 'Allow writes',
+    writesAllowedTag: 'Writes allowed',
+    readOnlyTag: 'Read-only',
+    runNow: 'Run now',
+    deleteConfirm: 'Delete scheduled task "{name}"?',
+    nextRun: 'Next run',
+    lastRun: 'Last run',
+    neverRun: 'not run yet',
+    blockedCommands: '{count} command(s) refused',
+    runStarted: 'Run started',
+    operationFailed: 'Operation failed',
+    templates: {
+      title: 'Start from a template',
+      systemHealth: {
+        name: 'System health check',
+        prompt:
+          'Check CPU load, memory and swap usage, disk usage and uptime. Give a short summary and flag any value that looks abnormal, such as load above the number of CPU cores, memory usage above 90% or disk usage above 80%.'
+      },
+      diskUsage: {
+        name: 'Disk space check',
+        prompt:
+          'Check disk space and inode usage on every mounted filesystem. For any filesystem above 80%, list the largest directories and files so it is clear what is taking the space.'
+      },
+      serviceStatus: {
+        name: 'Service status check',
+        prompt:
+          'List the systemd units in the failed state and check that the key services on this host are running and their ports are listening. For anything that is down, include the latest lines of its log.'
+      },
+      securityAudit: {
+        name: 'Login security audit',
+        prompt:
+          'Review the logins of the last 24 hours: failed SSH login attempts grouped by source IP, successful logins from unusual addresses, sudo usage, and user accounts created or changed. Report anything suspicious.'
+      },
+      logErrors: {
+        name: 'System log check',
+        prompt:
+          'Scan the system and kernel logs of the last 24 hours for errors: out-of-memory kills, disk or filesystem errors, service crashes and restarts. Summarise each kind of problem with its count and one example line.'
+      },
+      certExpiry: {
+        name: 'Certificate expiry check',
+        prompt:
+          'Find the TLS certificates used by the web services on this host and check their expiry dates. List every certificate that expires within 30 days, with its path, domain and days left.'
+      }
+    },
+    kind: {
+      once: 'Once',
+      hourly: 'Every hour',
+      daily: 'Every day',
+      weekly: 'Every week',
+      cron: 'Cron expression'
+    },
+    weekday: {
+      0: 'Sunday',
+      1: 'Monday',
+      2: 'Tuesday',
+      3: 'Wednesday',
+      4: 'Thursday',
+      5: 'Friday',
+      6: 'Saturday'
+    },
+    status: {
+      running: 'Running',
+      success: 'Succeeded',
+      failed: 'Failed',
+      timeout: 'Timed out'
+    }
+  },
   mcp: {
     externalTitle: 'Expose Chaterm to coding agents',
     externalDescription: 'Let coding agents use Chaterm-managed targets and SSH command execution through MCP',
@@ -1797,6 +2048,7 @@ export default {
     restartSuccess: 'Restarted successfully',
     restartFailed: 'Restart failed',
     noTools: 'No tools',
+    readOnly: 'read-only',
     noResources: 'No resources',
     toolDescription: 'Tool Description',
     autoApproveHelp: 'Auto-approved tools will execute without user confirmation'
@@ -1933,6 +2185,8 @@ export default {
     manualInput: 'Manual',
     tuiNoticeNoAutoCancel: 'Full-screen program detected, please interact directly in terminal',
     cancelTip: 'Send Ctrl+C',
+    background: 'Run in background',
+    backgroundTip: 'Stop waiting for this command. It keeps running and the AI continues',
     exitKeyTip: 'Send exit key: {key}'
   },
   k8s: {

@@ -65,7 +65,12 @@
 
     <!-- Cluster List -->
     <div class="cluster-list">
-      <a-spin :spinning="k8sStore.loading">
+      <SkeletonRows
+        v-if="k8sStore.loading && filteredClusters.length === 0"
+        :label="t('ai.loading')"
+        :rows="4"
+      />
+      <template v-else>
         <template v-if="filteredClusters.length > 0">
           <ClusterItem
             v-for="cluster in filteredClusters"
@@ -96,7 +101,7 @@
             </a-empty>
           </div>
         </template>
-      </a-spin>
+      </template>
     </div>
 
     <!-- Add Cluster Modal -->
@@ -114,6 +119,7 @@
 </template>
 
 <script setup lang="ts">
+import SkeletonRows from '@/components/global/skeleton/SkeletonRows.vue'
 import { ref, onMounted, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { message, Modal } from 'ant-design-vue'
@@ -243,8 +249,6 @@ const handleClusterAdded = async () => {
   padding: 4px;
 
   :deep(.ant-input-affix-wrapper) {
-    background-color: var(--bg-color-secondary) !important;
-    border: 1px solid var(--border-color) !important;
     box-shadow: none !important;
     padding: 0 7px;
     height: 30px;
@@ -253,29 +257,24 @@ const handleClusterAdded = async () => {
 }
 
 .transparent-Input {
-  background-color: var(--bg-color-secondary) !important;
-  color: var(--text-color) !important;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   flex: 1;
 
   :deep(.ant-input) {
-    background-color: var(--bg-color-secondary) !important;
-    color: var(--text-color) !important;
     height: 28px;
     &::placeholder {
-      color: var(--text-color-tertiary) !important;
-      font-size: 13px;
+      font-size: var(--font-size-sm);
     }
   }
 
   :deep(.ant-input-suffix) {
     color: var(--text-color-tertiary) !important;
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 }
 
 .workspace-button {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   height: 30px;
   width: 30px;
   padding: 0;
@@ -285,11 +284,11 @@ const handleClusterAdded = async () => {
   background-color: var(--bg-color-secondary) !important;
   border: 1px solid var(--border-color) !important;
   color: var(--text-color) !important;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 
   &:hover {
-    color: #1890ff !important;
-    border-color: #1890ff !important;
+    color: var(--primary-color) !important;
+    border-color: var(--primary-color) !important;
     background-color: var(--bg-color-secondary) !important;
   }
 

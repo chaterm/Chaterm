@@ -38,6 +38,9 @@ export default {
     saved: '保存済み',
     create: '作成',
     cancel: 'キャンセル',
+    discard: '破棄',
+    unsavedChangesTitle: '未保存の変更を破棄しますか？',
+    unsavedChangesContent: '閉じると、入力した内容は保存されません。',
     done: '完了',
     remove: '削除',
     noData: 'データなし',
@@ -141,7 +144,33 @@ export default {
     welcome: 'Chaterm へようこそ',
     searchPlaceholder: 'ターミナルの内容を検索...',
     searchPrevious: '前へ (Shift+Enter)',
-    searchNext: '次へ (Enter)'
+    searchNext: '次へ (Enter)',
+    searchCaseSensitive: '大文字と小文字を区別',
+    searchWholeWord: '単語単位で検索',
+    searchRegex: '正規表現を使用',
+    selectAll: 'すべて選択',
+    explainSelection: '選択内容を AI で解説',
+    explainSelectionPrompt: '次のターミナル出力を説明してください：',
+    saveSelectionAsSnippet: '選択内容をクイックコマンドとして保存',
+    downloadSelectedPath: '選択したパスをダウンロード',
+    exportScrollback: 'スクロールバックをファイルに書き出す',
+    exportScrollbackSuccess: 'スクロールバックを書き出しました',
+    exportScrollbackFailed: 'スクロールバックの書き出しに失敗しました',
+    startSessionLog: 'セッションログの記録を開始',
+    stopSessionLog: 'セッションログの記録を停止',
+    sessionLogStarted: 'セッションログの記録を開始しました：{path}',
+    sessionLogStopped: 'セッションログを保存しました：{path}',
+    sessionLogFailed: 'セッションログの記録を開始できませんでした',
+    snippetSaved: 'クイックコマンドとして保存しました',
+    snippetSaveFailed: 'クイックコマンドの保存に失敗しました',
+    statusConnected: '接続済み',
+    statusDisconnected: '切断',
+    statusRecording: '記録中',
+    statusLatency: '接続遅延',
+    statusEncoding: 'エンコーディング',
+    statusSize: 'ターミナルサイズ（列 x 行）',
+    bellReceived: 'ターミナルベル',
+    commandFinished: 'コマンドが完了しました（{duration}）：{command}'
   },
   login: {
     enterprise: 'エンタープライズ',
@@ -179,6 +208,12 @@ export default {
     deviceVerificationRequired: '見慣れないデバイスでログインする場合は、確認コードログインを使用してください',
     loginFailed: 'ログインに失敗しました',
     externalLoginFailed: '外部ログインの開始に失敗しました',
+    waitingForBrowser: 'ブラウザでのログインを待っています',
+    waitingForBrowserHint: 'ログインページをブラウザで開きました。完了すると自動的にここへ戻ります。',
+    reopenBrowser: 'もう一度開く',
+    cancelLogin: 'キャンセル',
+    showPassword: 'パスワードを表示',
+    hidePassword: 'パスワードを非表示',
     loginProcessFailed: 'ログインプロセスに失敗しました',
     accountLoginNotImplemented: 'アカウントログイン機能はまだ実装されていません',
     databaseInitFailed: 'データベースの初期化に失敗しました',
@@ -260,7 +295,19 @@ export default {
     cursorStyleUnderline: '下線',
     cursorBlink: 'カーソルの点滅',
     lineHeight: '行の高さ',
+    terminalPadding: 'ターミナルの余白',
+    terminalColorScheme: 'ターミナルの配色',
+    terminalColorSchemeFollowApp: 'アプリのテーマに従う',
+    terminalColorSchemeImport: 'iTerm2 配色をインポート',
+    terminalColorSchemeRemove: 'この配色を削除',
+    terminalColorSchemeImportFailed: 'インポートに失敗しました：有効な iTerm2 配色ファイルではありません',
+    contrastProtection: 'コントラスト保護',
     localEcho: 'ローカルエコーを有効にする',
+    terminalStatusBar: 'ターミナルのステータスバーを表示',
+    terminalNotification: 'ベルと長時間コマンドの完了を通知',
+    sessionLogAuto: 'セッションログを自動的に記録',
+    copyOnSelect: '選択時に自動コピー',
+    multilinePasteConfirm: '複数行の貼り付け前に確認する',
     mouseEvent: 'マウスイベント',
     middleMouseEvent: 'マウス中ボタンイベント',
     rightMouseEvent: 'マウス右ボタンイベント',
@@ -503,6 +550,8 @@ export default {
     ollamaBaseUrl: 'OllamaベースURL',
     ollamaBaseUrlPh: 'ベースURLを入力してください',
     ollamaBaseUrlDescribe: 'OllamaサービスのベースURL、デフォルトはhttp://localhost:11434',
+    ollamaInstalledModels: 'インストール済みモデル',
+    ollamaModelLoaded: 'メモリ使用量：{size}',
     checkModelConfigFailMessage: '必要なモデル設定が不足しています',
     checkModelConfigFailDescription: '必要なモデル設定を入力してください。設定->モデル->モデルを追加->API設定',
     noAvailableModelMessage: '利用可能なモデルがありません',
@@ -577,6 +626,7 @@ export default {
     backgroundCustomUpload: 'カスタムアップロード（JPG、PNG、WebP、GIF）',
     backgroundOpacity: '不透明度',
     backgroundBrightness: '明るさ',
+    backgroundBlur: 'ぼかし',
     saveBackgroundFailed: '背景画像の保存に失敗しました'
   },
   extensions: {
@@ -683,7 +733,9 @@ export default {
   quickJump: {
     placeholder: 'ホスト、タブ、スニペット、知識ベースを検索',
     hosts: 'ホスト',
-    tabs: 'タブ'
+    tabs: 'タブ',
+    navigate: '移動',
+    open: '開く'
   },
   shortcuts: {
     actions: {
@@ -903,6 +955,7 @@ export default {
     password: 'パスワード',
     copyPassword: 'パスワードをコピー',
     copyIp: 'IPをコピー',
+    copySshCommand: 'SSHコマンドをコピー',
     copyHostname: 'ホスト名をコピー',
     copyPasswordSuccess: 'パスワードをコピーしました',
     copySuccess: 'コピーしました',
@@ -923,6 +976,8 @@ export default {
     validationPasswordCredentialRequired: 'パスワード認証情報は必須です',
     validationPasswordCredentialUsernameRequired: 'パスワード認証情報にユーザー名がありません。認証情報管理で更新してください。',
     pleaseInputAlias: '例: 本番DB',
+    colorTag: 'カラータグ',
+    colorTagNone: 'なし',
     pleaseSelectGroup: 'グループを選択または新規作成',
     newGroup: '新規グループ',
     newGroupPlaceholder: 'グループ名を入力して Enter キーを押す',
@@ -992,6 +1047,12 @@ export default {
     selectAllMatchingHosts: '検索結果をすべて選択',
     validationRemoteHostRequired: 'リモートホストが空です',
     validationPortRequired: 'ポートが空です',
+    validationPortRange: 'ポートは 1 から 65535 までの整数で入力してください',
+    testConnection: '接続テスト',
+    testConnectionSuccess: '接続に成功しました',
+    testConnectionBastionSuccess: '踏み台サーバーにサインインできました',
+    testConnectionFailed: '接続に失敗しました: {error}',
+    testConnectionTimeout: '接続がタイムアウトしました。アドレス、ポート、ネットワークを確認してください。',
     validationUsernameRequired: 'ユーザー名が空です',
     validationPasswordRequired: 'パスワードが空です',
     validationKeychainRequired: 'キーチェーンが空です',
@@ -1104,6 +1165,9 @@ export default {
     importSuccessNeedPassword: '成功して {count} 個のセッションをインポートしました、必要に応じて手動でパスワードを設定してください'
   },
   ai: {
+    reasoningEffort: '推論強度',
+    outputSpeed: '速度',
+    fastMode: '高速',
     today: '今日',
     yesterday: '昨日',
     favorite: 'お気に入り',
@@ -1153,12 +1217,22 @@ export default {
     addHost: 'ホストを追加',
     processing: '処理中...',
     queuedMessages: 'キュー済み · {count}',
+    backgroundCommands: 'バックグラウンドコマンド · {count}',
+    backgroundCommandStop: '停止',
     queueSendNow: '今すぐ送信',
     queueRemove: 'キューのメッセージを削除',
     queueMore: 'その他の操作',
     queueEdit: '編集',
     queueDragHandle: 'ドラッグして並べ替え',
-    searchHistoryPH: '入力してください',
+    searchHistoryPH: 'タイトルと会話内容を検索',
+    historySource: {
+      all: 'すべて',
+      manual: '手動',
+      scheduled: 'スケジュール'
+    },
+    historyRunCount: '{count} 回の実行',
+    toolResultImage: 'ツールが返した画像',
+    modelNoImageSupport: '選択中のモデルは画像入力に対応していない可能性があります。画像が無視されるか、リクエストが失敗することがあります',
     loading: '読み込み中...',
     loadMore: 'さらに読み込む',
     historyLoadHint: 'さらに古いメッセージがあります。上にスクロールして読み込めます。',
@@ -1171,6 +1245,10 @@ export default {
     forkConversationFailed: '分岐した会話の作成に失敗しました',
     retry: '再試行',
     taskCompleted: 'タスク完了',
+    runSummary: '所要時間 {duration}、ツール呼び出し {count} 回',
+    runDurationMinutes: '{minutes} 分 {seconds} 秒',
+    runDurationSeconds: '{seconds} 秒',
+    sessionCost: '累計費用: {cost}',
     kbSearchProgressRunning: 'ナレッジベースを検索中 · {seconds}秒',
     kbSearchProgressCompleted: 'ナレッジベースの検索が完了しました · {seconds}秒',
     kbSearchProgressFailed: 'ナレッジベースの検索に失敗しました · {seconds}秒',
@@ -1304,10 +1382,37 @@ export default {
     selectAll: 'すべて選択',
     deselectAll: 'すべて選択解除',
     clearSelection: 'クリア',
+    selectedHostCount: '{count} 台を選択中',
+    toggleGroupSelection: 'このグループのホストをすべて選択または解除',
     addSelected: '選択項目を追加({count})',
     switchNotSupportAgent: 'ネットワーク機器はAgentモードをサポートしていません。Commandモードに自動切り替えしました',
     contextTruncating: 'コンテキスト情報を自動圧縮しています',
-    contextTruncated: 'コンテキスト情報は自動圧縮されました'
+    contextTruncated: 'コンテキスト情報は自動圧縮されました',
+    fileChangeNew: '新規',
+    fileChangeNoDiff: '差分を表示できません',
+    fileChangesSummary: '{count} 件のファイル変更',
+    fileChangeRevert: '元に戻す',
+    fileChangeRevertConfirm: 'このファイルを書き込み前の内容に戻しますか？',
+    fileChangeReverted: '元に戻しました',
+    fileChangeRevertError: {
+      conflict: '書き込み後にファイルが変更されたため、復元しませんでした。',
+      failed: 'ファイルを復元できませんでした。',
+      busy: 'エージェントの処理が終わってから再度お試しください。',
+      unavailable: 'この変更はもう元に戻せません。'
+    },
+    subagentsTitle: 'サブエージェント {count} 件',
+    subagentStatus: {
+      queued: '待機中',
+      running: '実行中',
+      success: '完了',
+      failed: '失敗',
+      timeout: 'タイムアウト',
+      cancelled: '停止'
+    },
+    subagentLoading: '読み込み中...',
+    subagentNoSteps: 'まだ表示する内容がありません',
+    subagentLoadFailed: 'ステップを読み込めませんでした',
+    subagentOpenConversation: '会話全体を開く'
   },
   keyChain: {
     keyChain: 'キーチェーン',
@@ -1333,6 +1438,12 @@ export default {
     alias: 'エイリアス',
     key: 'キー',
     pleaseInput: '入力してください',
+    namePlaceholder: '例: prod-root',
+    usernamePlaceholder: '例: root',
+    privateKeyPlaceholder: '秘密鍵を貼り付けるか、下で鍵ファイルをインポートしてください',
+    passwordCredentialHint: 'ログインユーザー名とパスワードを保存します。ホストの追加時に選択でき、複数のホストで共有できます。',
+    keyCredentialHint: 'SSH 秘密鍵を保存します。ホストの追加時に選択でき、複数のホストで共有できます。',
+    optional: '任意',
     name: '名前',
     type: 'タイプ: ',
     deleteSuccess: '認証情報 {name} を削除しました',
@@ -1353,6 +1464,9 @@ export default {
     publicKeyContainsSpace: '公開鍵にスペースが含まれています',
     passphraseContainsSpace: 'パスフレーズにスペースが含まれています',
     noKeys: 'キーがありません',
+    hostCount: '使用ホスト：{count}',
+    unused: '未使用',
+    deleteInUseWarning: '{count} 台のホストがこの認証情報を使用しています。',
     noCredentials: '認証情報がありません'
   },
   userInfo: {
@@ -1508,6 +1622,15 @@ export default {
     more: '更多',
     download: 'ダウンロード',
     doubleClickToOpen: 'ダブルクリックで開く',
+    bookmarks: 'ブックマーク',
+    addBookmark: '現在のディレクトリをブックマーク',
+    removeBookmark: 'ブックマークを削除',
+    noBookmarks: 'ブックマークはありません',
+    recentDirectories: '最近開いたディレクトリ',
+    renameBookmark: 'ブックマーク名を変更',
+    bookmarkName: 'ブックマーク名',
+    imageTooLarge: '画像が大きすぎてプレビューできません（最大 20 MB）',
+    imagePreviewFailed: '画像のプレビューに失敗しました',
     sftpConnectFailed: 'SFTP接続に失敗しました',
     noDataAvailable: 'データがありません。まずサーバーに接続してください',
     pleaseInputNewFileName: '新しいファイル名を入力してください',
@@ -1599,6 +1722,13 @@ export default {
     connectingTo: '接続中: {ip}',
     welcomeMessage: '{username}, Chatermを使用してください',
     reconnecting: '再接続中...',
+    scrollToBottom: '最下部へ移動',
+    pasteConfirm: {
+      title: '複数行を貼り付けますか？',
+      description: '{count} 行を貼り付けようとしています。改行によりコマンドがすぐに実行される可能性があります。',
+      truncated: '最初の {max} 行のみ表示しています',
+      dontAskAgain: '今後表示しない'
+    },
     terminalConnectionError: '接続エラー。ターミナルサーバーが実行中かどうかを確認してください。',
     autoReconnect: {
       tag: '自動再接続',
@@ -1734,6 +1864,127 @@ export default {
     seconds: '秒数',
     milliseconds: 'ミリ秒数'
   },
+  notification: {
+    title: '通知',
+    description:
+      'WeCom、DingTalk、Feishu のグループロボット Webhook で、スケジュールタスクと AI タスクの通知を受け取ります。ロボットがキーワード検証を使う場合は、キーワードを Chaterm に設定してください。',
+    add: '通知チャンネルを追加',
+    edit: '通知チャンネルを編集',
+    empty: '通知チャンネルはまだありません',
+    type: '種類',
+    types: {
+      wecom: 'WeCom',
+      dingtalk: 'DingTalk',
+      feishu: 'Feishu'
+    },
+    name: '名前',
+    namePlaceholder: '例：運用アラートグループ',
+    webhookUrl: 'Webhook URL',
+    secret: '署名シークレット',
+    secretPlaceholder: 'ロボットが署名を使わない場合は空欄のまま',
+    events: '通知イベント',
+    event: {
+      scheduledTask: 'スケジュールタスクの実行終了',
+      aiTaskCompleted: 'AI タスクの完了',
+      aiApprovalRequired: 'AI タスクが承認待ち'
+    },
+    noEvents: 'イベント未選択',
+    test: 'テスト送信',
+    testSent: 'テストメッセージを送信しました',
+    deleteConfirm: '通知チャンネル「{name}」を削除しますか？',
+    operationFailed: '操作に失敗しました'
+  },
+  scheduledTask: {
+    title: 'スケジュールタスク',
+    description: 'スケジュールに従って Agent タスクを実行します。タスクは Chaterm の起動中のみ実行され、終了中に逃した実行は行われません。',
+    add: '新規タスク',
+    empty: 'スケジュールタスクはありません',
+    name: '名前',
+    prompt: 'プロンプト',
+    promptPlaceholder: 'Agent に実行させる内容。例：ディスク使用率を確認し、80% を超えるものを報告する',
+    hosts: 'ホスト',
+    hostsPlaceholder: 'ホストを選択',
+    schedule: '実行スケジュール',
+    minute: '分',
+    enabled: '有効',
+    runHistory: '実行履歴',
+    noRuns: '実行履歴はまだありません',
+    model: 'モデル',
+    modelDefault: 'デフォルトモデル',
+    timeout: '実行時間の上限（分）',
+    cronPlaceholder: '分 時 日 月 曜日、例：0 8 * * 1-5',
+    allowWrites: '書き込み操作を許可',
+    allowWritesDescription: 'オフの場合、読み取り専用コマンドのみ実行します。それ以外は拒否され、実行結果に記録されます。',
+    allowWritesConfirmTitle: 'このタスクにホストの変更を許可しますか？',
+    allowWritesConfirmContent:
+      '許可すると、このタスクは承認者がいない状態で、選択したホストを変更するコマンドを実行します。セキュリティポリシーが危険と判定したコマンドは引き続き拒否されます。完全に信頼できるプロンプトでのみ有効にしてください。',
+    allowWritesConfirmOk: '書き込みを許可',
+    writesAllowedTag: '書き込み許可',
+    readOnlyTag: '読み取り専用',
+    runNow: '今すぐ実行',
+    deleteConfirm: 'スケジュールタスク「{name}」を削除しますか？',
+    nextRun: '次回実行',
+    lastRun: '前回実行',
+    neverRun: '未実行',
+    blockedCommands: '{count} 件のコマンドを拒否',
+    runStarted: '実行を開始しました',
+    operationFailed: '操作に失敗しました',
+    templates: {
+      title: 'テンプレートから作成',
+      systemHealth: {
+        name: 'システムヘルスチェック',
+        prompt:
+          'CPU 負荷、メモリと swap の使用率、ディスク使用率、稼働時間を確認してください。簡潔にまとめ、負荷が CPU コア数を超えている、メモリ使用率が 90% を超えている、ディスク使用率が 80% を超えているなど、異常な値があれば指摘してください。'
+      },
+      diskUsage: {
+        name: 'ディスク容量チェック',
+        prompt:
+          'マウントされているすべてのファイルシステムについて、ディスク容量と inode の使用率を確認してください。使用率が 80% を超えるファイルシステムでは、容量を占めている大きなディレクトリとファイルを一覧にしてください。'
+      },
+      serviceStatus: {
+        name: 'サービス状態チェック',
+        prompt:
+          'failed 状態の systemd ユニットを一覧にし、このホストの主要なサービスが稼働していてポートが待ち受けていることを確認してください。停止しているものについては、ログの最新の数行を添えてください。'
+      },
+      securityAudit: {
+        name: 'ログインセキュリティ監査',
+        prompt:
+          '直近 24 時間のログインを確認してください。送信元 IP ごとの SSH ログイン失敗、通常と異なるアドレスからのログイン成功、sudo の使用、作成または変更されたユーザーアカウントが対象です。不審な点があれば報告してください。'
+      },
+      logErrors: {
+        name: 'システムログチェック',
+        prompt:
+          '直近 24 時間のシステムログとカーネルログからエラーを探してください。OOM によるプロセス終了、ディスクやファイルシステムのエラー、サービスのクラッシュと再起動が対象です。問題の種類ごとに件数とログの例を 1 行ずつまとめてください。'
+      },
+      certExpiry: {
+        name: '証明書の有効期限チェック',
+        prompt:
+          'このホストの Web サービスが使用している TLS 証明書を探し、有効期限を確認してください。30 日以内に期限が切れる証明書を、パス、ドメイン、残り日数とともに一覧にしてください。'
+      }
+    },
+    kind: {
+      once: '1 回のみ',
+      hourly: '毎時',
+      daily: '毎日',
+      weekly: '毎週',
+      cron: 'Cron 式'
+    },
+    weekday: {
+      0: '日曜日',
+      1: '月曜日',
+      2: '火曜日',
+      3: '水曜日',
+      4: '木曜日',
+      5: '金曜日',
+      6: '土曜日'
+    },
+    status: {
+      running: '実行中',
+      success: '成功',
+      failed: '失敗',
+      timeout: 'タイムアウト'
+    }
+  },
   mcp: {
     installInstructions: 'インストール手順',
     copyInstallInstructions: 'インストール手順をコピー',
@@ -1783,6 +2034,7 @@ export default {
     restartSuccess: '再起動成功',
     restartFailed: '再起動に失敗しました',
     noTools: 'ツールがありません',
+    readOnly: '読み取り専用',
     noResources: 'リソースがありません',
     toolDescription: 'ツール説明',
     autoApproveHelp: '自動承認されたツールはユーザーの確認なしに実行されます'
@@ -1919,6 +2171,8 @@ export default {
     manualInput: '手動',
     tuiNoticeNoAutoCancel: 'フルスクリーンプログラムを検出しました。ターミナルで直接操作してください',
     cancelTip: 'Ctrl+Cを送信',
+    background: 'バックグラウンドへ',
+    backgroundTip: 'このコマンドの完了を待たずに AI が続行します。コマンドは実行を続けます',
     exitKeyTip: '終了キーを送信: {key}'
   },
   k8s: {

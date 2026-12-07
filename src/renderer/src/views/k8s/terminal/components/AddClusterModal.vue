@@ -389,16 +389,11 @@ const handleSubmit = async () => {
 <style>
 .add-cluster-modal .ant-modal-content {
   background-color: var(--bg-color) !important;
-  color: var(--text-color) !important;
 }
 
 .add-cluster-modal .ant-modal-header {
   background-color: transparent !important;
   border-bottom: 1px solid var(--border-color) !important;
-}
-
-.add-cluster-modal .ant-modal-title {
-  color: var(--text-color) !important;
 }
 
 .add-cluster-modal .ant-modal-close {
@@ -414,7 +409,7 @@ const handleSubmit = async () => {
 }
 
 .add-cluster-modal .ant-tabs-tab-active {
-  color: #1890ff !important;
+  color: var(--primary-color) !important;
 }
 
 .add-cluster-modal .ant-form-item-label > label {
@@ -433,16 +428,6 @@ const handleSubmit = async () => {
   background-color: var(--bg-color-tertiary) !important;
   color: var(--text-color-secondary) !important;
   border-color: var(--border-color) !important;
-}
-
-.add-cluster-modal .ant-switch {
-  background-color: var(--bg-color-tertiary) !important;
-  border: 1px solid var(--border-color) !important;
-}
-
-.add-cluster-modal .ant-switch-checked {
-  background-color: #1890ff !important;
-  border: 1px solid transparent !important;
 }
 
 .add-cluster-modal .ant-tag {
@@ -483,7 +468,7 @@ const handleSubmit = async () => {
 }
 
 .test-result {
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 
 .test-result.success {

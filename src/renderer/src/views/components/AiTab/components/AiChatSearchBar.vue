@@ -162,7 +162,7 @@ watch(
   background: var(--bg-color-secondary);
   backdrop-filter: blur(20px);
   border: 1px solid var(--border-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   padding: 0px 4px;
@@ -171,7 +171,9 @@ watch(
     0 2px 8px rgba(0, 0, 0, 0.1);
   min-width: min(340px, calc(100% - 24px));
   max-width: min(400px, calc(100% - 24px));
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    border-color var(--motion-duration-base) var(--motion-ease),
+    box-shadow var(--motion-duration-base) var(--motion-ease);
   animation: slideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
   &:focus-within {
@@ -210,7 +212,7 @@ watch(
   color: var(--text-color-tertiary);
   z-index: 1;
   pointer-events: none;
-  transition: color 0.2s ease;
+  transition: color var(--motion-duration-base) var(--motion-ease);
 }
 
 .search-input {
@@ -221,9 +223,9 @@ watch(
   outline: none;
   padding: 6px 8px 6px 28px;
   border-radius: 0;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color var(--motion-duration-base) var(--motion-ease);
   min-height: 24px;
 
   &:focus {
@@ -244,9 +246,9 @@ watch(
   flex-shrink: 0;
   margin-right: 4px;
   background: var(--bg-color-quaternary);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 1px 6px;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: var(--text-color-secondary);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-weight: 500;
@@ -255,7 +257,7 @@ watch(
   white-space: nowrap;
 
   .results-text {
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     font-weight: 600;
     letter-spacing: 0.3px;
   }
@@ -279,13 +281,20 @@ watch(
   min-width: 24px;
   height: 24px;
   padding: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    border-color var(--motion-duration-base) var(--motion-ease),
+    outline-color var(--motion-duration-base) var(--motion-ease),
+    box-shadow var(--motion-duration-base) var(--motion-ease),
+    opacity var(--motion-duration-base) var(--motion-ease),
+    transform var(--motion-duration-base) var(--motion-ease);
   position: relative;
 
   &:hover:not(:disabled) {
@@ -312,7 +321,7 @@ watch(
   }
 
   svg {
-    transition: transform 0.2s ease;
+    transition: transform var(--motion-duration-base) var(--motion-ease);
   }
 
   &:hover svg {
@@ -332,8 +341,8 @@ watch(
   color: var(--text-color-tertiary);
 
   &:hover:not(:disabled) {
-    background: #ff3b30;
-    border-color: #ff3b30;
+    background: var(--error-color);
+    border-color: var(--error-color);
     color: white;
   }
 
@@ -352,7 +361,7 @@ watch(
   }
 
   .search-input {
-    font-size: 16px;
+    font-size: var(--font-size-lg);
   }
 }
 </style>

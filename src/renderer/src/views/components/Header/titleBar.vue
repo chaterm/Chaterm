@@ -168,7 +168,9 @@ const handleClose = () => {
     align-items: center;
     cursor: pointer;
     color: var(--text-color);
-    transition: all 0.2s;
+    transition:
+      color var(--motion-duration-base) var(--motion-ease),
+      background-color var(--motion-duration-base) var(--motion-ease);
 
     &:hover {
       background-color: var(--hover-bg-color);

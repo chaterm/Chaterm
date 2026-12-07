@@ -23,7 +23,7 @@
             <TableOutlined v-if="tab.kind === 'data'" />
             <PlayCircleOutlined v-else-if="tab.kind === 'sql'" />
           </span>
-          <span class="db-tabs__title">{{ tab.title }}</span>
+          <span class="db-tabs__title">{{ tab.kind === 'overview' ? $t('database.overview') : tab.title }}</span>
           <button
             v-if="tab.kind !== 'overview'"
             class="db-tabs__close"
@@ -68,7 +68,7 @@
             v-for="tab in tabs"
             :key="tab.id"
           >
-            {{ tab.title }}
+            {{ tab.kind === 'overview' ? $t('database.overview') : tab.title }}
           </a-menu-item>
         </a-menu>
       </template>
@@ -125,12 +125,14 @@ function onOverflowSelect(tabId: string): void {
 </script>
 
 <style lang="less" scoped>
+// Height, type size and the filled active tab match the main dock tab bar
+// (TerminalLayout.vue) so the database view does not look like another app.
 .db-tabs {
   display: flex;
   align-items: stretch;
-  height: 32px;
+  height: 35px;
   border-bottom: 1px solid var(--border-color);
-  background: var(--bg-color-secondary);
+  background: var(--bg-color);
   // Root container no longer scrolls — the inner scroller handles overflow
   // so the overflow-menu button stays pinned on the right.
   overflow: hidden;
@@ -162,7 +164,7 @@ function onOverflowSelect(tabId: string): void {
     align-items: center;
     gap: 6px;
     padding: 0 12px;
-    font-size: 12px;
+    font-size: var(--font-size-sm);
     color: var(--text-color-secondary, #8a94a6);
     cursor: pointer;
     border-right: 1px solid var(--border-color);
@@ -175,8 +177,7 @@ function onOverflowSelect(tabId: string): void {
 
     &--active {
       color: var(--text-color);
-      background: var(--bg-color);
-      border-bottom: 2px solid var(--primary-color, #3b82f6);
+      background: var(--active-bg-color);
     }
   }
 
@@ -188,7 +189,7 @@ function onOverflowSelect(tabId: string): void {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     line-height: 1;
     color: var(--text-color-secondary, #8a94a6);
   }
@@ -202,7 +203,7 @@ function onOverflowSelect(tabId: string): void {
     padding: 0;
     background: transparent;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     color: inherit;
     cursor: pointer;
 
@@ -254,7 +255,7 @@ function onOverflowSelect(tabId: string): void {
     }
 
     &--active {
-      color: var(--primary-color, #3b82f6);
+      color: var(--primary-color);
       background: var(--active-bg-color);
     }
   }

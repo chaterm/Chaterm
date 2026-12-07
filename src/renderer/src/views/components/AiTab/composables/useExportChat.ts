@@ -1,6 +1,8 @@
-import { notification } from 'ant-design-vue'
+import { message, notification } from 'ant-design-vue'
 import { useSessionState } from './useSessionState'
 import type { ChatMessage, MessageContent } from '../types'
+import { parseFileChange } from '../fileChanges'
+import { parseSubagents } from '../subagents'
 import i18n from '@/locales'
 
 const logger = createRendererLogger('aitab.exportChat')
@@ -69,7 +71,8 @@ export function useExportChat() {
       if (content.options?.length) {
         result += '\nOptions:\n\n'
         content.options.forEach((opt) => {
-          const checkbox = msg.selectedOption === opt ? '[x]' : '[ ]'
+          const chosen = content.multiSelect ? (msg.selectedOption ?? '').split('\n') : [msg.selectedOption]
+          const checkbox = chosen.includes(opt) ? '[x]' : '[ ]'
           result += `- ${checkbox} ${opt}\n\n`
         })
       }
@@ -83,6 +86,19 @@ export function useExportChat() {
     if (msg.say === 'context_truncated') {
       const truncationText = getContextTruncationText(msg)
       return truncationText ? `${role}\n\n${truncationText}\n` : ''
+    }
+
+    if (msg.say === 'subagents') {
+      const agents = parseSubagents(text)
+      if (!agents) return ''
+      return `${role}\n\n**Subagents**\n${agents.map((agent) => `- ${agent.host} (${agent.status}): ${agent.task}`).join('\n')}\n`
+    }
+
+    if (msg.say === 'file_changed') {
+      const change = parseFileChange(text)
+      if (!change) return ''
+      const counts = change.added !== undefined ? ` (+${change.added} -${change.removed ?? 0})` : ''
+      return `${role}\n\n**File changed** \`${change.path}\`${counts}\n`
     }
 
     if (msg.action === 'approved') return `${role}\n\n✅ Approved\n`
@@ -102,7 +118,7 @@ export function useExportChat() {
   const exportChat = async (): Promise<void> => {
     const messages = chatHistory.value
     if (!messages?.length) {
-      notification.warning({ message: t('ai.exportChatEmpty'), duration: 3 })
+      message.warning(t('ai.exportChatEmpty'), 3)
       return
     }
 
@@ -113,7 +129,7 @@ export function useExportChat() {
 
       const markdown = convertToMarkdown(messages)
       await window.api.writeLocalFile(filePath, markdown)
-      notification.success({ message: t('ai.exportChatSuccess'), duration: 3 })
+      message.success(t('ai.exportChatSuccess'), 3)
     } catch (error) {
       logger.error('Export chat failed', { error: error })
       notification.error({

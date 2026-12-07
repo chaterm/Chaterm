@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseJumpserverOutput, parseJumpServerUsers, hasUserSelectionPrompt } from '../parser'
+import { parseJumpserverOutput, parseJumpServerUsers, hasUserSelectionPrompt, getJumpServerAssetKey, pickJumpServerAssetId } from '../parser'
 
 describe('JumpServer Parser', () => {
   describe('parseJumpserverOutput', () => {
@@ -309,6 +309,46 @@ Some other content
       expect(hasUserSelectionPrompt('account ID')).toBe(false)
       // only ID and NAME without account ID
       expect(hasUserSelectionPrompt('ID | NAME')).toBe(false)
+    })
+  })
+
+  describe('getJumpServerAssetKey', () => {
+    it('should distinguish assets sharing one address by name', () => {
+      const host = { name: 'host-169', address: '172.100.100.169' }
+      const database = { name: 'mysql-169', address: '172.100.100.169' }
+
+      expect(getJumpServerAssetKey(host)).not.toBe(getJumpServerAssetKey(database))
+      expect(getJumpServerAssetKey(host)).toBe(getJumpServerAssetKey({ ...host }))
+    })
+  })
+
+  describe('pickJumpServerAssetId', () => {
+    const searchResult = `172.100.100.169
+  ID | NAME      | ADDRESS         | PLATFORM | ORGANIZATION | COMMENT
+-----+-----------+-----------------+----------+--------------+---------
+  1  | mysql-169 | 172.100.100.169 | MySQL    | Default      |
+  2  | host-169  | 172.100.100.169 | Linux    | Default      |
+  3  | host-16   | 172.100.100.16  | Linux    | Default      |
+Page: 1, Count: 3, Total Page: 1, Total Count: 3
+[Host]> `
+
+    it('should pick the asset whose name matches among assets sharing the address', () => {
+      expect(pickJumpServerAssetId(searchResult, '172.100.100.169', 'host-169')).toBe(2)
+      expect(pickJumpServerAssetId(searchResult, '172.100.100.169', 'mysql-169')).toBe(1)
+    })
+
+    it('should fall back to the first asset with the address when the name is unknown', () => {
+      expect(pickJumpServerAssetId(searchResult, '172.100.100.169')).toBe(1)
+      expect(pickJumpServerAssetId(searchResult, '172.100.100.169', 'renamed')).toBe(1)
+    })
+
+    it('should return null until the list is complete', () => {
+      expect(pickJumpServerAssetId(searchResult.replace('[Host]> ', ''), '172.100.100.169', 'host-169')).toBeNull()
+    })
+
+    it('should return null when no listed asset has the address', () => {
+      expect(pickJumpServerAssetId(searchResult, '172.100.100.1', 'host-1')).toBeNull()
+      expect(pickJumpServerAssetId('[Host]> ', '172.100.100.169', 'host-169')).toBeNull()
     })
   })
 })

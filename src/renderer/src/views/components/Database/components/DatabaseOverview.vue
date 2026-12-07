@@ -24,10 +24,7 @@
 
     <div class="db-overview__panel">
       <div class="db-overview__panel-header">
-        <div>
-          <span class="db-overview__panel-title">{{ $t('database.newConnection') }}</span>
-          <p class="db-overview__panel-copy">{{ $t('database.searchPlaceholder') }}</p>
-        </div>
+        <span class="db-overview__panel-title">{{ $t('database.newConnection') }}</span>
         <span class="db-overview__panel-count">{{ dbTypeOptions.length }}</span>
       </div>
 
@@ -107,17 +104,17 @@ const dbTypeOptions = DATABASE_TYPE_OPTIONS
     display: inline-flex;
     align-items: center;
     padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 12px;
+    border-radius: var(--radius-full);
+    font-size: var(--font-size-xs);
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--primary-color, #60a5fa);
+    color: var(--primary-color);
     background: rgb(59 130 246 / 12%);
   }
 
   &__lead {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--font-size-md);
     line-height: 1.7;
     color: var(--text-color-secondary, #8a94a6);
   }
@@ -134,11 +131,12 @@ const dbTypeOptions = DATABASE_TYPE_OPTIONS
     gap: 10px;
     align-items: center;
     padding: 12px 14px;
-    border: 1px solid rgb(255 255 255 / 8%);
+    border: 1px solid var(--border-color-light);
     border-radius: 14px;
-    background: rgb(15 23 42 / 30%);
+    // Derived from the theme surface so the chip reads as a card on light themes too.
+    background: color-mix(in srgb, var(--bg-color) 55%, transparent);
     color: var(--text-color-secondary, #8a94a6);
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     line-height: 1.5;
   }
 
@@ -151,8 +149,8 @@ const dbTypeOptions = DATABASE_TYPE_OPTIONS
     padding: 0 8px;
     border-radius: 10px;
     color: var(--text-color);
-    background: rgb(255 255 255 / 8%);
-    font-size: 12px;
+    background: var(--hover-bg-color);
+    font-size: var(--font-size-xs);
     font-weight: 600;
   }
 
@@ -169,23 +167,15 @@ const dbTypeOptions = DATABASE_TYPE_OPTIONS
 
   &__panel-header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 16px;
   }
 
   &__panel-title {
-    display: block;
-    margin-bottom: 6px;
     font-size: 15px;
     font-weight: 600;
     color: var(--text-color);
-  }
-
-  &__panel-copy {
-    margin: 0;
-    font-size: 13px;
-    color: var(--text-color-secondary, #8a94a6);
   }
 
   &__panel-count {
@@ -195,16 +185,16 @@ const dbTypeOptions = DATABASE_TYPE_OPTIONS
     min-width: 36px;
     height: 36px;
     padding: 0 12px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: rgb(255 255 255 / 6%);
     color: var(--text-color);
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     font-weight: 600;
   }
 
   &__engine-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 12px;
   }
 
@@ -218,9 +208,9 @@ const dbTypeOptions = DATABASE_TYPE_OPTIONS
     border-radius: 14px;
     background: rgb(255 255 255 / 3%);
     transition:
-      border-color 0.18s ease,
-      transform 0.18s ease,
-      background-color 0.18s ease;
+      border-color var(--motion-duration-fast) var(--motion-ease),
+      transform var(--motion-duration-fast) var(--motion-ease),
+      background-color var(--motion-duration-fast) var(--motion-ease);
 
     &:hover {
       transform: translateY(-1px);
@@ -264,10 +254,10 @@ const dbTypeOptions = DATABASE_TYPE_OPTIONS
   &__engine-badge {
     flex: 0 0 auto;
     padding: 4px 8px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: rgb(255 255 255 / 7%);
     color: var(--text-color-secondary, #8a94a6);
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     line-height: 1;
   }
 
@@ -275,7 +265,7 @@ const dbTypeOptions = DATABASE_TYPE_OPTIONS
     margin: 0;
     padding-left: 18px;
     color: var(--text-color-secondary, #8a94a6);
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     line-height: 1.7;
   }
 

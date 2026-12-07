@@ -119,6 +119,8 @@ export interface AssetFormData {
   needProxy: boolean
   proxyName: string
   jumpHostUuid?: string
+  // Color tag id, see shared/assetColorTag.ts; empty means no tag
+  colorTag?: string
 }
 
 export interface sshProxyConfig {

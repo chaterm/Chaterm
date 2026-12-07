@@ -142,31 +142,35 @@ defineExpose({
   width: 100%;
   padding: 12px 16px;
   border: 1px solid var(--border-color-light);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background-color: var(--bg-color);
   color: var(--text-color);
-  font-size: 16px;
-  transition: all 0.2s;
+  font-size: var(--font-size-lg);
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    border-color var(--motion-duration-base) var(--motion-ease),
+    box-shadow var(--motion-duration-base) var(--motion-ease);
   outline: none;
 }
 
 .otp-text-input:focus {
-  border-color: #4096ff;
+  border-color: var(--primary-color-hover);
   box-shadow: 0 0 0 2px rgba(5, 145, 255, 0.2);
 }
 
 .otp-text-input:hover:not(:focus) {
-  border-color: #4096ff;
+  border-color: var(--primary-color-hover);
 }
 
 .otp-text-input.error {
-  border-color: #ff4d4f;
+  border-color: var(--error-color);
   background-color: var(--bg-color);
 }
 
 .otp-text-input.error:focus {
-  border-color: #ff4d4f;
-  box-shadow: 0 0 0 2px rgba(255, 77, 79, 0.2);
+  border-color: var(--error-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--error-color) 20%, transparent);
 }
 
 .otp-text-input:disabled {
@@ -176,8 +180,8 @@ defineExpose({
 }
 
 .error-message {
-  color: #ff4d4f;
-  font-size: 12px;
+  color: var(--error-color);
+  font-size: var(--font-size-xs);
   text-align: center;
   margin-top: -4px;
 }

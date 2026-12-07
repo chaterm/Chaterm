@@ -75,6 +75,21 @@ describe('interaction-detector ipc-handlers', () => {
     expect(result).toEqual({ success: false, error: 'stream closed', code: 'closed' })
   })
 
+  it('moves a command to the background and reports why it cannot', async () => {
+    const handler = handlers.get('background-command')!
+
+    const background = vi.fn().mockReturnValue({ success: true })
+    taskMock.getCommandContext.mockReturnValue({ commandId: 'cmd-1', taskId: 'task-1', sendInput: vi.fn(), background })
+    await expect(handler({}, 'cmd-1')).resolves.toEqual({ success: true })
+    expect(background).toHaveBeenCalledTimes(1)
+
+    background.mockReturnValue({ success: false, error: 'shared shell' })
+    await expect(handler({}, 'cmd-1')).resolves.toEqual({ success: false, error: 'shared shell' })
+
+    taskMock.getCommandContext.mockReturnValue({ commandId: 'cmd-1', taskId: 'task-1', sendInput: vi.fn() })
+    await expect(handler({}, 'cmd-1')).resolves.toEqual({ success: false, error: 'This command cannot run in the background' })
+  })
+
   it('sends command activity to every window', async () => {
     const windows = [{ send: vi.fn() }, { send: vi.fn() }]
     webContentsMock.getAllWebContents.mockReturnValue(windows as any)

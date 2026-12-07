@@ -59,6 +59,8 @@ const HISTORY_MESSAGE_TYPES = new Set([
   'search_result',
   'api_req_started',
   'context_truncated',
+  'file_changed',
+  'subagents',
   'text',
   'reasoning',
   'user_feedback',
@@ -374,6 +376,7 @@ export function useTabManagement(options: TabManagementOptions) {
         shouldStickToBottom: true,
         isCancelled: false,
         messageQueue: [],
+        backgroundCommands: [],
         historyPagination: createHistoryPaginationState(pageResult)
       }
 

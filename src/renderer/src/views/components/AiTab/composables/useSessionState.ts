@@ -2,7 +2,7 @@ import { ref, computed, watch, type ComputedRef } from 'vue'
 import { createGlobalState } from '@vueuse/core'
 import type { ChatMessage, Host } from '../types'
 import type { ContentPart } from '@shared/WebviewMessage'
-import type { ExtensionMessage } from '@shared/ExtensionMessage'
+import type { BackgroundCommandInfo, ExtensionMessage } from '@shared/ExtensionMessage'
 
 export interface HistoryPaginationState {
   beforeCursor: number | null
@@ -41,6 +41,7 @@ export interface SessionState {
   shouldStickToBottom: boolean // Whether should stick to bottom
   isCancelled: boolean // Whether the current task has been cancelled/interrupted
   messageQueue: QueuedMessage[] // Messages queued while the agent is running
+  backgroundCommands: BackgroundCommandInfo[] // Commands of the task still running in the background
   historyPagination?: HistoryPaginationState
 }
 
@@ -109,6 +110,7 @@ export const useSessionState = createGlobalState(() => {
     shouldStickToBottom: true,
     isCancelled: false,
     messageQueue: [],
+    backgroundCommands: [],
     historyPagination: {
       beforeCursor: null,
       hasMoreBefore: false,

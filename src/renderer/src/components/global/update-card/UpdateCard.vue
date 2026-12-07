@@ -66,7 +66,7 @@ const releaseNotesUrl = computed(() => `${RELEASE_TAG_URL}${store.version}`)
 .update-card {
   width: 400px;
   background: var(--bg-color);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   box-shadow:
     0 8px 32px rgba(0, 0, 0, 0.12),
     0 2px 8px rgba(0, 0, 0, 0.08);
@@ -87,7 +87,7 @@ const releaseNotesUrl = computed(() => `${RELEASE_TAG_URL}${store.version}`)
 
 .card-title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: 600;
   color: var(--text-color);
   line-height: 1;
@@ -100,13 +100,16 @@ const releaseNotesUrl = computed(() => `${RELEASE_TAG_URL}${store.version}`)
   background: transparent;
   color: var(--text-color-secondary);
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: all 0.2s ease;
-  font-size: 13px;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    transform var(--motion-duration-base) var(--motion-ease);
+  font-size: var(--font-size-sm);
 }
 
 .update-card-close:hover {
@@ -128,34 +131,34 @@ const releaseNotesUrl = computed(() => `${RELEASE_TAG_URL}${store.version}`)
 
 .card-text {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   line-height: 1.5;
   color: var(--text-color-secondary);
 }
 
 .release-notes-link {
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   font-weight: 500;
-  color: var(--color-primary, #1890ff);
+  color: var(--color-primary, var(--primary-color));
   text-decoration: none;
-  transition: all 0.2s ease;
+  transition: color var(--motion-duration-base) var(--motion-ease);
 }
 
 .release-notes-link:hover {
-  color: var(--color-primary-hover, #40a9ff);
+  color: var(--color-primary-hover, var(--primary-color-hover));
 }
 
 .update-card-action {
   width: 100%;
   height: 34px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--button-bg-color);
   color: #fff;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s ease;
+  transition: background var(--motion-duration-base) var(--motion-ease);
 }
 
 .update-card-action:hover {

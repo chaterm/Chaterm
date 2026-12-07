@@ -41,6 +41,9 @@ export type McpTool = {
   description?: string
   inputSchema?: McpToolInputSchema
   autoApprove?: boolean
+  // True when the server declares the tool read-only (annotations.readOnlyHint).
+  // This is an untrusted hint for display only; never use it to skip approval.
+  readOnly?: boolean
 }
 
 export type McpResource = {
@@ -95,4 +98,18 @@ export type McpToolCallResponse = {
       }
   >
   isError?: boolean
+}
+
+const INLINE_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const
+type InlineImageMimeType = (typeof INLINE_IMAGE_MIME_TYPES)[number]
+
+/** Images of a tool result in the shape the chat view renders inline. */
+export function extractMcpImageParts(response: McpToolCallResponse): Array<{ type: 'image'; mediaType: InlineImageMimeType; data: string }> {
+  const parts: Array<{ type: 'image'; mediaType: InlineImageMimeType; data: string }> = []
+  for (const item of response.content) {
+    if (item.type !== 'image' || !item.data) continue
+    const mediaType = INLINE_IMAGE_MIME_TYPES.find((type) => type === item.mimeType)
+    if (mediaType) parts.push({ type: 'image', mediaType, data: item.data })
+  }
+  return parts
 }

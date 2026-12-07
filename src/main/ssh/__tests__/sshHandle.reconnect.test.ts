@@ -168,7 +168,8 @@ const setupHandlers = async () => {
 
   return {
     handlers,
-    createdClients
+    createdClients,
+    sftpConnections: sshHandle.sftpConnections
   }
 }
 
@@ -231,6 +232,35 @@ describe('sshHandle reconnect close classification', () => {
       reason: 'manual',
       isNetworkDisconnect: false
     })
+  })
+
+  it('disconnects cleanly when SFTP was unavailable for the session', async () => {
+    const { handlers, sftpConnections } = await setupHandlers()
+    const id = 'session-no-sftp'
+    const sendSpy = vi.fn()
+    await connectAndOpenShell(handlers, id, sendSpy)
+    // What a server without an SFTP subsystem leaves behind after connecting.
+    sftpConnections.set(id, { isSuccess: false, error: 'sftp init error' })
+
+    const result = await handlers.get('ssh:disconnect')!({}, { id })
+
+    expect(result).toEqual({ status: 'success', message: 'Disconnected' })
+    expect(sftpConnections.has(id)).toBe(false)
+    // The session is fully released: a second request finds nothing to close.
+    expect(await handlers.get('ssh:disconnect')!({}, { id })).toEqual({ status: 'warning', message: 'No active connection' })
+  })
+
+  it('ends the SFTP channel on disconnect when one is open', async () => {
+    const { handlers, sftpConnections } = await setupHandlers()
+    const id = 'session-with-sftp'
+    await connectAndOpenShell(handlers, id, vi.fn())
+    const sftp = { end: vi.fn() }
+    sftpConnections.set(id, { isSuccess: true, sftp })
+
+    await handlers.get('ssh:disconnect')!({}, { id })
+
+    expect(sftp.end).toHaveBeenCalledTimes(1)
+    expect(sftpConnections.has(id)).toBe(false)
   })
 
   it('emits unknown close info when transport closes without prior error', async () => {

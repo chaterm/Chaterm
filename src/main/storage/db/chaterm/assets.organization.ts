@@ -215,15 +215,15 @@ export function getUserHostsLogic(db: Database.Database, search: string, limit: 
     `)
     deleteOrphanedStmt.run(...orgTypes)
 
-    // Step 1: Query personal assets (asset_type='person' or switch types); match IP or display name (label / hostname)
+    // Step 1: Query personal assets (asset_type='person' or switch types); match IP, display name (label / hostname) or group name
     const personalStmt = db.prepare(`
-        SELECT asset_ip as host, uuid, asset_type, label
+        SELECT asset_ip as host, uuid, asset_type, label, group_name, favorite
         FROM t_assets
         WHERE asset_type IN ('person', 'person-switch-cisco', 'person-switch-huawei')
-          AND (asset_ip LIKE ? OR IFNULL(label, '') LIKE ?)
-        GROUP BY asset_ip, uuid, asset_type, label
+          AND (asset_ip LIKE ? OR IFNULL(label, '') LIKE ? OR IFNULL(group_name, '') LIKE ?)
+        GROUP BY asset_ip, uuid, asset_type, label, group_name, favorite
       `)
-    const personalResults = personalStmt.all(searchPattern, searchPattern) || []
+    const personalResults = personalStmt.all(searchPattern, searchPattern, searchPattern) || []
 
     // Step 2: Query bastion host nodes (organization types - dynamically)
     const jumpserverStmt = db.prepare(`
@@ -242,7 +242,8 @@ export function getUserHostsLogic(db: Database.Database, search: string, limit: 
           oa.jump_server_type as connection_type,
           oa.bastion_comment,
           oa.hostname,
-          oa.comment
+          oa.comment,
+          oa.favorite
         FROM t_organization_assets oa
         JOIN t_assets a ON oa.organization_uuid = a.uuid
         WHERE oa.host LIKE ?
@@ -255,16 +256,30 @@ export function getUserHostsLogic(db: Database.Database, search: string, limit: 
     // Step 4: Build tree structure
 
     // Format personal assets
-    const personalData = personalResults.map((item: any) => ({
-      key: `personal_${item.uuid}`,
+    const toPersonalNode = (item: any, keyPrefix: string) => ({
+      key: `${keyPrefix}_${item.uuid}`,
       label: item.host,
       title: buildBastionParentTitle(item.label, item.host),
       type: 'personal',
       selectable: true,
       uuid: item.uuid,
       connection: 'person',
-      assetType: item.asset_type
-    }))
+      assetType: item.asset_type,
+      groupName: item.group_name ? String(item.group_name).trim() : ''
+    })
+    const personalData = personalResults.map((item: any) => toPersonalNode(item, 'personal'))
+
+    // An asset behind a bastion; its connection type falls back to the type of that bastion
+    const toBastionChildNode = (child: any, orgUuid: string, orgAssetType: string, keyPrefix: string) => ({
+      key: `${keyPrefix}_${child.asset_uuid}`,
+      label: child.host,
+      title: buildOrganizationAssetSearchTitle(child),
+      type: 'bastion_child',
+      selectable: true,
+      uuid: child.asset_uuid,
+      connection: child.connection_type || extractBastionType(orgAssetType),
+      organizationUuid: orgUuid
+    })
 
     // Group org assets by organization_uuid
     const orgAssetsMap = new Map<string, any[]>()
@@ -283,8 +298,6 @@ export function getUserHostsLogic(db: Database.Database, search: string, limit: 
         return !safeSearch || orgAssetsMap.has(js.uuid)
       })
       .map((js: any) => {
-        // Determine connection type based on asset_type (generalized)
-        const connectionType = extractBastionType(js.asset_type)
         return {
           key: `bastion_${js.uuid}`,
           label: js.host,
@@ -294,19 +307,95 @@ export function getUserHostsLogic(db: Database.Database, search: string, limit: 
           uuid: js.uuid,
           connection: js.asset_type, // Keep original asset_type as connection identifier
           assetType: js.asset_type,
-          children: (orgAssetsMap.get(js.uuid) || []).map((child: any) => ({
-            key: `bastion_${js.uuid}_${child.asset_uuid}`,
-            label: child.host,
-            title: buildOrganizationAssetSearchTitle(child),
-            type: 'bastion_child',
-            selectable: true,
-            uuid: child.asset_uuid,
-            connection: child.connection_type || connectionType,
-            organizationUuid: js.uuid
-          }))
+          children: (orgAssetsMap.get(js.uuid) || []).map((child: any) => toBastionChildNode(child, js.uuid, js.asset_type, `bastion_${js.uuid}`))
         }
       })
       .filter((js: any) => js.children.length > 0) // Only include bastion hosts with children
+
+    // Custom folders of the bastion workspace: user-made groups of bastion assets.
+    // Their tables are created the first time the asset tree is loaded, so they may not exist yet.
+    const folderMap = new Map<string, any>()
+    const hasFolderTables =
+      (
+        db
+          .prepare(`SELECT COUNT(*) AS count FROM sqlite_master WHERE type='table' AND name IN ('t_custom_folders', 't_asset_folder_mapping')`)
+          .get() as any
+      ).count === 2
+    if (hasFolderTables) {
+      const folderRows = db
+        .prepare(
+          `
+        SELECT
+          f.uuid as folder_uuid,
+          f.name as folder_name,
+          oa.uuid as asset_uuid,
+          oa.host,
+          oa.organization_uuid,
+          oa.jump_server_type as connection_type,
+          oa.bastion_comment,
+          oa.hostname,
+          oa.comment,
+          a.asset_type as org_asset_type
+        FROM t_custom_folders f
+        JOIN t_asset_folder_mapping afm ON afm.folder_uuid = f.uuid
+        JOIN t_organization_assets oa ON afm.organization_uuid = oa.organization_uuid AND afm.asset_host = oa.host
+        JOIN t_assets a ON afm.organization_uuid = a.uuid
+        WHERE f.name LIKE ?
+          OR oa.host LIKE ?
+          OR IFNULL(oa.bastion_comment, '') LIKE ?
+          OR IFNULL(oa.hostname, '') LIKE ?
+          OR IFNULL(oa.comment, '') LIKE ?
+        ORDER BY f.created_at DESC, oa.hostname
+      `
+        )
+        .all(searchPattern, searchPattern, searchPattern, searchPattern, searchPattern)
+      for (const row of folderRows as any[]) {
+        if (!folderMap.has(row.folder_uuid)) {
+          folderMap.set(row.folder_uuid, {
+            key: `folder_${row.folder_uuid}`,
+            label: row.folder_name,
+            type: 'group',
+            selectable: false,
+            uuid: `folder_${row.folder_uuid}`,
+            connection: '',
+            children: []
+          })
+        }
+        folderMap.get(row.folder_uuid).children.push(toBastionChildNode(row, row.organization_uuid, row.org_asset_type, `folder_${row.folder_uuid}`))
+      }
+    }
+
+    // Favorites of both workspaces, and the asset categories of Qizhi bastions.
+    // A Qizhi asset lists its categories in bastion_comment, separated by "||", and belongs to each of them.
+    const favorites: any[] = personalResults.filter((item: any) => item.favorite === 1).map((item: any) => toPersonalNode(item, 'favorite_personal'))
+    const categoryMap = new Map<string, any>()
+    for (const js of jumpserverResults as any[]) {
+      for (const child of orgAssetsMap.get(js.uuid) || []) {
+        if (child.favorite === 1) {
+          favorites.push(toBastionChildNode(child, js.uuid, js.asset_type, 'favorite'))
+        }
+        if (js.asset_type !== 'organization-qizhi' || !child.bastion_comment) continue
+        for (const rawName of String(child.bastion_comment).split('||')) {
+          const name = rawName.trim()
+          if (!name) continue
+          const key = `qizhi_${js.uuid}_${name}`
+          if (!categoryMap.has(key)) {
+            // Shown like a bastion row: the title (category) first, the label (its bastion) as the remark
+            categoryMap.set(key, {
+              key,
+              label: js.label || js.host,
+              title: name,
+              type: 'group',
+              selectable: false,
+              uuid: key,
+              connection: '',
+              children: []
+            })
+          }
+          categoryMap.get(key).children.push(toBastionChildNode(child, js.uuid, js.asset_type, key))
+        }
+      }
+    }
 
     // Calculate total count
     const childrenCount = bastionData.reduce((sum: number, js: any) => sum + js.children.length, 0)
@@ -350,7 +439,10 @@ export function getUserHostsLogic(db: Database.Database, search: string, limit: 
     return {
       data: {
         personal: trimmedPersonal,
-        jumpservers: trimmedBastions
+        jumpservers: trimmedBastions,
+        // Groups are not trimmed: selecting one must cover every host in it
+        favorites,
+        folders: [...folderMap.values(), ...categoryMap.values()]
       },
       total: total > maxItems ? maxItems : total,
       hasMore: false // No pagination; rely on search to narrow results

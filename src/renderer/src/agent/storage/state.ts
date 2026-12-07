@@ -14,6 +14,7 @@ import {
 } from './shared'
 import { GlobalStateKey, SecretKey } from './state-keys'
 import { storageContext } from './storage-context'
+import { sanitizeSecret } from './sanitize-secret'
 import { getUserInfo } from '@/utils/permission'
 import { userConfigStore } from '@/store/userConfigStore'
 import { markSyncMetaDirty } from '@/services/configSyncManager'
@@ -69,7 +70,8 @@ export async function getGlobalState(key: GlobalStateKey) {
 
 // secrets
 
-export async function storeSecret(key: SecretKey, value?: string) {
+export async function storeSecret(key: SecretKey, rawValue?: string) {
+  const value = rawValue && sanitizeSecret(rawValue)
   if (value) {
     await storageContext.secrets.store(key, value)
   } else {
@@ -173,6 +175,8 @@ export async function getAllExtensionState() {
     //xaiApiKey,
     thinkingBudgetTokens,
     reasoningEffort,
+    chatReasoningEffort,
+    chatFastMode,
     //sambanovaApiKey,
     //planActSeparateModelsSettingRaw,
     favoritedModelIds,
@@ -266,6 +270,8 @@ export async function getAllExtensionState() {
     //getSecret('xaiApiKey') as Promise<string | undefined>,
     getGlobalState('thinkingBudgetTokens') as Promise<number | undefined>,
     getGlobalState('reasoningEffort') as Promise<string | undefined>,
+    getGlobalState('chatReasoningEffort') as Promise<string | undefined>,
+    getGlobalState('chatFastMode') as Promise<boolean | undefined>,
     //getSecret('sambanovaApiKey') as Promise<string | undefined>,
     //getGlobalState('planActSeparateModelsSetting') as Promise<boolean | undefined>,
     getGlobalState('favoritedModelIds') as Promise<string[] | undefined>,
@@ -393,6 +399,8 @@ export async function getAllExtensionState() {
       o3MiniReasoningEffort,
       thinkingBudgetTokens,
       reasoningEffort,
+      chatReasoningEffort,
+      chatFastMode,
       liteLlmBaseUrl,
       liteLlmModelId,
       //liteLlmModelInfo,

@@ -11,9 +11,8 @@
             <div class="fs-header-right-item">
               <a-tooltip :title="$t('files.rollback')">
                 <a-button
-                  type="primary"
+                  type="text"
                   size="small"
-                  ghost
                   @click="rollback"
                 >
                   <template #icon>
@@ -36,15 +35,86 @@
         </div>
         <div class="fs-header-right">
           <a-space>
+            <div class="fs-header-right-item">
+              <a-dropdown
+                trigger="click"
+                placement="bottomRight"
+                @visible-change="reloadDirectoryStore"
+              >
+                <a-tooltip :title="$t('files.bookmarks')">
+                  <a-button
+                    type="primary"
+                    size="small"
+                    ghost
+                  >
+                    <template #icon>
+                      <StarFilled v-if="isCurrentBookmarked" />
+                      <StarOutlined v-else />
+                    </template>
+                  </a-button>
+                </a-tooltip>
+                <template #overlay>
+                  <a-menu class="bookmark-menu">
+                    <a-menu-item
+                      key="toggle"
+                      @click="toggleCurrentBookmark"
+                    >
+                      {{ isCurrentBookmarked ? $t('files.removeBookmark') : $t('files.addBookmark') }}
+                    </a-menu-item>
+                    <a-menu-divider />
+                    <a-menu-item-group :title="$t('files.bookmarks')">
+                      <a-menu-item
+                        v-if="directoryStore.bookmarks.length === 0"
+                        key="empty"
+                        disabled
+                      >
+                        {{ $t('files.noBookmarks') }}
+                      </a-menu-item>
+                      <a-menu-item
+                        v-for="bookmark in directoryStore.bookmarks"
+                        :key="`bookmark:${bookmark.path}`"
+                        :title="getLoadFilePath(bookmark.path)"
+                        @click="goToDirectory(bookmark.path)"
+                      >
+                        <div class="bookmark-item">
+                          <span class="bookmark-item-name">{{ bookmark.name }}</span>
+                          <EditOutlined
+                            class="bookmark-item-action"
+                            @click.stop="startRenameBookmark(bookmark)"
+                          />
+                          <DeleteOutlined
+                            class="bookmark-item-action"
+                            @click.stop="deleteBookmark(bookmark.path)"
+                          />
+                        </div>
+                      </a-menu-item>
+                    </a-menu-item-group>
+                    <a-menu-item-group
+                      v-if="directoryStore.recent.length > 0"
+                      :title="$t('files.recentDirectories')"
+                    >
+                      <a-menu-item
+                        v-for="recentPath in directoryStore.recent"
+                        :key="`recent:${recentPath}`"
+                        @click="goToDirectory(recentPath)"
+                      >
+                        <span class="bookmark-item-name">{{ getLoadFilePath(recentPath) }}</span>
+                      </a-menu-item>
+                    </a-menu-item-group>
+                  </a-menu>
+                </template>
+              </a-dropdown>
+            </div>
+          </a-space>
+          <a-space>
             <div
               v-if="isLocal"
               class="fs-header-right-item"
             >
               <a-tooltip :title="$t('files.openFolder')">
                 <a-button
-                  type="primary"
+                  type="text"
                   size="small"
-                  ghost
                   @click="openLocalFolder"
                 >
                   <template #icon>
@@ -58,9 +128,8 @@
             <div class="fs-header-right-item">
               <a-tooltip :title="$t('files.uploadFile')">
                 <a-button
-                  type="primary"
+                  type="text"
                   size="small"
-                  ghost
                   @click="uploadFile"
                 >
                   <template #icon>
@@ -74,9 +143,8 @@
             <div class="fs-header-right-item">
               <a-tooltip :title="$t('files.uploadDirectory')">
                 <a-button
-                  type="primary"
+                  type="text"
                   size="small"
-                  ghost
                   @click="uploadFolder"
                 >
                   <template #icon>
@@ -90,9 +158,8 @@
             <div class="fs-header-right-item">
               <a-tooltip :title="showHidden ? $t('files.hideHiddenFiles') : $t('files.showHiddenFiles')">
                 <a-button
-                  type="primary"
+                  type="text"
                   size="small"
-                  ghost
                   @click="toggleHidden"
                 >
                   <template #icon>
@@ -107,9 +174,8 @@
             <div class="fs-header-right-item">
               <a-tooltip :title="$t('common.refresh')">
                 <a-button
-                  type="primary"
+                  type="text"
                   size="small"
-                  ghost
                   @click="refresh"
                 >
                   <template #icon>
@@ -160,7 +226,7 @@
                 <template v-if="editableData[record.key]">
                   <span style="position: absolute; top: 0; left: 0; display: flex; align-items: center; padding-right: 8px">
                     <template v-if="record.isDir">
-                      <FolderFilled style="color: #1890ff; margin-right: 4px" />
+                      <FolderFilled style="color: var(--primary-color); margin-right: 4px" />
                     </template>
                     <template v-else-if="record.isLink">
                       <LinkOutlined style="color: #ff8300; margin-right: 4px" />
@@ -202,7 +268,7 @@
                   >
                     <FolderFilled
                       class="file-name-icon"
-                      style="color: #1890ff"
+                      style="color: var(--primary-color)"
                     />
                     <a-tooltip
                       :title="record.name"
@@ -460,6 +526,28 @@
       </div>
     </a-modal>
 
+    <a-modal
+      v-model:visible="renameBookmarkDialog"
+      :title="$t('files.renameBookmark')"
+      :width="400"
+      :ok-text="$t('common.confirm')"
+      :cancel-text="$t('common.cancel')"
+      @ok="renameBookmarkOk"
+    >
+      <a-input
+        v-model:value="renameBookmarkName"
+        :placeholder="$t('files.bookmarkName')"
+        @press-enter="renameBookmarkOk"
+      />
+    </a-modal>
+
+    <a-image
+      v-if="imagePreview.src"
+      :src="imagePreview.src"
+      :style="{ display: 'none' }"
+      :preview="{ visible: imagePreview.visible, onVisibleChange: onImagePreviewVisibleChange }"
+    />
+
     <copyOrMoveModal
       :id="props.uuid"
       v-model:visible="copyOrMoveDialog"
@@ -474,6 +562,18 @@
 <script setup lang="ts">
 import { h, onBeforeUnmount, onMounted, reactive, ref, watch, computed, shallowRef } from 'vue'
 import copyOrMoveModal from './moveModal.vue'
+import {
+  addBookmark,
+  getBookmarkScope,
+  loadDirectoryStore,
+  normalizeDirectoryPath,
+  pushRecentDirectory,
+  removeBookmark,
+  renameBookmark,
+  saveDirectoryStore,
+  type DirectoryBookmark,
+  type DirectoryStore
+} from './fileBookmarks'
 import {
   CheckOutlined,
   CloseOutlined,
@@ -493,6 +593,8 @@ import {
   RedoOutlined,
   RollbackOutlined,
   ScissorOutlined,
+  StarFilled,
+  StarOutlined,
   UploadOutlined,
   FolderOpenOutlined
 } from '@ant-design/icons-vue'
@@ -685,20 +787,22 @@ const tableColumns = computed(() => {
     .filter((c: any) => c.dataIndex !== 'mode')
     .map((c: any) => {
       if (c.dataIndex === 'name') {
-        return { ...c, width: 120, minWidth: 80, ellipsis: true }
+        // The name cell keeps 90px free for the hover actions, so it needs the extra width.
+        return { ...c, width: 190, minWidth: 80, ellipsis: true }
       }
       if (c.dataIndex === 'size') {
-        return { ...c, width: 40, minWidth: 40, ellipsis: true }
+        return { ...c, width: 60, minWidth: 40, ellipsis: true }
       }
       if (c.dataIndex === 'modTime') {
-        return { ...c, width: 70, minWidth: 60, ellipsis: true }
+        // Wide enough for a full "YYYY-MM-DD HH:mm:ss"; the three widths add up to tableScroll.x.
+        return { ...c, width: 160, minWidth: 60, ellipsis: true }
       }
       return { ...c, width: 70, minWidth: 70, ellipsis: true }
     })
 })
 // const tableScroll = computed(() => (uiMode.value === 'transfer' ? {} : { x: 'max-content' }))
 const tableScroll = computed(() => {
-  if (uiMode.value === 'transfer') return { x: 350, y: 'calc(100vh - 260px)' }
+  if (uiMode.value === 'transfer') return { x: 410, y: 'calc(100vh - 260px)' }
   return { x: 500 + 120 + 100 + 160, y: 'calc(100vh - 300px)' }
 })
 const renderSize = (value: number): string => {
@@ -726,6 +830,49 @@ const sortByName = (a: FileRecord, b: FileRecord): number => {
 }
 
 let isFirstLoad = ref(true)
+
+// Directory bookmarks and recent directories, scoped per connection.
+const bookmarkScope = computed(() => getBookmarkScope(props.uuid))
+const directoryStore = ref<DirectoryStore>(loadDirectoryStore(bookmarkScope.value))
+const loadedDirectory = ref('')
+const isCurrentBookmarked = computed(() => directoryStore.value.bookmarks.some((b) => b.path === loadedDirectory.value))
+
+// Another panel may share this scope, so always re-read storage before showing or changing it.
+const reloadDirectoryStore = () => {
+  directoryStore.value = loadDirectoryStore(bookmarkScope.value)
+}
+const updateDirectoryStore = (update: (store: DirectoryStore) => DirectoryStore) => {
+  const current = loadDirectoryStore(bookmarkScope.value)
+  const next = update(current)
+  directoryStore.value = next
+  if (next !== current) saveDirectoryStore(bookmarkScope.value, next)
+}
+watch(bookmarkScope, reloadDirectoryStore)
+
+const toggleCurrentBookmark = () => {
+  const path = loadedDirectory.value
+  if (!path) return
+  updateDirectoryStore((store) => (store.bookmarks.some((b) => b.path === path) ? removeBookmark(store, path) : addBookmark(store, path)))
+}
+const deleteBookmark = (path: string) => {
+  updateDirectoryStore((store) => removeBookmark(store, path))
+}
+const goToDirectory = (path: string) => {
+  loadFiles(props.uuid, path)
+}
+
+const renameBookmarkDialog = ref(false)
+const renameBookmarkName = ref('')
+const renameBookmarkPath = ref('')
+const startRenameBookmark = (bookmark: DirectoryBookmark) => {
+  renameBookmarkPath.value = bookmark.path
+  renameBookmarkName.value = bookmark.name
+  renameBookmarkDialog.value = true
+}
+const renameBookmarkOk = () => {
+  updateDirectoryStore((store) => renameBookmark(store, renameBookmarkPath.value, renameBookmarkName.value))
+  renameBookmarkDialog.value = false
+}
 
 function removeBasePathInContent(content: string) {
   const escapedBase = basePath.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -859,6 +1006,10 @@ const loadFiles = async (uuid: string, filePath: string, options?: LoadFilesOpti
 
   files.value = dirs
   localCurrentDirectoryInput.value = displayPath
+  if (!isSftpListError(data)) {
+    loadedDirectory.value = normalizeDirectoryPath(loadedPath)
+    updateDirectoryStore((store) => pushRecentDirectory(store, loadedPath))
+  }
 
   loading.value = false
 
@@ -936,7 +1087,44 @@ const rowClick = (record: FileRecord): void => {
   }
 }
 
+const IMAGE_MIME_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  bmp: 'image/bmp',
+  svg: 'image/svg+xml'
+}
+const getImageMimeType = (name: string) => IMAGE_MIME_TYPES[name.slice(name.lastIndexOf('.') + 1).toLowerCase()]
+
+const imagePreview = reactive({ visible: false, src: '' })
+const onImagePreviewVisibleChange = (visible: boolean) => {
+  imagePreview.visible = visible
+  // Release the image data once the preview is closed.
+  if (!visible) imagePreview.src = ''
+}
+const previewImage = async (record: FileRecord, mimeType: string) => {
+  loading.value = true
+  try {
+    const res = await api.readRemoteFile({ id: props.uuid, remotePath: record.path })
+    if (res?.status !== 'success') {
+      message.error(res?.code === 'too_large' ? t('files.imageTooLarge') : `${t('files.imagePreviewFailed')}: ${res?.message || ''}`)
+      return
+    }
+    imagePreview.src = `data:${mimeType};base64,${res.base64}`
+    imagePreview.visible = true
+  } finally {
+    loading.value = false
+  }
+}
+
 const openFile = (record: FileRecord): void => {
+  const imageMimeType = getImageMimeType(record.name)
+  if (imageMimeType) {
+    void previewImage(record, imageMimeType)
+    return
+  }
   emit('openFile', {
     filePath: record.path,
     terminalId: props.uuid,
@@ -2083,7 +2271,7 @@ defineExpose({
 .files-table :deep(.file-table-row) {
   .action-buttons {
     opacity: 0;
-    transition: opacity 0.2s ease-in-out;
+    transition: opacity var(--motion-duration-base) var(--motion-ease);
   }
 
   &:hover .action-buttons {
@@ -2173,11 +2361,13 @@ defineExpose({
   gap: 2px;
   opacity: 0;
   visibility: hidden;
-  transition: all 0.2s ease-in-out;
+  transition:
+    opacity var(--motion-duration-base) var(--motion-ease),
+    visibility var(--motion-duration-base) var(--motion-ease);
   background-color: var(--bg-color-secondary);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 2px;
-  /* box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); */
+  /* box-shadow: var(--shadow-md); */
   z-index: 10;
 }
 
@@ -2205,9 +2395,9 @@ defineExpose({
   border: none;
   background: transparent;
   color: var(--text-color);
-  font-size: 12px;
-  border-radius: 3px;
-  transition: background-color 0.2s ease;
+  font-size: var(--font-size-xs);
+  border-radius: var(--radius-sm);
+  transition: background-color var(--motion-duration-base) var(--motion-ease);
 }
 
 .hover-actions .ant-btn:hover {
@@ -2217,7 +2407,7 @@ defineExpose({
 
 .hover-actions .ant-btn.ant-btn-dangerous:hover {
   color: var(--border-color);
-  background-color: rgba(255, 77, 79, 0.1);
+  background-color: color-mix(in srgb, var(--error-color) 10%, transparent);
 }
 
 .file-name-main {
@@ -2304,7 +2494,7 @@ defineExpose({
 }
 
 .transfer-drop-zone {
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 
 .transfer-drop-zone.drop-active {
@@ -2323,7 +2513,7 @@ defineExpose({
 }
 
 .files-table {
-  --sb-size: 12px;
+  --sb-size: var(--scrollbar-size-wide);
   --sb-thumb: var(--border-color-light);
   --sb-thumb-hover: var(--color-checks-scrollbar-thumb-bg);
 }
@@ -2346,7 +2536,7 @@ defineExpose({
 .files-table :deep(.ant-table-body)::-webkit-scrollbar-track,
 .files-table :deep(.ant-table-content)::-webkit-scrollbar-track {
   background: var(--sb-track) !important;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .files-table :deep(.ant-table-body)::-webkit-scrollbar-thumb,
@@ -2360,5 +2550,38 @@ defineExpose({
 .files-table :deep(.ant-table-body)::-webkit-scrollbar-thumb:hover,
 .files-table :deep(.ant-table-content)::-webkit-scrollbar-thumb:hover {
   background-color: var(--sb-thumb-hover, #555) !important;
+}
+
+.bookmark-menu {
+  max-width: 320px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.bookmark-menu :deep(.ant-dropdown-menu-item-group-title) {
+  color: var(--text-color-tertiary);
+}
+
+.bookmark-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bookmark-item-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bookmark-item-action {
+  flex-shrink: 0;
+  opacity: 0.65;
+}
+
+.bookmark-item-action:hover {
+  opacity: 1;
 }
 </style>

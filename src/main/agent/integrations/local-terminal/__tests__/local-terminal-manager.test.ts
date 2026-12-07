@@ -125,6 +125,32 @@ describe('LocalTerminalManager', () => {
     })
   })
 
+  describe('Windows shell resolution', () => {
+    beforeEach(() => {
+      process.env.SYSTEMROOT = 'C:\\Windows'
+      process.env.PROGRAMFILES = 'C:\\Program Files'
+    })
+
+    it('resolves a shell given by bare name to an absolute path', async () => {
+      const terminal = await manager.createTerminal('bash.exe')
+
+      expect(terminal.shell).toMatch(/^C:\\Program Files.Git.bin.bash\.exe$/)
+    })
+
+    it('falls back to the system cmd.exe when the shell cannot be located', async () => {
+      const terminal = await manager.createTerminal('no-such-shell.exe')
+
+      expect(terminal.shell).toBe('C:\\Windows\\System32\\cmd.exe')
+    })
+
+    it('uses the absolute cmd.exe path as the default of last resort', () => {
+      delete process.env.SHELL
+      ;(fs.existsSync as any).mockReturnValue(false)
+
+      expect((manager as any).getDefaultShell()).toBe('C:\\Windows\\System32\\cmd.exe')
+    })
+  })
+
   describe('runCommand', () => {
     let terminal: LocalTerminalInfo
 
@@ -154,7 +180,7 @@ describe('LocalTerminalManager', () => {
       terminal.shell = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'
       manager.runCommand(terminal, 'ls -al')
 
-      expect(spawn).toHaveBeenCalledWith(expect.any(String), ['-Command', 'Get-ChildItem -Force'], expect.any(Object))
+      expect(spawn).toHaveBeenCalledWith(expect.any(String), ['-Command', expect.stringMatching(/; Get\-ChildItem\ \-Force$/)], expect.any(Object))
     })
 
     it('should execute command on Git Bash', () => {
@@ -242,6 +268,55 @@ describe('LocalTerminalManager', () => {
         mockStdout.emit('data', Buffer.from('test output'))
         mockChildProcess.on.mock.calls.find((call: any[]) => call[0] === 'close')?.[1](0)
       })
+    })
+
+    it('completes shortly after the shell exits even when a background process keeps the pipes open', async () => {
+      vi.useFakeTimers()
+      try {
+        // `cmd &` leaves the pipes open, so 'close' never arrives
+        mockChildProcess.on = vi.fn()
+        const process = manager.runCommand(terminal, 'sleep 600 &')
+        const lines: string[] = []
+        const completed = vi.fn()
+        process.on('line', (chunk: string) => lines.push(chunk))
+        process.on('completed', completed)
+        const emitChild = (event: string, ...args: unknown[]) => mockChildProcess.on.mock.calls.find((call: any[]) => call[0] === event)?.[1](...args)
+
+        emitChild('exit', 0)
+        mockStdout.emit('data', Buffer.from('started\n'))
+        expect(completed).not.toHaveBeenCalled()
+
+        await vi.advanceTimersByTimeAsync(200)
+        expect(completed).toHaveBeenCalledTimes(1)
+        expect(completed).toHaveBeenCalledWith({ code: 0, output: 'started\n' })
+
+        // Output of the process left running is dropped, and a late close does not complete twice
+        mockStdout.emit('data', Buffer.from('late output\n'))
+        emitChild('close', 0)
+        expect(lines).toEqual(['started\n'])
+        expect(completed).toHaveBeenCalledTimes(1)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('completes once when the pipes close right after the shell exits', async () => {
+      vi.useFakeTimers()
+      try {
+        mockChildProcess.on = vi.fn()
+        const process = manager.runCommand(terminal, 'echo hi')
+        const completed = vi.fn()
+        process.on('completed', completed)
+        const emitChild = (event: string, ...args: unknown[]) => mockChildProcess.on.mock.calls.find((call: any[]) => call[0] === event)?.[1](...args)
+
+        emitChild('exit', 0)
+        emitChild('close', 0)
+        await vi.advanceTimersByTimeAsync(200)
+
+        expect(completed).toHaveBeenCalledTimes(1)
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('should emit error event on process error', () => {
@@ -492,7 +567,7 @@ describe('LocalTerminalManager', () => {
 
       manager.runCommand(terminal, 'ls -al')
 
-      expect(spawn).toHaveBeenCalledWith(expect.any(String), ['-Command', 'Get-ChildItem -Force'], expect.any(Object))
+      expect(spawn).toHaveBeenCalledWith(expect.any(String), ['-Command', expect.stringMatching(/; Get\-ChildItem\ \-Force$/)], expect.any(Object))
     })
 
     it('should translate ls -la to Get-ChildItem -Force', () => {
@@ -506,7 +581,7 @@ describe('LocalTerminalManager', () => {
 
       manager.runCommand(terminal, 'ls -la')
 
-      expect(spawn).toHaveBeenCalledWith(expect.any(String), ['-Command', 'Get-ChildItem -Force'], expect.any(Object))
+      expect(spawn).toHaveBeenCalledWith(expect.any(String), ['-Command', expect.stringMatching(/; Get\-ChildItem\ \-Force$/)], expect.any(Object))
     })
 
     it('should translate ls -a to Get-ChildItem -Force', () => {
@@ -520,7 +595,7 @@ describe('LocalTerminalManager', () => {
 
       manager.runCommand(terminal, 'ls -a')
 
-      expect(spawn).toHaveBeenCalledWith(expect.any(String), ['-Command', 'Get-ChildItem -Force'], expect.any(Object))
+      expect(spawn).toHaveBeenCalledWith(expect.any(String), ['-Command', expect.stringMatching(/; Get\-ChildItem\ \-Force$/)], expect.any(Object))
     })
 
     it('should translate ls -l to Get-ChildItem', () => {
@@ -534,7 +609,7 @@ describe('LocalTerminalManager', () => {
 
       manager.runCommand(terminal, 'ls -l')
 
-      expect(spawn).toHaveBeenCalledWith(expect.any(String), ['-Command', 'Get-ChildItem'], expect.any(Object))
+      expect(spawn).toHaveBeenCalledWith(expect.any(String), ['-Command', expect.stringMatching(/; Get\-ChildItem$/)], expect.any(Object))
     })
 
     it('should translate cat to Get-Content', () => {
@@ -548,7 +623,7 @@ describe('LocalTerminalManager', () => {
 
       manager.runCommand(terminal, 'cat file.txt')
 
-      expect(spawn).toHaveBeenCalledWith(expect.any(String), ['-Command', 'Get-Content file.txt'], expect.any(Object))
+      expect(spawn).toHaveBeenCalledWith(expect.any(String), ['-Command', expect.stringMatching(/; Get\-Content\ file\.txt$/)], expect.any(Object))
     })
 
     it('should translate pwd to $PWD', () => {
@@ -562,7 +637,7 @@ describe('LocalTerminalManager', () => {
 
       manager.runCommand(terminal, 'pwd')
 
-      expect(spawn).toHaveBeenCalledWith(expect.any(String), ['-Command', '$PWD'], expect.any(Object))
+      expect(spawn).toHaveBeenCalledWith(expect.any(String), ['-Command', expect.stringMatching(/; \$PWD$/)], expect.any(Object))
     })
 
     it('should not translate non-Unix commands', () => {
@@ -576,7 +651,7 @@ describe('LocalTerminalManager', () => {
 
       manager.runCommand(terminal, 'Get-Process')
 
-      expect(spawn).toHaveBeenCalledWith(expect.any(String), ['-Command', 'Get-Process'], expect.any(Object))
+      expect(spawn).toHaveBeenCalledWith(expect.any(String), ['-Command', expect.stringMatching(/; Get\-Process$/)], expect.any(Object))
     })
   })
 })
