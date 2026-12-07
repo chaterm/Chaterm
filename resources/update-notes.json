@@ -2,6 +2,30 @@
   "releaseNotesUrl": "https://github.com/chaterm/Chaterm/releases/tag/v",
   "versions": [
     {
+      "version": "0.14.0",
+      "date": "2026-12-07",
+      "highlights": {
+        "zh-CN": [
+          "AI Agent：支持子 Agent、后台命令与运行总结，模型选择器可设置推理强度和快速模式",
+          "定时任务：保留运行结果与历史记录，支持 Webhook 通知渠道和 Markdown 格式通知",
+          "终端：新增配色方案、状态栏、会话日志、粘贴确认、断线重连提示及内联图片显示",
+          "文件管理与连接：支持目录书签和图片预览，支持通过 JumpServer 堡垒机跳板连接",
+          "模型配置：OpenAI Compatible 端点可按模型绑定，DeepSeek 支持原生工具调用",
+          "界面焕新：更新应用主题、精简侧边栏与设置页面，快捷命令支持隐私遮罩",
+          "修复用户设置被重置、PostgreSQL 未在所选数据库执行、Ctrl+C 无法终止命令等问题，并升级存在漏洞的依赖"
+        ],
+        "en-US": [
+          "AI agent: added subagents, background commands, and run summaries, plus reasoning effort and fast mode in the model selector",
+          "Scheduled tasks: keep run results and history, with webhook notification channels and markdown notifications",
+          "Terminal: added color schemes, a status bar, session logs, paste confirmation, a reconnect banner, and inline images",
+          "Files and connections: added directory bookmarks and image preview, and support for JumpServer jump host connections",
+          "Model configuration: bind OpenAI Compatible endpoints per model, and use native tool calling for DeepSeek",
+          "Refreshed UI: updated app theming, a compact sidebar and settings pages, and privacy masking for quick commands",
+          "Fixed user settings being reset, PostgreSQL statements not running against the selected database, and Ctrl+C not stopping commands, and upgraded vulnerable dependencies"
+        ]
+      }
+    },
+    {
       "version": "0.13.0",
       "date": "2026-11-17",
       "highlights": {
