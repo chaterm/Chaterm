@@ -198,7 +198,8 @@ export async function runInspectIndexes(session: DbAiActiveSession, input: Inspe
       const result = await session.executeQuery(POSTGRES_INDEX_SQL, {
         maxRows: 1000,
         timeoutMs: 15_000,
-        params: [pgSchema, table.value]
+        params: [pgSchema, table.value],
+        database: db.value
       })
       rows = result.rows
     }

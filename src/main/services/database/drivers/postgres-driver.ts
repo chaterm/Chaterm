@@ -10,6 +10,7 @@ type PgClient = {
   connect(): Promise<void>
   query<T = unknown>(sql: string, params?: unknown[]): Promise<{ rows: T[]; fields?: Array<{ name: string }> }>
   end(): Promise<void>
+  on(event: 'error', listener: (error: Error) => void): unknown
 }
 
 type PgDriver = {
@@ -44,21 +45,53 @@ function buildConfig(input: ResolvedDbCredential): Record<string, unknown> {
   return config
 }
 
-// Keep connection settings private; PostgreSQL cannot switch databases on a live connection.
-const connectionConfigs = new WeakMap<PgClient, Record<string, unknown>>()
+// PostgreSQL cannot switch databases on a live connection, so each base
+// client keeps its settings plus one lazily opened client per other database.
+type ConnectionState = {
+  config: Record<string, unknown>
+  scoped: Map<string, Promise<PgClient>>
+}
 
-async function withDatabase<T>(handle: unknown, databaseName: string, run: (client: PgClient) => Promise<T>): Promise<T> {
-  const client = handle as PgClient
-  const config = connectionConfigs.get(client)
-  if (!config || !databaseName || config.database === databaseName) return run(client)
+const connectionStates = new WeakMap<PgClient, ConnectionState>()
+
+async function openScopedClient(state: ConnectionState, databaseName: string): Promise<PgClient> {
   const driver = await loadDriver()
-  const scoped = new driver.Client({ ...config, database: databaseName })
+  const scoped = new driver.Client({ ...state.config, database: databaseName })
+  // An idle client emits 'error' when the server drops it; without a listener
+  // that would be an uncaught exception. Evict so the next call reconnects.
+  scoped.on('error', () => {
+    state.scoped.delete(databaseName)
+  })
   try {
     await scoped.connect()
-    return await run(scoped)
-  } finally {
-    await scoped.end()
+  } catch (error) {
+    state.scoped.delete(databaseName)
+    void scoped.end().catch(() => {})
+    throw error
   }
+  return scoped
+}
+
+/**
+ * Resolve the client connected to `databaseName`. Returns the base client
+ * when the name is empty or already the connected database; otherwise opens
+ * (once) and reuses a client for that database, so session state such as
+ * search_path and transactions stays on one connection.
+ */
+function clientForDatabase(handle: unknown, databaseName?: string): Promise<PgClient> {
+  const client = handle as PgClient
+  const state = connectionStates.get(client)
+  if (!state || !databaseName || state.config.database === databaseName) return Promise.resolve(client)
+  let pending = state.scoped.get(databaseName)
+  if (!pending) {
+    pending = openScopedClient(state, databaseName)
+    state.scoped.set(databaseName, pending)
+  }
+  return pending
+}
+
+async function withDatabase<T>(handle: unknown, databaseName: string, run: (client: PgClient) => Promise<T>): Promise<T> {
+  return run(await clientForDatabase(handle, databaseName))
 }
 
 function describeConfigForLog(config: Record<string, unknown>): Record<string, unknown> {
@@ -121,14 +154,25 @@ export class PostgresDriverAdapter implements DatabaseDriverAdapter {
     })
     const client = new driver.Client(config)
     await client.connect()
-    connectionConfigs.set(client, config)
+    connectionStates.set(client, { config, scoped: new Map() })
     return client
   }
 
   async disconnect(handle: unknown): Promise<void> {
     const client = handle as PgClient | null
     if (!client) return
+    const state = connectionStates.get(client)
+    if (state) {
+      const scoped = Array.from(state.scoped.values())
+      state.scoped.clear()
+      await Promise.all(scoped.map((pending) => pending.then((c) => c.end()).catch(() => {})))
+    }
     await client.end()
+  }
+
+  /** Resolve the handle that queries against `databaseName` must run on. */
+  async handleForDatabase(handle: unknown, databaseName: string): Promise<unknown> {
+    return clientForDatabase(handle, databaseName)
   }
 
   async forceClose(handle: unknown): Promise<void> {
@@ -408,8 +452,7 @@ function isPermissionError(err: unknown): boolean {
  * Permission failures during install surface as `code = 'permission'`.
  */
 export async function fetchPostgresTableDdl(handle: unknown, databaseName: string, schemaName: string, tableName: string): Promise<string> {
-  const client = handle as PgClient
-  void databaseName
+  const client = await clientForDatabase(handle, databaseName)
   const safeSchema = String(schemaName).replace(/"/g, '""')
 
   const probe = await client.query<{ has_type: boolean; has_fn: boolean }>(
