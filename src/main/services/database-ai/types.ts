@@ -90,6 +90,12 @@ export interface ExecuteQueryOptions {
   timeoutMs?: number
   /** Bound parameters forwarded to the driver. */
   params?: unknown[]
+  /**
+   * Database the statement must run in; defaults to the session's
+   * `databaseName`. Only engines that need one connection per database
+   * (Postgres) act on it; others keep qualifying names in the SQL.
+   */
+  database?: string
 }
 
 /**
