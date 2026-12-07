@@ -23,7 +23,7 @@ import { isAuthenticationError, isContextWindowExceededError, isTransientApiErro
 import { decodeNativeParamsInText } from '@shared/native-tools'
 import { formatContentBlockToMarkdown } from '@integrations/misc/export-markdown'
 import { showSystemNotification } from '@integrations/notifications'
-import { notifyChannels } from '@integrations/notifications/webhook'
+import { notifyChannels, toCodeBlock } from '@integrations/notifications/webhook'
 import { ApiConfiguration, ApiProvider, chatRunOptionsKey } from '@shared/api'
 import { findLast, findLastIndex, parsePartialArrayString } from '@shared/array'
 import { AutoApprovalSettings } from '@shared/AutoApprovalSettings'
@@ -200,6 +200,10 @@ const MAX_OUTPUT_LIMIT_RETRIES = 2
 // How many identical tool calls in a row are allowed before the user is asked.
 const MAX_IDENTICAL_TOOL_CALLS = 5
 const MAX_EMPTY_RESPONSE_RETRIES = 2
+// A completion result over this many bytes (about 500 CJK characters) is shortened by the model before it goes to the notification channels.
+const COMPLETION_NOTIFICATION_MAX_BYTES = 1500
+// A command to approve is cut off after this many bytes in the notification channels.
+const APPROVAL_NOTIFICATION_MAX_BYTES = 1500
 
 type ToolResponse = string | Array<Anthropic.TextBlockParam | Anthropic.ImageBlockParam>
 type UserContent = Array<Anthropic.ContentBlockParam>
@@ -4219,9 +4223,10 @@ export class Task {
     }
     // Nobody is asked during an unattended run, so there is no approval to announce.
     if (!this.unattendedRun) {
+      // What is to be approved is sent as written, not reworded by a model: the user decides on the exact command.
       void notifyChannels('aiApprovalRequired', {
         title: (texts) => texts.approvalRequired,
-        message: this.summarizeNotification(message.replace(/^Chaterm needs your approval:\s*/i, ''))
+        message: toCodeBlock(message.replace(/^Chaterm needs your approval:\s*/i, ''), APPROVAL_NOTIFICATION_MAX_BYTES)
       })
     }
   }
@@ -4405,7 +4410,13 @@ export class Task {
       }
       // A scheduled run reports its own result through the scheduler.
       if (!command && !this.unattendedRun) {
-        void notifyChannels('aiTaskCompleted', { title: (texts) => texts.taskCompleted, message: this.summarizeNotification(result, 500) })
+        // The result goes out as the markdown it is written in; a long one is shortened by the model first.
+        void notifyChannels(
+          'aiTaskCompleted',
+          { title: (texts) => texts.taskCompleted, message: result },
+          undefined,
+          COMPLETION_NOTIFICATION_MAX_BYTES
+        )
       }
 
       telemetryService.captureTaskCompleted(this.taskId)

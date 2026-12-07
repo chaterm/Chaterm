@@ -27,13 +27,16 @@ vi.mock('@integrations/local-terminal', () => ({
   LocalTerminalManager: class {},
   LocalCommandProcess: class {}
 }))
-vi.mock('@services/telemetry/TelemetryService', () => ({ telemetryService: { captureTaskFeedback: vi.fn() } }))
+vi.mock('@services/telemetry/TelemetryService', () => ({ telemetryService: { captureTaskFeedback: vi.fn(), captureTaskCompleted: vi.fn() } }))
 vi.mock('@api/index', () => ({
   ApiHandler: class {},
   buildApiHandler: vi.fn(() => ({}))
 }))
 vi.mock('@integrations/notifications', () => ({ showSystemNotification: vi.fn() }))
-vi.mock('@integrations/notifications/webhook', () => ({ notifyChannels: vi.fn(async () => undefined) }))
+vi.mock('@integrations/notifications/webhook', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@integrations/notifications/webhook')>()),
+  notifyChannels: vi.fn(async () => undefined)
+}))
 vi.mock('@core/storage/state', () => ({
   getGlobalState: vi.fn(async (key?: string) => {
     if (key === 'chatSettings') {
@@ -146,9 +149,32 @@ describe('Task interactive command notification', () => {
       subtitle: (texts: { approvalRequired: string }) => string
     }
     expect(subtitle({ approvalRequired: '需要審批' })).toBe('需要審批')
-    expect(notifyChannels).toHaveBeenCalledWith('aiApprovalRequired', { title: expect.any(Function), message: 'df -hT' })
+    expect(notifyChannels).toHaveBeenCalledWith('aiApprovalRequired', { title: expect.any(Function), message: '```\ndf -hT\n```' })
     const { title } = vi.mocked(notifyChannels).mock.calls[0][1] as { title: (texts: { approvalRequired: string }) => string }
     expect(title({ approvalRequired: '需要審批' })).toBe('需要審批')
+  })
+
+  it('sends the completion result to the notification channels as markdown, to be shortened over 1500 bytes', async () => {
+    const task = Object.create((Task as unknown as { prototype: object }).prototype) as any
+    task.taskId = 'task-done'
+    task.autoApprovalSettings = { enableNotifications: false }
+    task.chatermMessages = []
+    task.getToolDescription = vi.fn(() => '[attempt_completion]')
+    task.say = vi.fn(async () => undefined)
+    task.saveCheckpoint = vi.fn(async () => undefined)
+    task.doesLatestTaskCompletionHaveNewChanges = vi.fn(async () => false)
+    task.saveChatermMessagesAndUpdateHistory = vi.fn(async () => undefined)
+    task.completeAllInProgressTodos = vi.fn(async () => undefined)
+    task.clearEphemeralToolResults = vi.fn(async () => undefined)
+    task.ask = vi.fn(async () => ({ response: 'yesButtonClicked' }))
+    task.pushToolResult = vi.fn(async () => undefined)
+    const result = '| Item | Result |\n|---|---|\n| Root | 53% |'
+
+    await task.handleAttemptCompletionToolUse({ name: 'attempt_completion', params: { result }, partial: false })
+
+    expect(notifyChannels).toHaveBeenCalledWith('aiTaskCompleted', { title: expect.any(Function), message: result }, undefined, 1500)
+    const { title } = vi.mocked(notifyChannels).mock.calls[0][1] as { title: (texts: { taskCompleted: string }) => string }
+    expect(title({ taskCompleted: 'Task completed' })).toBe('Task completed')
   })
 
   it('does not announce an approval to the notification channels during an unattended run', () => {
