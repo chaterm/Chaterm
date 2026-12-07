@@ -86,6 +86,7 @@ vi.mock('../../../storage/chat_sync/index', () => ({
 
 import { Task } from '../index'
 import { HostResolutionError } from '../host-resolver'
+import { BackgroundCommandRegistry } from '../background-commands'
 import { messagesEN } from '../messages'
 import { ChatermDatabaseService } from '@storage/db/chaterm.service'
 import { getGlobalState } from '@core/storage/state'
@@ -1070,6 +1071,7 @@ describe('Task with several SSH accounts on one address', () => {
     task.chatermMessages = []
     task.api = { getModel: () => ({ id: 'model', info: { contextWindow: 200_000 } }) }
     task.hostSystemInfoCache = new Map()
+    task.backgroundCommands = new BackgroundCommandRegistry()
     task.say = vi.fn().mockResolvedValue(undefined)
     task.pushToolResult = vi.fn().mockResolvedValue(undefined)
     task.saveCheckpoint = vi.fn().mockResolvedValue(undefined)

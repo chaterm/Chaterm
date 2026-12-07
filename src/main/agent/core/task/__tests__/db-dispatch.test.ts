@@ -268,6 +268,7 @@ describe('Task.buildSystemPrompt - workspace-aware system information suffix', (
       hostSystemInfoCache: new Map([['10.0.0.1', { osVersion: 'os', defaultShell, homeDir: '/home/u', hostName: 'h', userName: 'u' }]]),
       isK8sHost: () => false,
       isLocalHost: () => false,
+      selectedHosts: Task.prototype['selectedHosts'],
       getChatSettings: Task.prototype['getChatSettings'],
       buildMcpToolsSection: vi.fn(async () => null),
       buildSkillsSection: vi.fn(() => null)
