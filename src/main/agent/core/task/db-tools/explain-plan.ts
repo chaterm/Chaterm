@@ -37,8 +37,8 @@ export async function runExplainPlan(session: DbAiActiveSession, input: ExplainP
   if (byteLen(sqlParam.value) > MAX_SQL_BYTES) {
     return { ok: false, errorCode: 'E_SQL_TOO_LARGE', errorMessage: 'SQL exceeds the 50KB safety limit.' }
   }
-  // Optional scope params; not used in the SQL itself but kept for logging
-  // parity with other tools.
+  // Optional scope params; not used in the SQL itself. `database` selects the
+  // connection on engines that need one per database.
   const dbOk = optionalStringParam(input.database, 'database')
   if (!dbOk.ok) return dbOk
   const schemaOk = optionalStringParam(input.schema, 'schema')
@@ -78,7 +78,7 @@ export async function runExplainPlan(session: DbAiActiveSession, input: ExplainP
     } else if (session.dbType === 'postgresql') {
       const sql = `EXPLAIN (FORMAT JSON) ${sqlParam.value}`
       executedSql = sql
-      const r = await session.executeQuery(sql, { maxRows: 200, timeoutMs: 15_000 })
+      const r = await session.executeQuery(sql, { maxRows: 200, timeoutMs: 15_000, database: dbOk.value })
       // PG returns a column named "QUERY PLAN" with a jsonb array of plan nodes.
       plan = r.rows.map((row) => Object.values(row)[0])
     } else if (session.dbType === 'oracle') {

@@ -286,7 +286,11 @@ function buildSession(input: {
           // Best-effort: ignore close errors during timeout cleanup.
         })
       }
-      const result = await raceWithTimeout<QueryResult>(adapter.executeQuery!(handle, sql, params), timeoutMs, onTimeout)
+      // Postgres cannot switch databases on a live connection, so the adapter
+      // hands out a per-database client; closing `handle` also closes those.
+      const targetDatabase = opts?.database ?? databaseName
+      const queryHandle = targetDatabase && adapter.handleForDatabase ? await adapter.handleForDatabase(handle, targetDatabase) : handle
+      const result = await raceWithTimeout<QueryResult>(adapter.executeQuery!(queryHandle, sql, params), timeoutMs, onTimeout)
       const allRows = result.rows
       const truncated = allRows.length > maxRows
       const rows = truncated ? allRows.slice(0, maxRows) : allRows

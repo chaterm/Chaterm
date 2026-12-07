@@ -70,6 +70,12 @@ export interface DatabaseDriverAdapter {
   listColumns?(handle: unknown, databaseName: string, tableName: string, schemaName?: string): Promise<string[]>
   executeQuery?(handle: unknown, sql: string, params?: unknown[]): Promise<QueryResult>
   /**
+   * Resolve the handle that statements for `databaseName` must run on. Only
+   * engines that cannot switch databases on a live connection (Postgres)
+   * implement this; others keep using the session handle.
+   */
+  handleForDatabase?(handle: unknown, databaseName: string): Promise<unknown>
+  /**
    * Detect the primary-key column(s) of a table. Returns the ordered column
    * names (by ordinal_position) or null when no primary key is defined.
    * schemaName is used by schema-aware engines (Postgres/Oracle); MySQL drivers ignore it.

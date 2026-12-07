@@ -31,7 +31,7 @@ interface MockOverrides {
   tables?: string[]
   columns?: ColumnInfo[]
   ddl?: string
-  execute?: (sql: string, opts?: { params?: unknown[] }) => Promise<BoundedQueryResult>
+  execute?: (sql: string, opts?: { params?: unknown[]; database?: string }) => Promise<BoundedQueryResult>
   hasTableImpl?: (db: string, table: string, schema?: string) => Promise<boolean>
   hasSchemaImpl?: (db: string, schema: string) => Promise<boolean>
 }
@@ -76,7 +76,7 @@ function makeSession(overrides: MockOverrides = {}): DbAiActiveSession {
       if (ddl) return ddl
       throw new Error('no ddl mocked')
     },
-    async executeQuery(sql: string, opts?: { params?: unknown[] }) {
+    async executeQuery(sql: string, opts?: { params?: unknown[]; database?: string }) {
       if (overrides.execute) return overrides.execute(sql, opts)
       return { columns: [], rows: [], rowCount: 0, truncated: false, durationMs: 0 }
     },
@@ -896,5 +896,43 @@ describe('runSuggestIndexes', () => {
     expect(suggestTesting.looksLikeForeignKey({ name: 'user_id' })).toBe(true)
     expect(suggestTesting.looksLikeForeignKey({ name: 'id' })).toBe(false)
     expect(suggestTesting.looksLikeForeignKey({ name: 'name' })).toBe(false)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// database routing: statements must name the database they target so engines
+// with one connection per database (Postgres) run them in the right one.
+// ---------------------------------------------------------------------------
+
+describe('db tools pass the target database to executeQuery', () => {
+  function makeRecordingSession() {
+    const databases: Array<string | undefined> = []
+    const session = makeSession({
+      dbType: 'postgresql',
+      execute: async (_sql, opts) => {
+        databases.push(opts?.database)
+        return { columns: [], rows: [], rowCount: 0, truncated: false, durationMs: 0 }
+      }
+    })
+    return { session, databases }
+  }
+
+  it('table-scoped tools use their required database parameter', async () => {
+    const { session, databases } = makeRecordingSession()
+    const scope = { database: 'other', schema: 'public', table: 'orders' }
+    await runSampleRows(session, scope)
+    await runCountRows(session, scope)
+    await runCountRows(session, { ...scope, exact: true })
+    await runInspectIndexes(session, scope)
+    expect(databases).toEqual(['other', 'other', 'other', 'other'])
+  })
+
+  it('free-form SQL tools use the optional database parameter', async () => {
+    const { session, databases } = makeRecordingSession()
+    await runExplainPlan(session, { sql: 'SELECT * FROM orders', database: 'other' })
+    await runExecuteReadonlyQuery(session, { sql: 'SELECT 1', database: 'other' })
+    await runExecuteWriteQuery(session, { sql: 'UPDATE orders SET status = 1 WHERE id = 1', database: 'other' })
+    await runExecuteReadonlyQuery(session, { sql: 'SELECT 1' })
+    expect(databases).toEqual(['other', 'other', 'other', undefined])
   })
 })

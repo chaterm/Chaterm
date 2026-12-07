@@ -80,7 +80,7 @@ export async function runSampleRows(session: DbAiActiveSession, input: SampleRow
       ? `SELECT * FROM ${qualified} FETCH FIRST ${Math.floor(limit)} ROWS ONLY`
       : `SELECT * FROM ${qualified} LIMIT ${Math.floor(limit)}`
   try {
-    const result = await session.executeQuery(sql, { maxRows: limit, timeoutMs: 15_000 })
+    const result = await session.executeQuery(sql, { maxRows: limit, timeoutMs: 15_000, database: db.value })
     return {
       ok: true,
       data: {

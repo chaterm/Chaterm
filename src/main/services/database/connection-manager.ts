@@ -216,12 +216,22 @@ export class ConnectionManager {
     return adapter.listColumns(session.handle, databaseName, tableName, schemaName)
   }
 
-  async executeQuery(assetId: string, sql: string, params: unknown[] = []): Promise<QueryResult> {
+  /**
+   * `databaseName` selects the target database on engines that need a
+   * separate connection per database (Postgres); other engines ignore it.
+   */
+  async executeQuery(assetId: string, sql: string, params: unknown[] = [], databaseName?: string): Promise<QueryResult> {
     const session = this.sessions.get(assetId)
     if (!session) throw new Error('not connected')
     const adapter = this.adapterFor(session.dbType)
     if (!adapter.executeQuery) throw new Error(`${session.dbType} adapter does not support executeQuery`)
-    return adapter.executeQuery(session.handle, sql, params)
+    const handle = await this.handleFor(adapter, session.handle, databaseName)
+    return adapter.executeQuery(handle, sql, params)
+  }
+
+  private async handleFor(adapter: DatabaseDriverAdapter, handle: unknown, databaseName?: string): Promise<unknown> {
+    if (!databaseName || !adapter.handleForDatabase) return handle
+    return adapter.handleForDatabase(handle, databaseName)
   }
 
   /**
@@ -242,7 +252,7 @@ export class ConnectionManager {
    * Either commits and returns per-statement affected counts, or rolls
    * back and returns ok=false with the error message.
    */
-  async executeMutations(assetId: string, statements: MutationStatement[]): Promise<MutationBatchResult> {
+  async executeMutations(assetId: string, statements: MutationStatement[], databaseName?: string): Promise<MutationBatchResult> {
     const session = this.sessions.get(assetId)
     if (!session) throw new Error('not connected')
     const adapter = this.adapterFor(session.dbType)
@@ -250,8 +260,10 @@ export class ConnectionManager {
       return { ok: false, errorMessage: `${session.dbType} adapter does not support mutations`, durationMs: 0 }
     }
     const start = Date.now()
+    let handle: unknown
     try {
-      await adapter.beginTransaction(session.handle)
+      handle = await this.handleFor(adapter, session.handle, databaseName)
+      await adapter.beginTransaction(handle)
     } catch (error) {
       return {
         ok: false,
@@ -262,16 +274,16 @@ export class ConnectionManager {
     const affected: number[] = []
     try {
       for (const stmt of statements) {
-        const result = await adapter.executeQuery(session.handle, stmt.sql, stmt.params)
+        const result = await adapter.executeQuery(handle, stmt.sql, stmt.params)
         // executeQuery is modeled around SELECT; for INSERT/UPDATE/DELETE
         // most drivers return rowCount=0 rows. We defensively fall back to 0.
         affected.push(typeof result.rowCount === 'number' ? result.rowCount : 0)
       }
-      await adapter.commitTransaction(session.handle)
+      await adapter.commitTransaction(handle)
       return { ok: true, affected, durationMs: Date.now() - start }
     } catch (error) {
       try {
-        await adapter.rollbackTransaction(session.handle)
+        await adapter.rollbackTransaction(handle)
       } catch (rollbackError) {
         logger.error('rollback after mutation failure failed', {
           event: 'db.mutation.rollback.fail',
