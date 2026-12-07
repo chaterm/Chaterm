@@ -69,7 +69,7 @@ const handleCopy = async (): Promise<void> => {
   &__editor {
     height: 420px;
     border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     overflow: hidden;
   }
 }

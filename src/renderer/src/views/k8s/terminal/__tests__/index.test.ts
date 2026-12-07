@@ -142,10 +142,6 @@ describe('K8s Terminal Sidebar Component', () => {
             template: '<button :class="$attrs.class" :disabled="loading" @click="$emit(\'click\')"><slot /><slot name="icon" /></button>',
             props: ['loading', 'type', 'size']
           },
-          'a-spin': {
-            template: '<div class="a-spin"><slot /></div>',
-            props: ['spinning']
-          },
           'a-empty': {
             template: '<div class="a-empty"><span>{{ description }}</span><slot /></div>',
             props: ['description', 'imageStyle']
@@ -400,6 +396,25 @@ describe('K8s Terminal Sidebar Component', () => {
 
       const refreshButton = wrapper.findAll('.workspace-button')[1]
       expect(refreshButton.attributes('disabled')).toBeDefined()
+    })
+  })
+
+  describe('Cluster List Loading', () => {
+    it('should show placeholder rows while the first cluster load is pending', () => {
+      mockK8sStore.loading = true
+      mockK8sStore.clusters = []
+      wrapper = createWrapper()
+
+      expect(wrapper.find('.cluster-list .skeleton-rows').exists()).toBe(true)
+      expect(wrapper.find('.empty-clusters').exists()).toBe(false)
+    })
+
+    it('should show the empty state once loading settles with no clusters', () => {
+      mockK8sStore.clusters = []
+      wrapper = createWrapper()
+
+      expect(wrapper.find('.cluster-list .skeleton-rows').exists()).toBe(false)
+      expect(wrapper.find('.empty-clusters').exists()).toBe(true)
     })
   })
 

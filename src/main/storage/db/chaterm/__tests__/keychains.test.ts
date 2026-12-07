@@ -36,6 +36,25 @@ describe('keychain select logic', () => {
     expect(result.chain_type).toBe('PASSWORD')
   })
 
+  it('lists credentials with the password login user and the number of hosts using each', async () => {
+    const { getKeyChainListLogic } = await import('../keychains')
+    const all = vi.fn().mockReturnValue([
+      { key_chain_id: 1, chain_name: 'deploy-key', chain_type: 'ED25519', username: null, host_count: 3 },
+      { key_chain_id: 2, chain_name: 'shared-root', chain_type: 'PASSWORD', username: 'root', host_count: 0 }
+    ])
+    const prepare = vi.fn().mockReturnValue({ all })
+
+    const result = getKeyChainListLogic({ prepare } as any)
+
+    // Only password credentials expose the public key column, where their login user is stored.
+    expect(prepare.mock.calls[0][0]).toContain("CASE WHEN chain_type = 'PASSWORD' THEN chain_public_key END AS username")
+    expect(prepare.mock.calls[0][0]).toContain('a.key_chain_id = t_asset_chains.key_chain_id')
+    expect(result.data.keyChain).toEqual([
+      { key_chain_id: 1, chain_name: 'deploy-key', chain_type: 'ED25519', username: '', host_count: 3 },
+      { key_chain_id: 2, chain_name: 'shared-root', chain_type: 'PASSWORD', username: 'root', host_count: 0 }
+    ])
+  })
+
   it('returns only password credentials for password select', async () => {
     const { getPasswordChainSelectLogic } = await import('../keychains')
     const all = vi.fn().mockReturnValue([{ key_chain_id: 2, chain_name: 'shared-root' }])

@@ -22,10 +22,25 @@
         ref="searchInput"
         v-model="searchTerm"
         class="search-input"
+        :class="{ invalid: isInvalidRegex }"
         :placeholder="t('term.searchPlaceholder')"
         @keydown.enter.prevent="findNext"
         @keydown.esc.prevent="closeSearch"
       />
+    </div>
+    <div class="search-toggles">
+      <button
+        v-for="toggle in toggles"
+        :key="toggle.key"
+        class="search-button search-toggle"
+        :class="{ active: toggle.model.value }"
+        :data-toggle="toggle.key"
+        :title="t(toggle.title)"
+        :aria-pressed="toggle.model.value"
+        @click="toggle.model.value = !toggle.model.value"
+      >
+        {{ toggle.label }}
+      </button>
     </div>
     <div
       v-if="searchTerm && searchResultsCount > 0"
@@ -105,7 +120,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, nextTick, onBeforeUnmount, watch } from 'vue'
+import { computed, ref, onMounted, nextTick, onBeforeUnmount, watch } from 'vue'
 import { SearchAddon } from '@xterm/addon-search'
 import type { IDisposable } from '@xterm/xterm'
 import { useI18n } from 'vue-i18n'
@@ -128,10 +143,34 @@ const SEARCH_DECORATIONS = {
   activeMatchColorOverviewRuler: '#f8c555'
 } as const
 
-const SEARCH_OPTIONS = {
-  caseSensitive: false,
+const caseSensitive = ref(false)
+const wholeWord = ref(false)
+const regex = ref(false)
+
+const toggles = [
+  { key: 'caseSensitive', label: 'Aa', title: 'term.searchCaseSensitive', model: caseSensitive },
+  { key: 'wholeWord', label: 'ab', title: 'term.searchWholeWord', model: wholeWord },
+  { key: 'regex', label: '.*', title: 'term.searchRegex', model: regex }
+]
+
+const searchOptions = computed(() => ({
+  caseSensitive: caseSensitive.value,
+  wholeWord: wholeWord.value,
+  regex: regex.value,
   decorations: SEARCH_DECORATIONS
-}
+}))
+
+// The addon compiles the term itself and throws on a malformed pattern, which
+// happens on almost every keystroke while a regex is being typed.
+const isInvalidRegex = computed(() => {
+  if (!regex.value || !searchTerm.value) return false
+  try {
+    new RegExp(searchTerm.value)
+    return false
+  } catch {
+    return true
+  }
+})
 
 let resultsListener: IDisposable | null = null
 
@@ -145,14 +184,14 @@ const props = defineProps({
 // Not gated on searchResultsCount: the count arrives asynchronously via
 // onDidChangeResults, so gating navigation on it would drop the first Enter.
 const findNext = () => {
-  if (props.searchAddon && searchTerm.value) {
-    props.searchAddon.findNext(searchTerm.value, SEARCH_OPTIONS)
+  if (props.searchAddon && searchTerm.value && !isInvalidRegex.value) {
+    props.searchAddon.findNext(searchTerm.value, searchOptions.value)
   }
 }
 
 const findPrevious = () => {
-  if (props.searchAddon && searchTerm.value) {
-    props.searchAddon.findPrevious(searchTerm.value, SEARCH_OPTIONS)
+  if (props.searchAddon && searchTerm.value && !isInvalidRegex.value) {
+    props.searchAddon.findPrevious(searchTerm.value, searchOptions.value)
   }
 }
 
@@ -187,11 +226,17 @@ onBeforeUnmount(() => {
   resultsListener = null
 })
 
-watch(searchTerm, (newTerm) => {
+watch([searchTerm, searchOptions], ([newTerm, options], [, previousOptions]) => {
   if (!props.searchAddon) return
 
-  if (newTerm) {
-    props.searchAddon.findNext(newTerm, { ...SEARCH_OPTIONS, incremental: true })
+  if (newTerm && !isInvalidRegex.value) {
+    // The addon only recomputes its matches when the term changes: it stores
+    // the new options before comparing them with the previous ones, so an
+    // option toggle alone looks unchanged. Clearing drops its cached term.
+    if (options !== previousOptions) {
+      props.searchAddon.clearDecorations()
+    }
+    props.searchAddon.findNext(newTerm, { ...options, incremental: true })
   } else {
     props.searchAddon.clearDecorations()
     resetResults()
@@ -208,7 +253,7 @@ watch(searchTerm, (newTerm) => {
   background: var(--bg-color-secondary);
   backdrop-filter: blur(20px);
   border: 1px solid var(--border-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   padding: 0px 4px;
@@ -216,8 +261,11 @@ watch(searchTerm, (newTerm) => {
     0 4px 16px rgba(0, 0, 0, 0.2),
     0 2px 8px rgba(0, 0, 0, 0.1);
   min-width: 340px;
-  max-width: 400px;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  max-width: 480px;
+  transition:
+    background-color var(--motion-duration-base) var(--motion-ease),
+    border-color var(--motion-duration-base) var(--motion-ease),
+    box-shadow var(--motion-duration-base) var(--motion-ease);
   animation: slideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
   &:focus-within {
@@ -256,7 +304,7 @@ watch(searchTerm, (newTerm) => {
   color: var(--text-color-tertiary);
   z-index: 1;
   pointer-events: none;
-  transition: color 0.2s ease;
+  transition: color var(--motion-duration-base) var(--motion-ease);
 }
 
 .search-input {
@@ -267,9 +315,12 @@ watch(searchTerm, (newTerm) => {
   outline: none;
   padding: 6px 8px 6px 28px;
   border-radius: 0;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    border-color var(--motion-duration-base) var(--motion-ease);
   min-height: 24px;
 
   &:focus {
@@ -294,9 +345,9 @@ watch(searchTerm, (newTerm) => {
   flex-shrink: 0;
   margin-right: 4px;
   background: var(--bg-color-quaternary);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 1px 6px;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: var(--text-color-secondary);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-weight: 500;
@@ -305,7 +356,7 @@ watch(searchTerm, (newTerm) => {
   white-space: nowrap;
 
   .results-text {
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     font-weight: 600;
     letter-spacing: 0.3px;
   }
@@ -317,6 +368,29 @@ watch(searchTerm, (newTerm) => {
   gap: 2px;
 }
 
+.search-toggles {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 8px;
+}
+
+.search-toggle {
+  border-radius: var(--radius-sm);
+  font-family: Menlo, Consolas, monospace;
+  font-size: var(--font-size-2xs);
+
+  &.active {
+    background: rgba(0, 122, 255, 0.18);
+    border-color: #007aff;
+    color: #007aff;
+  }
+}
+
+.search-input.invalid {
+  color: var(--error-color);
+}
+
 .search-button {
   background: transparent;
   border: 1px solid transparent;
@@ -325,13 +399,20 @@ watch(searchTerm, (newTerm) => {
   min-width: 24px;
   height: 24px;
   padding: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    border-color var(--motion-duration-base) var(--motion-ease),
+    outline-color var(--motion-duration-base) var(--motion-ease),
+    box-shadow var(--motion-duration-base) var(--motion-ease),
+    opacity var(--motion-duration-base) var(--motion-ease),
+    transform var(--motion-duration-base) var(--motion-ease);
   position: relative;
 
   &:hover:not(:disabled) {
@@ -358,7 +439,7 @@ watch(searchTerm, (newTerm) => {
   }
 
   svg {
-    transition: transform 0.2s ease;
+    transition: transform var(--motion-duration-base) var(--motion-ease);
   }
 
   &:hover svg {
@@ -378,8 +459,8 @@ watch(searchTerm, (newTerm) => {
   color: var(--text-color-tertiary);
 
   &:hover:not(:disabled) {
-    background: #ff3b30;
-    border-color: #ff3b30;
+    background: var(--error-color);
+    border-color: var(--error-color);
     color: white;
   }
 
@@ -399,7 +480,7 @@ watch(searchTerm, (newTerm) => {
   }
 
   .search-input {
-    font-size: 16px; // Prevent iOS zoom
+    font-size: var(--font-size-lg); // Prevent iOS zoom
   }
 }
 

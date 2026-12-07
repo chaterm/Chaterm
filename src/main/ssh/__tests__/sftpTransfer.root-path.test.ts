@@ -140,6 +140,42 @@ describe('sftpTransfer root path', () => {
     expect(sftp.createWriteStream).toHaveBeenCalledWith('/tmp/a file.txt', { flags: 'w' })
     expect(Buffer.concat(chunks).toString('utf8')).toBe(content)
   })
+  it('reads a remote file as base64 and rejects files over the preview limit', async () => {
+    const { registerFileSystemHandlers, READ_FILE_MAX_BYTES } = await setupModule()
+    const { getSftpConnection } = await import('../sshHandle')
+    const content = Buffer.from([0x89, 0x50, 0x4e, 0x47])
+    const sizes: Record<string, number> = { '.': 0, '/tmp/plot.png': content.length, '/tmp/huge.png': READ_FILE_MAX_BYTES + 1 }
+    const sftp = {
+      stat: vi.fn((p: string, cb: (err: Error | null, st?: any) => void) =>
+        p in sizes ? cb(null, { size: sizes[p] }) : cb(new Error('No such file'))
+      ),
+      readFile: vi.fn((_path: string, cb: (err: Error | null, data?: Buffer) => void) => cb(null, content))
+    }
+
+    vi.mocked(getSftpConnection).mockReturnValue(sftp)
+    registerFileSystemHandlers()
+    const readHandler = sshState.ipcHandlers.get('ssh:sftp:read-file')
+
+    expect(await readHandler({}, { id: 'remote-id', remotePath: '/tmp/plot.png' })).toEqual({
+      status: 'success',
+      base64: content.toString('base64'),
+      size: content.length
+    })
+
+    expect(await readHandler({}, { id: 'remote-id', remotePath: '/tmp/huge.png' })).toMatchObject({ status: 'error', code: 'too_large' })
+    expect(sftp.readFile).toHaveBeenCalledTimes(1)
+
+    expect(await readHandler({}, { id: 'remote-id', remotePath: '/tmp/missing.png' })).toEqual({ status: 'error', message: 'No such file' })
+    expect(await readHandler({}, { id: '', remotePath: '/tmp/plot.png' })).toEqual({ status: 'error', message: 'missing id or remotePath' })
+    expect(await readHandler({}, { id: 'remote-id' })).toEqual({ status: 'error', message: 'missing id or remotePath' })
+
+    // A server that omits the size attribute still returns the file
+    sftp.stat.mockImplementation((_p: string, cb: (err: Error | null, st?: any) => void) => cb(null, {}))
+    expect(await readHandler({}, { id: 'remote-id', remotePath: '/tmp/plot.png' })).toMatchObject({ status: 'success', size: content.length })
+
+    sftp.readFile.mockImplementationOnce((_path: string, cb: (err: Error | null) => void) => cb(new Error('Permission denied')))
+    expect(await readHandler({}, { id: 'remote-id', remotePath: '/tmp/plot.png' })).toEqual({ status: 'error', message: 'Permission denied' })
+  })
   it('formats remote SFTP modified times in local time', async () => {
     process.env.TZ = 'Asia/Shanghai'
     const { registerFileSystemHandlers } = await setupModule()

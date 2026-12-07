@@ -101,12 +101,15 @@ const antdStubs = {
   'a-row': { template: '<div class="a-row"><slot /></div>' },
   'a-col': { template: '<div class="a-col"><slot /></div>' },
   'a-tooltip': { template: '<div class="a-tooltip"><slot /></div>' },
-  'a-dropdown': { template: '<div class="a-dropdown"><slot /></div>' },
+  'a-dropdown': { template: '<div class="a-dropdown"><slot /><slot name="overlay" /></div>' },
   'a-menu': { template: '<div class="a-menu"><slot /></div>' },
   'a-menu-item': { template: '<div class="a-menu-item"><slot /></div>' },
+  'a-menu-item-group': { template: '<div class="a-menu-item-group"><slot /></div>' },
+  'a-menu-divider': true,
+  'a-image': { props: ['src', 'preview'], template: '<div class="a-image" :data-src="src" />' },
   'a-empty': { template: '<div class="a-empty" />' },
 
-  'a-button': { template: '<button class="a-button" @click="$emit(\'click\')"><slot /></button>' },
+  'a-button': { template: '<button class="a-button" @click="$emit(\'click\')"><slot name="icon" /><slot /></button>' },
   'a-input': {
     props: ['value'],
     emits: ['update:value', 'press-enter'],
@@ -141,6 +144,8 @@ const iconStubs = {
   RedoOutlined: true,
   RollbackOutlined: true,
   ScissorOutlined: true,
+  StarFilled: true,
+  StarOutlined: true,
   UploadOutlined: true,
   copyOrMoveModal: true
 }
@@ -158,6 +163,7 @@ type ApiStub = {
   deleteFile: ReturnType<typeof vi.fn>
   chmodFile: ReturnType<typeof vi.fn>
   sshConnExec: ReturnType<typeof vi.fn>
+  readRemoteFile: ReturnType<typeof vi.fn>
 }
 
 const makeApi = (): ApiStub => ({
@@ -172,7 +178,8 @@ const makeApi = (): ApiStub => ({
   renameFile: vi.fn().mockResolvedValue({ status: 'success' }),
   deleteFile: vi.fn().mockResolvedValue({ status: 'success' }),
   chmodFile: vi.fn().mockResolvedValue({ status: 'success' }),
-  sshConnExec: vi.fn().mockResolvedValue({ stdout: '', stderr: '' })
+  sshConnExec: vi.fn().mockResolvedValue({ stdout: '', stderr: '' }),
+  readRemoteFile: vi.fn().mockResolvedValue({ status: 'success', base64: 'AAAA', size: 3 })
 })
 describe('files.vue (enhanced)', () => {
   let api: ApiStub
@@ -181,6 +188,7 @@ describe('files.vue (enhanced)', () => {
     vi.clearAllMocks()
     api = makeApi()
     ;(globalThis as any).api = api
+    localStorage.clear()
 
     // files.vue uses requestAnimationFrame in loadFiles (raf wrapper)
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: any) => {
@@ -278,6 +286,152 @@ describe('files.vue (enhanced)', () => {
       connectType: 'ssh'
     })
 
+    wrapper.unmount()
+  })
+
+  it('openFile previews images through SFTP instead of opening the editor', async () => {
+    const wrapper = mountView({ uuid: 'alice@10.0.0.8:local:aG9zdA==:files-left' })
+    await flushPromises()
+    const vm = wrapper.vm as any
+
+    vm.openFile({ name: 'plot.PNG', path: '/data/plot.PNG', isDir: false })
+    await flushPromises()
+
+    expect(api.readRemoteFile).toHaveBeenCalledWith({ id: 'alice@10.0.0.8:local:aG9zdA==:files-left', remotePath: '/data/plot.PNG' })
+    expect(wrapper.emitted('openFile')).toBeUndefined()
+    expect(vm.imagePreview).toEqual({ visible: true, src: 'data:image/png;base64,AAAA' })
+    expect(vm.loading).toBe(false)
+
+    const image = wrapper.findComponent('.a-image') as any
+    expect(image.attributes('data-src')).toBe('data:image/png;base64,AAAA')
+    expect(image.props('preview').visible).toBe(true)
+
+    // Closing the preview releases the image data
+    image.props('preview').onVisibleChange(true)
+    expect(vm.imagePreview.src).toBe('data:image/png;base64,AAAA')
+    image.props('preview').onVisibleChange(false)
+    await flushPromises()
+    expect(vm.imagePreview).toEqual({ visible: false, src: '' })
+    expect(wrapper.find('.a-image').exists()).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  it('openFile reports image preview failures', async () => {
+    const { message } = await import('ant-design-vue')
+    const wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+
+    api.readRemoteFile.mockResolvedValueOnce({ status: 'error', code: 'too_large', message: 'file is too large to preview' })
+    vm.openFile({ name: 'big.jpg', path: '/big.jpg', isDir: false })
+    await flushPromises()
+    expect(message.error).toHaveBeenLastCalledWith('files.imageTooLarge')
+
+    api.readRemoteFile.mockResolvedValueOnce({ status: 'error', message: 'Permission denied' })
+    vm.openFile({ name: 'secret.gif', path: '/secret.gif', isDir: false })
+    await flushPromises()
+    expect(message.error).toHaveBeenLastCalledWith('files.imagePreviewFailed: Permission denied')
+
+    api.readRemoteFile.mockResolvedValueOnce({ status: 'error' })
+    vm.openFile({ name: 'odd.svg', path: '/odd.svg', isDir: false })
+    await flushPromises()
+    expect(message.error).toHaveBeenLastCalledWith('files.imagePreviewFailed: ')
+
+    expect(vm.imagePreview.visible).toBe(false)
+    expect(vm.loading).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('bookmarks: toggles, renames, removes and navigates, persisted per connection', async () => {
+    const uuid = 'alice@10.0.0.8:local:aG9zdA==:files-left'
+    api.sshSftpList.mockResolvedValue([] as any)
+    const wrapper = mountView({ uuid, currentDirectoryInput: '/data/runs' })
+    await flushPromises()
+    const vm = wrapper.vm as any
+    const menuItems = () => wrapper.findAll('.bookmark-menu .a-menu-item')
+
+    // Visiting a directory records it as recent; no bookmarks yet
+    expect(vm.directoryStore).toEqual({ bookmarks: [], recent: ['/data/runs'] })
+    expect(vm.isCurrentBookmarked).toBe(false)
+    expect(menuItems().map((item) => item.text())).toEqual(['files.addBookmark', 'files.noBookmarks', '/data/runs'])
+
+    // Bookmark the current directory from the menu
+    await menuItems()[0].trigger('click')
+    expect(vm.isCurrentBookmarked).toBe(true)
+    expect(vm.directoryStore.bookmarks).toEqual([{ name: 'runs', path: '/data/runs' }])
+    expect(wrapper.find('star-filled-stub').exists()).toBe(true)
+    expect(menuItems().map((item) => item.text())).toEqual(['files.removeBookmark', 'runs', '/data/runs'])
+
+    // Rename through the inline action and the dialog
+    await wrapper.find('.bookmark-item edit-outlined-stub').trigger('click')
+    expect(vm.renameBookmarkDialog).toBe(true)
+    expect(vm.renameBookmarkName).toBe('runs')
+    const renameInput = wrapper.findAll('.a-modal .a-input').find((input) => (input.element as HTMLInputElement).value === 'runs')!
+    const renameModal = wrapper.findAllComponents('.a-modal').find((modal) => modal.element.contains(renameInput.element))!
+    await renameInput.setValue('Experiments')
+    vm.renameBookmarkOk()
+    expect(vm.renameBookmarkDialog).toBe(false)
+    expect(vm.directoryStore.bookmarks).toEqual([{ name: 'Experiments', path: '/data/runs' }])
+    ;(renameModal as any).vm.$emit('update:visible', true)
+    expect(vm.renameBookmarkDialog).toBe(true)
+
+    // Navigate elsewhere, then jump back through the bookmark and the recent list
+    await vm.loadFiles(uuid, '/tmp')
+    await flushPromises()
+    expect(vm.isCurrentBookmarked).toBe(false)
+    expect(vm.directoryStore.recent).toEqual(['/tmp', '/data/runs'])
+
+    await menuItems()[1].trigger('click')
+    await flushPromises()
+    expect(api.sshSftpList).toHaveBeenLastCalledWith({ path: '/data/runs', id: uuid })
+    expect(vm.isCurrentBookmarked).toBe(true)
+
+    await menuItems()[3].trigger('click')
+    await flushPromises()
+    expect(api.sshSftpList).toHaveBeenLastCalledWith({ path: '/tmp', id: uuid })
+    wrapper.unmount()
+
+    // A new session for the same user and host sees the saved bookmark
+    const again = mountView({ uuid: 'alice@10.0.0.8:local:aG9zdA==:another-session', currentDirectoryInput: '/data/runs' })
+    await flushPromises()
+    const vm2 = again.vm as any
+    expect(vm2.directoryStore.bookmarks).toEqual([{ name: 'Experiments', path: '/data/runs' }])
+    expect(vm2.isCurrentBookmarked).toBe(true)
+
+    // Toggle off, then remove through the inline action
+    vm2.toggleCurrentBookmark()
+    expect(vm2.directoryStore.bookmarks).toEqual([])
+    vm2.toggleCurrentBookmark()
+    await flushPromises()
+    await again.find('.bookmark-item delete-outlined-stub').trigger('click')
+    expect(vm2.directoryStore.bookmarks).toEqual([])
+
+    // Other connections do not share bookmarks; the scope follows the uuid prop
+    vm2.toggleCurrentBookmark()
+    await again.setProps({ uuid: 'bob@10.0.0.8:local:aG9zdA==:files-left' })
+    await flushPromises()
+    expect(vm2.directoryStore.bookmarks).toEqual([])
+    again.unmount()
+  })
+
+  it('bookmarks: failed listings are neither recorded nor bookmarkable', async () => {
+    api.sshSftpList.mockResolvedValue(["cannot open directory '/nope': No such file or directory"] as any)
+    const wrapper = mountView({ uuid: 'alice@10.0.0.8:local:aG9zdA==:files-left', currentDirectoryInput: '/nope' })
+    await flushPromises()
+    const vm = wrapper.vm as any
+
+    expect(vm.directoryStore.recent).toEqual([])
+    vm.toggleCurrentBookmark()
+    expect(vm.directoryStore.bookmarks).toEqual([])
+
+    // The menu re-reads storage when opened, picking up changes made by another panel
+    localStorage.setItem(
+      'chaterm.files.directoryBookmarks',
+      JSON.stringify({ 'alice@10.0.0.8': { bookmarks: [{ name: 'x', path: '/x' }], recent: [] } })
+    )
+    vm.reloadDirectoryStore()
+    expect(vm.directoryStore.bookmarks).toEqual([{ name: 'x', path: '/x' }])
     wrapper.unmount()
   })
 

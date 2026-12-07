@@ -186,7 +186,7 @@ const handleCancel = () => {
   font-size: 18px;
   color: var(--text-color-tertiary);
   cursor: pointer;
-  transition: color 0.2s ease;
+  transition: color var(--motion-duration-base) var(--motion-ease);
 }
 
 .panel-close-icon:hover {
@@ -223,13 +223,6 @@ const handleCancel = () => {
   color: var(--text-color) !important;
 }
 
-:deep(.asset-edit-form .ant-input),
-:deep(.asset-edit-form .ant-input-affix-wrapper) {
-  background-color: var(--bg-color-secondary) !important;
-  border-color: var(--border-color) !important;
-  color: var(--text-color) !important;
-}
-
 :deep(.asset-edit-form .ant-input-affix-wrapper input) {
   color: var(--text-color) !important;
   -webkit-text-fill-color: var(--text-color) !important;
@@ -244,7 +237,7 @@ const handleCancel = () => {
 :deep(.asset-edit-form .ant-input:focus),
 :deep(.asset-edit-form .ant-input-affix-wrapper:hover),
 :deep(.asset-edit-form .ant-input-affix-wrapper-focused) {
-  border-color: var(--primary-color, #1677ff) !important;
+  border-color: var(--primary-color) !important;
   box-shadow: none !important;
 }
 
@@ -263,15 +256,9 @@ const handleCancel = () => {
   opacity: 1 !important;
 }
 
-:deep(.panel-footer .ant-btn-default) {
-  background-color: var(--bg-color-secondary) !important;
-  border-color: var(--border-color) !important;
-  color: var(--text-color) !important;
-}
-
 :deep(.panel-footer .ant-btn-default:hover),
 :deep(.panel-footer .ant-btn-default:focus) {
-  border-color: var(--primary-color, #1677ff) !important;
-  color: var(--primary-color, #1677ff) !important;
+  border-color: var(--primary-color) !important;
+  color: var(--primary-color) !important;
 }
 </style>

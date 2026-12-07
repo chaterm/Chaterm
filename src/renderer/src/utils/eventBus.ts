@@ -27,6 +27,7 @@ export interface AppEvents {
   updateDataSync: string // Update data sync status
   userDatabaseInitialized: { userId: number } // User database is ready for renderer config reads
   keyChainUpdated: void // Keychain update event, used to sync key options in host configuration
+  systemAppearanceChanged: 'dark' | 'light' // System appearance changed while the theme is auto
   aliasStatusChanged: number // Alias status change event, 1 means enabled, 2 means disabled
   openUserTab: any // Open Tab
   'open-user-tab': any // Open Dockview-backed user tab
@@ -44,6 +45,9 @@ export interface AppEvents {
   kbActiveFileChanged: { relPath: string } // KnowledgeCenter active file changed
   kbEntriesRemoved: { entries: Array<{ relPath: string; isDir: boolean }> } // KnowledgeCenter delete/cut remove tabs
   kbFileRenamed: { oldRelPath: string; newRelPath: string; newName: string } // KnowledgeCenter file/folder renamed
+  skillsChanged: void // A skill was created, updated or deleted from its detail tab
+  scheduledTasksChanged: void // A scheduled task was saved, deleted or run from its detail tab
+  itemTabClosed: { content: 'skillDetail' | 'scheduledTaskDetail'; itemId: string } // Close the detail tab of an item
   // Can extend more events
   [key: string | symbol]: any
 }

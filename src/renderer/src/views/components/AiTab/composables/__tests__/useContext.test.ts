@@ -377,6 +377,181 @@ describe('useContext', () => {
     })
   })
 
+  describe('host groups', () => {
+    const child = (n: number, extra: Record<string, unknown> = {}) => ({
+      key: `personal_g${n}`,
+      label: `10.0.0.${n}`,
+      title: `web-${n}`,
+      type: 'personal' as const,
+      selectable: true,
+      uuid: `g-uuid-${n}`,
+      connection: 'person',
+      assetType: 'person',
+      ...extra
+    })
+
+    const groupOption = (children: ReturnType<typeof child>[]): HostOption => ({
+      key: 'group_prod',
+      label: 'prod',
+      value: 'group_prod',
+      uuid: 'group_prod',
+      connect: '',
+      type: 'group',
+      selectable: false,
+      level: 0,
+      children,
+      childrenCount: children.length
+    })
+
+    it('selects every host of a group and replaces localhost', () => {
+      const { toggleGroupSelection, groupSelection } = useContext()
+      const group = groupOption([child(1), child(2), child(3)])
+      hosts.value = [
+        { host: '127.0.0.1', uuid: 'localhost', connection: 'localhost' },
+        { host: '10.0.0.2', uuid: 'g-uuid-2', connection: 'person' }
+      ]
+
+      expect(groupSelection(group)).toEqual({ selected: 1, total: 3 })
+      toggleGroupSelection(group)
+
+      expect(hosts.value.map((h) => h.uuid)).toEqual(['g-uuid-2', 'g-uuid-1', 'g-uuid-3'])
+      expect(hosts.value[1]).toEqual({ host: '10.0.0.1', uuid: 'g-uuid-1', connection: 'person', organizationUuid: undefined, assetType: 'person' })
+      expect(groupSelection(group)).toEqual({ selected: 3, total: 3 })
+      expect(autoUpdateHost.value).toBe(false)
+    })
+
+    it('deselects the group when all of its hosts are selected, keeping other hosts', () => {
+      const { toggleGroupSelection } = useContext()
+      const group = groupOption([child(1), child(2)])
+      hosts.value = [
+        { host: 'other', uuid: 'uuid-other', connection: 'person' },
+        { host: '10.0.0.1', uuid: 'g-uuid-1', connection: 'person' },
+        { host: '10.0.0.2', uuid: 'g-uuid-2', connection: 'person' }
+      ]
+
+      toggleGroupSelection(group)
+
+      expect(hosts.value.map((h) => h.uuid)).toEqual(['uuid-other'])
+    })
+
+    it('leaves switches and unselectable children out of a group selection', () => {
+      const { toggleGroupSelection, groupSelection } = useContext()
+      const group = groupOption([child(1), child(2, { assetType: 'person-switch-cisco' }), child(3, { selectable: false })])
+
+      expect(groupSelection(group)).toEqual({ selected: 0, total: 1 })
+      toggleGroupSelection(group)
+
+      expect(hosts.value.map((h) => h.uuid)).toEqual(['g-uuid-1'])
+    })
+
+    it('ignores group selection outside agent mode and for groups without hosts', () => {
+      const { toggleGroupSelection } = useContext()
+
+      toggleGroupSelection({ ...groupOption([]), children: undefined })
+      expect(hosts.value).toEqual([])
+
+      chatTypeValue.value = 'cmd'
+      toggleGroupSelection(groupOption([child(1)]))
+      expect(hosts.value).toEqual([])
+    })
+
+    it('select all covers hosts inside collapsed groups', () => {
+      const { selectAllHosts, allVisibleHostsSelected, hostOptions, filteredHostOptions } = useContext()
+      hostOptions.value = [mockHostOption, groupOption([child(1), child(2)])]
+
+      // The group is collapsed, so only its header row is listed
+      expect(filteredHostOptions.value.map((o) => o.key)).toEqual(['host-1', 'group_prod'])
+      expect(allVisibleHostsSelected.value).toBe(false)
+
+      selectAllHosts()
+
+      expect(hosts.value.map((h) => h.uuid)).toEqual(['uuid-1', 'g-uuid-1', 'g-uuid-2'])
+      expect(allVisibleHostsSelected.value).toBe(true)
+    })
+
+    it('select all takes a host once when it sits in a folder and under its bastion', () => {
+      const { selectAllHosts, allVisibleHostsSelected, hostOptions, toggleJumpserverExpand } = useContext()
+      const bastionChild = child(1, { type: 'bastion_child' as const, organizationUuid: 'b1' })
+      hostOptions.value = [
+        { ...groupOption([{ ...bastionChild, key: 'folder_f1_g1' }]), key: 'folder_f1', value: 'folder_f1' },
+        { ...mockJumpserverOption, children: [bastionChild, child(2)], childrenCount: 2 }
+      ]
+      // The rows of an expanded group are already covered by the group itself
+      toggleJumpserverExpand('js-1')
+
+      selectAllHosts()
+
+      expect(hosts.value.map((h) => h.uuid)).toEqual(['g-uuid-1', 'g-uuid-2'])
+      expect(allVisibleHostsSelected.value).toBe(true)
+    })
+
+    it('lists the children of an expanded group and toggles it from a row click', () => {
+      const { onHostClick, hostOptions, filteredHostOptions } = useContext()
+      const group = groupOption([child(1), child(2)])
+      hostOptions.value = [group]
+
+      onHostClick(group)
+
+      expect(filteredHostOptions.value.map((o) => [o.key, o.level])).toEqual([
+        ['group_prod', 0],
+        ['personal_g1', 1],
+        ['personal_g2', 1]
+      ])
+      expect(filteredHostOptions.value[0].expanded).toBe(true)
+      expect(filteredHostOptions.value[1].assetType).toBe('person')
+      expect(hosts.value).toEqual([])
+    })
+
+    it('narrows a group to its matching hosts while searching, or shows all when the group name matches', () => {
+      const { hostOptions, filteredHostOptions, searchValue, toggleGroupSelection } = useContext()
+      hostOptions.value = [mockHostOption, groupOption([child(1), child(2)])]
+
+      searchValue.value = 'web-2'
+      expect(filteredHostOptions.value.map((o) => o.key)).toEqual(['group_prod', 'personal_g2'])
+      expect(filteredHostOptions.value[0].childrenCount).toBe(1)
+
+      // Selecting the group while searching only takes the hosts shown
+      toggleGroupSelection(filteredHostOptions.value[0])
+      expect(hosts.value.map((h) => h.uuid)).toEqual(['g-uuid-2'])
+
+      searchValue.value = 'PROD'
+      expect(filteredHostOptions.value.map((o) => o.key)).toEqual(['group_prod', 'personal_g1', 'personal_g2'])
+
+      searchValue.value = 'server1'
+      expect(filteredHostOptions.value.map((o) => o.key)).toEqual(['host-1'])
+    })
+
+    it('names the favorites groups in the language of the app', async () => {
+      const { fetchHostOptions, hostOptions } = useContext()
+      vi.mocked(window.api.getUserHosts).mockResolvedValue({
+        data: { personal: [], jumpservers: [], favorites: [child(1), child(2, { type: 'bastion_child' as const })] }
+      })
+
+      await fetchHostOptions('')
+
+      expect(hostOptions.value.map((o) => [o.key, o.title, o.label])).toEqual([
+        ['localhost', 'ai.localhost', '127.0.0.1'],
+        ['favorites_personal', 'common.favoriteBar', 'personal.personal'],
+        ['favorites_bastion', 'common.favoriteBar', 'personal.enterprise']
+      ])
+    })
+
+    it('opens groups by default only while the list is short', async () => {
+      const { fetchHostOptions, filteredHostOptions } = useContext()
+      const personal = (count: number) => Array.from({ length: count }, (_, i) => child(i + 1, { groupName: 'prod' }))
+
+      vi.mocked(window.api.getUserHosts).mockResolvedValue({ data: { personal: personal(3), jumpservers: [] } })
+      await fetchHostOptions('')
+      expect(window.api.getUserHosts).toHaveBeenCalledWith('', 500)
+      expect(filteredHostOptions.value.map((o) => o.key)).toEqual(['localhost', 'group_prod', 'personal_g1', 'personal_g2', 'personal_g3'])
+
+      vi.mocked(window.api.getUserHosts).mockResolvedValue({ data: { personal: personal(20), jumpservers: [] } })
+      await fetchHostOptions('')
+      expect(filteredHostOptions.value.map((o) => o.key)).toEqual(['localhost', 'group_prod'])
+      expect(filteredHostOptions.value[1].childrenCount).toBe(20)
+    })
+  })
+
   describe('getCurentTabAssetInfo', () => {
     it('should return asset info for current tab', async () => {
       const { getCurentTabAssetInfo } = useHostState()

@@ -185,6 +185,36 @@ describe('McpHub - Pure Function Tests', () => {
   })
 })
 
+describe('McpHub - fetchToolsList', () => {
+  const getPath = async () => '/tmp/mock/mcp-settings.json'
+
+  it('marks tools read-only only when the server sets readOnlyHint to true', async () => {
+    vi.clearAllMocks()
+    setupMemfs({
+      '/tmp/mock/mcp-settings.json': JSON.stringify({ mcpServers: { demo: { command: 'demo', autoApprove: ['list_items'] } } })
+    })
+    const hub = new McpHub(getPath, getPath, '1.0.0')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    const request = vi.fn(async () => ({
+      tools: [
+        { name: 'list_items', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true } },
+        { name: 'delete_item', inputSchema: { type: 'object' }, annotations: { readOnlyHint: false } },
+        { name: 'unannotated', inputSchema: { type: 'object' } }
+      ]
+    }))
+    ;(hub as any).connections = [{ server: { name: 'demo', disabled: false }, client: { request } }]
+
+    const tools = await (hub as any).fetchToolsList('demo')
+
+    expect(tools.map((tool: { name: string; readOnly: boolean; autoApprove: boolean }) => [tool.name, tool.readOnly, tool.autoApprove])).toEqual([
+      ['list_items', true, true],
+      ['delete_item', false, false],
+      ['unannotated', false, false]
+    ])
+  })
+})
+
 describe('parseCommand', () => {
   it('standard format: command with single argument', () => {
     const r = parseCommand('uvx package@latest')

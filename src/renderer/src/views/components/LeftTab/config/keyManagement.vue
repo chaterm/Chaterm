@@ -1,108 +1,157 @@
 <template>
-  <div class="keychain-config-container">
+  <div
+    class="keychain-config-container"
+    @keydown="handleSearchShortcut"
+  >
     <div class="split-layout">
       <div class="left-section">
-        <div class="header-container">
-          <div class="search-container">
-            <a-input
-              v-model:value="searchValue"
-              :placeholder="t('common.search')"
-              class="search-input"
-              @input="handleSearch"
-            >
-              <template #suffix>
-                <search-outlined />
-              </template>
-            </a-input>
-            <div
-              class="toggle-btn"
-              @click="openNewPanel"
-            >
-              <a-button
-                type="primary"
-                size="small"
-                class="workspace-button"
-              >
-                <template #icon
-                  ><img
-                    :src="keyIcon"
-                    alt="Key Icon"
-                    style="width: 14px; height: 14px; margin-right: 5px"
-                /></template>
-                <span style="margin-left: 5px">
-                  {{ t('keyChain.newCredential') }}
-                </span>
-              </a-button>
-            </div>
-          </div>
+        <div class="credential-toolbar">
+          <a-input
+            ref="searchInputRef"
+            v-model:value="searchValue"
+            :placeholder="t('common.search')"
+            allow-clear
+            class="search-input"
+          >
+            <template #prefix>
+              <search-outlined />
+            </template>
+            <template #suffix>
+              <kbd class="search-shortcut">{{ searchShortcut }}</kbd>
+            </template>
+          </a-input>
+          <a-button
+            type="primary"
+            size="small"
+            class="new-credential-button"
+            @click="openNewPanel"
+          >
+            <template #icon>
+              <PlusOutlined />
+            </template>
+            {{ t('keyChain.newCredential') }}
+          </a-button>
+        </div>
+        <div
+          v-if="keyChainList.length > 0"
+          class="view-filters"
+        >
+          <button
+            v-for="option in typeOptions"
+            :key="option.value"
+            type="button"
+            class="view-filter"
+            :class="{ active: typeFilter === option.value }"
+            @click="typeFilter = option.value"
+          >
+            {{ option.label }}
+          </button>
         </div>
         <!-- Keychain list -->
         <div class="keychain-list-container">
           <div
             class="keychain-cards"
-            :class="{ 'wide-layout': !isRightSectionVisible }"
+            @keydown="handleCardNavigation"
           >
-            <!-- Keychain card -->
             <div
               v-for="item in filteredKeyChainList"
               :key="item.key_chain_id"
-              class="card-wrapper"
+              class="keychain-card"
+              :class="{ active: isRightSectionVisible && editingKeyChainId === item.key_chain_id }"
+              tabindex="0"
+              @contextmenu.prevent="showContextMenu($event, item)"
+              @click="handleEdit(item)"
+              @keydown.enter.self.prevent="handleEdit(item)"
             >
-              <a-card
-                class="keychain-card"
-                :bordered="false"
-                @contextmenu.prevent="showContextMenu($event, item)"
-                @click="handleCardClick(item)"
-              >
-                <div class="keychain-card-content">
-                  <div class="keychain-icon">
-                    <img
-                      v-if="!isPasswordChain(item)"
-                      :src="keyIcon"
-                      alt="Key Card Icon"
-                      style="width: 24px; height: 24px"
-                    />
-                    <LockOutlined
-                      v-else
-                      class="password-card-icon"
-                    />
-                  </div>
-                  <div class="keychain-info">
-                    <div class="keychain-name">{{ item.chain_name }}</div>
-                    <div class="keychain-type">{{ t('keyChain.type') }}{{ getCredentialTypeLabel(item.chain_type) }}</div>
-                  </div>
-                  <div class="action-buttons">
-                    <div
-                      class="action-button edit-button"
-                      :title="t('common.edit')"
-                      @click.stop="handleEdit(item)"
+              <div class="keychain-icon">
+                <LockOutlined v-if="isPasswordChain(item)" />
+                <!-- Drawn here because the Ant Design key glyph reads as a magnifier at this size -->
+                <svg
+                  v-else
+                  class="key-glyph"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <circle
+                    cx="7.5"
+                    cy="15.5"
+                    r="4.5"
+                  />
+                  <path d="M10.7 12.3 20 3M16.5 6.5l3 3M13.5 9.5l2.5 2.5" />
+                </svg>
+              </div>
+              <div class="keychain-info">
+                <div
+                  class="keychain-name"
+                  :title="item.chain_name"
+                >
+                  <template
+                    v-for="(segment, index) in splitHighlight(item.chain_name, searchValue)"
+                    :key="index"
+                  >
+                    <mark
+                      v-if="segment.match"
+                      class="keychain-highlight"
+                      >{{ segment.text }}</mark
                     >
-                      <EditOutlined />
-                    </div>
-                    <div
-                      class="action-button delete-button"
-                      :title="t('common.remove')"
-                      @click.stop="handleRemove(item)"
-                    >
-                      <DeleteOutlined />
-                    </div>
-                  </div>
+                    <template v-else>{{ segment.text }}</template>
+                  </template>
                 </div>
-              </a-card>
+                <div class="keychain-meta">
+                  <span class="keychain-type">{{ getCredentialSummary(item) }}</span>
+                  <span class="keychain-usage">
+                    {{ item.host_count ? t('keyChain.hostCount', { count: item.host_count }) : t('keyChain.unused') }}
+                  </span>
+                </div>
+              </div>
+              <div class="action-buttons">
+                <button
+                  type="button"
+                  class="action-button edit-button"
+                  :title="t('common.edit')"
+                  @click.stop="handleEdit(item)"
+                >
+                  <EditOutlined />
+                </button>
+                <button
+                  type="button"
+                  class="action-button delete-button"
+                  :title="t('common.remove')"
+                  @click.stop="handleRemove(item)"
+                >
+                  <DeleteOutlined />
+                </button>
+              </div>
             </div>
           </div>
 
-          <div
+          <EmptyState
             v-if="filteredKeyChainList.length === 0"
-            class="empty-state"
+            :title="isFiltered ? t('common.noSearchResults') : t('keyChain.noCredentials')"
           >
-            <div class="empty-icon">
-              <KeyOutlined class="empty-icon-svg" />
-            </div>
-            <div class="empty-text">
-              {{ searchValue ? t('common.noSearchResults') : t('keyChain.noCredentials') }}
-            </div>
-          </div>
+            <template #icon>
+              <KeyOutlined />
+            </template>
+            <template
+              v-if="!isFiltered"
+              #default
+            >
+              <a-button
+                type="primary"
+                size="small"
+                @click="openNewPanel"
+              >
+                <template #icon>
+                  <PlusOutlined />
+                </template>
+                {{ t('keyChain.newCredential') }}
+              </a-button>
+            </template>
+          </EmptyState>
         </div>
 
         <KeyContextMenu
@@ -118,21 +167,28 @@
 
       <div
         v-if="isRightSectionVisible"
+        ref="panelRef"
         class="right-section"
         :class="{ 'right-section-visible': isRightSectionVisible }"
+        @keydown.esc="requestClosePanel"
       >
         <div class="right-section-header">
-          <div style="font-size: 14px; font-weight: bold">
-            <h3>{{ isEditMode ? t('keyChain.editCredential') : t('keyChain.newCredential') }}</h3>
-          </div>
-          <ToTopOutlined
-            style="font-size: 20px; transform: rotate(90deg); cursor: pointer"
-            class="top-icon"
-            @click="isRightSectionVisible = false"
-          />
+          <h3 class="panel-title">{{ isEditMode ? t('keyChain.editCredential') : t('keyChain.newCredential') }}</h3>
+          <button
+            type="button"
+            class="panel-close"
+            :title="t('common.close')"
+            :aria-label="t('common.close')"
+            @click="requestClosePanel"
+          >
+            <CloseOutlined />
+          </button>
         </div>
 
-        <div class="right-section-content">
+        <div
+          class="right-section-content"
+          @keydown.enter="handleEnterSubmit"
+        >
           <a-form
             :label-col="{ span: 27 }"
             :wrapper-col="{ span: 27 }"
@@ -143,24 +199,28 @@
               <a-radio-group
                 v-model:value="createForm.credentialType"
                 button-style="solid"
-                class="credential-type-radio"
+                class="segmented-control"
                 :disabled="isCredentialTypeLocked"
-                style="width: 100%"
               >
                 <a-radio-button :value="PASSWORD_CHAIN_TYPE">{{ t('keyChain.passwordCredential') }}</a-radio-button>
                 <a-radio-button :value="KEY_CREDENTIAL_TYPE">{{ t('keyChain.keyCredential') }}</a-radio-button>
               </a-radio-group>
+              <div class="credential-type-hint">
+                {{ createForm.credentialType === PASSWORD_CHAIN_TYPE ? t('keyChain.passwordCredentialHint') : t('keyChain.keyCredentialHint') }}
+              </div>
             </a-form-item>
 
             <a-form-item
-              :label="`${t('keyChain.name')}*`"
+              :label="t('keyChain.name')"
+              required
               :validate-status="validationErrors.label ? 'error' : ''"
               :help="validationErrors.label"
             >
               <a-input
+                ref="nameInputRef"
                 v-model:value="createForm.label"
                 :class="{ 'error-input': validationErrors.label }"
-                :placeholder="t('keyChain.pleaseInput')"
+                :placeholder="t('keyChain.namePlaceholder')"
                 @input="validateField('label', createForm.label)"
               />
             </a-form-item>
@@ -170,31 +230,69 @@
                 <a-input
                   :key="`password-username-${editingKeyChainId ?? 'new'}`"
                   v-model:value="createForm.username"
-                  :placeholder="t('keyChain.pleaseInput')"
+                  :placeholder="t('keyChain.usernamePlaceholder')"
                   autocomplete="off"
                 />
               </a-form-item>
-              <a-form-item :label="`${t('keyChain.password')}*`">
+              <a-form-item
+                :label="t('keyChain.password')"
+                required
+                :validate-status="validationErrors.password ? 'error' : ''"
+                :help="validationErrors.password"
+              >
                 <a-input-password
                   v-model:value="createForm.password"
-                  :placeholder="t('keyChain.pleaseInput')"
+                  :class="{ 'error-input': validationErrors.password }"
+                  :placeholder="t('keyChain.pleaseInputPassword')"
                 />
               </a-form-item>
             </template>
 
             <template v-else>
-              <a-form-item :label="`${t('keyChain.privateKey')}*`">
+              <a-form-item
+                :label="t('keyChain.privateKey')"
+                required
+                :validate-status="validationErrors.privateKey ? 'error' : ''"
+                :help="validationErrors.privateKey"
+              >
                 <a-textarea
                   v-model:value="createForm.privateKey"
+                  :class="{ 'error-input': validationErrors.privateKey }"
                   :rows="4"
                   :auto-size="{ minRows: 5, maxRows: 8 }"
                   spellcheck="false"
                   autocorrect="off"
                   autocapitalize="off"
                   autocomplete="off"
-                  :placeholder="t('keyChain.pleaseInput')"
+                  :placeholder="t('keyChain.privateKeyPlaceholder')"
                 />
+                <div
+                  v-if="keySummary"
+                  class="key-summary"
+                >
+                  <span class="key-summary-type">{{ keySummary.type }}</span>
+                  <span class="key-summary-fingerprint">{{ keySummary.fingerprint }}</span>
+                </div>
               </a-form-item>
+              <div
+                class="drag-drop-area"
+                :class="{ 'drag-over': isDragOver }"
+                @dragover.prevent
+                @dragenter.prevent="isDragOver = true"
+                @dragleave.prevent="isDragOver = false"
+                @drop.prevent="handleDrop"
+                @click="handleClickUpload"
+              >
+                <input
+                  ref="fileInputRef"
+                  type="file"
+                  style="display: none"
+                  accept=".pem,.key,.txt,.pub,.asc,.crt,.cer,.der,.p12,.pfx,.ssh,.ppk,.gpg"
+                  @change="handleFileChange"
+                />
+                <UploadOutlined class="drag-drop-icon" />
+                <div class="drag-drop-text">{{ t('keyChain.keyDrop') }}</div>
+              </div>
               <a-form-item
                 :label="t('keyChain.publicKey')"
                 :validate-status="validationErrors.publicKey ? 'error' : ''"
@@ -209,7 +307,7 @@
                   autocorrect="off"
                   autocapitalize="off"
                   autocomplete="off"
-                  :placeholder="t('keyChain.pleaseInput')"
+                  :placeholder="t('keyChain.optional')"
                   @input="validateField('publicKey', createForm.publicKey)"
                 />
               </a-form-item>
@@ -221,67 +319,11 @@
                 <a-input-password
                   v-model:value="createForm.passphrase"
                   :class="{ 'error-input': validationErrors.passphrase }"
-                  :placeholder="t('keyChain.pleaseInput')"
+                  :placeholder="t('keyChain.optional')"
                   @input="validateField('passphrase', createForm.passphrase)"
                 />
               </a-form-item>
             </template>
-            <div
-              v-if="createForm.credentialType !== PASSWORD_CHAIN_TYPE"
-              class="drag-drop-area"
-              :class="{ 'drag-over': isDragOver }"
-              style="
-                margin-top: 8px;
-                padding: 18px 0;
-                border: 1px dashed #d9d9d9;
-                border-radius: 8px;
-                text-align: center;
-                background: var(--bg-color-secondary);
-                cursor: pointer;
-              "
-              @dragover.prevent
-              @dragenter.prevent="isDragOver = true"
-              @dragleave.prevent="isDragOver = false"
-              @drop.prevent="handleDrop"
-              @click="handleClickUpload"
-            >
-              <input
-                ref="fileInputRef"
-                type="file"
-                style="display: none"
-                accept=".pem,.key,.txt,.pub,.asc,.crt,.cer,.der,.p12,.pfx,.ssh,.ppk,.gpg,.asc,.any"
-                @change="handleFileChange"
-              />
-              <div style="display: flex; flex-direction: column; align-items: center; justify-content: center">
-                <svg
-                  width="32"
-                  height="32"
-                  viewBox="0 0 32 32"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <rect
-                    width="32"
-                    height="32"
-                    rx="8"
-                    fill="#E0E0E0"
-                  />
-                  <path
-                    d="M16 10V22"
-                    stroke="#B0B6BE"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                  />
-                  <path
-                    d="M10 16L16 10L22 16"
-                    stroke="#B0B6BE"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                  />
-                </svg>
-                <div style="color: #888; font-size: 14px; margin-top: 8px">{{ t('keyChain.keyDrop') }}</div>
-              </div>
-            </div>
           </a-form>
         </div>
 
@@ -289,7 +331,8 @@
           <a-button
             type="primary"
             class="connect-button"
-            @click="isEditMode ? handleUpdateKeyChain() : handleCreateKeyChain()"
+            :loading="submitting"
+            @click="handleSubmit"
           >
             {{ isEditMode ? t('keyChain.saveCredential') : t('keyChain.createCredential') }}
           </a-button>
@@ -300,13 +343,24 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, reactive, computed, watch, nextTick } from 'vue'
+import EmptyState from '@/components/global/empty-state/EmptyState.vue'
+import { ref, onMounted, onBeforeUnmount, reactive, computed, watch, nextTick, h } from 'vue'
 import { Modal, message } from 'ant-design-vue'
-import { EditOutlined, DeleteOutlined, ToTopOutlined, SearchOutlined, KeyOutlined, LockOutlined } from '@ant-design/icons-vue'
-import keyIcon from '@/assets/menu/key.svg'
+import {
+  EditOutlined,
+  DeleteOutlined,
+  CloseOutlined,
+  SearchOutlined,
+  KeyOutlined,
+  LockOutlined,
+  PlusOutlined,
+  UploadOutlined
+} from '@ant-design/icons-vue'
 import i18n from '@/locales'
 import eventBus from '@/utils/eventBus'
 import KeyContextMenu from '../components/KeyContextMenu.vue'
+import { findCardInDirection, splitHighlight } from '../utils/assetListView'
+import { describeKey, type KeySummary } from '../utils/keyFingerprint'
 
 const { t } = i18n.global
 const logger = createRendererLogger('config.keyManagement')
@@ -320,7 +374,12 @@ interface KeyChainItem {
   private_key?: string
   public_key?: string
   passphrase?: string
+  // List-only fields: login user of a password credential, and how many hosts use the credential.
+  username?: string
+  host_count?: number
 }
+
+type CredentialTypeFilter = 'all' | 'password' | 'key'
 
 type KeyChainDetail = KeyChainItem & {
   publicKey?: string
@@ -360,6 +419,12 @@ const contextMenuPosition = reactive({ x: 0, y: 0 })
 const selectedKeyChain = ref<KeyChainItem | null>(null)
 const isDragOver = ref(false)
 const fileInputRef = ref<HTMLInputElement | null>(null)
+const searchInputRef = ref<{ focus: () => void }>()
+const nameInputRef = ref<{ focus: () => void }>()
+const panelRef = ref<HTMLElement | null>(null)
+const submitting = ref(false)
+const searchShortcut = /mac/i.test(navigator.platform) ? '\u2318F' : 'Ctrl F'
+const typeFilter = ref<CredentialTypeFilter>('all')
 
 interface CreateFormType {
   label: string
@@ -386,8 +451,16 @@ const createForm = reactive<CreateFormType>({
 const validationErrors = reactive({
   label: '',
   publicKey: '',
-  passphrase: ''
+  passphrase: '',
+  password: '',
+  privateKey: ''
 })
+
+// The form as last opened, to tell whether closing would throw away edits.
+let cleanSnapshot = ''
+const markClean = () => {
+  cleanSnapshot = JSON.stringify(createForm)
+}
 
 const resetForm = () => {
   Object.assign(createForm, {
@@ -403,7 +476,9 @@ const resetForm = () => {
   Object.assign(validationErrors, {
     label: '',
     publicKey: '',
-    passphrase: ''
+    passphrase: '',
+    password: '',
+    privateKey: ''
   })
 }
 
@@ -422,8 +497,35 @@ watch(
   () => {
     validationErrors.publicKey = ''
     validationErrors.passphrase = ''
+    validationErrors.password = ''
+    validationErrors.privateKey = ''
   }
 )
+
+watch(
+  () => createForm.password,
+  () => {
+    validationErrors.password = ''
+  }
+)
+
+watch(
+  () => createForm.privateKey,
+  () => {
+    validationErrors.privateKey = ''
+  }
+)
+
+// Type and fingerprint of the key being entered, so it can be checked without reading the key text.
+const keySummary = ref<KeySummary | null>(null)
+
+watch([() => createForm.privateKey, () => createForm.publicKey], async ([privateKey, publicKey]) => {
+  const summary = await describeKey(privateKey, publicKey)
+  // Ignore a result that arrives after the key was changed again.
+  if (createForm.privateKey === privateKey && createForm.publicKey === publicKey) {
+    keySummary.value = summary
+  }
+})
 
 const validateField = (field: keyof typeof validationErrors, value: string) => {
   if (value.includes(' ')) {
@@ -444,8 +546,14 @@ const validateField = (field: keyof typeof validationErrors, value: string) => {
 }
 
 const validateAllFields = () => {
+  const isPassword = createForm.credentialType === PASSWORD_CHAIN_TYPE
   validateField('label', createForm.label)
-  if (createForm.credentialType !== PASSWORD_CHAIN_TYPE) {
+  if (!createForm.label) {
+    validationErrors.label = t('common.pleaseInputLabel')
+  }
+  validationErrors.password = isPassword && !createForm.password ? t('keyChain.pleaseInputPassword') : ''
+  validationErrors.privateKey = !isPassword && !createForm.privateKey ? t('common.pleaseInputPrivateKey') : ''
+  if (!isPassword) {
     validateField('publicKey', createForm.publicKey)
     validateField('passphrase', createForm.passphrase)
   }
@@ -453,13 +561,30 @@ const validateAllFields = () => {
   return !Object.values(validationErrors).some((error) => error !== '')
 }
 
+const typeOptions = computed<Array<{ value: CredentialTypeFilter; label: string }>>(() => [
+  { value: 'all', label: t('common.all') },
+  { value: 'password', label: t('keyChain.passwordCredential') },
+  { value: 'key', label: t('keyChain.keyCredential') }
+])
+
+const isFiltered = computed(() => !!searchValue.value || typeFilter.value !== 'all')
+
+// "Key credential - ED25519" or "Password credential - root"; the detail is left out when unknown.
+const getCredentialSummary = (item: KeyChainItem): string => {
+  const detail = isPasswordChain(item) ? item.username : item.chain_type
+  return [getCredentialTypeLabel(item.chain_type), detail].filter(Boolean).join(' \u00b7 ')
+}
+
 const filteredKeyChainList = computed(() => {
-  if (!searchValue.value.trim()) return keyChainList.value
+  const ofType =
+    typeFilter.value === 'all' ? keyChainList.value : keyChainList.value.filter((item) => isPasswordChain(item) === (typeFilter.value === 'password'))
+  if (!searchValue.value.trim()) return ofType
 
   const lowerCaseInput = searchValue.value.toLowerCase()
-  return keyChainList.value.filter(
+  return ofType.filter(
     (item) =>
       item.chain_name.toLowerCase().includes(lowerCaseInput) ||
+      (item.username || '').toLowerCase().includes(lowerCaseInput) ||
       String(item.chain_type || '')
         .toLowerCase()
         .includes(lowerCaseInput) ||
@@ -484,7 +609,46 @@ const openNewPanel = () => {
   isEditMode.value = false
   editingKeyChainId.value = null
   resetForm()
+  markClean()
   isRightSectionVisible.value = true
+  nextTick(() => nameInputRef.value?.focus())
+}
+
+const requestClosePanel = () => {
+  if (JSON.stringify(createForm) === cleanSnapshot) {
+    isRightSectionVisible.value = false
+    return
+  }
+  Modal.confirm({
+    title: t('common.unsavedChangesTitle'),
+    content: t('common.unsavedChangesContent'),
+    okText: t('common.discard'),
+    okType: 'danger',
+    cancelText: t('common.cancel'),
+    maskClosable: true,
+    onOk: () => {
+      isRightSectionVisible.value = false
+    }
+  })
+}
+
+const handleEnterSubmit = (event: KeyboardEvent) => {
+  if (event.isComposing || (event.target as HTMLElement).tagName !== 'INPUT') return
+  handleSubmit()
+}
+
+const handleSubmit = async () => {
+  if (submitting.value) return
+  if (!validateAllFields()) {
+    nextTick(() => panelRef.value?.querySelector<HTMLElement>('.ant-form-item-has-error input, .ant-form-item-has-error textarea')?.focus())
+    return
+  }
+  submitting.value = true
+  try {
+    await (isEditMode.value ? handleUpdateKeyChain() : handleCreateKeyChain())
+  } finally {
+    submitting.value = false
+  }
 }
 
 const showContextMenu = (event: MouseEvent, keyChain: KeyChainItem) => {
@@ -504,8 +668,34 @@ const showContextMenu = (event: MouseEvent, keyChain: KeyChainItem) => {
   }, 0)
 }
 
-const handleCardClick = (keyChain: KeyChainItem) => {
-  logger.info('Card clicked', { event: 'keychain.click', id: keyChain.key_chain_id })
+// Cmd/Ctrl+F focuses the credential search while focus is inside this page.
+const handleSearchShortcut = (event: KeyboardEvent) => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
+    event.preventDefault()
+    searchInputRef.value?.focus()
+  }
+}
+
+// Arrow keys move focus between credential cards.
+const handleCardNavigation = (event: KeyboardEvent) => {
+  const target = event.target as HTMLElement
+  if (!event.key.startsWith('Arrow') || !target.classList.contains('keychain-card')) return
+
+  const cards = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('.keychain-card'))
+  const positions = cards.map((card) => {
+    const { top, left } = card.getBoundingClientRect()
+    return { top, left }
+  })
+  const next = findCardInDirection(positions, cards.indexOf(target), event.key)
+  if (next === -1) return
+  event.preventDefault()
+  cards[next].focus()
+}
+
+const handleEscape = (event: KeyboardEvent) => {
+  if (event.key === 'Escape' && contextMenuVisible.value) {
+    contextMenuVisible.value = false
+  }
 }
 
 const closeContextMenu = () => {
@@ -572,6 +762,7 @@ const handleEdit = async (keyChain: KeyChainItem | null) => {
 
   isEditMode.value = true
   applyKeyChainToForm(detail)
+  markClean()
   isRightSectionVisible.value = true
   await nextTick()
 }
@@ -581,7 +772,10 @@ const handleRemove = (keyChain: KeyChainItem | null) => {
 
   Modal.confirm({
     title: t('keyChain.deleteConfirm'),
-    content: t('keyChain.deleteConfirmContent', { name: keyChain.chain_name }),
+    content: h('div', [
+      h('p', t('keyChain.deleteConfirmContent', { name: keyChain.chain_name })),
+      ...(keyChain.host_count ? [h('p', t('keyChain.deleteInUseWarning', { count: keyChain.host_count }))] : [])
+    ]),
     okText: t('common.delete'),
     okType: 'danger',
     cancelText: t('common.cancel'),
@@ -611,20 +805,6 @@ const handleRemove = (keyChain: KeyChainItem | null) => {
 
 const handleCreateKeyChain = async () => {
   try {
-    // Validate all fields first
-    if (!validateAllFields()) {
-      return message.error(t('keyChain.nameContainsSpace'))
-    }
-
-    if (!createForm.label) {
-      return message.error(t('common.pleaseInputLabel'))
-    }
-    if (createForm.credentialType === PASSWORD_CHAIN_TYPE && !createForm.password) {
-      return message.error(t('keyChain.pleaseInputPassword'))
-    }
-    if (createForm.credentialType !== PASSWORD_CHAIN_TYPE && !createForm.privateKey) {
-      return message.error(t('common.pleaseInputPrivateKey'))
-    }
     const api = window.api as any
     if (api.createKeyChain) {
       const cleanForm = {
@@ -657,20 +837,6 @@ const handleUpdateKeyChain = async () => {
   if (!editingKeyChainId.value) return message.error(t('keyChain.missingKeyId'))
 
   try {
-    if (!validateAllFields()) {
-      return message.error(t('keyChain.nameContainsSpace'))
-    }
-
-    if (!createForm.label) {
-      return message.error(t('common.pleaseInputLabel'))
-    }
-    if (createForm.credentialType === PASSWORD_CHAIN_TYPE && !createForm.password) {
-      return message.error(t('keyChain.pleaseInputPassword'))
-    }
-    if (createForm.credentialType !== PASSWORD_CHAIN_TYPE && !createForm.privateKey) {
-      return message.error(t('common.pleaseInputPrivateKey'))
-    }
-
     const api = window.api as any
     if (api.updateKeyChain) {
       const cleanForm = {
@@ -701,8 +867,6 @@ const handleUpdateKeyChain = async () => {
     message.error(e.message || t('common.saveError'))
   }
 }
-
-const handleSearch = () => {}
 
 function detectKeyType(privateKey = '', publicKey = ''): 'RSA' | 'ED25519' | 'ECDSA' {
   if (publicKey.trim()) {
@@ -739,10 +903,10 @@ function handleDrop(e: DragEvent) {
     reader.onload = (event) => {
       const text = event.target?.result as string
       createForm.privateKey = text
-      message.success('Key file imported successfully')
+      message.success(t('keyChain.keyFileImported'))
     }
     reader.onerror = () => {
-      message.error('Failed to read file')
+      message.error(t('keyChain.readFileFailed'))
     }
     reader.readAsText(file)
   }
@@ -763,10 +927,10 @@ function handleFileChange(e: Event) {
     reader.onload = (event) => {
       const text = event.target?.result as string
       createForm.privateKey = text
-      message.success('Key file imported successfully')
+      message.success(t('keyChain.keyFileImported'))
     }
     reader.onerror = () => {
-      message.error('Failed to read file')
+      message.error(t('keyChain.readFileFailed'))
     }
     reader.readAsText(file)
   }
@@ -774,19 +938,11 @@ function handleFileChange(e: Event) {
 
 onMounted(() => {
   fetchKeyChainList()
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && contextMenuVisible.value) {
-      contextMenuVisible.value = false
-    }
-  })
+  document.addEventListener('keydown', handleEscape)
 })
 
 onBeforeUnmount(() => {
-  document.removeEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && contextMenuVisible.value) {
-      contextMenuVisible.value = false
-    }
-  })
+  document.removeEventListener('keydown', handleEscape)
 })
 
 watch(isRightSectionVisible, (val) => {
@@ -799,25 +955,6 @@ watch(isRightSectionVisible, (val) => {
 </script>
 
 <style lang="less" scoped>
-.workspace-button {
-  font-size: 14px;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  background-color: #1677ff;
-  border-color: #1677ff;
-
-  &:hover {
-    background-color: #398bff;
-    border-color: #398bff;
-  }
-
-  &:active {
-    background-color: rgb(130, 134, 155);
-    border-color: rgb(130, 134, 155);
-  }
-}
-
 .keychain-config-container {
   width: 100%;
   height: 100%;
@@ -839,7 +976,6 @@ watch(isRightSectionVisible, (val) => {
 .left-section {
   flex: 1 1 auto;
   position: relative;
-  transition: all 0.3s ease;
   padding: 10px;
   overflow-y: auto;
   background-color: var(--bg-color);
@@ -848,20 +984,79 @@ watch(isRightSectionVisible, (val) => {
   scrollbar-color: var(--border-color-light) transparent;
 }
 
+.credential-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
 .search-input {
+  flex: 1;
+  min-width: 200px;
   background-color: var(--bg-color-secondary) !important;
   border: 1px solid var(--border-color) !important;
 
   :deep(.ant-input) {
     background-color: var(--bg-color-secondary) !important;
-    color: var(--text-color) !important;
-    &::placeholder {
-      color: var(--text-color-tertiary) !important;
-    }
   }
 
-  :deep(.ant-input-suffix) {
+  :deep(.ant-input-prefix) {
+    margin-inline-end: 8px;
     color: var(--text-color-tertiary) !important;
+  }
+}
+
+.search-shortcut {
+  padding: 0 6px;
+  border: 1px solid var(--border-color-light);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+  color: var(--text-color-tertiary);
+}
+
+.new-credential-button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+}
+
+.view-filters {
+  display: inline-flex;
+  gap: 2px;
+  margin-bottom: 16px;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-color-secondary);
+}
+
+.view-filter {
+  padding: 2px 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  line-height: 20px;
+  color: var(--text-color-secondary);
+  background-color: transparent;
+  cursor: pointer;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease);
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    color: var(--text-color);
+  }
+
+  &.active {
+    color: var(--text-color);
+    background-color: var(--active-bg-color);
   }
 }
 
@@ -870,122 +1065,41 @@ watch(isRightSectionVisible, (val) => {
 }
 
 .keychain-cards {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 8px;
   margin-bottom: 16px;
 }
 
-/* Show more cards when right panel is closed */
-.keychain-cards.wide-layout {
-  .card-wrapper {
-    width: calc(33.33% - 8px); /* Display 3 per row, accounting for 8px spacing */
-  }
-}
-
-/* Show fewer cards when right panel is open */
-.keychain-cards:not(.wide-layout) {
-  .card-wrapper {
-    width: calc(50% - 6px); /* Display 2 per row, accounting for 8px spacing */
-  }
-}
-
-/* Card wrapper for controlling width */
-.card-wrapper {
-  margin-bottom: 0;
-  transition: width 0.3s ease;
-}
-
-/* Mobile adaptation */
-@media (max-width: 768px) {
-  .keychain-cards {
-    .card-wrapper {
-      width: 100% !important; /* Small screen displays 1 per row */
-    }
-  }
-}
-
 .keychain-card {
-  position: relative;
-  padding-right: 60px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 58px;
+  padding: 8px 12px;
   background-color: var(--bg-color-card);
-  border-radius: 6px;
-  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--text-color) 8%, transparent);
+  border-radius: var(--radius-md);
   cursor: pointer;
-  transition: all 0.3s ease;
-
-  &:hover {
-    background-color: var(--hover-bg-color);
-  }
-
-  :deep(.ant-card-body) {
-    padding: 8px 12px;
-  }
-}
-
-:global(body.has-custom-bg .keychain-card) {
-  background-color: var(--bg-color-secondary);
-  box-shadow: inset 0 0 0 1px var(--border-color);
-  backdrop-filter: blur(10px) saturate(140%);
-  -webkit-backdrop-filter: blur(10px) saturate(140%);
-}
-
-.action-buttons {
-  position: absolute;
-  top: 50%;
-  right: 12px;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  opacity: 0;
-  pointer-events: none;
+  outline: none;
   transition:
-    opacity 0.2s ease,
-    color 0.2s ease;
-}
-
-.keychain-card:hover .action-buttons {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.action-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 4px;
-  color: var(--text-color-tertiary);
-  font-size: 16px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  background-color: transparent;
+    background-color var(--motion-duration-base) var(--motion-ease),
+    border-color var(--motion-duration-base) var(--motion-ease);
 
   &:hover {
     background-color: var(--hover-bg-color);
-    color: #1890ff;
+    border-color: color-mix(in srgb, var(--primary-color) 45%, transparent);
   }
 
-  &:active {
-    transform: scale(0.95);
+  &:focus,
+  &:focus-within,
+  &.active {
+    border-color: var(--primary-color);
   }
-}
 
-.edit-button:hover {
-  color: #1890ff;
-}
-
-.delete-button:hover {
-  color: #ff6b6b;
-  background-color: rgba(255, 107, 107, 0.15);
-}
-
-.keychain-card-content {
-  display: flex;
-  align-items: center;
-  min-height: 48px;
+  &.active {
+    background-color: var(--active-bg-color);
+  }
 }
 
 .keychain-icon {
@@ -995,54 +1109,120 @@ watch(isRightSectionVisible, (val) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #1890ff;
-  margin-right: 8px;
-  position: relative;
-
-  img {
-    filter: brightness(0) saturate(100%) invert(48%) sepia(57%) saturate(2303%) hue-rotate(198deg) brightness(102%) contrast(96%);
-  }
-
-  :global(.light-theme) & img {
-    filter: brightness(0) saturate(100%) invert(31%) sepia(98%) saturate(1720%) hue-rotate(199deg) brightness(95%) contrast(107%);
-  }
+  margin-right: 10px;
+  border-radius: var(--radius-md);
+  color: var(--primary-color);
+  background-color: color-mix(in srgb, var(--primary-color) 14%, transparent);
+  font-size: 18px;
 }
 
-.password-card-icon {
-  font-size: 22px;
-  color: #1890ff;
+.key-glyph {
+  width: 20px;
+  height: 20px;
 }
 
 .keychain-info {
   flex: 1;
-  overflow: hidden; /* Prevent content overflow */
+  min-width: 0;
 }
 
 .keychain-name {
-  font-size: 13px;
-  font-weight: bold;
-  color: var(--text-color);
   margin-bottom: 2px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text-color);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.keychain-highlight {
+  padding: 0;
+  border-radius: 2px;
+  color: var(--text-color);
+  background-color: color-mix(in srgb, var(--warning-color) 35%, transparent);
+}
+
+.keychain-meta {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  font-size: var(--font-size-xs);
+  color: var(--text-color-tertiary);
 }
 
 .keychain-type {
-  font-size: 12px;
-  color: var(--text-color-tertiary);
+  flex: 1;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis; /* Show ellipsis when text is too long */
+  text-overflow: ellipsis;
+}
+
+.keychain-usage {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+// The actions take layout space only while shown, so long names are not truncated for buttons nobody sees.
+.action-buttons {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: 8px;
+  flex-shrink: 0;
+}
+
+.keychain-card:hover,
+.keychain-card:focus-within {
+  .action-buttons {
+    display: flex;
+  }
+
+  .keychain-usage {
+    display: none;
+  }
+}
+
+.action-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-color-tertiary);
+  font-size: var(--font-size-md);
+  cursor: pointer;
+  background-color: transparent;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease);
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    background-color: var(--hover-bg-color);
+    color: var(--primary-color);
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
+}
+
+.delete-button:hover,
+.delete-button:focus-visible {
+  color: var(--error-color);
+  background-color: color-mix(in srgb, var(--error-color) 15%, transparent);
 }
 
 .right-section {
   flex: 0 0 30%;
   background: var(--bg-color);
-  transition: all 0.3s ease;
+  border-left: 1px solid color-mix(in srgb, var(--text-color) 8%, transparent);
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -1057,9 +1237,47 @@ watch(isRightSectionVisible, (val) => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: 100%;
-  padding: 12px 16px 0 16px;
+  gap: 8px;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--text-color) 8%, transparent);
   flex-shrink: 0;
+}
+
+.panel-title {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  line-height: 28px;
+  color: var(--text-color);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panel-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-md);
+  color: var(--text-color-tertiary);
+  background-color: transparent;
+  cursor: pointer;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease);
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    color: var(--text-color);
+    background-color: var(--hover-bg-color);
+  }
 }
 
 .right-section-content {
@@ -1079,51 +1297,93 @@ watch(isRightSectionVisible, (val) => {
   }
 }
 
-.custom-form :deep(.credential-type-radio) {
+/* Same pill-shaped segmented control as the list filters. */
+.custom-form :deep(.segmented-control) {
   display: flex;
-  width: 100%;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-color-secondary);
 
   .ant-radio-button-wrapper {
     flex: 1;
+    min-width: 0;
+    height: 26px;
+    padding: 0 8px;
+    border: none !important;
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-xs);
+    line-height: 26px;
     text-align: center;
-    background: var(--bg-color-secondary) !important;
-    border-color: var(--border-color) !important;
-    color: var(--text-color) !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text-color-secondary) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    transition:
+      color var(--motion-duration-base) var(--motion-ease),
+      background-color var(--motion-duration-base) var(--motion-ease);
 
     &::before {
-      background-color: var(--border-color) !important;
+      display: none !important;
     }
 
     &:hover {
-      color: #1677ff !important;
+      color: var(--text-color) !important;
     }
   }
 
-  .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
-    background: #1677ff !important;
-    border-color: #1677ff !important;
-    color: #fff !important;
-
-    &:hover {
-      color: #fff !important;
-    }
+  .ant-radio-button-wrapper-checked {
+    color: var(--text-color) !important;
+    background: var(--active-bg-color) !important;
   }
 
   .ant-radio-button-wrapper-disabled {
-    color: var(--text-color-tertiary) !important;
-    background: var(--bg-color-secondary) !important;
-  }
+    cursor: not-allowed;
 
-  .ant-radio-button-wrapper-checked.ant-radio-button-wrapper-disabled {
-    background: var(--border-color) !important;
-    color: var(--text-color) !important;
+    &:not(.ant-radio-button-wrapper-checked) {
+      color: var(--text-color-tertiary) !important;
+    }
   }
+}
+
+.credential-type-hint {
+  margin-top: 8px;
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+  color: var(--text-color-tertiary);
+}
+
+.key-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+  color: var(--text-color-tertiary);
+}
+
+.key-summary-type {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  color: var(--primary-color);
+  background-color: color-mix(in srgb, var(--primary-color) 14%, transparent);
+}
+
+.key-summary-fingerprint {
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
 }
 
 .connect-button-container {
   width: 100%;
   padding: 12px 16px;
   margin-top: auto;
+  border-top: 1px solid color-mix(in srgb, var(--text-color) 8%, transparent);
   flex-shrink: 0;
   position: sticky;
   bottom: 0;
@@ -1131,13 +1391,13 @@ watch(isRightSectionVisible, (val) => {
 
 .connect-button {
   width: 100%;
-  border-radius: 4px;
-  background-color: #1890ff;
-  border-color: #1890ff;
+  border-radius: var(--radius-sm);
+  background-color: var(--primary-color);
+  border-color: var(--primary-color);
 
   &:hover {
-    background-color: #40a9ff;
-    border-color: #40a9ff;
+    background-color: var(--primary-color-hover);
+    border-color: var(--primary-color-hover);
   }
 }
 
@@ -1146,7 +1406,6 @@ watch(isRightSectionVisible, (val) => {
   :deep(.ant-input),
   :deep(.ant-select:not(.ant-select-customize-input) .ant-select-selector),
   :deep(.ant-input-number),
-  :deep(.ant-picker),
   :deep(.ant-input-affix-wrapper),
   :deep(.ant-textarea) {
     color: var(--text-color);
@@ -1159,7 +1418,7 @@ watch(isRightSectionVisible, (val) => {
     }
     &:hover,
     &:focus {
-      border-color: #1890ff;
+      border-color: var(--primary-color);
     }
   }
   :deep(.ant-form-item-label) {
@@ -1168,74 +1427,61 @@ watch(isRightSectionVisible, (val) => {
       color: var(--text-color);
     }
   }
+  /* The affix wrapper already carries the padding; padding the inner input again made password fields taller. */
+  :deep(.ant-input-affix-wrapper .ant-input) {
+    padding: 0;
+  }
   :deep(.anticon.ant-input-password-icon) {
     color: var(--text-color);
   }
-
-  :global(.light-theme) & {
-    :deep(.ant-form-item-label) > label {
-      color: rgba(0, 0, 0, 0.85) !important;
-    }
-  }
-}
-
-.toggle-btn {
-  flex: 0 0 auto;
-  margin-left: 10px;
-}
-
-.search-container {
-  margin-bottom: 20px;
-  display: flex;
-  width: 60%;
 }
 
 .drag-drop-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 14px 0;
+  border: 1px dashed var(--border-color-light);
+  border-radius: var(--radius-lg);
+  color: var(--text-color-tertiary);
+  background: var(--bg-color-secondary);
+  cursor: pointer;
   transition:
-    border-color 0.2s,
-    background 0.2s;
+    border-color var(--motion-duration-base) var(--motion-ease),
+    background var(--motion-duration-base) var(--motion-ease);
+
+  &:hover,
+  &.drag-over {
+    border-color: var(--primary-color);
+  }
+
+  &.drag-over {
+    background: color-mix(in srgb, var(--primary-color) 10%, transparent);
+  }
 }
-.drag-drop-area.drag-over {
-  border-color: #1890ff;
-  background: #e6f7ff;
+
+.drag-drop-icon {
+  font-size: 22px;
+}
+
+.drag-drop-text {
+  font-size: var(--font-size-sm);
 }
 
 /* Error input styles */
 .error-input {
-  border-color: #ff4d4f !important;
-  box-shadow: 0 0 0 2px rgba(255, 77, 79, 0.2) !important;
+  border-color: var(--error-color) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--error-color) 20%, transparent) !important;
 }
 
 .error-input:focus {
-  border-color: #ff4d4f !important;
-  box-shadow: 0 0 0 2px rgba(255, 77, 79, 0.2) !important;
+  border-color: var(--error-color) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--error-color) 20%, transparent) !important;
 }
 
 .error-input:hover {
-  border-color: #ff4d4f !important;
-}
-
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 60px 20px;
-  text-align: center;
-}
-
-.empty-icon {
-  margin-bottom: 16px;
-
-  .empty-icon-svg {
-    font-size: 48px;
-    color: var(--text-color-tertiary);
-    opacity: 0.6;
-  }
-}
-
-.empty-text {
-  font-size: 14px;
-  color: var(--text-color-secondary);
+  border-color: var(--error-color) !important;
 }
 </style>

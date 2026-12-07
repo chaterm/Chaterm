@@ -283,6 +283,24 @@ describe('useEditableContent', () => {
     expect(getImageMediaType('icons/logo.svg')).toBe('image/svg+xml')
   })
 
+  it('should draw an outline icon on doc, chat and skill chips but not on command chips', () => {
+    const { createChipElement } = setup()
+    const skillRef: ContextSkillRef = { skillName: 'deploy' }
+    const icon = (chip: HTMLElement) => chip.querySelector('.mention-icon svg')
+
+    const skillIcon = icon(createChipElement('skill', skillRef, 'deploy'))
+    expect(skillIcon?.getAttribute('stroke')).toBe('currentColor')
+    expect(skillIcon?.getAttribute('fill')).toBe('none')
+    expect(skillIcon?.classList.contains('mention-icon-svg')).toBe(true)
+    expect(skillIcon?.querySelectorAll('path').length).toBeGreaterThan(0)
+
+    const docIcon = icon(createChipElement('doc', { absPath: '/kb/a.md', name: 'a.md' } as ContextDocRef, 'a.md'))
+    expect(docIcon?.classList.contains('mention-icon-svg')).toBe(false)
+    expect(docIcon?.querySelector('path')?.getAttribute('d')).not.toBe(skillIcon?.querySelector('path')?.getAttribute('d'))
+
+    expect(icon(createChipElement('command', { command: '/c', label: 'c' }, 'c'))).toBeNull()
+  })
+
   describe('command chip with path', () => {
     it('should create command chip with path attribute', () => {
       const { createChipElement } = setup()

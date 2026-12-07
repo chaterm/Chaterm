@@ -28,6 +28,18 @@
         Ctrl + C
       </a-button>
     </a-tooltip>
+    <a-tooltip
+      v-if="canBackground"
+      :title="t('interaction.backgroundTip')"
+    >
+      <a-button
+        size="small"
+        class="background-btn"
+        @click="moveToBackground"
+      >
+        {{ t('interaction.background') }}
+      </a-button>
+    </a-tooltip>
     <div
       v-if="errorMessage"
       class="submit-error"
@@ -55,6 +67,10 @@ const props = defineProps<{
   forceVisible?: boolean
   /** Sends the typed input to the command and resolves with the outcome */
   submitInput: (commandId: string, input: string) => Promise<InteractionSubmitResult>
+  /** The command can keep running in the background while the agent continues */
+  canBackground?: boolean
+  /** Moves the command to the background and resolves with the outcome */
+  background?: (commandId: string) => Promise<InteractionSubmitResult>
 }>()
 
 const emit = defineEmits<{
@@ -78,7 +94,9 @@ const stopTicker = () => {
 }
 
 const checkSilence = () => {
-  if (Date.now() - (props.lastOutputAt ?? props.startedAt) >= REVEAL_AFTER_SILENCE_MS) {
+  // A command that can go to the background also shows the bar while it keeps printing, e.g. tail -f or a long build
+  const since = props.canBackground ? props.startedAt : (props.lastOutputAt ?? props.startedAt)
+  if (Date.now() - since >= REVEAL_AFTER_SILENCE_MS) {
     revealed.value = true
     stopTicker()
   }
@@ -118,6 +136,14 @@ async function submit(): Promise<void> {
     submitting.value = false
   }
 }
+
+async function moveToBackground(): Promise<void> {
+  errorMessage.value = ''
+  const result = await props.background?.(props.commandId)
+  if (result && !result.success) {
+    errorMessage.value = getInteractionErrorMessage(result.code, result.error)
+  }
+}
 </script>
 
 <style scoped>
@@ -131,7 +157,7 @@ async function submit(): Promise<void> {
   padding: 6px 8px;
   background-color: var(--bg-color-secondary);
   border: 1px solid var(--border-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 .command-input {
@@ -143,7 +169,6 @@ async function submit(): Promise<void> {
 .command-input-bar :deep(.ant-input-affix-wrapper) {
   background-color: transparent;
   border-color: var(--border-color-light);
-  color: var(--text-color);
 }
 
 .command-input-bar :deep(.ant-input::placeholder) {
@@ -153,8 +178,8 @@ async function submit(): Promise<void> {
 .command-input-bar :deep(.ant-btn) {
   height: 24px;
   padding: 0 8px;
-  font-size: 12px;
-  border-radius: 4px;
+  font-size: var(--font-size-xs);
+  border-radius: var(--radius-sm);
   flex-shrink: 0;
   background-color: transparent;
   border-color: var(--border-color-light);
@@ -172,7 +197,7 @@ async function submit(): Promise<void> {
 
 .submit-error {
   flex-basis: 100%;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--error-color, #ff4d4f);
 }
 </style>

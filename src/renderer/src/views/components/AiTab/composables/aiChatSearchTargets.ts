@@ -167,12 +167,12 @@ const COLLAPSIBLE_REGIONS = [
   {
     region: '.terminal-output-container',
     trigger: '.terminal-output-header .output-title-section',
-    isCollapsed: (el: HTMLElement) => !!el.querySelector('.terminal-output-header .anticon-caret-right')
+    isCollapsed: (el: HTMLElement) => !!el.querySelector('.terminal-output-header .chat-icon[data-icon="chevronRight"]')
   },
   {
     region: '.command-output-container',
     trigger: '.command-output-header',
-    isCollapsed: (el: HTMLElement) => !!el.querySelector('.command-output-header .anticon-caret-right')
+    isCollapsed: (el: HTMLElement) => !!el.querySelector('.command-output-header .chat-icon[data-icon="chevronRight"]')
   }
 ]
 

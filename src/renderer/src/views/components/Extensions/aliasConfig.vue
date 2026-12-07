@@ -174,7 +174,7 @@ import {
 import '@xterm/xterm/css/xterm.css'
 import { cloneDeep } from 'lodash'
 import i18n from '@/locales'
-import { notification } from 'ant-design-vue'
+import { message, notification } from 'ant-design-vue'
 import { commandStore } from '@/services/commandStoreService' // Import commandStoreService
 import { aliasConfigStore } from '@/store/aliasConfigStore'
 import eventBus from '@/utils/eventBus'
@@ -236,11 +236,7 @@ const handleTableChange = async () => {
     list.value = await commandStore.search(searchValue.value || searchText.value)
   } catch (err) {
     logger.error('Error loading aliases', { error: err })
-    notification.error({
-      message: t('extensions.error'),
-      placement: 'topRight',
-      duration: 3
-    })
+    message.error(t('extensions.error'), 3)
     list.value = []
   }
 }
@@ -271,18 +267,10 @@ const columnOpt = async (type, record) => {
         await handleTableChange()
         await aliasConfigRefresh()
         cloneRecordReset()
-        notification.success({
-          message: t('extensions.success'),
-          placement: 'topRight',
-          duration: 2
-        })
+        message.success(t('extensions.success'), 2)
       } catch (err) {
         logger.error('Error deleting alias', { error: err })
-        notification.error({
-          message: t('extensions.error'),
-          placement: 'topRight',
-          duration: 3
-        })
+        message.error(t('extensions.error'), 3)
       }
       break
 
@@ -322,11 +310,7 @@ const columnOpt = async (type, record) => {
             throw new Error('Failed to rename alias')
           }
 
-          notification.success({
-            message: t('extensions.success'),
-            placement: 'topRight',
-            duration: 2
-          })
+          message.success(t('extensions.success'), 2)
         } else if (record.id === 'new') {
           // Check if alias already exists
           const existingAlias = await commandStore.getByAlias(record.alias)
@@ -348,11 +332,7 @@ const columnOpt = async (type, record) => {
             command: record.command
           })
 
-          notification.success({
-            message: t('extensions.success'),
-            placement: 'topRight',
-            duration: 2
-          })
+          message.success(t('extensions.success'), 2)
         } else {
           // Update alias content but don't change alias name
           await commandStore.update({
@@ -361,11 +341,7 @@ const columnOpt = async (type, record) => {
             command: record.command
           })
 
-          notification.success({
-            message: t('extensions.success'),
-            placement: 'topRight',
-            duration: 2
-          })
+          message.success(t('extensions.success'), 2)
         }
 
         record.edit = false
@@ -493,11 +469,7 @@ const handleFileChange = async (event: Event) => {
     importText.value = await file.text()
   } catch (err) {
     logger.error('Error reading import file', { error: err })
-    notification.error({
-      message: t('extensions.error'),
-      placement: 'topRight',
-      duration: 3
-    })
+    message.error(t('extensions.error'), 3)
   } finally {
     // Reset so selecting the same file again still triggers change
     input.value = ''
@@ -625,11 +597,7 @@ const handleExport = async () => {
     URL.revokeObjectURL(url)
   } catch (err) {
     logger.error('Error exporting aliases', { error: err })
-    notification.error({
-      message: t('extensions.error'),
-      placement: 'topRight',
-      duration: 3
-    })
+    message.error(t('extensions.error'), 3)
   }
 }
 </script>
@@ -644,7 +612,7 @@ const handleExport = async () => {
   width: 100%;
   height: 100%;
   background-color: var(--bg-color);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   padding: 4px;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0);
   color: var(--text-color);
@@ -656,10 +624,6 @@ const handleExport = async () => {
 
   :deep(.ant-input) {
     background-color: var(--bg-color-secondary) !important;
-    color: var(--text-color) !important;
-    &::placeholder {
-      color: var(--text-color-tertiary) !important;
-    }
   }
 
   :deep(.ant-input-suffix) {
@@ -669,13 +633,13 @@ const handleExport = async () => {
 
 .workspace-button {
   box-sizing: border-box;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   height: 30px;
   padding: 0 12px;
   display: flex;
   align-items: center;
-  background-color: #1677ff;
-  border-color: #1677ff;
+  background-color: var(--primary-color);
+  border-color: var(--primary-color);
 
   &:hover {
     background-color: #398bff;
@@ -753,7 +717,6 @@ const handleExport = async () => {
   background-color: transparent;
   border: none;
   box-shadow: none;
-  color: var(--text-color);
 }
 
 .alias-config-table :deep(.ant-table-container table > thead > tr:first-child > *:last-child) {
@@ -770,7 +733,7 @@ const handleExport = async () => {
   .editable-input {
     background-color: var(--bg-color-secondary) !important;
     padding: 4px 8px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
 
   .textarea-command {
@@ -812,18 +775,6 @@ const handleExport = async () => {
   .import-modal__textarea {
     font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
     white-space: pre;
-    background-color: var(--bg-color-secondary);
-    border-color: var(--border-color);
-    color: var(--text-color);
-
-    &::placeholder {
-      color: var(--text-color-tertiary);
-    }
-
-    &:hover,
-    &:focus {
-      border-color: var(--border-color);
-    }
   }
 
   .import-modal__toolbar .ant-radio-button-wrapper {

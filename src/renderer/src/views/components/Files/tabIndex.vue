@@ -1,231 +1,239 @@
 <template>
-  <div class="panel_header">
-    <span class="panel_title">{{ t('files.files') }}</span>
-  </div>
-  <div class="term_host_list">
-    <div class="term_host_header">
-      <div class="workspace-tabs-container">
-        <a-tabs
-          v-model:active-key="company"
-          type="card"
-          size="small"
-          class="workspace-tabs"
-          @change="handleTabChange"
-        >
-          <a-tab-pane
-            v-for="item in workspaceData"
-            :key="item.key"
-            :tab="t(item.label)"
-          />
-        </a-tabs>
-      </div>
-
-      <div style="width: 100%; margin-top: 4px">
-        <div class="manage">
-          <a-input
-            ref="searchInputRef"
-            v-model:value="searchValue"
-            class="transparent-Input"
-            :placeholder="t('common.search')"
-            allow-clear
-            @input="onSearchInput"
+  <div class="files_panel">
+    <div class="panel_header">
+      <span class="panel_title">{{ t('files.files') }}</span>
+    </div>
+    <div class="term_host_list">
+      <div class="term_host_header">
+        <div class="workspace-tabs-container">
+          <a-tabs
+            v-model:active-key="company"
+            type="card"
+            size="small"
+            class="workspace-tabs"
+            @change="handleTabChange"
           >
-            <template #suffix>
-              <search-outlined />
-            </template>
-          </a-input>
-          <a-tooltip
-            :title="showIpMode ? t('personal.showHostname') : t('personal.showIp')"
-            placement="top"
-          >
-            <a-button
-              type="primary"
-              size="small"
-              class="workspace-button"
-              @click="toggleDisplayMode"
-            >
-              <swap-outlined />
-            </a-button>
-          </a-tooltip>
+            <a-tab-pane
+              v-for="item in workspaceData"
+              :key="item.key"
+              :tab="t(item.label)"
+            />
+          </a-tabs>
         </div>
 
-        <div class="tree-container">
-          <div v-show="company === 'personal_user_id'">
-            <a-tree
-              v-model:selected-keys="selectedKeys"
-              v-model:expanded-keys="expandedKeys"
-              :tree-data="assetTreeData"
-              :field-names="{ children: 'children', title: 'title', key: 'key' }"
-              class="dark-tree"
-              @select="handleSelect"
-              @expand="onTreeExpand"
+        <div style="width: 100%; margin-top: 4px">
+          <div class="manage">
+            <a-input
+              ref="searchInputRef"
+              v-model:value="searchValue"
+              class="transparent-Input"
+              :placeholder="t('common.search')"
+              allow-clear
+              @input="onSearchInput"
             >
-              <template #title="{ title, dataRef }">
-                <div class="custom-tree-node">
-                  <span
-                    v-if="!isSecondLevel(dataRef)"
-                    class="title-with-icon"
-                    @click="handleFolderRowClick($event, dataRef)"
-                  >
-                    <span v-if="editingNode !== dataRef.key">
-                      {{ title }}
-                      <span
-                        v-if="!isSecondLevel(dataRef) && getOriginalChildrenCount(dataRef) > 0"
-                        class="child-count"
-                      >
-                        ({{ getOriginalChildrenCount(dataRef) }})
-                      </span>
-                    </span>
-                  </span>
-                  <span
-                    v-else-if="editingNode !== dataRef.key && commentNode !== dataRef.key"
-                    class="title-with-icon"
-                    draggable="true"
-                    :class="{ selected: selectedKeys.includes(dataRef.key) }"
-                    @dragstart="onAssetDragStart($event, dataRef)"
-                    @dragend="onAssetDragEnd"
-                    @click="handleClick(dataRef)"
-                    @dblclick="handleDblClick(dataRef)"
-                    @contextmenu="handleContextMenu($event, dataRef)"
-                  >
-                    <folder-outlined class="computer-icon" />
-                    <span class="hostname-text">{{ getDisplayText(dataRef, title) }}</span>
-
-                    <div
-                      v-if="commentNode === dataRef.key"
-                      class="comment-edit-container"
-                    >
-                      <a-input
-                        v-model:value="editingComment"
-                        :placeholder="t('personal.commentPlaceholder')"
-                        size="small"
-                        @keyup.enter="saveComment(dataRef)"
-                        @keyup.esc="cancelComment"
-                      />
-                      <CheckOutlined
-                        class="confirm-icon"
-                        @click="saveComment(dataRef)"
-                      />
-                      <CloseOutlined
-                        class="cancel-icon"
-                        @click="cancelComment"
-                      />
-                    </div>
-                    <span
-                      v-if="dataRef.comment && editingNode !== dataRef.key && commentNode !== dataRef.key"
-                      class="comment-text"
-                      :title="dataRef.comment"
-                    >
-                      ({{ dataRef.comment }})
-                    </span>
-                  </span>
-                </div>
+              <template #suffix>
+                <search-outlined />
               </template>
-            </a-tree>
+            </a-input>
+            <a-tooltip
+              :title="showIpMode ? t('personal.showHostname') : t('personal.showIp')"
+              placement="top"
+            >
+              <a-button
+                type="primary"
+                size="small"
+                class="workspace-button"
+                @click="toggleDisplayMode"
+              >
+                <swap-outlined />
+              </a-button>
+            </a-tooltip>
           </div>
-          <div v-show="company !== 'personal_user_id'">
-            <a-tree
-              v-model:selected-keys="selectedKeys"
-              v-model:expanded-keys="expandedKeys"
-              :tree-data="enterpriseData"
-              :field-names="{ children: 'children', title: 'title', key: 'key' }"
-              class="dark-tree"
-              @select="handleSelect"
-              @expand="onTreeExpand"
-            >
-              <template #title="{ title, dataRef }">
-                <div class="custom-tree-node">
-                  <span
-                    v-if="!isSecondLevel(dataRef)"
-                    class="title-with-icon"
-                    @click="handleFolderRowClick($event, dataRef)"
-                    @contextmenu="handleContextMenu($event, dataRef)"
-                  >
-                    <span v-if="editingNode !== dataRef.key">
-                      {{ title }}
+
+          <div class="tree-container">
+            <div v-show="company === 'personal_user_id'">
+              <a-tree
+                v-model:selected-keys="selectedKeys"
+                v-model:expanded-keys="expandedKeys"
+                :tree-data="assetTreeData"
+                :field-names="{ children: 'children', title: 'title', key: 'key' }"
+                class="dark-tree"
+                @select="handleSelect"
+                @expand="onTreeExpand"
+              >
+                <template #title="{ title, dataRef }">
+                  <div class="custom-tree-node">
+                    <span
+                      v-if="!isSecondLevel(dataRef)"
+                      class="title-with-icon"
+                      @click="handleFolderRowClick($event, dataRef)"
+                    >
                       <span
-                        v-if="!isSecondLevel(dataRef) && getOriginalChildrenCount(dataRef) > 0"
-                        class="child-count"
+                        v-if="editingNode !== dataRef.key"
+                        class="folder-title"
                       >
-                        ({{ getOriginalChildrenCount(dataRef) }})
+                        <span class="folder-title-text">{{ title }}</span>
+                        <span
+                          v-if="!isSecondLevel(dataRef) && getOriginalChildrenCount(dataRef) > 0"
+                          class="child-count"
+                        >
+                          {{ getOriginalChildrenCount(dataRef) }}
+                        </span>
                       </span>
                     </span>
-                  </span>
-                  <span
-                    v-else-if="editingNode !== dataRef.key && commentNode !== dataRef.key"
-                    class="title-with-icon"
-                    draggable="true"
-                    :class="{ selected: selectedKeys.includes(dataRef.key) }"
-                    @dragstart="onAssetDragStart($event, dataRef)"
-                    @dragend="onAssetDragEnd"
-                    @click="handleClick(dataRef)"
-                    @dblclick="handleDblClick(dataRef)"
-                    @contextmenu="handleContextMenu($event, dataRef)"
-                  >
-                    <folder-outlined class="computer-icon" />
-                    <span class="hostname-text">{{ getDisplayText(dataRef, title) }}</span>
                     <span
-                      v-if="dataRef.comment"
-                      class="comment-text"
-                      :title="dataRef.comment"
+                      v-else-if="editingNode !== dataRef.key && commentNode !== dataRef.key"
+                      class="title-with-icon"
+                      draggable="true"
+                      :class="{ selected: selectedKeys.includes(dataRef.key) }"
+                      @dragstart="onAssetDragStart($event, dataRef)"
+                      @dragend="onAssetDragEnd"
+                      @click="handleClick(dataRef)"
+                      @dblclick="handleDblClick(dataRef)"
+                      @contextmenu="handleContextMenu($event, dataRef)"
                     >
-                      ({{ dataRef.comment }})
-                    </span>
-                  </span>
-                  <!-- Comment edit input -->
-                  <span
-                    v-else-if="commentNode === dataRef.key"
-                    class="title-with-icon"
-                  >
-                    <folder-outlined class="computer-icon" />
-                    <span class="hostname-text">{{ getDisplayText(dataRef, title) }}</span>
-                    <div class="comment-edit-container">
-                      <a-input
-                        v-model:value="editingComment"
-                        :placeholder="t('personal.commentPlaceholder')"
-                        size="small"
-                        @keyup.enter="saveComment(dataRef)"
-                        @keyup.esc="cancelComment"
-                      />
-                      <CheckOutlined
-                        class="confirm-icon"
-                        @click="saveComment(dataRef)"
-                      />
-                      <CloseOutlined
-                        class="cancel-icon"
-                        @click="cancelComment"
-                      />
-                    </div>
-                  </span>
-                  <div
-                    v-if="
-                      !isSecondLevel(dataRef) &&
-                      !dataRef.key.startsWith('common_') &&
-                      editingNode !== dataRef.key &&
-                      company !== 'personal_user_id' &&
-                      dataRef.title !== t('common.favoriteBar') &&
-                      dataRef.asset_type !== 'custom_folder'
-                    "
-                    class="refresh-icon"
-                  >
-                    <a-tooltip :title="$t('common.refresh')">
-                      <a-button
-                        type="primary"
-                        size="small"
-                        ghost
-                        class="refresh-button"
-                        :loading="refreshingNode === dataRef.key"
-                        @click="handleRefresh(dataRef)"
+                      <folder-outlined class="computer-icon" />
+                      <span class="hostname-text">{{ getDisplayText(dataRef, title) }}</span>
+
+                      <div
+                        v-if="commentNode === dataRef.key"
+                        class="comment-edit-container"
                       >
-                        <template #icon>
-                          <RedoOutlined />
-                        </template>
-                      </a-button>
-                    </a-tooltip>
+                        <a-input
+                          v-model:value="editingComment"
+                          :placeholder="t('personal.commentPlaceholder')"
+                          size="small"
+                          @keyup.enter="saveComment(dataRef)"
+                          @keyup.esc="cancelComment"
+                        />
+                        <CheckOutlined
+                          class="confirm-icon"
+                          @click="saveComment(dataRef)"
+                        />
+                        <CloseOutlined
+                          class="cancel-icon"
+                          @click="cancelComment"
+                        />
+                      </div>
+                      <span
+                        v-if="dataRef.comment && editingNode !== dataRef.key && commentNode !== dataRef.key"
+                        class="comment-text"
+                        :title="dataRef.comment"
+                      >
+                        ({{ dataRef.comment }})
+                      </span>
+                    </span>
                   </div>
-                </div>
-              </template>
-            </a-tree>
+                </template>
+              </a-tree>
+            </div>
+            <div v-show="company !== 'personal_user_id'">
+              <a-tree
+                v-model:selected-keys="selectedKeys"
+                v-model:expanded-keys="expandedKeys"
+                :tree-data="enterpriseData"
+                :field-names="{ children: 'children', title: 'title', key: 'key' }"
+                class="dark-tree"
+                @select="handleSelect"
+                @expand="onTreeExpand"
+              >
+                <template #title="{ title, dataRef }">
+                  <div class="custom-tree-node">
+                    <span
+                      v-if="!isSecondLevel(dataRef)"
+                      class="title-with-icon"
+                      @click="handleFolderRowClick($event, dataRef)"
+                      @contextmenu="handleContextMenu($event, dataRef)"
+                    >
+                      <span
+                        v-if="editingNode !== dataRef.key"
+                        class="folder-title"
+                      >
+                        <span class="folder-title-text">{{ title }}</span>
+                        <span
+                          v-if="!isSecondLevel(dataRef) && getOriginalChildrenCount(dataRef) > 0"
+                          class="child-count"
+                        >
+                          {{ getOriginalChildrenCount(dataRef) }}
+                        </span>
+                      </span>
+                    </span>
+                    <span
+                      v-else-if="editingNode !== dataRef.key && commentNode !== dataRef.key"
+                      class="title-with-icon"
+                      draggable="true"
+                      :class="{ selected: selectedKeys.includes(dataRef.key) }"
+                      @dragstart="onAssetDragStart($event, dataRef)"
+                      @dragend="onAssetDragEnd"
+                      @click="handleClick(dataRef)"
+                      @dblclick="handleDblClick(dataRef)"
+                      @contextmenu="handleContextMenu($event, dataRef)"
+                    >
+                      <folder-outlined class="computer-icon" />
+                      <span class="hostname-text">{{ getDisplayText(dataRef, title) }}</span>
+                      <span
+                        v-if="dataRef.comment"
+                        class="comment-text"
+                        :title="dataRef.comment"
+                      >
+                        ({{ dataRef.comment }})
+                      </span>
+                    </span>
+                    <!-- Comment edit input -->
+                    <span
+                      v-else-if="commentNode === dataRef.key"
+                      class="title-with-icon"
+                    >
+                      <folder-outlined class="computer-icon" />
+                      <span class="hostname-text">{{ getDisplayText(dataRef, title) }}</span>
+                      <div class="comment-edit-container">
+                        <a-input
+                          v-model:value="editingComment"
+                          :placeholder="t('personal.commentPlaceholder')"
+                          size="small"
+                          @keyup.enter="saveComment(dataRef)"
+                          @keyup.esc="cancelComment"
+                        />
+                        <CheckOutlined
+                          class="confirm-icon"
+                          @click="saveComment(dataRef)"
+                        />
+                        <CloseOutlined
+                          class="cancel-icon"
+                          @click="cancelComment"
+                        />
+                      </div>
+                    </span>
+                    <div
+                      v-if="
+                        !isSecondLevel(dataRef) &&
+                        !dataRef.key.startsWith('common_') &&
+                        editingNode !== dataRef.key &&
+                        company !== 'personal_user_id' &&
+                        dataRef.title !== t('common.favoriteBar') &&
+                        dataRef.asset_type !== 'custom_folder'
+                      "
+                      class="refresh-icon"
+                    >
+                      <a-tooltip :title="$t('common.refresh')">
+                        <a-button
+                          type="primary"
+                          size="small"
+                          ghost
+                          class="refresh-button"
+                          :loading="refreshingNode === dataRef.key"
+                          @click="handleRefresh(dataRef)"
+                        >
+                          <template #icon>
+                            <RedoOutlined />
+                          </template>
+                        </a-button>
+                      </a-tooltip>
+                    </div>
+                  </div>
+                </template>
+              </a-tree>
+            </div>
           </div>
         </div>
       </div>
@@ -1272,15 +1280,26 @@ onUnmounted(() => {
 </script>
 
 <style lang="less" scoped>
-.term_host_list {
+// One surface for the title and the list, so the title is not left bare over a
+// background image and the list no longer overflows the pane by the title's height.
+.files_panel {
   width: 100%;
   height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-color);
+  color: var(--text-color);
+  overflow: hidden;
+}
+
+.term_host_list {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
   padding: 4px;
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
-  background-color: var(--bg-color);
-  color: var(--text-color);
   overflow: hidden;
 
   .term_host_header {
@@ -1296,16 +1315,8 @@ onUnmounted(() => {
     padding: 4px;
 
     .transparent-Input {
-      background-color: var(--bg-color-secondary) !important;
-      border: 1px solid var(--border-color) !important;
-
-      :deep(.ant-input) {
-        background-color: var(--bg-color-secondary) !important;
-        color: var(--text-color) !important;
-        &::placeholder {
-          color: var(--text-color-tertiary) !important;
-        }
-      }
+      height: 28px;
+      border-radius: var(--radius-md);
 
       :deep(.ant-input-suffix) {
         color: var(--text-color-tertiary) !important;
@@ -1318,14 +1329,14 @@ onUnmounted(() => {
       color: var(--text-color) !important;
 
       &:hover {
-        color: #1890ff !important;
-        border-color: #1890ff !important;
+        color: var(--primary-color) !important;
+        border-color: var(--primary-color) !important;
       }
     }
   }
 }
 .tree-container {
-  margin-top: 8px;
+  margin-top: 4px;
   overflow-y: auto;
   overflow-x: hidden;
   border-radius: 2px;
@@ -1335,7 +1346,7 @@ onUnmounted(() => {
 
   /* Scrollbar styles */
   &::-webkit-scrollbar {
-    width: 6px;
+    width: var(--scrollbar-size);
   }
 
   &::-webkit-scrollbar-track {
@@ -1344,7 +1355,7 @@ onUnmounted(() => {
 
   &::-webkit-scrollbar-thumb {
     background-color: var(--border-color-light);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
   }
 
   &::-webkit-scrollbar-thumb:hover {
@@ -1359,6 +1370,8 @@ onUnmounted(() => {
 :deep(.dark-tree) {
   background-color: transparent;
   height: auto !important;
+  min-width: 0;
+
   .ant-tree-node-content-wrapper,
   .ant-tree-title,
   .ant-tree-switcher,
@@ -1386,6 +1399,7 @@ onUnmounted(() => {
   .ant-tree-title {
     flex: 1 1 auto;
     min-width: 0;
+    overflow: hidden;
   }
 
   .ant-tree-switcher {
@@ -1401,10 +1415,10 @@ onUnmounted(() => {
 
   // Selected host: blue text + blue icon, no border
   .ant-tree-node-selected .title-with-icon {
-    color: #1890ff !important;
+    color: var(--primary-color) !important;
 
     .computer-icon {
-      color: #1890ff !important;
+      color: var(--primary-color) !important;
     }
   }
 
@@ -1440,9 +1454,12 @@ onUnmounted(() => {
     max-width: 100%;
     overflow: hidden;
     cursor: pointer;
-    border-radius: 4px;
-    padding: 2px 4px;
-    transition: all 0.2s ease;
+    border-radius: var(--radius-sm);
+    padding: 0 4px;
+    font-size: var(--font-size-sm);
+    transition:
+      color var(--motion-duration-base) var(--motion-ease),
+      background-color var(--motion-duration-base) var(--motion-ease);
     border: 1px solid transparent;
 
     &:hover {
@@ -1451,25 +1468,39 @@ onUnmounted(() => {
 
     // Selection state for right-clicked hosts
     &.selected {
-      color: #1890ff !important;
+      color: var(--primary-color) !important;
 
       .computer-icon {
-        color: #1890ff !important;
+        color: var(--primary-color) !important;
       }
     }
 
     .computer-icon {
       margin-right: 6px;
-      font-size: 14px;
+      font-size: var(--font-size-md);
       color: var(--text-color);
       flex-shrink: 0;
     }
 
+    .folder-title {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .folder-title-text {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     // Host name text style - Display in one line, ellipsis displayed when exceeding the limit
     .hostname-text {
-      flex: 0 0 auto;
+      flex: 0 1 auto;
       min-width: 0;
-      max-width: 100%;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -1488,9 +1519,9 @@ onUnmounted(() => {
     display: none;
     cursor: pointer;
     color: var(--text-color-tertiary);
-    font-size: 14px;
+    font-size: var(--font-size-md);
     &:hover {
-      color: #1890ff;
+      color: var(--primary-color);
     }
   }
 
@@ -1502,30 +1533,33 @@ onUnmounted(() => {
     background-color: var(--bg-color) !important;
     border-color: var(--bg-color) !important;
     color: var(--text-color-tertiary) !important;
-    transition: all 0.2s ease !important;
+    transition:
+      color var(--motion-duration-base) var(--motion-ease),
+      background-color var(--motion-duration-base) var(--motion-ease),
+      border-color var(--motion-duration-base) var(--motion-ease) !important;
 
     &:hover {
-      background-color: #1890ff !important;
-      border-color: #1890ff !important;
+      background-color: var(--primary-color) !important;
+      border-color: var(--primary-color) !important;
       color: #ffffff !important;
     }
 
     &:focus {
-      background-color: #1890ff !important;
-      border-color: #1890ff !important;
+      background-color: var(--primary-color) !important;
+      border-color: var(--primary-color) !important;
       color: #ffffff !important;
     }
 
     &:active {
-      background-color: #096dd9 !important;
-      border-color: #096dd9 !important;
+      background-color: var(--primary-color-active) !important;
+      border-color: var(--primary-color-active) !important;
       color: #ffffff !important;
     }
   }
 
   .comment-text {
     color: var(--text-color-tertiary);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     opacity: 0.8;
     flex: 0 1 auto;
     min-width: 0;
@@ -1545,19 +1579,12 @@ onUnmounted(() => {
     max-width: 200px;
 
     .ant-input {
-      background-color: var(--bg-color-secondary);
-      border-color: var(--border-color);
-      color: var(--text-color);
       flex: 1;
       min-width: 60px;
       max-width: 120px;
       height: 24px;
       padding: 0 4px;
-      font-size: 12px;
-
-      &::placeholder {
-        color: var(--text-color-tertiary) !important;
-      }
+      font-size: var(--font-size-xs);
     }
 
     .confirm-icon {
@@ -1566,12 +1593,12 @@ onUnmounted(() => {
       justify-content: center;
       margin-left: 2px;
       cursor: pointer;
-      color: #52c41a;
+      color: var(--success-color);
       min-width: 14px;
       height: 24px;
       flex-shrink: 0;
       &:hover {
-        color: #73d13d;
+        color: color-mix(in srgb, var(--success-color) 80%, white);
       }
     }
 
@@ -1581,12 +1608,12 @@ onUnmounted(() => {
       justify-content: center;
       margin-left: 2px;
       cursor: pointer;
-      color: #ff4d4f;
+      color: var(--error-color);
       min-width: 14px;
       height: 24px;
       flex-shrink: 0;
       &:hover {
-        color: #ff7875;
+        color: color-mix(in srgb, var(--error-color) 80%, white);
       }
     }
   }
@@ -1594,8 +1621,11 @@ onUnmounted(() => {
 
 .child-count {
   color: var(--text-color-tertiary);
-  font-size: 12px;
-  margin-left: 4px;
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+  padding-left: 8px;
+  flex-shrink: 0;
   opacity: 0.8;
 }
 
@@ -1606,17 +1636,10 @@ onUnmounted(() => {
   width: 100%;
 
   .ant-input {
-    background-color: var(--bg-color-secondary);
-    border-color: var(--border-color);
-    color: var(--text-color);
     flex: 1;
     min-width: 50px;
     height: 24px;
     padding: 0 4px;
-
-    &::placeholder {
-      color: var(--text-color-tertiary) !important;
-    }
   }
 
   .confirm-icon {
@@ -1625,20 +1648,25 @@ onUnmounted(() => {
     justify-content: center;
     margin-left: 10px;
     cursor: pointer;
-    color: #1890ff;
+    color: var(--primary-color);
     min-width: 10px;
     height: 24px;
     flex-shrink: 0;
     &:hover {
-      color: #40a9ff;
+      color: var(--primary-color-hover);
     }
   }
 }
 .workspace-button {
-  font-size: 14px;
-  height: 30px;
+  flex-shrink: 0;
+  font-size: var(--font-size-md);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
+  justify-content: center;
   background-color: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.08);
 
@@ -1663,8 +1691,8 @@ onUnmounted(() => {
 }
 .top-icon {
   &:hover {
-    color: #52c41a;
-    transition: color 0.3s;
+    color: var(--success-color);
+    transition: color var(--motion-duration-slow) var(--motion-ease);
   }
 }
 :deep(.ant-card) {
@@ -1689,25 +1717,7 @@ onUnmounted(() => {
 .manage {
   display: flex;
   gap: 10px;
-  :deep(.ant-input-affix-wrapper) {
-    background-color: transparent;
-    border-color: var(--border-color);
-    box-shadow: none;
-  }
 }
-.transparent-Input {
-  background-color: transparent;
-  color: var(--text-color);
-
-  :deep(.ant-input) {
-    background-color: transparent;
-    color: var(--text-color);
-    &::placeholder {
-      color: var(--text-color-tertiary);
-    }
-  }
-}
-
 :deep(.css-dev-only-do-not-override-1p3hq3p.ant-btn-primary.ant-btn-background-ghost) {
   border-color: transparent !important;
 }
@@ -1723,18 +1733,27 @@ onUnmounted(() => {
 /* Workspace tabs container */
 .workspace-tabs-container {
   width: 100%;
-  margin-bottom: 12px;
+  padding: 4px 4px 0;
+  margin-bottom: 2px;
 }
 
 /* Workspace tabs styling */
 .workspace-tabs {
   width: 100%;
 
+  // The two workspaces are shown as one segmented control: a rounded track with the
+  // selected segment raised.
   :deep(.ant-tabs-nav) {
     margin-bottom: 0;
-    background-color: transparent;
+    padding: 2px;
+    background-color: var(--bg-color-secondary);
     width: 100%;
-    border-bottom: 1px solid var(--border-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+
+    &::before {
+      display: none;
+    }
   }
 
   :deep(.ant-tabs-nav-wrap) {
@@ -1749,27 +1768,28 @@ onUnmounted(() => {
 
   :deep(.ant-tabs-tab) {
     flex: 1;
-    background-color: rgba(255, 255, 255, 0.06);
+    background-color: transparent;
     border: none;
-    border-radius: 6px 6px 0 0;
-    margin: 0 2px;
-    margin-bottom: -1px;
-    padding: 6px 16px;
+    border-radius: var(--radius-md);
+    margin: 0;
+    padding: 0 8px;
     color: var(--text-color-secondary);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition:
+      color var(--motion-duration-slow) var(--motion-ease),
+      background-color var(--motion-duration-slow) var(--motion-ease),
+      border-color var(--motion-duration-slow) var(--motion-ease);
     text-align: center;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     font-weight: 400;
     position: relative;
     overflow: hidden;
-    height: 32px;
+    height: 26px;
     display: flex;
     align-items: center;
     justify-content: center;
 
     &:hover {
-      color: var(--text-color);
-      background-color: var(--hover-bg-color);
+      color: var(--text-color) !important;
     }
 
     &:active {
@@ -1778,15 +1798,11 @@ onUnmounted(() => {
   }
 
   :deep(.ant-tabs-tab-active) {
-    background-color: var(--bg-color);
-    border: 1px solid var(--border-color);
-    border-bottom-color: var(--bg-color);
-    color: #1890ff;
+    background-color: var(--active-bg-color);
     font-weight: 500;
 
-    &:hover {
-      background-color: var(--bg-color);
-      color: #1890ff;
+    .ant-tabs-tab-btn {
+      color: var(--text-color) !important;
     }
   }
 
@@ -1802,16 +1818,32 @@ onUnmounted(() => {
     width: 100%;
     text-align: center;
   }
+
+  // The overflow ("more") button is taller than the tab row by default, so when
+  // ant-design-vue transiently inserts it during a sidebar resize it grows the
+  // nav bar and shifts everything below down by ~7px for one frame. Cap its
+  // height so it can never stretch the flex line.
+  :deep(.ant-tabs-nav-operations) {
+    height: 26px;
+    max-height: 26px;
+    align-self: flex-start;
+  }
+
+  :deep(.ant-tabs-nav-more) {
+    height: 26px;
+    max-height: 26px;
+    padding: 0 8px;
+  }
 }
 
 /* Context menu styles */
 .move-folder-item {
   padding: 12px;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   margin-bottom: 8px;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color var(--motion-duration-base) var(--motion-ease);
 
   &:hover {
     background-color: var(--hover-bg-color);
@@ -1825,15 +1857,15 @@ onUnmounted(() => {
 
   &__desc {
     color: var(--text-color-secondary);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 }
 
 .context-menu {
   background: var(--bg-color-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
   padding: 2px 0;
   min-width: 140px;
   z-index: 9999;
@@ -1844,8 +1876,8 @@ onUnmounted(() => {
     padding: 4px 8px;
     cursor: pointer;
     color: var(--text-color);
-    font-size: 12px;
-    transition: background-color 0.15s;
+    font-size: var(--font-size-xs);
+    transition: background-color var(--motion-duration-fast) var(--motion-ease);
     line-height: 1.4;
 
     &:hover {
@@ -1854,7 +1886,7 @@ onUnmounted(() => {
 
     .menu-icon {
       margin-right: 6px;
-      font-size: 12px;
+      font-size: var(--font-size-xs);
       width: 14px;
       text-align: center;
       flex-shrink: 0;
@@ -1867,7 +1899,7 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 .panel_title {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: 600;
   color: var(--ant-text-color);
 }

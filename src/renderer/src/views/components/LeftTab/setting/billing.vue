@@ -164,7 +164,7 @@ const getUserInfo = () => {
   margin: 30px 16px 16px 28px;
 
   h3 {
-    font-size: 20px;
+    font-size: var(--font-size-xl);
     font-weight: bold;
     line-height: 1.3;
     margin: 0;
@@ -199,12 +199,12 @@ const getUserInfo = () => {
 
 .subscription-type {
   background-color: rgba(42, 130, 228, 0.15);
-  color: #1890ff;
+  color: var(--primary-color);
   border: 1px solid rgba(42, 130, 228, 0.3);
   font-weight: bolder;
   padding: 2px 10px;
   border-radius: 10px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   display: inline-block;
   min-width: 60px;
   text-align: center;
@@ -259,7 +259,7 @@ const getUserInfo = () => {
 
   .ant-progress-bg {
     height: 8px !important;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
 
   .ant-progress-outer {
@@ -287,7 +287,7 @@ const getUserInfo = () => {
 
 .login-prompt-text {
   color: var(--text-color-secondary);
-  font-size: 14px;
+  font-size: var(--font-size-md);
   margin-bottom: 20px;
 }
 </style>
