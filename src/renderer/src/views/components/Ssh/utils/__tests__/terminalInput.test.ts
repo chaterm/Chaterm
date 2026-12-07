@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { buildLineReplacement, preparePasteData, resolveAliasExpansion, shouldSuppressCtrlVAfterNativePaste } from '../terminalInput'
+import {
+  buildLineReplacement,
+  preparePasteData,
+  recheckSftpAvailable,
+  resolveAliasExpansion,
+  shouldSuppressCtrlVAfterNativePaste
+} from '../terminalInput'
 
 describe('terminalInput helpers', () => {
   describe('shouldSuppressCtrlVAfterNativePaste', () => {
@@ -63,6 +69,20 @@ describe('terminalInput helpers', () => {
     it('returns null when the alias resolves to the same command', () => {
       const result = resolveAliasExpansion('ls', 1, () => 'ls')
       expect(result).toBeNull()
+    })
+  })
+
+  describe('recheckSftpAvailable', () => {
+    it('returns true once SFTP has become available', async () => {
+      await expect(recheckSftpAvailable(async () => true)).resolves.toBe(true)
+    })
+
+    it('returns false while SFTP is still unavailable', async () => {
+      await expect(recheckSftpAvailable(async () => false)).resolves.toBe(false)
+    })
+
+    it('returns false when the check fails', async () => {
+      await expect(recheckSftpAvailable(async () => Promise.reject(new Error('ipc failed')))).resolves.toBe(false)
     })
   })
 })
