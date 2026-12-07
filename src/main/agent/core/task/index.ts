@@ -3015,8 +3015,8 @@ export class Task {
 
     if (this.autoApprovalSettings.enableNotifications) {
       showSystemNotification({
-        subtitle: 'Error',
-        message: 'Chaterm is having trouble. Would you like to continue the task?'
+        subtitle: (texts) => texts.error,
+        message: (texts) => texts.errorDetails
       })
     }
 
@@ -3893,8 +3893,8 @@ export class Task {
         if (didAutoApprove && this.autoApprovalSettings.enableNotifications) {
           timeoutId = setTimeout(() => {
             showSystemNotification({
-              subtitle: 'Command is still running',
-              message: 'An auto-approved command has been running for 30s, and may need your attention.'
+              subtitle: (texts) => texts.commandRunning,
+              message: (texts) => texts.commandRunningDetails
             })
           }, 30_000)
         }
@@ -4212,7 +4212,7 @@ export class Task {
     // notifications were introduced. An explicit false still disables them.
     if (this.autoApprovalSettings?.enableNotifications !== false) {
       showSystemNotification({
-        subtitle: this.messages?.approvalRequiredNotification || 'Approval Required',
+        subtitle: (texts) => texts.approvalRequired,
         message: this.summarizeNotification(message.replace(/^Chaterm needs your approval:\s*/i, '')),
         taskId: this.taskId
       })
@@ -4220,7 +4220,7 @@ export class Task {
     // Nobody is asked during an unattended run, so there is no approval to announce.
     if (!this.unattendedRun) {
       void notifyChannels('aiApprovalRequired', {
-        title: this.messages?.approvalRequiredNotification || 'Approval Required',
+        title: (texts) => texts.approvalRequired,
         message: this.summarizeNotification(message.replace(/^Chaterm needs your approval:\s*/i, ''))
       })
     }
@@ -4287,7 +4287,7 @@ export class Task {
 
       if (this.autoApprovalSettings?.enableNotifications !== false) {
         showSystemNotification({
-          subtitle: 'Chaterm has a question...',
+          subtitle: (texts) => texts.question,
           message: this.summarizeNotification(question)
         })
       }
@@ -4398,14 +4398,14 @@ export class Task {
 
       if (!command && this.autoApprovalSettings?.enableNotifications !== false) {
         showSystemNotification({
-          subtitle: this.messages.taskCompletedNotification,
+          subtitle: (texts) => texts.taskCompleted,
           message: this.summarizeNotification(result),
           taskId: this.taskId
         })
       }
       // A scheduled run reports its own result through the scheduler.
       if (!command && !this.unattendedRun) {
-        void notifyChannels('aiTaskCompleted', { title: this.messages.taskCompletedNotification, message: this.summarizeNotification(result, 500) })
+        void notifyChannels('aiTaskCompleted', { title: (texts) => texts.taskCompleted, message: this.summarizeNotification(result, 500) })
       }
 
       telemetryService.captureTaskCompleted(this.taskId)
@@ -4479,7 +4479,7 @@ export class Task {
 
       if (this.autoApprovalSettings.enableNotifications) {
         showSystemNotification({
-          subtitle: 'Chaterm wants to condense the conversation...',
+          subtitle: (texts) => texts.condense,
           message: this.summarizeNotification(context)
         })
       }
@@ -4558,7 +4558,7 @@ export class Task {
 
       if (this.autoApprovalSettings.enableNotifications) {
         showSystemNotification({
-          subtitle: 'Chaterm wants to create a github issue...',
+          subtitle: (texts) => texts.githubIssue,
           message: this.summarizeNotification(title || '')
         })
       }

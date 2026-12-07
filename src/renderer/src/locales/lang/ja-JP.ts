@@ -1889,6 +1889,23 @@ export default {
       aiApprovalRequired: 'AI タスクが承認待ち'
     },
     noEvents: 'イベント未選択',
+    guide: {
+      title: '設定ガイド',
+      addRobotTitle: 'グループにロボットを追加',
+      addRobotDesc: '通知を受け取るグループチャットにカスタムロボットを追加します。各プラットフォームでの場所は下記を参照してください。',
+      copyUrlTitle: 'Webhook URL をコピー',
+      copyUrlDesc: 'ロボットの Webhook URL をコピーします。DingTalk や Feishu のロボットで署名を有効にしている場合は、シークレットもコピーします。',
+      addChannelTitle: '通知チャンネルを追加',
+      addChannelDesc: '「通知チャンネルを追加」をクリックし、URL を貼り付けて、受け取るイベントを選択します。',
+      testTitle: 'テスト送信',
+      testDesc: '「テスト送信」をクリックします。グループにメッセージが届けば設定完了です。',
+      path: {
+        wecom: 'グループチャット右上の「…」 > メッセージプッシュ > 追加',
+        dingtalk: 'グループ設定 > ロボット > ロボットを追加 > カスタム',
+        feishu: 'グループ設定 > ボット > ボットを追加 > カスタムボット'
+      },
+      docs: '公式ドキュメント'
+    },
     test: 'テスト送信',
     testSent: 'テストメッセージを送信しました',
     deleteConfirm: '通知チャンネル「{name}」を削除しますか？',
@@ -1908,6 +1925,11 @@ export default {
     minute: '分',
     enabled: '有効',
     runHistory: '実行履歴',
+    tabSettings: 'タスク設定',
+    allStatuses: 'すべてのステータス',
+    statusLabel: 'ステータス',
+    runTime: '実行時刻',
+    duration: '所要時間',
     noRuns: '実行履歴はまだありません',
     model: 'モデル',
     modelDefault: 'デフォルトモデル',
@@ -1927,6 +1949,12 @@ export default {
     lastRun: '前回実行',
     neverRun: '未実行',
     blockedCommands: '{count} 件のコマンドを拒否',
+    notifyNone:
+      '通知チャンネルが未設定のため、実行結果は実行履歴にのみ記録されます。設定すると WeCom、DingTalk、Feishu のグループで結果を受け取れます。',
+    notifyTo: '実行結果の送信先：{names}',
+    notifySetup: '通知を設定',
+    showResult: '結果を表示',
+    hideResult: '結果を隠す',
     runStarted: '実行を開始しました',
     operationFailed: '操作に失敗しました',
     templates: {

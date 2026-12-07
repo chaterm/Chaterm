@@ -4,6 +4,13 @@
       <h3>{{ $t('notification.title') }}</h3>
       <a-button
         size="small"
+        class="guide-btn"
+        @click="guideOpen = !guideOpen"
+      >
+        {{ $t('notification.guide.title') }}
+      </a-button>
+      <a-button
+        size="small"
         type="primary"
         class="add-channel-btn"
         @click="startEdit()"
@@ -12,6 +19,37 @@
       </a-button>
     </div>
     <p class="item-detail-hint channel-description">{{ $t('notification.description') }}</p>
+
+    <div
+      v-if="guideOpen"
+      class="item-detail-section channel-guide"
+    >
+      <div class="item-detail-section-title">{{ $t('notification.guide.title') }}</div>
+      <div class="guide-steps">
+        <div
+          v-for="(step, index) in GUIDE_STEPS"
+          :key="step"
+          class="guide-step"
+        >
+          <span class="guide-step-number">{{ index + 1 }}</span>
+          <div class="guide-step-title">{{ $t(`notification.guide.${step}Title`) }}</div>
+          <div class="guide-step-desc">{{ $t(`notification.guide.${step}Desc`) }}</div>
+        </div>
+      </div>
+      <div
+        v-for="type in NOTIFICATION_CHANNEL_TYPES"
+        :key="type"
+        class="guide-platform"
+      >
+        <span class="guide-platform-name">{{ $t(`notification.types.${type}`) }}</span>
+        <span class="guide-platform-path">{{ $t(`notification.guide.path.${type}`) }}</span>
+        <a
+          class="guide-docs-link"
+          @click="openDocs(type)"
+          >{{ $t('notification.guide.docs') }}</a
+        >
+      </div>
+    </div>
 
     <div
       v-if="form"
@@ -172,7 +210,19 @@ const WEBHOOK_PLACEHOLDERS: Record<NotificationChannelType, string> = {
   feishu: 'https://open.feishu.cn/open-apis/bot/v2/hook/...'
 }
 
+// Each platform's own instructions for adding a group robot.
+const ROBOT_DOCS: Record<NotificationChannelType, string> = {
+  wecom: 'https://developer.work.weixin.qq.com/document/path/91770',
+  dingtalk: 'https://open.dingtalk.com/document/robots/custom-robot-access',
+  feishu: 'https://open.feishu.cn/document/client-docs/bot-v3/add-custom-bot'
+}
+
+// The setup guide walks through these steps in order; their texts come from the locale files.
+const GUIDE_STEPS = ['addRobot', 'copyUrl', 'addChannel', 'test'] as const
+
 const channels = ref<NotificationChannel[]>([])
+// The setup guide opens by itself while there is no channel yet.
+const guideOpen = ref(false)
 // The channel being added or edited; null while the form is closed.
 const form = ref<NotificationChannelInput | null>(null)
 const editingId = ref('')
@@ -261,8 +311,11 @@ const deleteChannel = async (channel: NotificationChannel) => {
   }
 }
 
-onMounted(() => {
-  void loadChannels()
+const openDocs = (type: NotificationChannelType) => window.api.openExternalUrl(ROBOT_DOCS[type])
+
+onMounted(async () => {
+  await loadChannels()
+  guideOpen.value = channels.value.length === 0
 })
 </script>
 
@@ -271,6 +324,78 @@ onMounted(() => {
 
 .channel-description {
   margin: -8px 0 16px;
+}
+
+.guide-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px;
+  margin-bottom: 16px;
+}
+
+.guide-step {
+  position: relative;
+  padding: 12px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+
+  // Arrow pointing at the next step.
+  &:not(:last-child)::after {
+    content: '\2192';
+    position: absolute;
+    top: 50%;
+    right: -22px;
+    transform: translateY(-50%);
+    color: var(--text-color-tertiary);
+    font-size: var(--font-size-lg);
+  }
+}
+
+.guide-step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--primary-color);
+  color: #fff;
+  font-size: var(--font-size-xs);
+}
+
+.guide-step-title {
+  margin: 8px 0 4px;
+  color: var(--text-color);
+  font-size: var(--font-size-md);
+}
+
+.guide-step-desc,
+.guide-platform {
+  color: var(--text-color-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+}
+
+.guide-platform {
+  display: flex;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.guide-platform-name {
+  flex-shrink: 0;
+  width: 72px;
+  color: var(--text-color);
+}
+
+.guide-platform-path {
+  flex: 1;
+  min-width: 0;
+}
+
+.guide-docs-link {
+  flex-shrink: 0;
+  color: var(--primary-color);
 }
 
 .form-columns {
