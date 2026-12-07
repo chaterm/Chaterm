@@ -1,91 +1,103 @@
 <template>
   <Teleport to="body">
-    <div
-      v-if="visible"
-      class="quick-jump-overlay"
-      @mousedown.self="close(true)"
-      @keydown="handleKeydown"
-    >
-      <div class="quick-jump-panel">
-        <input
-          ref="inputRef"
-          v-model="query"
-          class="quick-jump-input"
-          type="text"
-          autocomplete="off"
-          spellcheck="false"
-          :placeholder="t('quickJump.placeholder')"
-          :aria-label="t('quickJump.placeholder')"
-        />
-        <div
-          ref="listRef"
-          class="quick-jump-list"
-          role="tree"
-        >
+    <Transition name="motion-fade-in">
+      <div
+        v-if="visible"
+        class="quick-jump-overlay"
+        @mousedown.self="close(true)"
+        @keydown="handleKeydown"
+      >
+        <div class="quick-jump-panel">
+          <input
+            ref="inputRef"
+            v-model="query"
+            class="quick-jump-input"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            :placeholder="t('quickJump.placeholder')"
+            :aria-label="t('quickJump.placeholder')"
+          />
           <div
-            v-for="row in rows"
-            :key="row.id"
-            class="quick-jump-row"
-            :class="{
-              'is-header': row.kind === 'header',
-              'is-tree': isTreeRow(row),
-              'is-collapsible': isCollapsibleRow(row),
-              'is-active': row.id === activeId
-            }"
-            :style="row.kind === 'header' ? undefined : { '--depth': row.depth }"
-            role="treeitem"
-            :aria-level="row.kind === 'header' ? 1 : row.depth + 2"
-            :aria-expanded="isCollapsibleRow(row) ? row.expanded : undefined"
-            :aria-selected="row.id === activeId"
-            :data-row-id="row.id"
-            @mousemove="handleRowMouseMove($event, row)"
-            @click="activate(row)"
+            ref="listRef"
+            class="quick-jump-list"
+            role="tree"
           >
-            <template v-if="row.kind === 'header'">
-              <component
-                :is="row.expanded ? DownOutlined : RightOutlined"
-                v-if="row.collapsible"
-                class="quick-jump-chevron"
-              />
-              <span class="quick-jump-group-title">{{ groupTitle(row.group) }}</span>
-            </template>
-            <template v-else-if="row.kind === 'dir'">
-              <component
-                :is="row.expanded ? CaretDownFilled : CaretRightFilled"
-                v-if="row.collapsible"
-                class="quick-jump-switcher"
-              />
-              <span
-                v-else
-                class="quick-jump-switcher"
-              ></span>
-              <component
-                :is="row.expanded ? FolderOpenOutlined : FolderOutlined"
-                class="quick-jump-node-icon"
-              />
-              <span class="quick-jump-title">{{ row.title }}</span>
-            </template>
-            <template v-else>
-              <template v-if="isTreeRow(row)">
-                <span class="quick-jump-switcher"></span>
-                <FileOutlined class="quick-jump-node-icon" />
+            <div
+              v-for="row in rows"
+              :key="row.id"
+              class="quick-jump-row"
+              :class="{
+                'is-header': row.kind === 'header',
+                'is-tree': isTreeRow(row),
+                'is-collapsible': isCollapsibleRow(row),
+                'is-active': row.id === activeId
+              }"
+              :style="row.kind === 'header' ? undefined : { '--depth': row.depth }"
+              role="treeitem"
+              :aria-level="row.kind === 'header' ? 1 : row.depth + 2"
+              :aria-expanded="isCollapsibleRow(row) ? row.expanded : undefined"
+              :aria-selected="row.id === activeId"
+              :data-row-id="row.id"
+              @mousemove="handleRowMouseMove($event, row)"
+              @click="activate(row)"
+            >
+              <template v-if="row.kind === 'header'">
+                <component
+                  :is="row.expanded ? DownOutlined : RightOutlined"
+                  v-if="row.collapsible"
+                  class="quick-jump-chevron"
+                />
+                <span class="quick-jump-group-title">{{ groupTitle(row.group) }}</span>
               </template>
-              <span class="quick-jump-title">{{ row.item.title }}</span>
-              <span
-                v-if="quickCommandPrivacy.enabled && row.group === 'snippets'"
-                class="quick-jump-subtitle"
-                >{{ QUICK_COMMAND_MASK }}</span
-              >
-              <span
-                v-else-if="row.item.subtitle"
-                class="quick-jump-subtitle"
-                >{{ row.item.subtitle }}</span
-              >
-            </template>
+              <template v-else-if="row.kind === 'dir'">
+                <component
+                  :is="row.expanded ? CaretDownFilled : CaretRightFilled"
+                  v-if="row.collapsible"
+                  class="quick-jump-switcher"
+                />
+                <span
+                  v-else
+                  class="quick-jump-switcher"
+                ></span>
+                <component
+                  :is="row.expanded ? FolderOpenOutlined : FolderOutlined"
+                  class="quick-jump-node-icon"
+                />
+                <span class="quick-jump-title">{{ row.title }}</span>
+              </template>
+              <template v-else>
+                <template v-if="isTreeRow(row)">
+                  <span class="quick-jump-switcher"></span>
+                  <FileOutlined class="quick-jump-node-icon" />
+                </template>
+                <component
+                  :is="GROUP_ICONS[row.group]"
+                  v-else
+                  class="quick-jump-node-icon quick-jump-item-icon"
+                />
+                <span class="quick-jump-title">{{ row.item.title }}</span>
+                <span
+                  v-if="quickCommandPrivacy.enabled && row.group === 'snippets'"
+                  class="quick-jump-subtitle"
+                  >{{ QUICK_COMMAND_MASK }}</span
+                >
+                <span
+                  v-else-if="row.item.subtitle"
+                  class="quick-jump-subtitle"
+                  >{{ row.item.subtitle }}</span
+                >
+              </template>
+            </div>
+          </div>
+          <div class="quick-jump-footer">
+            <span><kbd>↑</kbd><kbd>↓</kbd>{{ t('quickJump.navigate') }}</span>
+            <span><kbd>↵</kbd>{{ t('quickJump.open') }}</span>
+            <span><kbd>Esc</kbd>{{ t('common.close') }}</span>
           </div>
         </div>
       </div>
-    </div>
+    </Transition>
   </Teleport>
 </template>
 
@@ -96,11 +108,14 @@ import { message } from 'ant-design-vue'
 import {
   CaretDownFilled,
   CaretRightFilled,
+  CodeOutlined,
   DownOutlined,
   FileOutlined,
   FolderOpenOutlined,
   FolderOutlined,
-  RightOutlined
+  LaptopOutlined,
+  RightOutlined,
+  ThunderboltOutlined
 } from '@ant-design/icons-vue'
 import eventBus from '@/utils/eventBus'
 import { QUICK_COMMAND_MASK, useQuickCommandPrivacyStore } from '@/store/quickCommandPrivacyStore'
@@ -136,6 +151,15 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+// Leading icon of a flat result row, so the kind of result is readable without the group header.
+const GROUP_ICONS: Record<QuickJumpGroupKey, typeof LaptopOutlined> = {
+  recent: LaptopOutlined,
+  hosts: LaptopOutlined,
+  tabs: CodeOutlined,
+  snippets: ThunderboltOutlined,
+  knowledge: FileOutlined
+}
 const quickCommandPrivacy = useQuickCommandPrivacyStore()
 const api = window.api
 
@@ -388,6 +412,8 @@ const handleKeydown = (event: KeyboardEvent): void => {
   justify-content: center;
   align-items: flex-start;
   padding-top: 12vh;
+  // Dim the window so the terminal text behind does not compete with the results.
+  background: rgba(0, 0, 0, 0.35);
 }
 
 .quick-jump-panel {
@@ -396,7 +422,7 @@ const handleKeydown = (event: KeyboardEvent): void => {
   // --bg-color-secondary turns translucent under a custom background image and lets the terminal behind show through.
   background: var(--card-bg);
   border: 1px solid var(--border-color-light);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   box-shadow: var(--box-shadow);
   color: var(--text-color);
   overflow: hidden;
@@ -411,7 +437,7 @@ const handleKeydown = (event: KeyboardEvent): void => {
   border-bottom: 1px solid var(--border-color-light);
   outline: none;
   color: var(--text-color);
-  font-size: 14px;
+  font-size: var(--font-size-md);
 
   &::placeholder {
     color: var(--text-color-quaternary);
@@ -429,14 +455,14 @@ const handleKeydown = (event: KeyboardEvent): void => {
   align-items: baseline;
   gap: 8px;
   padding: 6px 10px;
-  border-radius: 6px;
-  font-size: 13px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
   cursor: pointer;
 
   &.is-header {
     align-items: center;
     color: var(--text-color-tertiary);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     cursor: default;
 
     &.is-collapsible {
@@ -466,16 +492,44 @@ const handleKeydown = (event: KeyboardEvent): void => {
   width: 16px;
   text-align: center;
   color: var(--text-color-tertiary);
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
 }
 
 .quick-jump-node-icon {
   flex-shrink: 0;
-  font-size: 14px;
+  font-size: var(--font-size-md);
+}
+
+.quick-jump-item-icon {
+  align-self: center;
+  color: var(--text-color-tertiary);
 }
 
 .quick-jump-chevron {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
+}
+
+.quick-jump-footer {
+  display: flex;
+  gap: 16px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--border-color-light);
+  color: var(--text-color-tertiary);
+  font-size: var(--font-size-2xs);
+
+  kbd {
+    display: inline-block;
+    min-width: 16px;
+    margin-right: 4px;
+    padding: 1px 4px;
+    border: 1px solid var(--border-color-light);
+    border-radius: var(--radius-sm);
+    background: var(--hover-bg-color);
+    font-family: inherit;
+    font-size: var(--font-size-3xs);
+    line-height: 14px;
+    text-align: center;
+  }
 }
 
 .quick-jump-title {
@@ -492,6 +546,6 @@ const handleKeydown = (event: KeyboardEvent): void => {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-color-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 </style>

@@ -42,7 +42,8 @@ vi.mock('../../LeftTab/components/refreshOrganizationAssets', () => ({
 }))
 
 vi.mock('../../LeftTab/utils/types', () => ({
-  isOrganizationAsset: vi.fn(() => false)
+  isOrganizationAsset: vi.fn(() => false),
+  isSwitch: (assetType?: string) => assetType?.startsWith('person-switch-') ?? false
 }))
 
 const treeStub = {
@@ -273,8 +274,8 @@ describe('Workspace tree search rendering', () => {
     }
     const vm = wrapper.vm as any
     const originalHeight = window.innerHeight
-    // 180 + (6 + 5 * 25) overflows a 300px viewport, while 180 + (6 + 4 * 25) would still fit
-    Object.defineProperty(window, 'innerHeight', { value: 300, configurable: true, writable: true })
+    // 180 + (10 + 5 * 29) overflows a 330px viewport, while 180 + (10 + 4 * 29) would still fit
+    Object.defineProperty(window, 'innerHeight', { value: 330, configurable: true, writable: true })
 
     try {
       vm.handleContextMenu(new MouseEvent('contextmenu', { clientX: 10, clientY: 180 }), directHost)
@@ -282,11 +283,46 @@ describe('Workspace tree search rendering', () => {
 
       const renderedItems = wrapper.findAll('.context-menu-item').length
       expect(renderedItems).toBe(5)
-      expect(vm.contextMenuStyle.top).toBe(`${180 - (6 + renderedItems * 25)}px`)
+      expect(vm.contextMenuStyle.top).toBe(`${180 - (10 + renderedItems * 29)}px`)
     } finally {
       Object.defineProperty(window, 'innerHeight', { value: originalHeight, configurable: true, writable: true })
       wrapper.unmount()
     }
+  })
+
+  it('closes the context menu on Escape and on a right-click elsewhere', async () => {
+    const wrapper = mount(Workspace, {
+      global: {
+        stubs: {
+          'a-tree': treeStub,
+          'a-tabs': true,
+          'a-tab-pane': true,
+          'a-input': true,
+          'a-button': true,
+          'a-tooltip': true,
+          'a-dropdown': true,
+          'a-menu': true,
+          'a-menu-item': true,
+          'a-popconfirm': true
+        }
+      }
+    })
+    await nextTick()
+    const vm = wrapper.vm as any
+    const directHost = { key: 'host-1', title: 'web-01', uuid: 'asset-1', ip: '10.0.0.1', asset_type: 'person', organizationId: 'personal' }
+    const open = () => vm.handleContextMenu(new MouseEvent('contextmenu', { clientX: 10, clientY: 10 }), directHost)
+
+    open()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }))
+    expect(vm.contextMenuVisible).toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(vm.contextMenuVisible).toBe(false)
+
+    open()
+    document.dispatchEvent(new MouseEvent('contextmenu'))
+    expect(vm.contextMenuVisible).toBe(false)
+
+    wrapper.unmount()
   })
 
   describe('inline editing', () => {
@@ -438,6 +474,114 @@ describe('Workspace tree search rendering', () => {
 
       wrapper.unmount()
     })
+    it('shows the folder child count as a bare number', async () => {
+      const wrapper = mountWorkspace()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+
+      expect(wrapper.find('.folder-title-text').text()).toBe('Group')
+      expect(wrapper.find('.child-count').text()).toBe('1')
+
+      const vm = wrapper.vm as any
+      // custom_folder: skips the organization refresh button, which needs the global $t
+      vm.enterpriseData = [{ ...vm.assetTreeData[0], asset_type: 'custom_folder' }]
+      vm.company = 'org-1'
+      await nextTick()
+      expect(wrapper.findAll('.child-count').map((node) => node.text())).toEqual(['1', '1'])
+
+      wrapper.unmount()
+    })
+
+    it('picks the host icon from the asset type', async () => {
+      const { isOrganizationAsset } = await import('../../LeftTab/utils/types')
+      const wrapper = mountWorkspace()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+      const vm = wrapper.vm as any
+      vm.assetTreeData = [directHost, { ...directHost, key: 'switch-1', uuid: 'asset-3', asset_type: 'person-switch-cisco' }]
+      await nextTick()
+      const iconNames = () => wrapper.findAll('.computer-icon').map((icon) => icon.classes().find((name) => name.startsWith('anticon-')))
+      expect(iconNames()).toEqual(['anticon-laptop', 'anticon-cluster'])
+
+      vi.mocked(isOrganizationAsset).mockReturnValue(true)
+      vm.assetTreeData = [{ ...directHost, asset_type: 'organization' }]
+      await nextTick()
+      expect(iconNames()).toEqual(['anticon-gateway'])
+      vi.mocked(isOrganizationAsset).mockReturnValue(false)
+
+      wrapper.unmount()
+    })
+
+    it('marks hosts that have a terminal tab open with a status dot', async () => {
+      const wrapper = mountWorkspace()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+      const vm = wrapper.vm as any
+      const otherHost = { ...directHost, key: 'host-2', uuid: 'asset-2', ip: '10.0.0.2' }
+      vm.assetTreeData = [directHost, otherHost]
+      vm.enterpriseData = [directHost]
+      await nextTick()
+      expect(wrapper.findAll('.host-status-dot')).toHaveLength(0)
+
+      vm.handleAllOpenedHostsResult([{ uuid: 'asset-1', ip: '10.0.0.1' }])
+      await nextTick()
+      // One dot in the personal tree and one in the enterprise tree; asset-2 has none.
+      expect(wrapper.findAll('.host-status-dot')).toHaveLength(2)
+
+      // An unchanged poll result keeps the same set instance, so the tree is not re-rendered.
+      const keys = vm.openedHostKeys
+      vm.handleAllOpenedHostsResult([{ uuid: 'asset-1', ip: '10.0.0.1' }])
+      expect(vm.openedHostKeys).toBe(keys)
+
+      vm.handleAllOpenedHostsResult([])
+      await nextTick()
+      expect(wrapper.findAll('.host-status-dot')).toHaveLength(0)
+
+      wrapper.unmount()
+    })
+  })
+
+  it('shows placeholder rows for each tree until its first load settles', async () => {
+    // One pending request per tree: personal on mount, enterprise after the workspace switch.
+    const resolvers: Array<(value: { data: { routers: unknown[] } }) => void> = []
+    const pending = () => new Promise((resolve) => resolvers.push(resolve)) as never
+    mockApi.getLocalAssetRoute.mockImplementationOnce(pending).mockImplementationOnce(pending)
+    const wrapper = mount(Workspace, {
+      global: {
+        stubs: {
+          'a-tree': treeStub,
+          'a-tabs': true,
+          'a-tab-pane': true,
+          'a-input': true,
+          'a-button': true,
+          'a-tooltip': true,
+          'a-dropdown': true,
+          'a-menu': true,
+          'a-menu-item': true,
+          'a-popconfirm': true
+        }
+      }
+    })
+    const settle = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+    }
+
+    await nextTick()
+    expect(wrapper.findAll('.skeleton-rows')).toHaveLength(2)
+
+    resolvers[0]({ data: { routers: [] } })
+    await settle()
+    // The personal tree has settled; the enterprise tree has not been requested yet.
+    expect(wrapper.findAll('.skeleton-rows')).toHaveLength(1)
+
+    ;(wrapper.vm as any).companyChange({ key: 'org-1' })
+    await nextTick()
+    resolvers[1]({ data: { routers: [] } })
+    await settle()
+    expect(wrapper.find('.skeleton-rows').exists()).toBe(false)
+
+    wrapper.unmount()
   })
 
   it('remounts the tree on every search instead of letting vc-tree diff the new data', async () => {

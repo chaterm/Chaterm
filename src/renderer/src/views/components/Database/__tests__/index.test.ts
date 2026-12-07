@@ -188,6 +188,19 @@ describe('Database workspace shell', () => {
     expect(labels).toContain('drms')
   })
 
+  it('shows skeleton rows instead of the grid while a data tab loads', async () => {
+    const wrapper = mountWorkspace()
+    const store = useDatabaseWorkspaceStore()
+    store.tabs.push({ id: 'data-loading', title: 'users', kind: 'data', sql: '', resultColumns: [], resultRows: [], loading: true, error: null })
+    store.setActiveTab('data-loading')
+    await wrapper.vm.$nextTick()
+
+    const skeleton = wrapper.find('.db-workspace__grid .skeleton-rows')
+    expect(skeleton.attributes('aria-label')).toBe('database.loading')
+    expect(skeleton.findAll('.skeleton-rows__line')).toHaveLength(8)
+    expect(wrapper.find('.db-result').exists()).toBe(false)
+  })
+
   it('renders the SQL workspace shell when a sql tab becomes active', async () => {
     const wrapper = mountWorkspace()
     const store = useDatabaseWorkspaceStore()

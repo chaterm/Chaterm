@@ -121,7 +121,7 @@ describe('useModelConfiguration', () => {
       const { initModel, AgentAiModelsOptions } = useModelConfiguration()
       await initModel()
 
-      expect(AgentAiModelsOptions.value).toEqual([{ label: 'chat-model', value: 'chat-model' }])
+      expect(AgentAiModelsOptions.value).toEqual([{ label: 'chat-model', value: 'chat-model', apiProvider: 'default' }])
     })
 
     it('should use provider-specific model when current model is not set', async () => {

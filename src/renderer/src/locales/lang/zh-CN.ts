@@ -38,6 +38,9 @@ export default {
     saved: '已保存',
     create: '创建',
     cancel: '取消',
+    discard: '放弃',
+    unsavedChangesTitle: '放弃未保存的修改？',
+    unsavedChangesContent: '关闭后，已填写的内容不会保存。',
     done: '完成',
     remove: '删除',
     noData: '暂无数据',
@@ -141,7 +144,33 @@ export default {
     welcome: '欢迎使用 Chaterm',
     searchPlaceholder: '搜索终端内容...',
     searchPrevious: '上一个 (Shift+Enter)',
-    searchNext: '下一个 (Enter)'
+    searchNext: '下一个 (Enter)',
+    searchCaseSensitive: '区分大小写',
+    searchWholeWord: '全词匹配',
+    searchRegex: '使用正则表达式',
+    selectAll: '全选',
+    explainSelection: '用 AI 解释选中内容',
+    explainSelectionPrompt: '请解释以下终端输出：',
+    saveSelectionAsSnippet: '保存选中内容为快捷命令',
+    downloadSelectedPath: '下载选中的路径',
+    exportScrollback: '导出回滚内容到文件',
+    exportScrollbackSuccess: '回滚内容已导出',
+    exportScrollbackFailed: '导出回滚内容失败',
+    startSessionLog: '开始录制会话日志',
+    stopSessionLog: '停止录制会话日志',
+    sessionLogStarted: '会话日志开始录制：{path}',
+    sessionLogStopped: '会话日志已保存：{path}',
+    sessionLogFailed: '会话日志录制启动失败',
+    snippetSaved: '已保存为快捷命令',
+    snippetSaveFailed: '保存快捷命令失败',
+    statusConnected: '已连接',
+    statusDisconnected: '已断开',
+    statusRecording: '录制中',
+    statusLatency: '连接延迟',
+    statusEncoding: '编码',
+    statusSize: '终端尺寸（列 x 行）',
+    bellReceived: '终端响铃',
+    commandFinished: '命令已完成，耗时 {duration}：{command}'
   },
   login: {
     enterprise: '企业版',
@@ -179,6 +208,12 @@ export default {
     deviceVerificationRequired: '在陌生设备上登录，请使用验证码登录的方式',
     loginFailed: '登录失败',
     externalLoginFailed: '启动外部登录失败',
+    waitingForBrowser: '正在等待浏览器完成登录',
+    waitingForBrowserHint: '登录页已在浏览器中打开，完成后会自动回到这里。',
+    reopenBrowser: '重新打开',
+    cancelLogin: '取消',
+    showPassword: '显示密码',
+    hidePassword: '隐藏密码',
     loginProcessFailed: '登录处理失败',
     accountLoginNotImplemented: '账号密码登录功能暂未实现',
     databaseInitFailed: '数据库初始化失败',
@@ -258,7 +293,19 @@ export default {
     cursorStyleUnderline: '下划线',
     cursorBlink: '是否开启光标闪烁',
     lineHeight: '行高',
+    terminalPadding: '终端内边距',
+    terminalColorScheme: '终端配色',
+    terminalColorSchemeFollowApp: '跟随应用主题',
+    terminalColorSchemeImport: '导入 iTerm2 配色',
+    terminalColorSchemeRemove: '删除此配色',
+    terminalColorSchemeImportFailed: '导入失败：不是有效的 iTerm2 配色文件',
+    contrastProtection: '对比度保护',
     localEcho: '启用本地回显',
+    terminalStatusBar: '显示终端状态条',
+    terminalNotification: '响铃和长命令结束时提醒',
+    sessionLogAuto: '自动录制会话日志',
+    copyOnSelect: '选中文本时自动复制',
+    multilinePasteConfirm: '粘贴多行内容前确认',
     mouseEvent: '鼠标事件',
     middleMouseEvent: '鼠标中键事件',
     rightMouseEvent: '鼠标右键事件',
@@ -500,6 +547,8 @@ export default {
     ollamaBaseUrl: 'Ollama URL地址',
     ollamaBaseUrlPh: '请输入URL地址',
     ollamaBaseUrlDescribe: 'Ollama 服务的基础URL地址，默认为 http://localhost:11434',
+    ollamaInstalledModels: '已安装的模型',
+    ollamaModelLoaded: '占用内存：{size}',
     checkModelConfigFailMessage: '缺少必要的模型配置',
     checkModelConfigFailDescription: '请填写必要的模型配置，设置->模型->添加模型->API 配置',
     noAvailableModelMessage: '没有可用的模型',
@@ -572,6 +621,7 @@ export default {
     backgroundCustomUpload: '自定义上传（支持JPG、PNG、WebP、GIF）',
     backgroundOpacity: '透明度',
     backgroundBrightness: '亮度',
+    backgroundBlur: '模糊度',
     saveBackgroundFailed: '保存背景图片失败'
   },
   extensions: {
@@ -675,7 +725,9 @@ export default {
   quickJump: {
     placeholder: '搜索主机、标签页、快捷命令、知识库',
     hosts: '主机',
-    tabs: '标签页'
+    tabs: '标签页',
+    navigate: '选择',
+    open: '打开'
   },
   shortcuts: {
     actions: {
@@ -893,6 +945,7 @@ export default {
     password: '密码',
     copyPassword: '复制密码',
     copyIp: '复制IP',
+    copySshCommand: '复制 SSH 命令',
     copyHostname: '复制主机名',
     copyPasswordSuccess: '密码已复制',
     copySuccess: '已复制',
@@ -913,6 +966,8 @@ export default {
     validationPasswordCredentialRequired: '密码凭据不能为空',
     validationPasswordCredentialUsernameRequired: '密码凭据缺少用户名，请前往凭据管理补充',
     pleaseInputAlias: '如 生产数据库',
+    colorTag: '颜色标签',
+    colorTagNone: '无',
     pleaseSelectGroup: '选择或新建分组',
     newGroup: '新建分组',
     newGroupPlaceholder: '输入分组名后回车',
@@ -982,6 +1037,12 @@ export default {
     selectAllMatchingHosts: '全选搜索结果',
     validationRemoteHostRequired: '远程连接地址不能为空',
     validationPortRequired: '端口不能为空',
+    validationPortRange: '端口必须是 1 到 65535 之间的整数',
+    testConnection: '测试连接',
+    testConnectionSuccess: '连接成功',
+    testConnectionBastionSuccess: '已登录堡垒机，认证通过',
+    testConnectionFailed: '连接失败：{error}',
+    testConnectionTimeout: '连接超时，请检查地址、端口和网络',
     validationUsernameRequired: '用户名不能为空',
     validationPasswordRequired: '密码不能为空',
     validationKeychainRequired: '密钥不能为空',
@@ -1091,6 +1152,9 @@ export default {
     importSuccessNeedPassword: '成功导入 {count} 个会话，请为需要的会话手动设置密码'
   },
   ai: {
+    reasoningEffort: '推理强度',
+    outputSpeed: '速度',
+    fastMode: '快速',
     today: '今天',
     yesterday: '昨天',
     favorite: '收藏',
@@ -1140,12 +1204,22 @@ export default {
     addHost: '添加主机',
     processing: '处理中...',
     queuedMessages: '已排队 · {count}',
+    backgroundCommands: '后台命令 · {count}',
+    backgroundCommandStop: '停止',
     queueSendNow: '立即发送',
     queueRemove: '删除排队消息',
     queueMore: '更多操作',
     queueEdit: '编辑',
     queueDragHandle: '拖动排序',
-    searchHistoryPH: '请输入',
+    searchHistoryPH: '搜索标题或对话内容',
+    historySource: {
+      all: '全部',
+      manual: '手动',
+      scheduled: '定时任务'
+    },
+    historyRunCount: '{count} 次运行',
+    toolResultImage: '工具返回的图片',
+    modelNoImageSupport: '当前模型可能不支持图片输入，图片可能被忽略或导致请求失败',
     loading: '加载中...',
     loadMore: '加载',
     historyLoadHint: '还有更早历史消息，向上滚动可继续加载',
@@ -1158,6 +1232,10 @@ export default {
     forkConversationFailed: '创建分叉对话失败',
     retry: '重试',
     taskCompleted: '任务已完成',
+    runSummary: '用时 {duration}，{count} 次工具调用',
+    runDurationMinutes: '{minutes} 分 {seconds} 秒',
+    runDurationSeconds: '{seconds} 秒',
+    sessionCost: '累计费用：{cost}',
     kbSearchProgressRunning: '正在检索知识库 · {seconds}秒',
     kbSearchProgressCompleted: '已完成知识库检索 · {seconds}秒',
     kbSearchProgressFailed: '知识库检索失败 · {seconds}秒',
@@ -1291,10 +1369,37 @@ export default {
     selectAll: '全选',
     deselectAll: '取消全选',
     clearSelection: '清空',
+    selectedHostCount: '已选 {count} 台',
+    toggleGroupSelection: '选择或取消该分组的全部主机',
     addSelected: '添加所选({count})',
     switchNotSupportAgent: '网络设备不支持 Agent 模式，已自动切换为 Command 模式',
     contextTruncating: '正在自动压缩上下文信息',
-    contextTruncated: '上下文信息已自动压缩'
+    contextTruncated: '上下文信息已自动压缩',
+    fileChangeNew: '新建',
+    fileChangeNoDiff: '无法显示差异',
+    fileChangesSummary: '{count} 处文件改动',
+    fileChangeRevert: '撤销',
+    fileChangeRevertConfirm: '将该文件恢复为写入前的内容？',
+    fileChangeReverted: '已撤销',
+    fileChangeRevertError: {
+      conflict: '文件在写入后又被修改，未恢复。',
+      failed: '文件恢复失败。',
+      busy: '请等待 Agent 执行完成后再试。',
+      unavailable: '该改动已无法撤销。'
+    },
+    subagentsTitle: '{count} 个子代理',
+    subagentStatus: {
+      queued: '排队中',
+      running: '运行中',
+      success: '完成',
+      failed: '失败',
+      timeout: '超时',
+      cancelled: '已停止'
+    },
+    subagentLoading: '加载中...',
+    subagentNoSteps: '暂无内容',
+    subagentLoadFailed: '步骤加载失败',
+    subagentOpenConversation: '打开完整对话'
   },
   keyChain: {
     keyChain: '密钥',
@@ -1320,6 +1425,12 @@ export default {
     alias: '别名',
     key: '密钥',
     pleaseInput: '请输入',
+    namePlaceholder: '如 prod-root',
+    usernamePlaceholder: '如 root',
+    privateKeyPlaceholder: '粘贴私钥内容，或在下方导入密钥文件',
+    passwordCredentialHint: '保存一组登录用户名和密码，添加主机时可直接选用，多台主机共用一份。',
+    keyCredentialHint: '保存 SSH 私钥，添加主机时可直接选用，多台主机共用一份。',
+    optional: '可选',
     name: '名称',
     type: '类型：',
     deleteSuccess: '删除凭据 {name} 成功',
@@ -1340,6 +1451,9 @@ export default {
     publicKeyContainsSpace: '公钥不能包含空格',
     passphraseContainsSpace: '私钥密码不能包含空格',
     noKeys: '暂无密钥',
+    hostCount: '使用主机：{count}',
+    unused: '未使用',
+    deleteInUseWarning: '有 {count} 台主机正在使用此凭据。',
     noCredentials: '暂无凭据'
   },
   userInfo: {
@@ -1595,6 +1709,13 @@ export default {
     connectingTo: '连接到 {ip}',
     welcomeMessage: '{username}, 欢迎您使用 Chaterm 智能终端',
     reconnecting: '正在重新连接...',
+    scrollToBottom: '回到底部',
+    pasteConfirm: {
+      title: '确认粘贴多行内容',
+      description: '即将粘贴 {count} 行内容，其中的换行可能会让命令立即执行。',
+      truncated: '仅显示前 {max} 行',
+      dontAskAgain: '不再提示'
+    },
     terminalConnectionError: '连接错误。请检查终端服务器是否运行。',
     autoReconnect: {
       tag: '自动重连',
@@ -1727,6 +1848,123 @@ export default {
     seconds: '秒数',
     milliseconds: '毫秒数'
   },
+  notification: {
+    title: '通知',
+    description: '通过企业微信、钉钉或飞书的群机器人 Webhook 接收定时任务和 AI 任务的通知。若机器人开启了关键词校验，请将关键词设为 Chaterm。',
+    add: '添加通知渠道',
+    edit: '编辑通知渠道',
+    empty: '暂无通知渠道',
+    type: '类型',
+    types: {
+      wecom: '企业微信',
+      dingtalk: '钉钉',
+      feishu: '飞书'
+    },
+    name: '名称',
+    namePlaceholder: '例如：运维告警群',
+    webhookUrl: 'Webhook 地址',
+    secret: '加签密钥',
+    secretPlaceholder: '机器人未开启加签时留空',
+    events: '通知事件',
+    event: {
+      scheduledTask: '定时任务执行结束',
+      aiTaskCompleted: 'AI 任务完成',
+      aiApprovalRequired: 'AI 任务等待审批'
+    },
+    noEvents: '未选择事件',
+    test: '发送测试',
+    testSent: '测试消息已发送',
+    deleteConfirm: '确定删除通知渠道“{name}”吗？',
+    operationFailed: '操作失败'
+  },
+  scheduledTask: {
+    title: '定时任务',
+    description: '按计划运行 Agent 任务。任务只在 Chaterm 打开时执行，关闭期间错过的执行不会补跑。',
+    add: '新建任务',
+    empty: '暂无定时任务',
+    name: '名称',
+    prompt: '提示词',
+    promptPlaceholder: '让 Agent 做什么，例如：检查磁盘使用率，报告超过 80% 的分区',
+    hosts: '主机',
+    hostsPlaceholder: '选择主机',
+    schedule: '执行周期',
+    minute: '分钟',
+    enabled: '启用',
+    runHistory: '运行历史',
+    noRuns: '暂无运行记录',
+    model: '模型',
+    modelDefault: '默认模型',
+    timeout: '运行时限（分钟）',
+    cronPlaceholder: '分 时 日 月 周，例如 0 8 * * 1-5',
+    allowWrites: '允许写操作',
+    allowWritesDescription: '关闭时只执行只读命令，其余命令一律拒绝并记录在运行结果中。',
+    allowWritesConfirmTitle: '允许此任务修改你的主机？',
+    allowWritesConfirmContent:
+      '开启后，此任务会在无人审批的情况下执行会修改所选主机的命令。被安全策略标记为危险的命令仍然会被拒绝。只对你完全信任的提示词开启。',
+    allowWritesConfirmOk: '允许写操作',
+    writesAllowedTag: '允许写操作',
+    readOnlyTag: '只读',
+    runNow: '立即运行',
+    deleteConfirm: '删除定时任务“{name}”？',
+    nextRun: '下次执行',
+    lastRun: '上次执行',
+    neverRun: '尚未执行',
+    blockedCommands: '拒绝了 {count} 条命令',
+    runStarted: '已开始运行',
+    operationFailed: '操作失败',
+    templates: {
+      title: '从模板开始',
+      systemHealth: {
+        name: '系统健康巡检',
+        prompt:
+          '检查 CPU 负载、内存和 swap 使用率、磁盘使用率以及运行时长。给出简要总结，并标出异常的指标，例如负载高于 CPU 核数、内存使用率超过 90% 或磁盘使用率超过 80%。'
+      },
+      diskUsage: {
+        name: '磁盘空间巡检',
+        prompt: '检查每个已挂载文件系统的磁盘空间和 inode 使用率。对使用率超过 80% 的文件系统，列出占用最大的目录和文件，说明空间被什么占用。'
+      },
+      serviceStatus: {
+        name: '服务状态巡检',
+        prompt: '列出处于 failed 状态的 systemd 单元，并检查本机的关键服务是否在运行、端口是否在监听。对未正常运行的服务，附上它最近的几行日志。'
+      },
+      securityAudit: {
+        name: '登录安全审计',
+        prompt:
+          '审查最近 24 小时的登录情况：按来源 IP 统计的 SSH 登录失败次数、来自异常地址的成功登录、sudo 使用记录，以及新建或被修改的用户账号。报告所有可疑之处。'
+      },
+      logErrors: {
+        name: '系统日志巡检',
+        prompt:
+          '扫描最近 24 小时的系统日志和内核日志中的错误：OOM 终止进程、磁盘或文件系统错误、服务崩溃和重启。按问题类型汇总，给出次数和一条示例日志。'
+      },
+      certExpiry: {
+        name: '证书到期检查',
+        prompt: '找出本机 Web 服务使用的 TLS 证书并检查到期时间。列出 30 天内到期的证书，包括路径、域名和剩余天数。'
+      }
+    },
+    kind: {
+      once: '仅一次',
+      hourly: '每小时',
+      daily: '每天',
+      weekly: '每周',
+      cron: 'Cron 表达式'
+    },
+    weekday: {
+      0: '周日',
+      1: '周一',
+      2: '周二',
+      3: '周三',
+      4: '周四',
+      5: '周五',
+      6: '周六'
+    },
+    status: {
+      running: '运行中',
+      success: '成功',
+      failed: '失败',
+      timeout: '超时'
+    }
+  },
   mcp: {
     externalTitle: '将 Chaterm 提供给通用 Agent',
     externalDescription: '通过 MCP 使用 Chaterm 管理的服务器和 SSH 命令执行能力',
@@ -1782,6 +2020,7 @@ export default {
     restartSuccess: '重启成功',
     restartFailed: '重启失败',
     noTools: '暂无工具',
+    readOnly: '只读',
     noResources: '暂无资源',
     toolDescription: '工具描述',
     autoApproveHelp: '自动批准的工具将不需要用户确认即可执行'
@@ -1918,6 +2157,8 @@ export default {
     manualInput: '手动',
     tuiNoticeNoAutoCancel: '检测到全屏程序，请在终端中直接交互',
     cancelTip: '发送 Ctrl+C',
+    background: '转后台',
+    backgroundTip: '不再等待该命令，命令继续运行，AI 继续后续步骤',
     exitKeyTip: '发送退出键: {key}'
   },
   k8s: {

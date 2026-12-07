@@ -2,15 +2,20 @@
   <div class="asset-search-container">
     <div class="search-wrapper">
       <a-input
+        ref="searchInputRef"
         v-model:value="searchValue"
-        :placeholder="t('common.search')"
+        :placeholder="t('personal.searchHosts')"
         :disabled="selectionDisabled"
+        allow-clear
         class="search-input"
         @input="handleSearch"
         @change="handleSearch"
       >
-        <template #suffix>
+        <template #prefix>
           <search-outlined />
+        </template>
+        <template #suffix>
+          <kbd class="search-shortcut">{{ searchShortcut }}</kbd>
         </template>
       </a-input>
       <div
@@ -19,62 +24,16 @@
       >
         <a-button
           v-if="showNewButton"
+          type="primary"
           size="small"
-          class="action-button"
+          class="action-button primary-action"
           data-onboarding-id="asset-new-host-button"
           @click="handleNewAsset"
         >
           <template #icon>
-            <DatabaseOutlined />
+            <PlusOutlined />
           </template>
           {{ t('personal.newHost') }}
-        </a-button>
-        <a-tooltip
-          placement="bottom"
-          :mouse-enter-delay="0.5"
-        >
-          <template #title>
-            <div class="import-tooltip">
-              <div class="tooltip-title">{{ t('personal.supportedFormats') }}</div>
-              <div class="format-item">chaterm.json - Chaterm {{ t('personal.standardFormat') }}</div>
-              <div class="format-item">XSH/XTS - XShell {{ t('personal.sessionFiles') }}</div>
-              <div class="format-item">INI/XML - SecureCRT {{ t('personal.configFiles') }}</div>
-              <div class="format-item">MXTSESSIONS - MobaXterm {{ t('personal.sessionFiles') }}</div>
-            </div>
-          </template>
-          <a-button
-            size="small"
-            class="action-button"
-            @click="handleImport"
-          >
-            <template #icon>
-              <ImportOutlined />
-            </template>
-            {{ t('personal.import') }}
-          </a-button>
-        </a-tooltip>
-
-        <a-tooltip :title="t('personal.importHelp')">
-          <a-button
-            size="small"
-            class="action-button help-button"
-            @click="showImportHelp"
-          >
-            <template #icon>
-              <QuestionCircleOutlined />
-            </template>
-          </a-button>
-        </a-tooltip>
-
-        <a-button
-          size="small"
-          class="action-button"
-          @click="handleExport"
-        >
-          <template #icon>
-            <ExportOutlined />
-          </template>
-          {{ t('personal.export') }}
         </a-button>
         <a-button
           size="small"
@@ -82,9 +41,41 @@
           :disabled="batchDeleteDisabled"
           @click="emit('batch-delete')"
         >
-          <template #icon><DeleteOutlined /></template>
-          {{ t('personal.batchDelete') }}
+          <template #icon><CheckSquareOutlined /></template>
+          {{ t('common.select') }}
         </a-button>
+        <a-dropdown
+          :trigger="['click']"
+          placement="bottomRight"
+        >
+          <a-button
+            size="small"
+            class="action-button icon-button"
+            :title="t('files.more')"
+            :aria-label="t('files.more')"
+          >
+            <template #icon>
+              <EllipsisOutlined />
+            </template>
+          </a-button>
+          <template #overlay>
+            <a-menu @click="handleMoreAction">
+              <a-menu-item key="import">
+                <ImportOutlined />
+                <span class="more-menu-label">{{ t('personal.import') }}</span>
+              </a-menu-item>
+              <a-menu-item key="export">
+                <ExportOutlined />
+                <span class="more-menu-label">{{ t('personal.export') }}</span>
+              </a-menu-item>
+              <a-menu-divider />
+              <a-menu-item key="importHelp">
+                <QuestionCircleOutlined />
+                <span class="more-menu-label">{{ t('personal.importHelp') }}</span>
+              </a-menu-item>
+            </a-menu>
+          </template>
+        </a-dropdown>
       </div>
       <a-button
         v-else
@@ -109,7 +100,15 @@
 
 <script setup lang="ts">
 import { ref, watch, h } from 'vue'
-import { SearchOutlined, DatabaseOutlined, ImportOutlined, ExportOutlined, QuestionCircleOutlined, DeleteOutlined } from '@ant-design/icons-vue'
+import {
+  SearchOutlined,
+  PlusOutlined,
+  ImportOutlined,
+  ExportOutlined,
+  QuestionCircleOutlined,
+  CheckSquareOutlined,
+  EllipsisOutlined
+} from '@ant-design/icons-vue'
 import { message, Modal } from 'ant-design-vue'
 import i18n from '@/locales'
 
@@ -149,6 +148,12 @@ const emit = defineEmits<{
 
 const searchValue = ref(props.modelValue)
 const fileInputRef = ref<HTMLInputElement>()
+const searchInputRef = ref<{ focus: () => void }>()
+const searchShortcut = /mac/i.test(navigator.platform) ? '\u2318F' : 'Ctrl F'
+
+const focusSearch = () => {
+  searchInputRef.value?.focus()
+}
 
 watch(
   () => props.modelValue,
@@ -175,6 +180,12 @@ const handleImport = () => {
 
 const handleExport = () => {
   emit('export-assets')
+}
+
+const handleMoreAction = ({ key }: { key: string | number }) => {
+  if (key === 'import') handleImport()
+  else if (key === 'export') handleExport()
+  else showImportHelp()
 }
 
 const handleFileSelect = (event: Event) => {
@@ -288,7 +299,8 @@ ${t('personal.importFormatThirdPartyNote')}
 
 defineExpose({
   openImportDialog: handleImport,
-  showImportHelp
+  showImportHelp,
+  focusSearch
 })
 </script>
 
@@ -312,18 +324,24 @@ defineExpose({
   background-color: var(--bg-color-secondary) !important;
   border: 1px solid var(--border-color) !important;
 
-  :deep(.ant-input) {
-    background-color: var(--bg-color-secondary) !important;
-    color: var(--text-color) !important;
-
-    &::placeholder {
-      color: var(--text-color-tertiary) !important;
-    }
-  }
-
-  :deep(.ant-input-suffix) {
+  :deep(.ant-input-prefix) {
+    margin-inline-end: 8px;
     color: var(--text-color-tertiary) !important;
   }
+}
+
+.search-shortcut {
+  padding: 0 6px;
+  border: 1px solid var(--border-color-light);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+  color: var(--text-color-tertiary);
+}
+
+.more-menu-label {
+  margin-left: 8px;
 }
 
 .action-buttons {
@@ -341,11 +359,14 @@ defineExpose({
   gap: 4px;
   height: 32px;
   padding: 0 12px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--bg-color);
   border: 1px solid var(--border-color);
   color: var(--text-color);
-  transition: all 0.3s ease;
+  transition:
+    color var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease),
+    border-color var(--motion-duration-slow) var(--motion-ease);
 
   &:hover {
     background: var(--hover-bg-color);
@@ -357,26 +378,20 @@ defineExpose({
     background: var(--active-bg-color);
   }
 
-  &.help-button {
+  &.icon-button {
     padding: 0 8px;
     min-width: 32px;
   }
-}
 
-.import-tooltip {
-  max-width: 280px;
-
-  .tooltip-title {
-    font-weight: 500;
-    margin-bottom: 8px;
+  &.primary-action,
+  &.primary-action:hover {
+    border-color: var(--button-bg-color);
+    background: var(--button-bg-color);
     color: #fff;
   }
 
-  .format-item {
-    margin-bottom: 4px;
-    font-size: 12px;
-    line-height: 1.4;
-    color: rgba(255, 255, 255, 0.85);
+  &.primary-action:hover {
+    filter: brightness(1.1);
   }
 }
 
@@ -387,8 +402,8 @@ defineExpose({
     margin-bottom: 8px;
     padding: 4px 8px;
     background-color: #f5f5f5;
-    border-radius: 4px;
-    font-size: 13px;
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-sm);
   }
 }
 
@@ -400,7 +415,7 @@ defineExpose({
     -ms-user-select: text;
     white-space: pre-wrap;
     font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     line-height: 1.5;
     max-height: 80vh;
     overflow-y: auto;

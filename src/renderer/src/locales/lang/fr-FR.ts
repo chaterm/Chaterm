@@ -38,6 +38,9 @@ export default {
     saved: 'Enregistré',
     create: 'Créer',
     cancel: 'Annuler',
+    discard: 'Abandonner',
+    unsavedChangesTitle: 'Abandonner les modifications non enregistrées ?',
+    unsavedChangesContent: 'Ce que vous avez saisi ne sera pas enregistré.',
     done: 'Terminé',
     remove: 'Retirer',
     noData: 'Aucune donnée',
@@ -141,7 +144,33 @@ export default {
     welcome: 'Bienvenue à utiliser Chaterm',
     searchPlaceholder: 'Rechercher le contenu du terminal...',
     searchPrevious: 'Précédent (Shift+Entrée)',
-    searchNext: 'Suivant (Entrée)'
+    searchNext: 'Suivant (Entrée)',
+    searchCaseSensitive: 'Respecter la casse',
+    searchWholeWord: 'Mot entier',
+    searchRegex: 'Utiliser une expression régulière',
+    selectAll: 'Tout sélectionner',
+    explainSelection: "Expliquer la sélection avec l'IA",
+    explainSelectionPrompt: 'Explique la sortie de terminal suivante :',
+    saveSelectionAsSnippet: 'Enregistrer la sélection comme commande rapide',
+    downloadSelectedPath: 'Télécharger le chemin sélectionné',
+    exportScrollback: "Exporter l'historique de défilement dans un fichier",
+    exportScrollbackSuccess: 'Historique de défilement exporté',
+    exportScrollbackFailed: "Échec de l'export de l'historique de défilement",
+    startSessionLog: 'Démarrer le journal de session',
+    stopSessionLog: 'Arrêter le journal de session',
+    sessionLogStarted: 'Journal de session démarré : {path}',
+    sessionLogStopped: 'Journal de session enregistré : {path}',
+    sessionLogFailed: 'Impossible de démarrer le journal de session',
+    snippetSaved: 'Enregistré comme commande rapide',
+    snippetSaveFailed: "Échec de l'enregistrement de la commande rapide",
+    statusConnected: 'Connecté',
+    statusDisconnected: 'Déconnecté',
+    statusRecording: 'Enregistrement',
+    statusLatency: 'Latence de connexion',
+    statusEncoding: 'Encodage',
+    statusSize: 'Taille du terminal (colonnes x lignes)',
+    bellReceived: 'Sonnerie du terminal',
+    commandFinished: 'Commande terminée en {duration} : {command}'
   },
   login: {
     enterprise: 'Entreprise',
@@ -179,6 +208,12 @@ export default {
     deviceVerificationRequired: 'Connexion sur un appareil non familier, veuillez utiliser la connexion par code de vérification',
     loginFailed: 'Connexion échouée',
     externalLoginFailed: 'Échec du démarrage de la connexion externe',
+    waitingForBrowser: 'En attente de la connexion dans le navigateur',
+    waitingForBrowserHint: 'La page de connexion est ouverte dans votre navigateur. Vous reviendrez ici une fois connecté.',
+    reopenBrowser: 'Rouvrir',
+    cancelLogin: 'Annuler',
+    showPassword: 'Afficher le mot de passe',
+    hidePassword: 'Masquer le mot de passe',
     loginProcessFailed: 'Connexion échouée',
     accountLoginNotImplemented: 'Connexion par compte non implémentée',
     databaseInitFailed: 'Initialisation de la base de données échouée',
@@ -260,7 +295,19 @@ export default {
     cursorStyleUnderline: 'Sous-ligne',
     cursorBlink: 'Clignotement du curseur',
     lineHeight: 'Hauteur de ligne',
+    terminalPadding: 'Marge intérieure du terminal',
+    terminalColorScheme: 'Jeu de couleurs du terminal',
+    terminalColorSchemeFollowApp: "Suivre le thème de l'application",
+    terminalColorSchemeImport: 'Importer des couleurs iTerm2',
+    terminalColorSchemeRemove: 'Supprimer ce jeu de couleurs',
+    terminalColorSchemeImportFailed: "Échec de l'importation : fichier de couleurs iTerm2 non valide",
+    contrastProtection: 'Protection du contraste',
     localEcho: "Activer l'écho local",
+    terminalStatusBar: "Afficher la barre d'état du terminal",
+    terminalNotification: 'Notifier la sonnerie et la fin des commandes longues',
+    sessionLogAuto: 'Enregistrer automatiquement les journaux de session',
+    copyOnSelect: 'Copier automatiquement à la sélection',
+    multilinePasteConfirm: 'Confirmer avant de coller plusieurs lignes',
     mouseEvent: 'Événement de la souris',
     middleMouseEvent: 'Événement de la molette de la souris',
     rightMouseEvent: 'Événement du bouton droit de la souris',
@@ -508,6 +555,8 @@ export default {
     ollamaBaseUrl: 'URL de base Ollama',
     ollamaBaseUrlPh: "Veuillez entrer l'URL de base",
     ollamaBaseUrlDescribe: 'URL de base pour le service Ollama, par défaut http://localhost:11434',
+    ollamaInstalledModels: 'Modèles installés',
+    ollamaModelLoaded: 'En mémoire : {size}',
     checkModelConfigFailMessage: 'Paramètres de configuration manquants',
     checkModelConfigFailDescription:
       "Veuillez remplir la configuration du modèle nécessaire, Configuration -> Modèles -> Ajouter un modèle -> Configuration de l'API",
@@ -583,6 +632,7 @@ export default {
     backgroundCustomUpload: 'Import personnalise (JPG, PNG, WebP, GIF)',
     backgroundOpacity: 'Opacité',
     backgroundBrightness: 'Luminosité',
+    backgroundBlur: 'Flou',
     saveBackgroundFailed: "Échec de la sauvegarde de l'image de fond"
   },
   extensions: {
@@ -693,7 +743,9 @@ export default {
   quickJump: {
     placeholder: 'Rechercher hôtes, onglets, snippets, base de connaissances',
     hosts: 'Hôtes',
-    tabs: 'Onglets'
+    tabs: 'Onglets',
+    navigate: 'Naviguer',
+    open: 'Ouvrir'
   },
   shortcuts: {
     actions: {
@@ -917,6 +969,7 @@ export default {
     password: 'Mot de passe',
     copyPassword: 'Copier le mot de passe',
     copyIp: "Copier l'IP",
+    copySshCommand: 'Copier la commande SSH',
     copyHostname: "Copier le nom d'hôte",
     copyPasswordSuccess: 'Mot de passe copié',
     copySuccess: 'Copié',
@@ -938,6 +991,8 @@ export default {
     validationPasswordCredentialUsernameRequired:
       "L'identifiant par mot de passe n'a pas de nom d'utilisateur. Veuillez le mettre à jour dans la gestion des identifiants.",
     pleaseInputAlias: 'ex. BDD Production',
+    colorTag: 'Étiquette de couleur',
+    colorTagNone: 'Aucune',
     pleaseSelectGroup: 'Sélectionner ou créer un groupe',
     newGroup: 'Nouveau groupe',
     newGroupPlaceholder: 'Entrez le nom du groupe et appuyez sur Entrée',
@@ -1007,6 +1062,12 @@ export default {
     selectAllMatchingHosts: 'Sélectionner tous les résultats',
     validationRemoteHostRequired: "L'hôte distant ne peut pas être vide",
     validationPortRequired: 'Le port ne peut pas être vide',
+    validationPortRange: 'Le port doit être un nombre entier compris entre 1 et 65535',
+    testConnection: 'Tester la connexion',
+    testConnectionSuccess: 'Connexion réussie',
+    testConnectionBastionSuccess: 'Connexion à l’hôte bastion réussie',
+    testConnectionFailed: 'Échec de la connexion : {error}',
+    testConnectionTimeout: "Délai de connexion dépassé. Vérifiez l'adresse, le port et le réseau.",
     validationUsernameRequired: "Le nom d'utilisateur ne peut pas être vide",
     validationPasswordRequired: 'Le mot de passe ne peut pas être vide',
     validationKeychainRequired: 'Le trousseau de clés ne peut pas être vide',
@@ -1120,6 +1181,9 @@ export default {
     importSuccessNeedPassword: 'Sessions {count} importées avec succès, veuillez définir manuellement les mots de passe pour les sessions nécessaires'
   },
   ai: {
+    reasoningEffort: 'Raisonnement',
+    outputSpeed: 'Vitesse',
+    fastMode: 'Rapide',
     today: "Aujourd'hui",
     yesterday: 'Hier',
     favorite: 'Favoris',
@@ -1173,12 +1237,22 @@ export default {
     addHost: 'Ajouter un hôte',
     processing: 'En cours de traitement...',
     queuedMessages: "En file d'attente · {count}",
+    backgroundCommands: 'Commandes en arrière-plan · {count}',
+    backgroundCommandStop: 'Arrêter',
     queueSendNow: 'Envoyer maintenant',
     queueRemove: 'Retirer le message de la file',
     queueMore: "Plus d'actions",
     queueEdit: 'Modifier',
     queueDragHandle: 'Glisser pour réorganiser',
-    searchHistoryPH: 'Veuillez entrer',
+    searchHistoryPH: 'Rechercher dans les titres et les messages',
+    historySource: {
+      all: 'Tout',
+      manual: 'Manuel',
+      scheduled: 'Planifié'
+    },
+    historyRunCount: '{count} exécutions',
+    toolResultImage: "Image renvoyée par l'outil",
+    modelNoImageSupport: "Le modèle sélectionné n'accepte peut-être pas les images ; elles peuvent être ignorées ou la requête peut échouer",
     loading: 'Chargement...',
     loadMore: 'Charger plus',
     historyLoadHint: 'Des messages plus anciens sont disponibles. Faites défiler vers le haut pour les charger.',
@@ -1191,6 +1265,10 @@ export default {
     forkConversationFailed: 'Échec de la création de la conversation en branche',
     retry: 'Réessayer',
     taskCompleted: 'Tâche terminée',
+    runSummary: "Durée {duration} · {count} appels d'outils",
+    runDurationMinutes: '{minutes} min {seconds} s',
+    runDurationSeconds: '{seconds} s',
+    sessionCost: 'Coût total : {cost}',
     kbSearchProgressRunning: 'Recherche dans la base de connaissances · {seconds} s',
     kbSearchProgressCompleted: 'Recherche dans la base de connaissances terminée · {seconds} s',
     kbSearchProgressFailed: 'Échec de la recherche dans la base de connaissances · {seconds} s',
@@ -1324,10 +1402,37 @@ export default {
     selectAll: 'Tout sélectionner',
     deselectAll: 'Tout désélectionner',
     clearSelection: 'Effacer',
+    selectedHostCount: '{count} sélectionné(s)',
+    toggleGroupSelection: 'Sélectionner ou désélectionner tous les hôtes de ce groupe',
     addSelected: 'Ajouter la sélection({count})',
     switchNotSupportAgent: 'Les appareils réseau ne prennent en charge que le mode de commande, automatiquement basculé vers le mode de commande',
     contextTruncating: 'Compression automatique des informations de contexte en cours',
-    contextTruncated: 'Les informations de contexte ont été compressées automatiquement'
+    contextTruncated: 'Les informations de contexte ont été compressées automatiquement',
+    fileChangeNew: 'nouveau',
+    fileChangeNoDiff: 'Diff indisponible',
+    fileChangesSummary: '{count} modification(s) de fichier',
+    fileChangeRevert: 'Annuler',
+    fileChangeRevertConfirm: 'Restaurer ce fichier à son contenu d’avant l’écriture ?',
+    fileChangeReverted: 'annulé',
+    fileChangeRevertError: {
+      conflict: 'Le fichier a été modifié après l’écriture, il n’a donc pas été restauré.',
+      failed: 'Impossible de restaurer le fichier.',
+      busy: 'Attendez la fin de l’agent, puis réessayez.',
+      unavailable: 'Cette modification ne peut plus être annulée.'
+    },
+    subagentsTitle: '{count} sous-agents',
+    subagentStatus: {
+      queued: 'En attente',
+      running: 'en cours',
+      success: 'terminé',
+      failed: 'échec',
+      timeout: 'délai dépassé',
+      cancelled: 'arrêté'
+    },
+    subagentLoading: 'Chargement...',
+    subagentNoSteps: 'Rien à afficher pour le moment',
+    subagentLoadFailed: 'Impossible de charger les étapes',
+    subagentOpenConversation: 'Ouvrir la conversation complète'
   },
   keyChain: {
     keyChain: 'Trousseau de clés',
@@ -1353,6 +1458,13 @@ export default {
     alias: 'Alias',
     key: 'Clé',
     pleaseInput: 'Veuillez entrer',
+    namePlaceholder: 'ex. prod-root',
+    usernamePlaceholder: 'ex. root',
+    privateKeyPlaceholder: 'Collez la clé privée ou importez un fichier de clé ci-dessous',
+    passwordCredentialHint:
+      "Enregistre un nom d'utilisateur et un mot de passe, à sélectionner lors de l'ajout d'un hôte et à partager entre plusieurs hôtes.",
+    keyCredentialHint: "Enregistre une clé privée SSH, à sélectionner lors de l'ajout d'un hôte et à partager entre plusieurs hôtes.",
+    optional: 'Facultatif',
     name: 'Nom',
     type: 'Type: ',
     deleteSuccess: 'Identifiant {name} supprimé avec succès',
@@ -1373,6 +1485,9 @@ export default {
     publicKeyContainsSpace: "La clé publique ne peut pas contenir d'espaces",
     passphraseContainsSpace: "La passphrase ne peut pas contenir d'espaces",
     noKeys: 'Aucune clé',
+    hostCount: 'Hôtes : {count}',
+    unused: 'Non utilisé',
+    deleteInUseWarning: '{count} hôte(s) utilisent actuellement ces identifiants.',
     noCredentials: 'Aucun identifiant'
   },
   userInfo: {
@@ -1628,6 +1743,13 @@ export default {
     connectingTo: 'Connexion à {ip}',
     welcomeMessage: '{username}, Bienvenue sur Chaterm',
     reconnecting: 'Reconnexion...',
+    scrollToBottom: 'Aller en bas',
+    pasteConfirm: {
+      title: 'Coller plusieurs lignes ?',
+      description: 'Vous allez coller {count} lignes. Les sauts de ligne peuvent exécuter des commandes immédiatement.',
+      truncated: 'Seules les {max} premières lignes sont affichées',
+      dontAskAgain: 'Ne plus demander'
+    },
     terminalConnectionError: "Erreur de connexion. Veuillez vérifier si le serveur terminal est en cours d'exécution.",
     autoReconnect: {
       tag: 'ReconnexionAuto',
@@ -1764,6 +1886,128 @@ export default {
     seconds: 'secondes',
     milliseconds: 'millisecondes'
   },
+  notification: {
+    title: 'Notifications',
+    description:
+      "Recevez les notifications des tâches planifiées et des tâches IA via le webhook d'un robot de groupe WeCom, DingTalk ou Feishu. Si le robot vérifie un mot-clé, définissez le mot-clé sur Chaterm.",
+    add: 'Ajouter un canal',
+    edit: 'Modifier le canal',
+    empty: 'Aucun canal de notification',
+    type: 'Type',
+    types: {
+      wecom: 'WeCom',
+      dingtalk: 'DingTalk',
+      feishu: 'Feishu'
+    },
+    name: 'Nom',
+    namePlaceholder: "p. ex. Groupe d'alertes Ops",
+    webhookUrl: 'URL du webhook',
+    secret: 'Secret de signature',
+    secretPlaceholder: "Laisser vide si le robot n'utilise pas la signature",
+    events: 'Événements',
+    event: {
+      scheduledTask: 'Tâche planifiée terminée',
+      aiTaskCompleted: 'Tâche IA terminée',
+      aiApprovalRequired: "Tâche IA en attente d'approbation"
+    },
+    noEvents: 'Aucun événement sélectionné',
+    test: 'Envoyer un test',
+    testSent: 'Message de test envoyé',
+    deleteConfirm: 'Supprimer le canal de notification « {name} » ?',
+    operationFailed: "Échec de l'opération"
+  },
+  scheduledTask: {
+    title: 'Tâches planifiées',
+    description:
+      "Exécute une tâche Agent selon un planning. Les tâches ne s'exécutent que lorsque Chaterm est ouvert ; les exécutions manquées ne sont pas rattrapées.",
+    add: 'Nouvelle tâche',
+    empty: 'Aucune tâche planifiée',
+    name: 'Nom',
+    prompt: 'Prompt',
+    promptPlaceholder: "Ce que l'Agent doit faire, par exemple : vérifier l'utilisation des disques et signaler tout ce qui dépasse 80 %",
+    hosts: 'Hôtes',
+    hostsPlaceholder: 'Sélectionner des hôtes',
+    schedule: 'Planning',
+    minute: 'Minute',
+    enabled: 'Activée',
+    runHistory: 'Historique des exécutions',
+    noRuns: 'Aucune exécution pour le moment',
+    model: 'Modèle',
+    modelDefault: 'Modèle par défaut',
+    timeout: 'Durée maximale (minutes)',
+    cronPlaceholder: 'minute heure jour mois jour-de-semaine, par exemple 0 8 * * 1-5',
+    allowWrites: "Autoriser les opérations d'écriture",
+    allowWritesDescription: 'Désactivé : seules les commandes en lecture seule sont exécutées. Tout le reste est refusé et listé dans le résultat.',
+    allowWritesConfirmTitle: 'Autoriser cette tâche à modifier vos hôtes ?',
+    allowWritesConfirmContent:
+      "Avec l'écriture autorisée, cette tâche exécute des commandes qui modifient les hôtes sélectionnés sans que personne ne les approuve. Les commandes jugées dangereuses par la politique de sécurité restent refusées. N'activez cette option que pour un prompt en lequel vous avez pleinement confiance.",
+    allowWritesConfirmOk: "Autoriser l'écriture",
+    writesAllowedTag: 'Écriture autorisée',
+    readOnlyTag: 'Lecture seule',
+    runNow: 'Exécuter maintenant',
+    deleteConfirm: 'Supprimer la tâche planifiée « {name} » ?',
+    nextRun: 'Prochaine exécution',
+    lastRun: 'Dernière exécution',
+    neverRun: 'pas encore exécutée',
+    blockedCommands: '{count} commande(s) refusée(s)',
+    runStarted: 'Exécution démarrée',
+    operationFailed: "Échec de l'opération",
+    templates: {
+      title: "Partir d'un modèle",
+      systemHealth: {
+        name: "Contrôle de l'état du système",
+        prompt:
+          "Vérifie la charge CPU, l'utilisation de la mémoire et du swap, l'utilisation des disques et la durée de fonctionnement. Fais un court résumé et signale toute valeur anormale, par exemple une charge supérieure au nombre de cœurs CPU, une mémoire utilisée à plus de 90 % ou un disque utilisé à plus de 80 %."
+      },
+      diskUsage: {
+        name: "Contrôle de l'espace disque",
+        prompt:
+          "Vérifie l'espace disque et l'utilisation des inodes de chaque système de fichiers monté. Pour tout système de fichiers au-dessus de 80 %, liste les répertoires et fichiers les plus volumineux afin de montrer ce qui occupe l'espace."
+      },
+      serviceStatus: {
+        name: "Contrôle de l'état des services",
+        prompt:
+          'Liste les unités systemd en état failed et vérifie que les services clés de cet hôte fonctionnent et que leurs ports sont en écoute. Pour tout service arrêté, ajoute les dernières lignes de son journal.'
+      },
+      securityAudit: {
+        name: 'Audit des connexions',
+        prompt:
+          'Examine les connexions des dernières 24 heures : échecs de connexion SSH regroupés par adresse IP source, connexions réussies depuis des adresses inhabituelles, utilisation de sudo et comptes utilisateur créés ou modifiés. Signale tout élément suspect.'
+      },
+      logErrors: {
+        name: 'Contrôle des journaux système',
+        prompt:
+          "Recherche les erreurs dans les journaux du système et du noyau des dernières 24 heures : processus tués par manque de mémoire (OOM), erreurs de disque ou de système de fichiers, plantages et redémarrages de services. Résume chaque type de problème avec son nombre d'occurrences et une ligne d'exemple."
+      },
+      certExpiry: {
+        name: "Contrôle de l'expiration des certificats",
+        prompt:
+          "Trouve les certificats TLS utilisés par les services web de cet hôte et vérifie leur date d'expiration. Liste chaque certificat qui expire dans les 30 jours, avec son chemin, son domaine et le nombre de jours restants."
+      }
+    },
+    kind: {
+      once: 'Une seule fois',
+      hourly: 'Toutes les heures',
+      daily: 'Tous les jours',
+      weekly: 'Toutes les semaines',
+      cron: 'Expression cron'
+    },
+    weekday: {
+      0: 'Dimanche',
+      1: 'Lundi',
+      2: 'Mardi',
+      3: 'Mercredi',
+      4: 'Jeudi',
+      5: 'Vendredi',
+      6: 'Samedi'
+    },
+    status: {
+      running: 'En cours',
+      success: 'Réussie',
+      failed: 'Échouée',
+      timeout: 'Délai dépassé'
+    }
+  },
   mcp: {
     installInstructions: "Instructions d'installation",
     copyInstallInstructions: "Copier les instructions d'installation",
@@ -1813,6 +2057,7 @@ export default {
     restartSuccess: 'Redémarrage réussi',
     restartFailed: 'Redémarrage échoué',
     noTools: 'Aucun outil',
+    readOnly: 'lecture seule',
     noResources: 'Aucune ressource',
     toolDescription: "Description de l'outil",
     autoApproveHelp: "Les outils auto-approuvés seront exécutés sans confirmation de l'utilisateur"
@@ -1962,6 +2207,8 @@ export default {
     sending: 'Envoi en cours...',
     tuiNoticeNoAutoCancel: 'Programme plein écran détecté, veuillez interagir directement dans le terminal',
     cancelTip: 'Envoyer Ctrl+C',
+    background: 'Exécuter en arrière-plan',
+    backgroundTip: "Ne plus attendre cette commande. Elle continue de s'exécuter et l'IA poursuit",
     exitKeyTip: 'Envoyer la touche de sortie : {key}'
   },
   k8s: {

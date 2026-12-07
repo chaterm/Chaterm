@@ -74,6 +74,8 @@ export type WebviewMessageType =
   | 'telemetrySetting'
   | 'askResponse'
   | 'injectUserMessage'
+  | 'revertFileChange'
+  | 'stopBackgroundCommand'
   | 'deleteTaskWithId'
   | 'showTaskWithId'
   | 'taskFeedback'
@@ -106,6 +108,8 @@ export interface WebviewMessage {
   triggerReason?: 'agent_update' | 'user_request' | 'auto_progress'
   truncateAtMessageTs?: number // For truncate and resend
   queuedMessageId?: string // For injectUserMessage, echoed back in userMessageInjected
+  messageTs?: number // For revertFileChange: ts of the file_changed message to undo
+  backgroundCommandId?: string // For stopBackgroundCommand: id of the background command to stop
 
   // DB-AI workspace fields (Stage 2 of #18). Populated by the renderer on
   // `newTask` when the AiTab is mounted in the Database workspace so the

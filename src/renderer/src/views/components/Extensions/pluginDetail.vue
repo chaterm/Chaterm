@@ -1,9 +1,11 @@
 <template>
   <div class="plugin_detail_view">
-    <a-spin
-      :spinning="loading"
-      :tip="t('extensions.loadPlugin')"
-    >
+    <SkeletonRows
+      v-if="loading && !plugin.id"
+      :label="t('extensions.loadPlugin')"
+      :rows="8"
+    />
+    <template v-else>
       <header class="detail_header">
         <div class="header_content">
           <div class="title_group">
@@ -152,11 +154,12 @@
           </div>
         </div>
       </div>
-    </a-spin>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
+import SkeletonRows from '@/components/global/skeleton/SkeletonRows.vue'
 import { ref, onBeforeUnmount, onMounted, computed, watch } from 'vue'
 import { notification } from 'ant-design-vue'
 import { marked } from 'marked'
@@ -641,7 +644,7 @@ onBeforeUnmount(() => {
   width: 90px;
   height: 90px;
   margin-right: 25px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   background-color: var(--bg-color);
   flex-shrink: 0;
@@ -674,7 +677,7 @@ onBeforeUnmount(() => {
 }
 
 .plugin_description {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   color: var(--text-color-secondary);
   margin: 0 0 10px 0;
 }
@@ -689,10 +692,10 @@ onBeforeUnmount(() => {
 .cancel_download_btn {
   flex-shrink: 0;
   &.ant-btn.ant-btn-sm {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     height: 20px;
     padding: 0 10px 20px 10px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
 }
 
@@ -706,10 +709,10 @@ onBeforeUnmount(() => {
   }
 
   &.ant-btn.ant-btn-sm {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     height: 20px;
     padding: 0 10px 20px 10px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
 
   &.download_progress_btn {
@@ -759,7 +762,7 @@ onBeforeUnmount(() => {
 }
 
 .sidebar_title {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: 600;
   color: var(--text-color);
   text-transform: uppercase;
@@ -808,7 +811,7 @@ onBeforeUnmount(() => {
 
 .rendered_markdown {
   // Simulate Markdown basic styles
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 1.6;
 
   :deep(h1),
@@ -831,7 +834,7 @@ onBeforeUnmount(() => {
     background: var(--bg-color-novenary);
     color: var(--text-color);
     padding: 2px 4px;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
   }
 }
 .empty_readme {

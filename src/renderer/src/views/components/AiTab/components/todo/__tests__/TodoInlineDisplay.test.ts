@@ -92,18 +92,6 @@ describe('TodoInlineDisplay', () => {
             name: 'TodoCompactList',
             template: '<div class="todo-compact-list-mock"><slot /></div>',
             props: ['todos', 'showProgress', 'showSubtasks', 'maxItems', 'focusedTodoId']
-          },
-          UnorderedListOutlined: {
-            template: '<span class="unordered-list-icon" />'
-          },
-          UpOutlined: {
-            template: '<span class="up-icon" />'
-          },
-          DownOutlined: {
-            template: '<span class="down-icon" />'
-          },
-          ThunderboltOutlined: {
-            template: '<span class="thunderbolt-icon" />'
           }
         }
       }
@@ -169,8 +157,8 @@ describe('TodoInlineDisplay', () => {
         showTrigger: false
       })
 
-      expect(wrapper.find('.down-icon').exists()).toBe(true)
-      expect(wrapper.find('.up-icon').exists()).toBe(false)
+      expect(wrapper.find('[data-icon="chevronDown"]').exists()).toBe(true)
+      expect(wrapper.find('[data-icon="chevronUp"]').exists()).toBe(false)
       expect(wrapper.find('.a-collapse').exists()).toBe(false)
     })
 
@@ -180,8 +168,8 @@ describe('TodoInlineDisplay', () => {
         showTrigger: true
       })
 
-      expect(wrapper.find('.up-icon').exists()).toBe(true)
-      expect(wrapper.find('.down-icon').exists()).toBe(false)
+      expect(wrapper.find('[data-icon="chevronUp"]').exists()).toBe(true)
+      expect(wrapper.find('[data-icon="chevronDown"]').exists()).toBe(false)
       expect(wrapper.find('.a-collapse').exists()).toBe(true)
     })
 
@@ -192,23 +180,23 @@ describe('TodoInlineDisplay', () => {
       })
 
       // Initially collapsed
-      expect(wrapper.find('.down-icon').exists()).toBe(true)
+      expect(wrapper.find('[data-icon="chevronDown"]').exists()).toBe(true)
       expect(wrapper.find('.a-collapse').exists()).toBe(false)
 
       // Click to expand
       await wrapper.find('.todo-inline-header').trigger('click')
       await wrapper.vm.$nextTick()
 
-      expect(wrapper.find('.up-icon').exists()).toBe(true)
-      expect(wrapper.find('.down-icon').exists()).toBe(false)
+      expect(wrapper.find('[data-icon="chevronUp"]').exists()).toBe(true)
+      expect(wrapper.find('[data-icon="chevronDown"]').exists()).toBe(false)
       expect(wrapper.find('.a-collapse').exists()).toBe(true)
 
       // Click to collapse
       await wrapper.find('.todo-inline-header').trigger('click')
       await wrapper.vm.$nextTick()
 
-      expect(wrapper.find('.down-icon').exists()).toBe(true)
-      expect(wrapper.find('.up-icon').exists()).toBe(false)
+      expect(wrapper.find('[data-icon="chevronDown"]').exists()).toBe(true)
+      expect(wrapper.find('[data-icon="chevronUp"]').exists()).toBe(false)
       expect(wrapper.find('.a-collapse').exists()).toBe(false)
     })
   })

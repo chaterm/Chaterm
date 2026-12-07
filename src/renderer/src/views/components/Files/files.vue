@@ -11,9 +11,8 @@
             <div class="fs-header-right-item">
               <a-tooltip :title="$t('files.rollback')">
                 <a-button
-                  type="primary"
+                  type="text"
                   size="small"
-                  ghost
                   @click="rollback"
                 >
                   <template #icon>
@@ -114,9 +113,8 @@
             >
               <a-tooltip :title="$t('files.openFolder')">
                 <a-button
-                  type="primary"
+                  type="text"
                   size="small"
-                  ghost
                   @click="openLocalFolder"
                 >
                   <template #icon>
@@ -130,9 +128,8 @@
             <div class="fs-header-right-item">
               <a-tooltip :title="$t('files.uploadFile')">
                 <a-button
-                  type="primary"
+                  type="text"
                   size="small"
-                  ghost
                   @click="uploadFile"
                 >
                   <template #icon>
@@ -146,9 +143,8 @@
             <div class="fs-header-right-item">
               <a-tooltip :title="$t('files.uploadDirectory')">
                 <a-button
-                  type="primary"
+                  type="text"
                   size="small"
-                  ghost
                   @click="uploadFolder"
                 >
                   <template #icon>
@@ -162,9 +158,8 @@
             <div class="fs-header-right-item">
               <a-tooltip :title="showHidden ? $t('files.hideHiddenFiles') : $t('files.showHiddenFiles')">
                 <a-button
-                  type="primary"
+                  type="text"
                   size="small"
-                  ghost
                   @click="toggleHidden"
                 >
                   <template #icon>
@@ -179,9 +174,8 @@
             <div class="fs-header-right-item">
               <a-tooltip :title="$t('common.refresh')">
                 <a-button
-                  type="primary"
+                  type="text"
                   size="small"
-                  ghost
                   @click="refresh"
                 >
                   <template #icon>
@@ -232,7 +226,7 @@
                 <template v-if="editableData[record.key]">
                   <span style="position: absolute; top: 0; left: 0; display: flex; align-items: center; padding-right: 8px">
                     <template v-if="record.isDir">
-                      <FolderFilled style="color: #1890ff; margin-right: 4px" />
+                      <FolderFilled style="color: var(--primary-color); margin-right: 4px" />
                     </template>
                     <template v-else-if="record.isLink">
                       <LinkOutlined style="color: #ff8300; margin-right: 4px" />
@@ -274,7 +268,7 @@
                   >
                     <FolderFilled
                       class="file-name-icon"
-                      style="color: #1890ff"
+                      style="color: var(--primary-color)"
                     />
                     <a-tooltip
                       :title="record.name"
@@ -793,20 +787,22 @@ const tableColumns = computed(() => {
     .filter((c: any) => c.dataIndex !== 'mode')
     .map((c: any) => {
       if (c.dataIndex === 'name') {
-        return { ...c, width: 120, minWidth: 80, ellipsis: true }
+        // The name cell keeps 90px free for the hover actions, so it needs the extra width.
+        return { ...c, width: 190, minWidth: 80, ellipsis: true }
       }
       if (c.dataIndex === 'size') {
-        return { ...c, width: 40, minWidth: 40, ellipsis: true }
+        return { ...c, width: 60, minWidth: 40, ellipsis: true }
       }
       if (c.dataIndex === 'modTime') {
-        return { ...c, width: 70, minWidth: 60, ellipsis: true }
+        // Wide enough for a full "YYYY-MM-DD HH:mm:ss"; the three widths add up to tableScroll.x.
+        return { ...c, width: 160, minWidth: 60, ellipsis: true }
       }
       return { ...c, width: 70, minWidth: 70, ellipsis: true }
     })
 })
 // const tableScroll = computed(() => (uiMode.value === 'transfer' ? {} : { x: 'max-content' }))
 const tableScroll = computed(() => {
-  if (uiMode.value === 'transfer') return { x: 350, y: 'calc(100vh - 260px)' }
+  if (uiMode.value === 'transfer') return { x: 410, y: 'calc(100vh - 260px)' }
   return { x: 500 + 120 + 100 + 160, y: 'calc(100vh - 300px)' }
 })
 const renderSize = (value: number): string => {
@@ -2275,7 +2271,7 @@ defineExpose({
 .files-table :deep(.file-table-row) {
   .action-buttons {
     opacity: 0;
-    transition: opacity 0.2s ease-in-out;
+    transition: opacity var(--motion-duration-base) var(--motion-ease);
   }
 
   &:hover .action-buttons {
@@ -2365,11 +2361,13 @@ defineExpose({
   gap: 2px;
   opacity: 0;
   visibility: hidden;
-  transition: all 0.2s ease-in-out;
+  transition:
+    opacity var(--motion-duration-base) var(--motion-ease),
+    visibility var(--motion-duration-base) var(--motion-ease);
   background-color: var(--bg-color-secondary);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 2px;
-  /* box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); */
+  /* box-shadow: var(--shadow-md); */
   z-index: 10;
 }
 
@@ -2397,9 +2395,9 @@ defineExpose({
   border: none;
   background: transparent;
   color: var(--text-color);
-  font-size: 12px;
-  border-radius: 3px;
-  transition: background-color 0.2s ease;
+  font-size: var(--font-size-xs);
+  border-radius: var(--radius-sm);
+  transition: background-color var(--motion-duration-base) var(--motion-ease);
 }
 
 .hover-actions .ant-btn:hover {
@@ -2409,7 +2407,7 @@ defineExpose({
 
 .hover-actions .ant-btn.ant-btn-dangerous:hover {
   color: var(--border-color);
-  background-color: rgba(255, 77, 79, 0.1);
+  background-color: color-mix(in srgb, var(--error-color) 10%, transparent);
 }
 
 .file-name-main {
@@ -2496,7 +2494,7 @@ defineExpose({
 }
 
 .transfer-drop-zone {
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 
 .transfer-drop-zone.drop-active {
@@ -2515,7 +2513,7 @@ defineExpose({
 }
 
 .files-table {
-  --sb-size: 12px;
+  --sb-size: var(--scrollbar-size-wide);
   --sb-thumb: var(--border-color-light);
   --sb-thumb-hover: var(--color-checks-scrollbar-thumb-bg);
 }
@@ -2538,7 +2536,7 @@ defineExpose({
 .files-table :deep(.ant-table-body)::-webkit-scrollbar-track,
 .files-table :deep(.ant-table-content)::-webkit-scrollbar-track {
   background: var(--sb-track) !important;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .files-table :deep(.ant-table-body)::-webkit-scrollbar-thumb,

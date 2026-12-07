@@ -87,7 +87,7 @@ const pagination = computed(() => ({
   margin-top: 6px;
   padding: 10px;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--bg-color);
 }
 
@@ -101,13 +101,13 @@ const pagination = computed(() => ({
 
 .badge {
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--bg-color-quinary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .meta-item {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color-secondary);
 }
 
@@ -118,13 +118,13 @@ const pagination = computed(() => ({
 .sql-block {
   margin-bottom: 8px;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
 .sql-title {
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   border-bottom: 1px solid var(--border-color);
   background: var(--bg-color-secondary);
   color: var(--text-color-secondary);
@@ -135,13 +135,13 @@ const pagination = computed(() => ({
   padding: 8px;
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
   background: var(--bg-color);
 }
 
 .db-result-table :deep(.ant-table-cell) {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   vertical-align: top;
   white-space: nowrap;
 }
@@ -153,7 +153,7 @@ const pagination = computed(() => ({
 
 .db-result-table :deep(.ant-table-container) {
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 
 .db-result-table :deep(.ant-table-thead > tr > th) {
@@ -174,7 +174,7 @@ const pagination = computed(() => ({
 
 .db-result-table :deep(.ant-pagination) {
   color: var(--text-color-secondary);
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   margin: 2px 0 0;
 }
 
@@ -188,19 +188,18 @@ const pagination = computed(() => ({
 
 .db-result-table :deep(.ant-pagination .ant-pagination-item a) {
   color: var(--text-color-secondary);
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   padding: 0 3px;
 }
 
 .db-result-table :deep(.ant-pagination .ant-pagination-item-active) {
-  border-color: #1677ff;
+  border-color: var(--primary-color);
 }
 
 .db-result-table :deep(.ant-select-selector) {
   background: var(--bg-color) !important;
-  border-color: var(--border-color) !important;
   color: var(--text-color-secondary) !important;
-  font-size: 10px !important;
+  font-size: var(--font-size-3xs) !important;
   height: 20px !important;
   line-height: 18px !important;
 }
@@ -213,11 +212,11 @@ const pagination = computed(() => ({
 }
 
 .db-result-table :deep(.ant-pagination .ant-select) {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
 }
 
 .db-result-table :deep(.ant-pagination-total-text) {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   height: 20px;
   line-height: 20px;
 }

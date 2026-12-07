@@ -30,6 +30,7 @@ describe('useSessionState', () => {
         shouldStickToBottom: true,
         isCancelled: false,
         messageQueue: [],
+        backgroundCommands: [],
         historyPagination: {
           beforeCursor: null,
           hasMoreBefore: false,

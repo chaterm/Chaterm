@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { useChatHistory } from '../useChatHistory'
 import { useSessionState } from '../useSessionState'
 
@@ -17,8 +17,10 @@ vi.mock('@/locales', () => ({
 const mockSendToMain = vi.fn()
 const mockSaveTaskFavorite = vi.fn().mockResolvedValue(undefined)
 const mockGetTaskList = vi.fn()
+const mockSearchTaskMessages = vi.fn()
 global.window = {
   api: {
+    searchTaskMessages: mockSearchTaskMessages,
     sendToMain: mockSendToMain,
     saveTaskFavorite: mockSaveTaskFavorite,
     getTaskList: mockGetTaskList
@@ -32,6 +34,8 @@ interface TaskListItem {
   favorite: boolean
   createdAt: number
   updatedAt: number
+  source?: 'manual' | 'scheduled'
+  scheduledTaskId?: string
 }
 const mockTaskListResponse = (data: TaskListItem[]) => ({ success: true, data })
 
@@ -532,6 +536,138 @@ describe('useChatHistory', () => {
 
       expect(groupedPaginatedHistory.value.length).toBeGreaterThan(0)
       expect(groupedPaginatedHistory.value[0].items).toBeDefined()
+    })
+  })
+
+  describe('pinned favorites', () => {
+    it('lists favorites first in their own group, whatever their age', async () => {
+      const now = Date.now()
+      mockGetTaskList.mockResolvedValueOnce(
+        mockTaskListResponse([
+          { id: 'new', title: 'New', favorite: false, createdAt: now, updatedAt: now },
+          { id: 'old-favorite', title: 'Old favorite', favorite: true, createdAt: 1000, updatedAt: 1000 }
+        ])
+      )
+      const { loadHistoryList, groupedPaginatedHistory } = useChatHistory()
+
+      await loadHistoryList()
+
+      expect(groupedPaginatedHistory.value.map((group) => [group.dateLabel, group.items.map((item) => item.id)])).toEqual([
+        ['ai.favorite', ['old-favorite']],
+        ['ai.today', ['new']]
+      ])
+    })
+  })
+
+  describe('scheduled task runs', () => {
+    const now = Date.now()
+    const runs: TaskListItem[] = [
+      { id: 'run-3', title: 'Disk check', favorite: false, createdAt: now, updatedAt: now, source: 'scheduled', scheduledTaskId: 'job-1' },
+      { id: 'manual', title: 'Manual chat', favorite: false, createdAt: now - 1, updatedAt: now - 1, source: 'manual' },
+      { id: 'run-2', title: 'Disk check', favorite: false, createdAt: now - 2, updatedAt: now - 2, source: 'scheduled', scheduledTaskId: 'job-1' },
+      { id: 'run-1', title: 'Disk check', favorite: true, createdAt: now - 3, updatedAt: now - 3, source: 'scheduled', scheduledTaskId: 'job-1' }
+    ]
+
+    const load = async () => {
+      mockGetTaskList.mockResolvedValueOnce(mockTaskListResponse(runs))
+      const history = useChatHistory()
+      await history.loadHistoryList()
+      return history
+    }
+
+    it('folds the runs of one scheduled task into its newest run and expands on demand', async () => {
+      const { paginatedHistoryList, foldedRunCounts, toggleScheduledRuns, hasScheduledHistory } = await load()
+      const ids = () => paginatedHistoryList.value.map((item) => item.id)
+
+      // The favorite run stays pinned on its own; the other two fold into run-3
+      expect(ids()).toEqual(['run-1', 'run-3', 'manual'])
+      expect(foldedRunCounts.value.get('run-3')).toBe(2)
+      expect(hasScheduledHistory.value).toBe(true)
+
+      toggleScheduledRuns(paginatedHistoryList.value[1])
+      expect(ids()).toEqual(['run-1', 'run-3', 'manual', 'run-2'])
+
+      toggleScheduledRuns(paginatedHistoryList.value[1])
+      expect(ids()).toEqual(['run-1', 'run-3', 'manual'])
+
+      // A manual chat has nothing to expand
+      toggleScheduledRuns(paginatedHistoryList.value[2])
+      expect(ids()).toEqual(['run-1', 'run-3', 'manual'])
+    })
+
+    it('filters by what started the chat', async () => {
+      const { filteredHistoryList, historySourceFilter } = await load()
+
+      historySourceFilter.value = 'manual'
+      expect(filteredHistoryList.value.map((item) => item.id)).toEqual(['manual'])
+
+      historySourceFilter.value = 'scheduled'
+      expect(filteredHistoryList.value.map((item) => item.id)).toEqual(['run-3', 'run-2', 'run-1'])
+    })
+
+    it('shows every matching run while searching', async () => {
+      const { paginatedHistoryList, historySearchValue } = await load()
+
+      historySearchValue.value = 'disk'
+
+      expect(paginatedHistoryList.value.map((item) => item.id)).toEqual(['run-1', 'run-3', 'run-2'])
+    })
+  })
+
+  describe('conversation text search', () => {
+    const load = async () => {
+      mockGetTaskList.mockResolvedValueOnce(
+        mockTaskListResponse([
+          { id: 'task-1', title: 'Deploy', favorite: false, createdAt: 1000, updatedAt: 1000 },
+          { id: 'task-2', title: 'Backup', favorite: false, createdAt: 2000, updatedAt: 2000 }
+        ])
+      )
+      const history = useChatHistory()
+      await history.loadHistoryList()
+      return history
+    }
+
+    it('includes chats whose messages match and exposes the snippet', async () => {
+      vi.useFakeTimers()
+      mockSearchTaskMessages.mockResolvedValue({ success: true, data: [{ taskId: 'task-2', snippet: '...restart nginx...' }] })
+      const { historySearchValue, filteredHistoryList, contentMatches } = await load()
+
+      historySearchValue.value = 'nginx'
+      await nextTick()
+      expect(filteredHistoryList.value).toHaveLength(0)
+
+      await vi.advanceTimersByTimeAsync(300)
+      vi.useRealTimers()
+
+      expect(mockSearchTaskMessages).toHaveBeenCalledWith('nginx')
+      expect(filteredHistoryList.value.map((item) => item.id)).toEqual(['task-2'])
+      expect(contentMatches.value.get('task-2')).toBe('...restart nginx...')
+    })
+
+    it('skips the search for a one-character query and drops a stale or failed answer', async () => {
+      vi.useFakeTimers()
+      const { historySearchValue, contentMatches } = await load()
+
+      historySearchValue.value = 'n'
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(300)
+      expect(mockSearchTaskMessages).not.toHaveBeenCalled()
+
+      let answer: (value: unknown) => void = () => {}
+      mockSearchTaskMessages.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      historySearchValue.value = 'nginx'
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(300)
+      historySearchValue.value = 'ng'
+      await nextTick()
+      answer({ success: true, data: [{ taskId: 'task-2', snippet: 'stale' }] })
+      await Promise.resolve()
+      expect(contentMatches.value.size).toBe(0)
+
+      mockSearchTaskMessages.mockRejectedValueOnce(new Error('ipc failed'))
+      await vi.advanceTimersByTimeAsync(300)
+      vi.useRealTimers()
+      expect(contentMatches.value.size).toBe(0)
     })
   })
 })

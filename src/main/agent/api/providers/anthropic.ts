@@ -4,8 +4,8 @@
 import { Anthropic, type ClientOptions } from '@anthropic-ai/sdk'
 import { withRetry } from '../retry'
 import type { ApiHandler } from '../'
-import type { ApiStream } from '../transform/stream'
-import { ApiHandlerOptions, ModelInfo, anthropicModelInfoSaneDefaults } from '@shared/api'
+import { yieldFinishReason, type ApiStream } from '../transform/stream'
+import { ApiHandlerOptions, ModelInfo, anthropicModelInfoSaneDefaults, resolveChatReasoningEffort } from '@shared/api'
 import { fetch as undiciFetch } from 'undici'
 import { checkProxyConnectivity, getSharedDispatcher, shouldUseProxy } from './proxy/index'
 
@@ -55,7 +55,16 @@ export class AnthropicHandler implements ApiHandler {
     // Track cumulative output tokens for delta computation
     let previousOutputTokens = 0
 
+    // `output_config.effort` and `speed` are newer than the installed SDK's
+    // request types, so they are added as extra body fields.
+    const chatEffort = resolveChatReasoningEffort(this.options.chatReasoningEffort)
+    const runOptions: Record<string, unknown> = {
+      ...(chatEffort && { output_config: { effort: chatEffort } }),
+      ...(this.options.chatFastMode && { speed: 'fast' })
+    }
+
     const stream = await this.client.messages.create({
+      ...runOptions,
       model: modelId,
       max_tokens: maxTokens,
       thinking: thinkingEnabled ? { type: 'enabled', budget_tokens: budgetTokens } : undefined,
@@ -114,6 +123,7 @@ export class AnthropicHandler implements ApiHandler {
             inputTokens: 0,
             outputTokens: deltaOutputTokens
           }
+          yield* yieldFinishReason(chunk.delta.stop_reason)
           break
         }
         case 'content_block_start': {

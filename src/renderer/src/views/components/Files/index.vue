@@ -110,13 +110,14 @@
                 </a-button>
               </a-tooltip>
             </div>
-            <a-spin
-              :spinning="sideLoading.left"
-              size="small"
-              class="panel-spin"
-            >
+            <div class="panel-content">
+              <SkeletonRows
+                v-if="sideLoading.left"
+                :label="t('ai.loading')"
+                :rows="8"
+              />
               <div
-                v-show="!isCollapsed(String(selectedLeftUuid))"
+                v-show="!sideLoading.left && !isCollapsed(String(selectedLeftUuid))"
                 class="session-body session-body-fill"
               >
                 <TermFileSystem
@@ -135,7 +136,7 @@
                   @cross-transfer="handleCrossTransfer"
                 />
               </div>
-            </a-spin>
+            </div>
           </div>
 
           <div
@@ -148,11 +149,13 @@
             @drop.prevent.stop="(e) => handleEmptyDrop(e, 'left')"
             @click="openAddConnModal('left')"
           >
-            <a-spin
-              :spinning="sideLoading.left"
-              size="small"
-              class="panel-spin panel-spin-empty"
-            >
+            <SkeletonRows
+              v-if="sideLoading.left"
+              class="right-empty-skeleton"
+              :label="t('ai.loading')"
+              :rows="4"
+            />
+            <template v-else>
               <div class="right-empty-inner">
                 <div class="right-empty-plus-wrapper">
                   <PlusOutlined class="plus-icon" />
@@ -162,7 +165,7 @@
                 <div class="right-empty-text"> {{ t('files.createOrDrag') }} </div>
                 <div class="right-empty-sub"> {{ t('files.createOrDragTips') }} </div>
               </div>
-            </a-spin>
+            </template>
           </div>
         </div>
 
@@ -247,13 +250,14 @@
                 </a-button>
               </a-tooltip>
             </div>
-            <a-spin
-              :spinning="sideLoading.right"
-              size="small"
-              class="panel-spin"
-            >
+            <div class="panel-content">
+              <SkeletonRows
+                v-if="sideLoading.right"
+                :label="t('ai.loading')"
+                :rows="8"
+              />
               <div
-                v-show="!isCollapsed(String(selectedRightUuid))"
+                v-show="!sideLoading.right && !isCollapsed(String(selectedRightUuid))"
                 class="session-body session-body-fill"
               >
                 <TermFileSystem
@@ -272,7 +276,7 @@
                   @cross-transfer="handleCrossTransfer"
                 />
               </div>
-            </a-spin>
+            </div>
           </div>
 
           <div
@@ -285,11 +289,13 @@
             @drop.prevent.stop="(e) => handleEmptyDrop(e, 'right')"
             @click="openAddConnModal('right')"
           >
-            <a-spin
-              :spinning="sideLoading.right"
-              size="small"
-              class="panel-spin panel-spin-empty"
-            >
+            <SkeletonRows
+              v-if="sideLoading.right"
+              class="right-empty-skeleton"
+              :label="t('ai.loading')"
+              :rows="4"
+            />
+            <template v-else>
               <div class="right-empty-inner">
                 <div class="right-empty-plus-wrapper">
                   <PlusOutlined class="plus-icon" />
@@ -299,7 +305,7 @@
                 <div class="right-empty-text"> {{ t('files.createOrDrag') }} </div>
                 <div class="right-empty-sub"> {{ t('files.createOrDragTips') }} </div>
               </div>
-            </a-spin>
+            </template>
           </div>
         </div>
       </div>
@@ -342,21 +348,18 @@
         </template>
       </a-tree>
 
-      <div
+      <EmptyState
         v-else
-        class="empty-state"
+        :title="t('files.noDataAvailable')"
       >
-        <div class="empty-icon">
+        <template #icon>
           <img
             :src="fileIcon"
             alt="File Icon"
-            style="width: 48px; height: 48px; opacity: 0.5"
+            style="width: 48px; height: 48px"
           />
-        </div>
-        <div class="empty-text">
-          {{ t('files.noDataAvailable') }}
-        </div>
-      </div>
+        </template>
+      </EmptyState>
     </template>
 
     <div
@@ -507,6 +510,8 @@
 </template>
 
 <script lang="ts" setup>
+import SkeletonRows from '@/components/global/skeleton/SkeletonRows.vue'
+import EmptyState from '@/components/global/empty-state/EmptyState.vue'
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, UnwrapRef, watch } from 'vue'
 import type { TreeProps } from 'ant-design-vue/es/tree'
 import TermFileSystem from './files.vue'
@@ -2562,7 +2567,7 @@ defineExpose({
   min-width: 0;
 }
 .tabs-content::-webkit-scrollbar {
-  height: 3px;
+  height: var(--scrollbar-size-thin);
 }
 
 :deep(.dark-tree) {
@@ -2606,7 +2611,7 @@ defineExpose({
 
     .computer-icon {
       margin-right: 6px;
-      font-size: 14px;
+      font-size: var(--font-size-md);
       color: var(--text-color);
     }
   }
@@ -2626,7 +2631,7 @@ defineExpose({
   }
 
   .favorite-filled {
-    color: #faad14;
+    color: var(--warning-color);
   }
 
   .favorite-outlined {
@@ -2637,7 +2642,7 @@ defineExpose({
     display: none;
     cursor: pointer;
     color: var(--text-color-tertiary);
-    font-size: 14px;
+    font-size: var(--font-size-md);
     margin-left: 6px;
 
     &:hover {
@@ -2659,9 +2664,6 @@ defineExpose({
   width: 100%;
 
   .ant-input {
-    background-color: var(--bg-color-secondary);
-    border-color: var(--border-color);
-    color: var(--text-color);
     flex: 1;
     min-width: 50px;
     height: 24px;
@@ -2724,7 +2726,7 @@ defineExpose({
 }
 
 .transfer-side {
-  --sb-size: 6px;
+  --sb-size: var(--scrollbar-size);
   --sb-thumb: var(--border-color-light);
   --sb-thumb-hover: var(--text-color-tertiary);
   --sb-track: transparent;
@@ -2734,7 +2736,7 @@ defineExpose({
   display: flex;
   flex-direction: column;
   gap: 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--bg-color);
   overflow-y: auto;
   min-height: 0;
@@ -2750,7 +2752,7 @@ defineExpose({
 }
 .transfer-side::-webkit-scrollbar-thumb {
   background-color: var(--sb-thumb);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 .transfer-side::-webkit-scrollbar-thumb:hover {
   background-color: var(--sb-thumb-hover);
@@ -2790,7 +2792,7 @@ defineExpose({
 
 .session-card {
   border: 1px solid var(--border-color-light);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--bg-color);
   flex: 1;
@@ -2824,7 +2826,7 @@ defineExpose({
   justify-content: center;
   width: 18px;
   height: 18px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   color: var(--text-color-tertiary);
   cursor: pointer;
   flex: 0 0 auto;
@@ -2847,7 +2849,7 @@ defineExpose({
 .session-error {
   color: red;
   font-weight: 700;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2855,24 +2857,6 @@ defineExpose({
 
 .session-body {
   padding: 6px;
-}
-
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 60px 20px;
-  text-align: center;
-}
-
-.empty-icon {
-  margin-bottom: 16px;
-}
-
-.empty-text {
-  font-size: 14px;
-  color: var(--text-color-secondary);
 }
 
 .session-header-static {
@@ -2885,64 +2869,36 @@ defineExpose({
 
 .session-select :deep(.ant-select-selector) {
   background-color: var(--bg-color) !important;
-  border: 1px solid var(--border-color) !important;
-  border-radius: 6px;
-  color: var(--text-color) !important;
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   height: 32px;
 }
 
 .session-select :deep(.ant-select-selector:hover) {
-  border-color: #1890ff !important;
   background-color: var(--bg-color) !important;
 }
 
 .session-select :deep(.ant-select-focused .ant-select-selector),
 .session-select :deep(.ant-select-selector:focus) {
-  border-color: #1890ff !important;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2) !important;
   background-color: var(--bg-color) !important;
 }
 
 .session-select :deep(.ant-select-selection-item) {
-  color: var(--text-color) !important;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 32px;
 }
 
 .session-select :deep(.ant-select-selection-placeholder) {
-  color: var(--text-color-tertiary) !important;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 32px;
 }
 
 .session-select :deep(.ant-select-arrow) {
   color: var(--text-color) !important;
   opacity: 0.7;
-}
-
-/* Proxy form select dropdown styles */
-.session-select :deep(.ant-select-dropdown) {
-  background-color: var(--bg-color-secondary) !important;
-  border: 1px solid var(--border-color) !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
-}
-
-.session-select :deep(.ant-select-item) {
-  color: var(--text-color) !important;
-  background-color: var(--bg-color-secondary) !important;
-  font-size: 14px;
-}
-
-.session-select :deep(.ant-select-item-option-active),
-.session-select :deep(.ant-select-item-option-selected) {
-  color: var(--text-color) !important;
-  background-color: var(--hover-bg-color) !important;
-}
-
-.session-select :deep(.ant-select-item-option:hover) {
-  color: var(--text-color) !important;
-  background-color: var(--hover-bg-color) !important;
 }
 
 //
@@ -2963,13 +2919,16 @@ defineExpose({
   border: 2px dashed var(--border-color);
   border-radius: 20px;
   background-color: var(--bg-color-secondary);
-  transition: all 0.3s ease;
+  transition:
+    background-color var(--motion-duration-slow) var(--motion-ease),
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    transform var(--motion-duration-slow) var(--motion-ease);
   cursor: pointer;
 }
 
 .right-empty.drop-active {
-  border-color: #1890ff;
-  background-color: rgba(24, 144, 255, 0.05);
+  border-color: var(--primary-color);
+  background-color: color-mix(in srgb, var(--primary-color) 5%, transparent);
   transform: scale(1.01);
 }
 
@@ -2988,14 +2947,16 @@ defineExpose({
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-md);
   color: var(--text-color-secondary);
-  transition: all 0.3s;
+  transition:
+    color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease);
 }
 
 .right-empty-plus-wrapper:hover {
-  color: #1890ff;
-  box-shadow: 0 6px 15px rgba(24, 144, 255, 0.2);
+  color: var(--primary-color);
+  box-shadow: 0 6px 15px color-mix(in srgb, var(--primary-color) 20%, transparent);
 }
 
 .plus-icon {
@@ -3006,12 +2967,12 @@ defineExpose({
   position: absolute;
   right: -5px;
   top: -5px;
-  background: #1890ff;
+  background: var(--primary-color);
   color: white;
   padding: 6px;
   border-radius: 50%;
-  font-size: 14px;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+  font-size: var(--font-size-md);
+  box-shadow: var(--shadow-md);
 }
 
 .right-empty-text {
@@ -3022,7 +2983,7 @@ defineExpose({
 }
 
 .right-empty-sub {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color-tertiary);
   text-align: center;
   max-width: 300px;
@@ -3041,13 +3002,13 @@ defineExpose({
 
 .add-conn-hint {
   margin-top: 10px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color-secondary);
 }
 
 /* Drag from TabIndex: highlight drop side + forbid cursor */
 .panel-drop-hover {
-  outline: 2px dashed rgba(22, 119, 255, 0.6);
+  outline: 2px dashed color-mix(in srgb, var(--primary-color) 60%, transparent);
   outline-offset: -2px;
 }
 
@@ -3055,16 +3016,13 @@ defineExpose({
   cursor: not-allowed;
 }
 
-.panel-spin {
+.panel-content {
   width: 100%;
   height: 100%;
 }
 
-.panel-spin-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
+.right-empty-skeleton {
+  width: 100%;
 }
 
 .session-btn-first {
@@ -3101,13 +3059,13 @@ defineExpose({
     max-height: 360px;
     overflow: auto;
     border: 1px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     padding: 4px;
     background: var(--bg-color);
   }
 
   .select-list::-webkit-scrollbar {
-    width: 7px;
+    width: var(--scrollbar-size);
   }
   .select-list::-webkit-scrollbar-track {
     background: transparent;
@@ -3122,14 +3080,14 @@ defineExpose({
     justify-content: space-between;
     gap: 10px;
     padding: 8px 10px;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     cursor: pointer;
     user-select: none;
   }
 
   .select-item.hovered,
   .select-item.keyboard-selected {
-    background: rgba(24, 144, 255, 0.08);
+    background: color-mix(in srgb, var(--primary-color) 8%, transparent);
   }
 
   .select-item.disabled {
@@ -3149,7 +3107,7 @@ defineExpose({
   }
 
   .group-badge {
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     opacity: 0.7;
   }
 
@@ -3204,17 +3162,6 @@ defineExpose({
   color: var(--text-color);
 }
 .transparent-Input {
-  background-color: var(--bg-color-secondary) !important;
-  border: 1px solid var(--border-color) !important;
-
-  :deep(.ant-input) {
-    background-color: var(--bg-color-secondary) !important;
-    color: var(--text-color) !important;
-    &::placeholder {
-      color: var(--text-color-tertiary) !important;
-    }
-  }
-
   :deep(.ant-input-suffix) {
     color: var(--text-color-tertiary) !important;
   }
@@ -3226,7 +3173,7 @@ defineExpose({
   top: 5px;
   width: 12px;
   height: 12px;
-  background-color: #1890ff;
+  background-color: var(--primary-color);
   border: 2px solid var(--bg-color);
   border-radius: 50%;
   display: inline-block;

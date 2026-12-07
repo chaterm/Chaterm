@@ -774,6 +774,14 @@ const getTaskList = async (workspace?: 'server' | 'database') => {
   }
 }
 
+const searchTaskMessages = async (query: string) => {
+  try {
+    return await ipcRenderer.invoke('search-task-messages', { query })
+  } catch (error) {
+    return Promise.reject(error)
+  }
+}
+
 const getUserHosts = async (search: string, limit?: number) => {
   try {
     const result = await ipcRenderer.invoke('get-user-hosts', { search, limit })
@@ -1014,6 +1022,7 @@ const api = {
   saveTaskTitle,
   saveTaskFavorite,
   getTaskList,
+  searchTaskMessages,
   getUserHosts,
   initUserDatabase,
   userSnippetOperation,
@@ -1157,6 +1166,15 @@ const api = {
   setMcpToolState: (serverName: string, toolName: string, enabled: boolean) =>
     ipcRenderer.invoke('mcp:set-tool-state', serverName, toolName, enabled),
   getAllMcpToolStates: () => ipcRenderer.invoke('mcp:get-all-tool-states'),
+  listScheduledTasks: () => ipcRenderer.invoke('scheduled-tasks:list'),
+  saveScheduledTask: (input: unknown, id?: string) => ipcRenderer.invoke('scheduled-tasks:save', input, id),
+  deleteScheduledTask: (id: string) => ipcRenderer.invoke('scheduled-tasks:delete', id),
+  runScheduledTaskNow: (id: string) => ipcRenderer.invoke('scheduled-tasks:run-now', id),
+  listScheduledTaskRuns: (id: string) => ipcRenderer.invoke('scheduled-tasks:list-runs', id),
+  listNotificationChannels: () => ipcRenderer.invoke('notification-channels:list'),
+  saveNotificationChannel: (input: unknown, id?: string) => ipcRenderer.invoke('notification-channels:save', input, id),
+  deleteNotificationChannel: (id: string) => ipcRenderer.invoke('notification-channels:delete', id),
+  testNotificationChannel: (input: unknown) => ipcRenderer.invoke('notification-channels:test', input),
   setMcpToolAutoApprove: (serverName: string, toolName: string, autoApprove: boolean) =>
     ipcRenderer.invoke('mcp:set-tool-auto-approve', serverName, toolName, autoApprove),
   onMcpStatusUpdate: (callback: (servers: any[]) => void) => {
@@ -1251,6 +1269,14 @@ const api = {
 
   setShellPid: (id: string) => ipcRenderer.invoke('ssh:shell-pid-set', { id }),
   getCwd: (payload: { id: string }) => ipcRenderer.invoke('ssh:cwd:get', payload) as Promise<any>,
+  getSshLatency: (payload: { id: string }) =>
+    ipcRenderer.invoke('ssh:latency:get', payload) as Promise<{ success: boolean; latencyMs: number | null }>,
+  startSessionLog: (payload: { id: string; label: string }) =>
+    ipcRenderer.invoke('terminal:session-log:start', payload) as Promise<{ success: boolean; filePath?: string; error?: string }>,
+  writeSessionLog: (payload: { id: string; data: string }) => ipcRenderer.send('terminal:session-log:write', payload),
+  stopSessionLog: (payload: { id: string }) =>
+    ipcRenderer.invoke('terminal:session-log:stop', payload) as Promise<{ success: boolean; filePath: string | null }>,
+  revealSessionLog: (payload: { filePath: string }) => ipcRenderer.invoke('terminal:session-log:reveal', payload) as Promise<{ success: boolean }>,
   disconnect: (params) => ipcRenderer.invoke('ssh:disconnect', params),
   selectPrivateKey: () => ipcRenderer.invoke('ssh:select-private-key'),
   getAppPath: (name) => ipcRenderer.invoke('app:get-path', { name }),
@@ -1922,6 +1948,11 @@ const api = {
    * Cancel interaction (sends Ctrl+C)
    */
   cancelInteraction: (commandId: string) => ipcRenderer.invoke('cancel-interaction', commandId),
+
+  /**
+   * Move a running command to the background so the agent continues without waiting for it
+   */
+  backgroundCommand: (commandId: string) => ipcRenderer.invoke('background-command', commandId),
 
   /**
    * Dismiss interaction (close UI but continue detection)
