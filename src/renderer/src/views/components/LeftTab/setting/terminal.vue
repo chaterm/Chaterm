@@ -134,6 +134,73 @@
           />
         </a-form-item>
         <a-form-item
+          :label="$t('user.terminalPadding')"
+          class="user_my-ant-form-item"
+        >
+          <a-input-number
+            v-model:value="userConfig.terminalPadding"
+            :bordered="false"
+            style="width: 20%"
+            :min="0"
+            :max="MAX_TERMINAL_PADDING"
+            :precision="0"
+            class="user_my-ant-form-item-content"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('user.terminalColorScheme')"
+          class="user_my-ant-form-item"
+        >
+          <div class="terminal-scheme-row">
+            <a-select
+              v-model:value="userConfig.terminalColorScheme"
+              class="terminal-type-select"
+            >
+              <a-select-option value="">{{ $t('user.terminalColorSchemeFollowApp') }}</a-select-option>
+              <a-select-option
+                v-for="scheme in terminalSchemeOptions"
+                :key="scheme.id"
+                :value="scheme.id"
+              >
+                {{ scheme.name }}
+              </a-select-option>
+            </a-select>
+            <a-button
+              size="small"
+              class="setting-button terminal-scheme-import"
+              @click="schemeFileInput?.click()"
+            >
+              {{ $t('user.terminalColorSchemeImport') }}
+            </a-button>
+            <a-button
+              v-if="isCustomSchemeSelected"
+              size="small"
+              class="setting-button terminal-scheme-remove"
+              @click="removeSelectedScheme"
+            >
+              {{ $t('user.terminalColorSchemeRemove') }}
+            </a-button>
+            <input
+              ref="schemeFileInput"
+              type="file"
+              accept=".itermcolors"
+              class="terminal-scheme-file"
+              style="display: none"
+              @change="importItermScheme"
+            />
+          </div>
+        </a-form-item>
+        <a-form-item
+          :label="$t('user.contrastProtection')"
+          class="user_my-ant-form-item"
+        >
+          <a-switch
+            :checked="userConfig.contrastProtection"
+            class="user_my-ant-form-item-content"
+            @change="handleContrastProtectionChange"
+          />
+        </a-form-item>
+        <a-form-item
           :label="$t('user.localEcho')"
           class="user_my-ant-form-item"
         >
@@ -141,6 +208,51 @@
             :checked="userConfig.localEchoEnabled"
             class="user_my-ant-form-item-content"
             @change="handleLocalEchoEnabledChange"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('user.terminalStatusBar')"
+          class="user_my-ant-form-item"
+        >
+          <a-switch
+            v-model:checked="userConfig.terminalStatusBar"
+            class="user_my-ant-form-item-content"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('user.copyOnSelect')"
+          class="user_my-ant-form-item"
+        >
+          <a-switch
+            v-model:checked="userConfig.copyOnSelect"
+            class="user_my-ant-form-item-content"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('user.terminalNotification')"
+          class="user_my-ant-form-item"
+        >
+          <a-switch
+            v-model:checked="userConfig.terminalNotification"
+            class="user_my-ant-form-item-content"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('user.sessionLogAuto')"
+          class="user_my-ant-form-item"
+        >
+          <a-switch
+            v-model:checked="userConfig.sessionLogAuto"
+            class="user_my-ant-form-item-content"
+          />
+        </a-form-item>
+        <a-form-item
+          :label="$t('user.multilinePasteConfirm')"
+          class="user_my-ant-form-item"
+        >
+          <a-switch
+            v-model:checked="userConfig.multilinePasteConfirm"
+            class="user_my-ant-form-item-content"
           />
         </a-form-item>
         <a-form-item
@@ -425,11 +537,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
-import { notification } from 'ant-design-vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick, toRaw } from 'vue'
+import { message, notification } from 'ant-design-vue'
 import { userConfigStore, remoteApplyGuard } from '@/services/userConfigStoreService'
 import { useI18n } from 'vue-i18n'
 import eventBus from '@/utils/eventBus'
+import {
+  MAX_TERMINAL_PADDING,
+  resolveTerminalPadding,
+  TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT,
+  type TerminalRuntimeConfig
+} from '@/utils/terminalRuntimeConfig'
+import { BUILTIN_TERMINAL_SCHEMES, parseItermColors, type CustomTerminalScheme } from '@/themes/terminalSchemes'
 
 const logger = createRendererLogger('settings.terminal')
 const { t } = useI18n()
@@ -466,7 +585,16 @@ const userConfig = ref<{
   cursorStyle: 'block' | 'bar' | 'underline'
   cursorBlink: boolean
   lineHeight: number
+  terminalPadding: number
+  contrastProtection: boolean
+  terminalColorScheme: string
+  customTerminalSchemes: CustomTerminalScheme[]
   localEchoEnabled: boolean
+  terminalStatusBar: boolean
+  sessionLogAuto: boolean
+  terminalNotification: boolean
+  copyOnSelect: boolean
+  multilinePasteConfirm: boolean
   middleMouseEvent: string
   rightMouseEvent: string
   terminalType: string
@@ -483,7 +611,16 @@ const userConfig = ref<{
   cursorStyle: 'block',
   cursorBlink: true,
   lineHeight: 1,
+  terminalPadding: 8,
+  contrastProtection: true,
+  terminalColorScheme: '',
+  customTerminalSchemes: [],
   localEchoEnabled: true,
+  terminalStatusBar: true,
+  sessionLogAuto: false,
+  terminalNotification: true,
+  copyOnSelect: true,
+  multilinePasteConfirm: true,
   middleMouseEvent: 'paste',
   rightMouseEvent: 'contextMenu',
   terminalType: 'xterm-256color',
@@ -673,7 +810,16 @@ const loadSavedConfig = async () => {
         cursorStyle: (savedConfig.cursorStyle || 'block') as 'block' | 'bar' | 'underline',
         cursorBlink: savedConfig.cursorBlink !== false,
         lineHeight: typeof savedConfig.lineHeight === 'number' ? savedConfig.lineHeight : 1,
+        terminalPadding: resolveTerminalPadding(savedConfig.terminalPadding),
+        contrastProtection: savedConfig.contrastProtection !== false,
+        terminalColorScheme: savedConfig.terminalColorScheme || '',
+        customTerminalSchemes: savedConfig.customTerminalSchemes || [],
         localEchoEnabled: savedConfig.localEchoEnabled === true,
+        terminalStatusBar: savedConfig.terminalStatusBar !== false,
+        sessionLogAuto: savedConfig.sessionLogAuto === true,
+        terminalNotification: savedConfig.terminalNotification !== false,
+        copyOnSelect: savedConfig.copyOnSelect !== false,
+        multilinePasteConfirm: savedConfig.multilinePasteConfirm !== false,
         sshProxyConfigs: (savedConfig.sshProxyConfigs || []) as ProxyConfig[]
       }
     } else {
@@ -711,6 +857,44 @@ const handlePinchZoomStatusChange = async (checked) => {
 
 const handleCursorBlinkChange = (checked: boolean) => {
   userConfig.value.cursorBlink = checked
+}
+
+const handleContrastProtectionChange = (checked: boolean) => {
+  userConfig.value.contrastProtection = checked
+}
+
+const schemeFileInput = ref<HTMLInputElement | null>(null)
+const terminalSchemeOptions = computed(() => [...BUILTIN_TERMINAL_SCHEMES, ...userConfig.value.customTerminalSchemes])
+const isCustomSchemeSelected = computed(() =>
+  userConfig.value.customTerminalSchemes.some((scheme) => scheme.id === userConfig.value.terminalColorScheme)
+)
+
+// Import an iTerm2 .itermcolors file as a new scheme and select it.
+const importItermScheme = async (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  // Reset so choosing the same file again fires another change event.
+  input.value = ''
+  if (!file) return
+  try {
+    const colors = parseItermColors(await file.text())
+    const scheme: CustomTerminalScheme = {
+      id: `custom-${Date.now().toString(36)}`,
+      name: file.name.replace(/\.itermcolors$/i, ''),
+      colors
+    }
+    userConfig.value.customTerminalSchemes = [...userConfig.value.customTerminalSchemes, scheme]
+    userConfig.value.terminalColorScheme = scheme.id
+  } catch (error) {
+    logger.error('Failed to import terminal color scheme', { error: error })
+    message.error(t('user.terminalColorSchemeImportFailed'))
+  }
+}
+
+const removeSelectedScheme = () => {
+  const selected = userConfig.value.terminalColorScheme
+  userConfig.value.customTerminalSchemes = userConfig.value.customTerminalSchemes.filter((scheme) => scheme.id !== selected)
+  userConfig.value.terminalColorScheme = ''
 }
 
 const handleLocalEchoEnabledChange = (checked: boolean) => {
@@ -860,9 +1044,7 @@ const addKey = async () => {
           passphrase: res.passphrase
         })
         .then(() => {
-          notification.success({
-            message: t('user.addSuccess')
-          })
+          message.success(t('user.addSuccess'))
           let sshAgentKey = JSON.parse(userConfig.value.sshAgentsMap)
           sshAgentKey.push(keyChainData.value)
           sshAgentKey = Array.from(new Set(sshAgentKey))
@@ -871,9 +1053,7 @@ const addKey = async () => {
           getAgentKeys()
         })
         .catch(() => {
-          notification.error({
-            message: t('user.addFailed')
-          })
+          message.error(t('user.addFailed'))
           keyChainData.value = null
         })
     })
@@ -900,7 +1080,16 @@ const saveConfig = async () => {
       cursorStyle: userConfig.value.cursorStyle,
       cursorBlink: userConfig.value.cursorBlink,
       lineHeight: userConfig.value.lineHeight,
+      terminalPadding: userConfig.value.terminalPadding,
+      contrastProtection: userConfig.value.contrastProtection,
+      terminalColorScheme: userConfig.value.terminalColorScheme,
+      customTerminalSchemes: toRaw(userConfig.value.customTerminalSchemes),
       localEchoEnabled: userConfig.value.localEchoEnabled,
+      terminalStatusBar: userConfig.value.terminalStatusBar,
+      sessionLogAuto: userConfig.value.sessionLogAuto,
+      terminalNotification: userConfig.value.terminalNotification,
+      copyOnSelect: userConfig.value.copyOnSelect,
+      multilinePasteConfirm: userConfig.value.multilinePasteConfirm,
       middleMouseEvent: userConfig.value.middleMouseEvent,
       rightMouseEvent: userConfig.value.rightMouseEvent,
       terminalType: userConfig.value.terminalType,
@@ -938,15 +1127,25 @@ const handleOpenAddProxyConfigModal = () => {
   handleProxyConfigAdd()
 }
 
+// The paste dialog's "don't ask again" turns this setting off from the terminal.
+// Mirror it here so a later save from this page does not turn it back on.
+const handleTerminalRuntimeConfigChanged = (changed: Partial<TerminalRuntimeConfig>) => {
+  if (typeof changed?.multilinePasteConfirm === 'boolean') {
+    userConfig.value.multilinePasteConfirm = changed.multilinePasteConfirm
+  }
+}
+
 onMounted(async () => {
   await loadSavedConfig()
   eventBus.on('userConfigSyncApplied', reloadConfigOnSync)
   eventBus.on('openAddProxyConfigModal', handleOpenAddProxyConfigModal)
+  eventBus.on(TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT, handleTerminalRuntimeConfigChanged)
 })
 
 onBeforeUnmount(() => {
   eventBus.off('userConfigSyncApplied', reloadConfigOnSync)
   eventBus.off('openAddProxyConfigModal', handleOpenAddProxyConfigModal)
+  eventBus.off(TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT, handleTerminalRuntimeConfigChanged)
 })
 </script>
 
@@ -958,9 +1157,9 @@ onBeforeUnmount(() => {
 .userInfo-container {
   width: 100%;
   background-color: var(--bg-color) !important;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   padding: 4px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+  box-shadow: none;
   color: var(--text-color);
 }
 
@@ -996,19 +1195,14 @@ onBeforeUnmount(() => {
   color: var(--text-color);
 }
 
-.custom-form :deep(.ant-switch) {
-  background-color: var(--bg-color-switch);
-}
-
-.custom-form :deep(.ant-switch.ant-switch-checked) {
-  background: #1890ff !important;
-}
-
 .custom-form :deep(.ant-input-number) {
   background-color: var(--input-number-bg);
   border: 1px solid var(--border-color) !important;
-  border-radius: 6px;
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   width: 100px !important;
 }
 
@@ -1016,8 +1210,8 @@ onBeforeUnmount(() => {
 .custom-form :deep(.ant-input-number:focus),
 .custom-form :deep(.ant-input-number-focused) {
   background-color: var(--input-number-hover-bg);
-  border-color: #1890ff !important;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+  border-color: var(--primary-color) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent);
 }
 
 .custom-form :deep(.ant-input-number-input) {
@@ -1028,7 +1222,7 @@ onBeforeUnmount(() => {
 }
 
 .label-text {
-  font-size: 20px;
+  font-size: var(--font-size-xl);
   font-weight: bold;
   line-height: 1.3;
 }
@@ -1056,29 +1250,16 @@ onBeforeUnmount(() => {
 }
 
 .terminal-type-select :deep(.ant-select-selector) {
-  background-color: var(--select-bg);
-  border: 1px solid var(--select-border);
-  border-radius: 6px;
-  color: var(--text-color);
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   height: 32px;
 }
 
-.terminal-type-select :deep(.ant-select-selector:hover) {
-  border-color: #1890ff;
-  background-color: var(--select-hover-bg);
-}
-
-.terminal-type-select :deep(.ant-select-focused .ant-select-selector),
-.terminal-type-select :deep(.ant-select-selector:focus) {
-  border-color: #1890ff;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
-  background-color: var(--select-hover-bg);
-}
-
 .terminal-type-select :deep(.ant-select-selection-item) {
-  color: var(--text-color);
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 32px;
 }
 
@@ -1093,35 +1274,39 @@ onBeforeUnmount(() => {
 }
 
 .font-family-select :deep(.ant-select-selector) {
-  background-color: var(--select-bg);
-  border: 1px solid var(--select-border);
-  border-radius: 6px;
-  color: var(--text-color);
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   height: 32px;
 }
 
-.font-family-select :deep(.ant-select-selector:hover) {
-  border-color: #1890ff;
-  background-color: var(--select-hover-bg);
-}
-
-.font-family-select :deep(.ant-select-focused .ant-select-selector),
-.font-family-select :deep(.ant-select-selector:focus) {
-  border-color: #1890ff;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
-  background-color: var(--select-hover-bg);
-}
-
 .font-family-select :deep(.ant-select-selection-item) {
-  color: var(--text-color);
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 32px;
 }
 
 .font-family-select :deep(.ant-select-arrow) {
   color: var(--text-color);
   opacity: 0.7;
+}
+
+.terminal-scheme-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.terminal-scheme-row > * {
+  flex: none;
+}
+
+/* The shared setting-button style has a fixed width meant for a two-character label. */
+.terminal-scheme-row .setting-button {
+  width: auto;
 }
 
 .divider-container {
@@ -1139,18 +1324,8 @@ onBeforeUnmount(() => {
   height: 20px;
 }
 
-.telemetry-description-item {
-  margin-top: -15px;
-  margin-bottom: 14px;
-}
-
-.telemetry-description-item :deep(.ant-form-item-control) {
-  margin-left: 0 !important;
-  max-width: 100% !important;
-}
-
 .telemetry-description {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color-secondary);
   line-height: 1.4;
   opacity: 0.8;
@@ -1162,13 +1337,13 @@ onBeforeUnmount(() => {
 }
 
 .telemetry-description a {
-  color: #1890ff;
+  color: var(--primary-color);
   text-decoration: none;
-  transition: color 0.3s;
+  transition: color var(--motion-duration-slow) var(--motion-ease);
 }
 
 .telemetry-description a:hover {
-  color: #40a9ff;
+  color: var(--primary-color-hover);
   text-decoration: underline;
 }
 
@@ -1178,7 +1353,7 @@ onBeforeUnmount(() => {
 }
 
 .mouse-event-label {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   color: var(--text-color);
   min-width: 110px;
   text-align: left;
@@ -1192,7 +1367,7 @@ onBeforeUnmount(() => {
   padding: 2px;
   background-color: var(--bg-color-octonary);
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   gap: 2px;
 }
 
@@ -1205,12 +1380,12 @@ onBeforeUnmount(() => {
   padding: 0;
   background-color: transparent;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   color: var(--text-color);
   transition:
-    background-color 0.2s,
-    box-shadow 0.2s;
+    background-color var(--motion-duration-base) var(--motion-ease),
+    box-shadow var(--motion-duration-base) var(--motion-ease);
 }
 
 .cursor-style-item:hover {
@@ -1219,7 +1394,7 @@ onBeforeUnmount(() => {
 
 .cursor-style-item.active {
   background-color: var(--bg-color);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-sm);
 }
 
 .cursor-style-icon {
@@ -1250,44 +1425,22 @@ onBeforeUnmount(() => {
 }
 
 .mouse-event-select :deep(.ant-select-selector) {
-  background-color: var(--select-bg);
-  border: 1px solid var(--select-border);
-  border-radius: 6px;
-  color: var(--text-color);
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   height: 32px;
 }
 
-.mouse-event-select :deep(.ant-select-selector:hover),
-.mouse-event-select :deep(.ant-select-focused .ant-select-selector) {
-  background-color: var(--select-hover-bg);
-  border-color: #1890ff;
-}
-
 .mouse-event-select :deep(.ant-select-selection-item) {
-  color: var(--text-color);
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 32px;
 }
 
 .mouse-event-select :deep(.ant-select-arrow) {
   color: var(--text-color);
   opacity: 0.7;
-}
-
-:deep(.ant-select) {
-  .ant-select-selector {
-    background-color: var(--bg-color-secondary) !important;
-    border: 1px solid var(--border-color);
-    color: var(--text-color);
-  }
-
-  &.ant-select-focused {
-    .ant-select-selector {
-      background-color: var(--bg-color-secondary) !important;
-      border-color: #1890ff !important;
-    }
-  }
 }
 
 .agent-table .ant-table-tbody > tr {
@@ -1305,7 +1458,7 @@ onBeforeUnmount(() => {
   color: var(--text-color) !important;
   border: none !important;
   box-shadow: none !important;
-  transition: background 0.2s;
+  transition: background var(--motion-duration-base) var(--motion-ease);
 }
 
 .setting-button:hover,
@@ -1316,15 +1469,15 @@ onBeforeUnmount(() => {
 
 .theme-light .setting-button {
   background-color: #e2e8f0 !important;
-  border-color: #e2e8f0 !important;
-  color: #0f172a !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-color) !important;
 }
 
 .theme-light .setting-button:hover,
 .theme-light .setting-button:focus {
   background-color: #cbd5e1 !important;
   border-color: #cbd5e1 !important;
-  color: #0f172a !important;
+  color: var(--text-color) !important;
 }
 
 /* Ensure setting button form items inherit right alignment */
@@ -1343,64 +1496,35 @@ onBeforeUnmount(() => {
 
 .proxy-form-select :deep(.ant-select-selector) {
   background-color: var(--bg-color-octonary) !important;
-  border: 1px solid var(--border-color) !important;
-  border-radius: 6px;
-  color: var(--text-color) !important;
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   height: 32px;
 }
 
 .proxy-form-select :deep(.ant-select-selector:hover) {
-  border-color: #1890ff !important;
   background-color: var(--select-hover-bg) !important;
 }
 
-.proxy-form-select :deep(.ant-select-focused .ant-select-selector),
-.proxy-form-select :deep(.ant-select-selector:focus) {
-  border-color: #1890ff !important;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2) !important;
+.proxy-form-select.ant-select-focused :deep(.ant-select-selector) {
   background-color: var(--select-hover-bg) !important;
 }
 
 .proxy-form-select :deep(.ant-select-selection-item) {
-  color: var(--text-color) !important;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 32px;
 }
 
 .proxy-form-select :deep(.ant-select-selection-placeholder) {
-  color: var(--text-color-tertiary) !important;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 32px;
 }
 
 .proxy-form-select :deep(.ant-select-arrow) {
   color: var(--text-color) !important;
   opacity: 0.7;
-}
-
-/* Proxy form select dropdown styles */
-.proxy-form-select :deep(.ant-select-dropdown) {
-  background-color: var(--bg-color-secondary) !important;
-  border: 1px solid var(--border-color) !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
-}
-
-.proxy-form-select :deep(.ant-select-item) {
-  color: var(--text-color) !important;
-  background-color: var(--bg-color-secondary) !important;
-  font-size: 14px;
-}
-
-.proxy-form-select :deep(.ant-select-item-option-active),
-.proxy-form-select :deep(.ant-select-item-option-selected) {
-  color: var(--text-color) !important;
-  background-color: var(--hover-bg-color) !important;
-}
-
-.proxy-form-select :deep(.ant-select-item-option:hover) {
-  color: var(--text-color) !important;
-  background-color: var(--hover-bg-color) !important;
 }
 
 /* SSH Agent modal key selection styles - dark theme overrides */
@@ -1411,28 +1535,24 @@ onBeforeUnmount(() => {
 /* Key selection select styles - white background for dark theme */
 .key-selection-select :deep(.ant-select-selector) {
   background-color: var(--bg-color-octonary) !important;
-  border: 1px solid var(--border-color) !important;
-  border-radius: 6px;
-  color: var(--text-color) !important;
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   height: 32px;
 }
 
 .key-selection-select :deep(.ant-select-selector:hover) {
-  border-color: #1890ff !important;
   background-color: var(--select-hover-bg) !important;
 }
 
-.key-selection-select :deep(.ant-select-focused .ant-select-selector),
-.key-selection-select :deep(.ant-select-selector:focus) {
-  border-color: #1890ff !important;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2) !important;
+.key-selection-select.ant-select-focused :deep(.ant-select-selector) {
   background-color: var(--select-hover-bg) !important;
 }
 
 .key-selection-select :deep(.ant-select-selection-item) {
-  color: var(--text-color) !important;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 32px;
 }
 
@@ -1441,46 +1561,8 @@ onBeforeUnmount(() => {
   opacity: 0.7;
 }
 
-/* Key selection select dropdown styles */
-.key-selection-select :deep(.ant-select-dropdown) {
-  background-color: var(--bg-color-secondary) !important;
-  border: 1px solid var(--border-color) !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
-}
-
-.key-selection-select :deep(.ant-select-item) {
-  color: var(--text-color) !important;
-  background-color: var(--bg-color-secondary) !important;
-  font-size: 14px;
-}
-
-.key-selection-select :deep(.ant-select-item-option-active),
-.key-selection-select :deep(.ant-select-item-option-selected) {
-  color: var(--text-color) !important;
-  background-color: var(--hover-bg-color) !important;
-}
-
-.key-selection-select :deep(.ant-select-item-option:hover) {
-  color: var(--text-color) !important;
-  background-color: var(--hover-bg-color) !important;
-}
-
 /* More specific styles for key form item */
 .key-form-item :deep(.ant-form-item-label > label) {
-  color: var(--text-color) !important;
-}
-
-.key-form-item .key-selection-select :deep(.ant-select-selector) {
-  background-color: var(--bg-color-octonary) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-color) !important;
-}
-
-.key-form-item .key-selection-select :deep(.ant-select-selection-item) {
-  color: var(--text-color) !important;
-}
-
-.key-form-item .key-selection-select :deep(.ant-select-arrow) {
   color: var(--text-color) !important;
 }
 </style>
@@ -1491,7 +1573,6 @@ onBeforeUnmount(() => {
 .proxy-config-modal .ant-modal-content,
 .proxy-config-add-modal .ant-modal-content {
   background-color: var(--bg-color-secondary) !important;
-  color: var(--text-color) !important;
   border: 1px solid var(--border-color-light) !important;
 }
 
@@ -1500,12 +1581,6 @@ onBeforeUnmount(() => {
 .proxy-config-add-modal .ant-modal-header {
   background-color: var(--bg-color-secondary) !important;
   border-bottom: none !important;
-}
-
-.agent-config-modal .ant-modal-title,
-.proxy-config-modal .ant-modal-title,
-.proxy-config-add-modal .ant-modal-title {
-  color: var(--text-color) !important;
 }
 
 .agent-config-modal .ant-modal-close,
@@ -1575,7 +1650,6 @@ onBeforeUnmount(() => {
 .agent-config-modal .ant-input-password,
 .proxy-config-add-modal .ant-input-password {
   background-color: var(--bg-color-octonary) !important;
-  color: var(--text-color) !important;
   border-color: var(--border-color) !important;
 
   &::placeholder {
@@ -1587,15 +1661,15 @@ onBeforeUnmount(() => {
 .proxy-config-add-modal .ant-input-number {
   background-color: var(--bg-color-octonary) !important;
   border: 1px solid var(--border-color) !important;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 
 .agent-config-modal .ant-input-number:hover,
 .agent-config-modal .ant-input-number:focus,
 .proxy-config-add-modal .ant-input-number:hover,
 .proxy-config-add-modal .ant-input-number:focus {
-  border-color: #1890ff !important;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2) !important;
+  border-color: var(--primary-color) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent) !important;
 }
 
 .agent-config-modal .ant-input-number-input,

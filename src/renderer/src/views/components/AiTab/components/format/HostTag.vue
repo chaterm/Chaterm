@@ -27,7 +27,7 @@ defineProps<{
   margin-left: 8px;
   padding: 1px 6px;
   background: rgba(0, 0, 0, 0.1);
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 
 .host-color-dot {
@@ -38,7 +38,7 @@ defineProps<{
 }
 
 .host-name {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   color: #7e8ba3;
   max-width: 150px;
   overflow: hidden;

@@ -125,7 +125,6 @@ describe('TrustedDevices Component', () => {
           'a-card': { template: '<div class="a-card"><slot /></div>' },
           'a-form': { template: '<form class="a-form"><slot /></form>' },
           'a-form-item': { template: '<div class="a-form-item"><slot name="label" /><slot /></div>' },
-          'a-spin': { template: '<div class="a-spin"><slot /></div>' },
           'a-tag': { template: '<span class="a-tag"><slot /></span>', props: ['color'] },
           'a-button': {
             template: '<button class="a-button" :disabled="disabled" @click="$emit(\'click\')"><slot /></button>',
@@ -215,7 +214,7 @@ describe('TrustedDevices Component', () => {
       )
       wrapper = createWrapper()
       await nextTick()
-      expect(wrapper.find('.a-spin').exists()).toBe(true)
+      expect(wrapper.find('.skeleton-rows').exists()).toBe(true)
       resolve!(DEVICES_RESPONSE as any)
       await nextTick()
       await nextTick()

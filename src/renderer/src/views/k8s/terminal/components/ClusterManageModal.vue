@@ -176,16 +176,11 @@ const handleDeleteConfirm = async (id: string) => {
 <style>
 .cluster-manage-modal .ant-modal-content {
   background-color: var(--bg-color) !important;
-  color: var(--text-color) !important;
 }
 
 .cluster-manage-modal .ant-modal-header {
   background-color: transparent !important;
   border-bottom: 1px solid var(--border-color) !important;
-}
-
-.cluster-manage-modal .ant-modal-title {
-  color: var(--text-color) !important;
 }
 
 .cluster-manage-modal .ant-modal-close {

@@ -630,7 +630,8 @@ export class McpHub {
         name: tool.name,
         description: tool.description,
         inputSchema: tool.inputSchema as McpToolInputSchema | undefined,
-        autoApprove: autoApproveConfig.includes(tool.name)
+        autoApprove: autoApproveConfig.includes(tool.name),
+        readOnly: tool.annotations?.readOnlyHint === true
       }))
 
       return tools

@@ -272,6 +272,8 @@ export const registerFileSystemHandlers = () => {
 
   ipcMain.handle('ssh:sftp:write-file', (event, args) => writeRemoteFileBySftp(event, args))
 
+  ipcMain.handle('ssh:sftp:read-file', (event, args) => readRemoteFileBySftp(event, args))
+
   ipcMain.handle('ssh:sftp:download-directory', (event, args) => handleDirectoryDownload(event, args.id, args.remoteDir, args.localDir))
 
   ipcMain.handle('ssh:sftp:delete-file', (event, { id, remotePath }) => {
@@ -719,6 +721,36 @@ export async function writeRemoteFileBySftp(event: any, args: WriteRemoteFileArg
     const sftp = await ensureSftpReady(event, id)
     await pipeline(createUtf8TextReadStream(String(args?.content ?? '')), sftp.createWriteStream(remotePath, { flags: 'w' }))
     return { status: 'success', remotePath }
+  } catch (e: any) {
+    return { status: 'error', message: errToMessage(e) }
+  }
+}
+
+type ReadRemoteFileResult = { status: 'success'; base64: string; size: number } | { status: 'error'; message: string; code?: 'too_large' }
+
+// Previews are held in memory and sent over IPC, so cap what a single read may return.
+export const READ_FILE_MAX_BYTES = 20 * 1024 * 1024
+
+export async function readRemoteFileBySftp(event: any, args: { id: string; remotePath: string }): Promise<ReadRemoteFileResult> {
+  const id = String(args?.id || '')
+  const remotePath = toPosix(String(args?.remotePath || ''))
+
+  if (!id || !remotePath) {
+    return { status: 'error', message: 'missing id or remotePath' }
+  }
+
+  try {
+    const sftp = await ensureSftpReady(event, id)
+    const st = await sftpStat(sftp, remotePath)
+    const size = Number(st?.size) || 0
+    if (size > READ_FILE_MAX_BYTES) {
+      return { status: 'error', code: 'too_large', message: 'file is too large to preview' }
+    }
+
+    const data = await new Promise<Buffer>((resolve, reject) => {
+      sftp.readFile(remotePath, (err: any, buf: Buffer) => (err ? reject(err) : resolve(buf)))
+    })
+    return { status: 'success', base64: data.toString('base64'), size: data.length }
   } catch (e: any) {
     return { status: 'error', message: errToMessage(e) }
   }

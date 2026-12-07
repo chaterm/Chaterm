@@ -13,11 +13,12 @@ import contextmenu from 'v-contextmenu'
 import 'v-contextmenu/dist/themes/default.css'
 import 'ant-design-vue/dist/reset.css'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
-import { notification } from 'ant-design-vue'
+import { message, notification } from 'ant-design-vue'
 import { shortcutService } from './services/shortcutService'
 import { getDefaultBrandingConfig, loadBrandingConfig } from './utils/branding'
 import { createRendererLogger } from './utils/logger'
 import { useEditorConfigStore } from './store/editorConfig'
+import { applyTooltipDefaults } from './utils/tooltipDefaults'
 
 try {
   const paintObserver = new PerformanceObserver((list, observer) => {
@@ -44,6 +45,12 @@ void loadBrandingConfig().then((brandingConfig) => {
 notification.config({
   top: '30px'
 })
+// Keep toasts clear of the title bar and stop bursts from stacking down the window
+message.config({
+  top: '40px',
+  maxCount: 3
+})
+applyTooltipDefaults()
 // Import storage functions
 import * as storageState from './agent/storage/state'
 // Import IndexedDB migration listener

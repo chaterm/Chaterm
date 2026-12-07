@@ -65,7 +65,11 @@ vi.mock('ant-design-vue', () => ({
     success: vi.fn(),
     error: vi.fn(),
     config: vi.fn()
-  }
+  },
+  message: {
+    config: vi.fn()
+  },
+  Tooltip: { props: { mouseEnterDelay: {} } }
 }))
 
 // Mock i18n translations

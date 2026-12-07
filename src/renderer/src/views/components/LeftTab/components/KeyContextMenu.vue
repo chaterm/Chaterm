@@ -133,29 +133,31 @@ watch(
   position: fixed;
   z-index: 1000;
   background-color: var(--bg-color);
-  border-radius: 4px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  border: 1px solid var(--border-color-light);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
   min-width: 150px;
-  padding: 5px 0;
+  padding: 4px;
 }
 
 .context-menu-item {
   display: flex;
   align-items: center;
-  padding: 8px 16px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   color: var(--text-color);
-  transition: background-color 0.2s;
+  transition: background-color var(--motion-duration-base) var(--motion-ease);
 
   &:hover {
     background-color: var(--hover-bg-color);
   }
 
   &.delete {
-    color: #ff4d4f;
+    color: var(--error-color);
 
     &:hover {
-      background-color: rgba(255, 77, 79, 0.15);
+      background-color: color-mix(in srgb, var(--error-color) 15%, transparent);
     }
   }
 }

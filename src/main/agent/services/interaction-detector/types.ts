@@ -83,6 +83,8 @@ export interface CommandActivity {
   lastOutputAt: number | null
   /** False once the command has ended */
   running: boolean
+  /** Whether the command can be moved to the background */
+  canBackground?: boolean
 }
 
 /**

@@ -68,7 +68,7 @@ export interface QuickJumpSources {
 const RECENT_ROUTER_KEY = 'recent_connections'
 
 // Local shells use the loopback address, which says nothing about the target.
-const hostSubtitle = (node: QuickJumpHostNode): string => {
+export const hostSubtitle = (node: QuickJumpHostNode): string => {
   if (node.asset_type === 'shell') return ''
   const ip = node.ip || ''
   return node.username && ip ? `${node.username}@${ip}` : ip

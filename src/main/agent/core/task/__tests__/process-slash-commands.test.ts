@@ -66,6 +66,18 @@ describe('processSlashCommands', () => {
   })
 
   describe('built-in commands', () => {
+    it('should request a context truncation and expand /compact', async () => {
+      task.contextManager = { requestTruncation: vi.fn() }
+      const userContent: Anthropic.ContentBlockParam[] = [{ type: 'text', text: '/compact' }]
+      const contentParts: ContentPart[] = [{ type: 'chip', chipType: 'command', ref: { command: '/compact', label: '/compact' } }]
+
+      await task.processSlashCommands(userContent, contentParts)
+
+      expect(task.contextManager.requestTruncation).toHaveBeenCalledTimes(1)
+      expect((userContent[0] as Anthropic.TextBlockParam).text).toContain('压缩')
+      expect((userContent[0] as Anthropic.TextBlockParam).text).not.toContain('/compact')
+    })
+
     it('should expand /summary-to-doc command in standalone block', async () => {
       const userContent: Anthropic.ContentBlockParam[] = [{ type: 'text', text: '/summary-to-doc' }]
       const contentParts: ContentPart[] = [

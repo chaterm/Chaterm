@@ -75,7 +75,7 @@ const emit = defineEmits<{
     align-items: center;
     gap: 6px;
     padding: 0 10px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color-secondary, #8a94a6);
     cursor: pointer;
     border-right: 1px solid var(--border-color);
@@ -98,15 +98,15 @@ const emit = defineEmits<{
     background: var(--border-color);
 
     &--running {
-      background: #f59e0b;
+      background: var(--warning-color);
     }
 
     &--ok {
-      background: #22c55e;
+      background: var(--success-color);
     }
 
     &--error {
-      background: #ef4444;
+      background: var(--error-color);
     }
   }
 
@@ -121,7 +121,7 @@ const emit = defineEmits<{
     border: none;
     cursor: pointer;
     color: inherit;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
 
     &:hover {
       background: var(--active-bg-color);

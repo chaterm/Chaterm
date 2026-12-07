@@ -77,7 +77,9 @@ const emit = defineEmits<{
   background: var(--bg-color-secondary);
   border: 1px solid var(--border-color);
   border-bottom: none;
-  transition: all 0.2s ease;
+  transition:
+    background-color var(--motion-duration-base) var(--motion-ease),
+    border-color var(--motion-duration-base) var(--motion-ease);
   min-width: 120px;
   max-width: 200px;
 }
@@ -88,14 +90,14 @@ const emit = defineEmits<{
 
 .tab-item.active {
   background: var(--bg-color);
-  border-color: #1890ff;
+  border-color: var(--primary-color);
   border-bottom: 1px solid var(--bg-color);
   margin-bottom: -1px;
 }
 
 .tab-name {
   flex: 1;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -109,7 +111,7 @@ const emit = defineEmits<{
 .tab-close {
   margin-left: 4px;
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--motion-duration-base) var(--motion-ease);
 }
 
 .tab-item:hover .tab-close {

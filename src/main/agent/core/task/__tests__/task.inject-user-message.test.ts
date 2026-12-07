@@ -33,6 +33,7 @@ vi.mock('@api/index', () => ({
 }))
 
 import { Task } from '../index'
+import { BackgroundCommandRegistry } from '../background-commands'
 import { messagesEN } from '../messages'
 
 type Pending = { id: string; text: string; contentParts?: unknown[] }
@@ -47,6 +48,7 @@ const createTask = () => {
   task.nextUserInputContentParts = undefined
   task.messages = messagesEN
   task.remoteTerminalManager = { disposeAll: vi.fn() }
+  task.backgroundCommands = new BackgroundCommandRegistry()
   task.postMessageToWebview = vi.fn().mockResolvedValue(undefined)
   task.clearTodos = vi.fn().mockResolvedValue(undefined)
   task.saveUserMessage = vi.fn().mockResolvedValue(undefined)

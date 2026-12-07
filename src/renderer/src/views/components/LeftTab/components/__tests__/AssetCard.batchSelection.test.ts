@@ -4,7 +4,7 @@ import AssetCard from '../AssetCard.vue'
 import type { AssetNode } from '../../utils/types'
 
 vi.mock('@/locales', () => ({
-  default: { global: { t: (key: string) => key } }
+  default: { global: { t: (key: string) => key, locale: { value: 'en-US' } } }
 }))
 
 const asset: AssetNode = { key: 'host-key', uuid: 'host-uuid', title: 'Host', asset_type: 'person' }

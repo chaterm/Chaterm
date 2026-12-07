@@ -168,6 +168,33 @@ export function shouldOffload(content: string): boolean {
   return lineCount > offloadConfig.lineThreshold
 }
 
+const PREVIEW_HEAD_LINES = 20
+const PREVIEW_TAIL_LINES = 20
+const PREVIEW_PART_MAX_CHARS = 1000
+
+/**
+ * Build the text the model sees in place of an offloaded output: the first and last lines,
+ * and where to read the rest. Each part is capped in characters so one very long line stays bounded.
+ * @param content Full output that was written to the offload file
+ * @param docPath Offload reference the model can pass to read_file
+ */
+export function buildOffloadPreview(content: string, docPath: string): string {
+  const lines = content.split(/\r\n|\r|\n/)
+  const head = lines.slice(0, PREVIEW_HEAD_LINES).join('\n').slice(0, PREVIEW_PART_MAX_CHARS)
+  const tail = lines
+    .slice(Math.max(lines.length - PREVIEW_TAIL_LINES, PREVIEW_HEAD_LINES))
+    .join('\n')
+    .slice(-PREVIEW_PART_MAX_CHARS)
+
+  return [
+    `Output is too large to show in full (${lines.length} lines, ${content.length} characters). Preview of the beginning and the end:`,
+    head,
+    '[... middle part omitted ...]',
+    tail,
+    `Full output saved to ${docPath}. Read any part of it with read_file using offset and limit, or locate content with grep_search.`
+  ].join('\n')
+}
+
 /**
  * Delete offload directory for a task
  * @param taskId Task ID

@@ -1,9 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import TerminalComponent from '../terminal.vue'
+import { message } from 'ant-design-vue'
 import { userConfigStore } from '@/services/userConfigStoreService'
+import eventBus from '@/utils/eventBus'
+import { TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT } from '@/utils/terminalRuntimeConfig'
 
 const { mockGetConfig, mockSaveConfig } = vi.hoisted(() => ({
   mockGetConfig: vi.fn(),
@@ -17,6 +20,10 @@ vi.mock('vue-i18n', () => ({
 }))
 
 vi.mock('ant-design-vue', () => ({
+  message: {
+    success: vi.fn(),
+    error: vi.fn()
+  },
   notification: {
     success: vi.fn(),
     error: vi.fn()
@@ -70,7 +77,7 @@ describe('Terminal Settings Component', () => {
           'a-auto-complete': { template: '<input />' },
           'a-select-option': { template: '<div><slot /></div>' },
           'a-input-number': { template: '<input />' },
-          'a-switch': { template: '<button />' },
+          'a-switch': { name: 'ASwitch', props: ['checked'], emits: ['update:checked', 'change'], template: '<button />' },
           'a-button': { template: '<button><slot /></button>' },
           'a-modal': { template: '<div><slot /></div>' },
           'a-table': { template: '<div><slot /></div>' },
@@ -169,6 +176,97 @@ describe('Terminal Settings Component', () => {
         localEchoEnabled: true
       })
     )
+  })
+
+  it('defaults the status bar and notifications to on and automatic session logs to off', async () => {
+    wrapper = createWrapper()
+    await nextTick()
+    await nextTick()
+
+    const vm = wrapper.vm as any
+    expect(vm.userConfig.terminalStatusBar).toBe(true)
+    expect(vm.userConfig.terminalNotification).toBe(true)
+    expect(vm.userConfig.sessionLogAuto).toBe(false)
+  })
+
+  it('loads and saves the status bar, notification and session log settings', async () => {
+    mockGetConfig.mockResolvedValue({
+      fontSize: 12,
+      fontFamily: 'Menlo',
+      scrollBack: 1000,
+      cursorStyle: 'bar',
+      terminalStatusBar: false,
+      terminalNotification: false,
+      sessionLogAuto: true
+    })
+
+    wrapper = createWrapper()
+    await nextTick()
+    await nextTick()
+
+    const vm = wrapper.vm as any
+    expect(vm.userConfig.terminalStatusBar).toBe(false)
+    expect(vm.userConfig.terminalNotification).toBe(false)
+    expect(vm.userConfig.sessionLogAuto).toBe(true)
+
+    vi.mocked(userConfigStore.saveConfig).mockClear()
+    vm.userConfig.terminalStatusBar = true
+    await vm.saveConfig()
+
+    expect(userConfigStore.saveConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ terminalStatusBar: true, terminalNotification: false, sessionLogAuto: true })
+    )
+  })
+
+  it('defaults copyOnSelect and multilinePasteConfirm to on, and loads a stored off', async () => {
+    wrapper = createWrapper()
+    await nextTick()
+    await nextTick()
+    expect(wrapper.vm.userConfig.copyOnSelect).toBe(true)
+    expect(wrapper.vm.userConfig.multilinePasteConfirm).toBe(true)
+    wrapper.unmount()
+
+    mockGetConfig.mockResolvedValue({ fontSize: 12, copyOnSelect: false, multilinePasteConfirm: false })
+    wrapper = createWrapper()
+    await nextTick()
+    await nextTick()
+    expect(wrapper.vm.userConfig.copyOnSelect).toBe(false)
+    expect(wrapper.vm.userConfig.multilinePasteConfirm).toBe(false)
+  })
+
+  it('saves copyOnSelect and multilinePasteConfirm when their switches are toggled', async () => {
+    wrapper = createWrapper()
+    await nextTick()
+    await nextTick()
+    vi.mocked(userConfigStore.saveConfig).mockClear()
+
+    // Only the two v-model switches listen to update:checked; the others use @change.
+    for (const item of wrapper.findAllComponents({ name: 'ASwitch' })) {
+      await item.vm.$emit('update:checked', false)
+    }
+    await nextTick()
+
+    expect(wrapper.vm.userConfig.copyOnSelect).toBe(false)
+    expect(wrapper.vm.userConfig.multilinePasteConfirm).toBe(false)
+    expect(userConfigStore.saveConfig).toHaveBeenCalledWith(expect.objectContaining({ copyOnSelect: false, multilinePasteConfirm: false }))
+  })
+
+  it('mirrors a paste confirmation change made from the terminal', async () => {
+    wrapper = createWrapper()
+    // Listeners are registered only after the initial config load settles.
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    const onCalls = vi.mocked(eventBus.on).mock.calls as unknown as Array<[string, (changed: Record<string, unknown>) => void]>
+    const handler = onCalls.find(([event]) => event === TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT)![1]
+
+    handler({ fontSize: 14 })
+    expect(wrapper.vm.userConfig.multilinePasteConfirm).toBe(true)
+
+    handler({ multilinePasteConfirm: false })
+    expect(wrapper.vm.userConfig.multilinePasteConfirm).toBe(false)
+
+    wrapper.unmount()
+    expect(eventBus.off).toHaveBeenCalledWith(TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT, handler)
   })
 
   it('does not save the form defaults after the initial load fails', async () => {
@@ -295,5 +393,25 @@ describe('Terminal Settings Component', () => {
     vm.userConfig.fontFamily = 'My Local Mono'
     await vm.saveConfig()
     expect(userConfigStore.saveConfig).toHaveBeenCalledWith(expect.objectContaining({ fontFamily: 'My Local Mono' }))
+  })
+
+  it('reports adding a key to the SSH agent, and a failed add, as toasts', async () => {
+    wrapper = createWrapper()
+    await flushPromises()
+    const vm = wrapper.vm as any
+
+    vm.keyChainData = 'key-1'
+    await vm.addKey()
+    await flushPromises()
+    expect(message.success).toHaveBeenCalledWith('user.addSuccess')
+    expect(JSON.parse(vm.userConfig.sshAgentsMap)).toEqual(['key-1'])
+    expect(vm.keyChainData).toBeNull()
+
+    ;(window.api.addKey as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('agent not running'))
+    vm.keyChainData = 'key-2'
+    await vm.addKey()
+    await flushPromises()
+    expect(message.error).toHaveBeenCalledWith('user.addFailed')
+    expect(vm.keyChainData).toBeNull()
   })
 })

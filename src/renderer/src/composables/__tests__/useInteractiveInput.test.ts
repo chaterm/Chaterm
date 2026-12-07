@@ -50,6 +50,7 @@ describe('useInteractiveInput', () => {
       api: {
         submitInteraction: vi.fn(),
         cancelInteraction: vi.fn(),
+        backgroundCommand: vi.fn(),
         dismissInteraction: vi.fn(),
         suppressInteraction: vi.fn(),
         unsuppressInteraction: vi.fn(),
@@ -312,6 +313,23 @@ describe('useInteractiveInput', () => {
       wrapper.unmount()
 
       expect(cleanup).toHaveBeenCalled()
+    })
+  })
+
+  describe('backgroundCommand', () => {
+    it('returns the outcome reported by the main process', async () => {
+      vi.mocked(globalThis.window.api.backgroundCommand).mockResolvedValue({ success: false, error: 'shared shell' })
+      const hook = useInteractiveInput() as any
+
+      await expect(hook.backgroundCommand('cmd-1')).resolves.toEqual({ success: false, error: 'shared shell' })
+      expect(globalThis.window.api.backgroundCommand).toHaveBeenCalledWith('cmd-1')
+    })
+
+    it('reports a failed call as an unsuccessful outcome', async () => {
+      vi.mocked(globalThis.window.api.backgroundCommand).mockRejectedValue(new Error('ipc down'))
+      const hook = useInteractiveInput() as any
+
+      await expect(hook.backgroundCommand('cmd-1')).resolves.toEqual({ success: false, error: 'Error: ipc down' })
     })
   })
 

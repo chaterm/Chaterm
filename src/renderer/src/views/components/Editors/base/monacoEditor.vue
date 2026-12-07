@@ -439,7 +439,7 @@ onBeforeUnmount(() => {
   height: 22px;
   padding: 0 10px;
   border: 1px solid transparent;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   box-sizing: border-box;
   font-size: 0;
   line-height: 22px;
@@ -461,7 +461,7 @@ onBeforeUnmount(() => {
 }
 
 .monaco-editor-container :deep(.find-widget > .replace-part .replace-actions .button::after) {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 20px;
   white-space: nowrap;
 }

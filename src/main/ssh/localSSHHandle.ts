@@ -4,6 +4,7 @@ import * as os from 'os'
 import * as path from 'path'
 import * as fs from 'fs'
 import { getUserConfig } from '../agent/core/storage/state'
+import { findOnWindowsPath, toAbsoluteWindowsShell, windowsSystemCmd } from '../agent/integrations/local-terminal/windowsShell'
 import { createTerminalOutputBuffer, type TerminalOutputBuffer } from '../services/terminalOutputBuffer'
 import { enterpriseUsageStatsService } from '../services/enterpriseUsageStatsService'
 const localLogger = createLogger('terminal')
@@ -115,7 +116,7 @@ const getDefaultShell = (): string => {
   const platform = os.platform()
   switch (platform) {
     case 'win32':
-      return process.env.SHELL || findExecutable(['pwsh.exe', 'powershell.exe', 'cmd.exe']) || 'cmd.exe'
+      return process.env.SHELL || findExecutable(['pwsh.exe', 'powershell.exe', 'cmd.exe']) || windowsSystemCmd()
     case 'darwin':
       return process.env.SHELL || findExecutable(['/bin/zsh', '/bin/bash']) || '/bin/bash'
     case 'linux':
@@ -154,7 +155,9 @@ const buildLocalTerminalEnv = (overrides?: Record<string, string>): NodeJS.Proce
 }
 
 const createTerminal = async (config: LocalTerminalConfig): Promise<LocalTerminal> => {
-  const shell = config.shell || getDefaultShell()
+  const requestedShell = config.shell || getDefaultShell()
+  // A bare shell name on Windows would resolve against the terminal's working directory first.
+  const shell = os.platform() === 'win32' ? toAbsoluteWindowsShell(requestedShell, findExecutable) : requestedShell
   const cwd = config.cwd || os.homedir()
   const env = buildLocalTerminalEnv(config.env)
   const shellBase = path.basename(shell)
@@ -352,14 +355,10 @@ const findExecutable = (commands: string[]): string | null => {
           }
         }
 
-        try {
-          const { execSync } = require('child_process')
-          const result = execSync(`where ${cmd}`, { encoding: 'utf8', stdio: 'pipe' })
-          const firstPath = result.trim().split('\n')[0]
-          if (firstPath && fs.existsSync(firstPath)) {
-            return firstPath
-          }
-        } catch {}
+        const onPath = findOnWindowsPath(cmd)
+        if (onPath) {
+          return onPath
+        }
       } else {
         // Unix/Linux/macOS systems
         if (fs.existsSync(cmd) && fs.statSync(cmd).mode & parseInt('111', 8)) {

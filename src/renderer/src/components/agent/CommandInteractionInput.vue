@@ -586,17 +586,20 @@ function switchToOptions(): void {
   /* Updated to match AI Tab card style - solid background, no glassmorphism */
   background-color: var(--bg-color-secondary, #fafafa);
   border: 1px solid var(--border-color, #f0f0f0);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   padding: 16px;
   margin: 12px 0;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-  transition: all 0.3s ease;
+  box-shadow: var(--shadow-md);
+  transition:
+    background-color var(--motion-duration-slow) var(--motion-ease),
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease);
 }
 
 [data-theme='dark'] .command-interaction-input {
   background-color: var(--bg-color-elevated, #1f1f1f);
   border-color: var(--border-color, #303030);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-md);
 }
 
 .interaction-header {
@@ -621,7 +624,7 @@ function switchToOptions(): void {
 }
 
 .interaction-hint {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: 600;
   color: var(--text-color);
   line-height: 1.4;
@@ -640,18 +643,18 @@ function switchToOptions(): void {
   align-items: center;
   padding: 0 8px;
   font-family: monospace;
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   font-weight: 500;
   height: 22px;
-  border-radius: 4px;
-  background-color: rgba(255, 77, 79, 0.1);
-  border: 1px solid rgba(255, 77, 79, 0.2);
+  border-radius: var(--radius-sm);
+  background-color: color-mix(in srgb, var(--error-color) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--error-color) 20%, transparent);
   color: var(--error-color, #ff4d4f);
 }
 
 .header-cancel-btn:hover {
-  background-color: rgba(255, 77, 79, 0.2);
-  border-color: rgba(255, 77, 79, 0.4);
+  background-color: color-mix(in srgb, var(--error-color) 20%, transparent);
+  border-color: color-mix(in srgb, var(--error-color) 40%, transparent);
 }
 
 .more-btn {
@@ -664,7 +667,7 @@ function switchToOptions(): void {
 
 /* Common input styles */
 .interaction-input {
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   /* Ensure alignment with button */
   line-height: 1.5;
 }
@@ -689,7 +692,7 @@ function switchToOptions(): void {
 }
 
 .action-btn {
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   padding: 0 12px;
 }
 
@@ -705,7 +708,7 @@ function switchToOptions(): void {
 }
 
 .option-btn {
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   min-width: 80px;
   display: flex;
   align-items: center;
@@ -714,7 +717,7 @@ function switchToOptions(): void {
 }
 
 .key-hint {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   opacity: 0.8;
   font-weight: normal;
 }
@@ -746,7 +749,7 @@ function switchToOptions(): void {
   gap: 8px;
   padding: 8px;
   background-color: var(--bg-color-tertiary, rgba(0, 0, 0, 0.02));
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 [data-theme='dark'] .pager-toolbar {
@@ -761,9 +764,9 @@ function switchToOptions(): void {
   padding: 8px 12px;
   background-color: var(--error-bg-color, rgba(255, 77, 79, 0.1));
   border: 1px solid var(--error-border-color, rgba(255, 77, 79, 0.2));
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   margin-top: 12px;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   color: var(--error-color, #ff4d4f);
 }
 
@@ -777,7 +780,7 @@ function switchToOptions(): void {
   align-items: center;
   gap: 8px;
   padding: 12px 0;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   color: var(--text-color-secondary);
   justify-content: center;
 }
@@ -791,12 +794,12 @@ function switchToOptions(): void {
   justify-content: space-between;
   padding: 8px 12px;
   background-color: var(--warning-bg-color, rgba(250, 173, 20, 0.1));
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 .suppressed-text {
   color: var(--text-color-secondary);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 
 /* TUI Notice (External) */
@@ -807,9 +810,9 @@ function switchToOptions(): void {
   padding: 10px 16px;
   background-color: var(--warning-bg-color, rgba(250, 173, 20, 0.1));
   border: 1px solid var(--warning-border-color, rgba(250, 173, 20, 0.2));
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   margin: 12px 0;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   color: var(--warning-color, #faad14);
 }
 </style>

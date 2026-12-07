@@ -12,7 +12,9 @@ const i18n = createI18n({
       interaction: {
         inputCommand: 'Send input',
         inputPlaceholder: 'Enter input...',
-        cancelTip: 'Send Ctrl+C'
+        cancelTip: 'Send Ctrl+C',
+        background: 'Run in background',
+        backgroundTip: 'Stop waiting for this command'
       }
     }
   }
@@ -54,7 +56,13 @@ describe('CommandInputBar', () => {
 
   const submitInput = vi.fn()
 
-  const mountBar = (props: { startedAt: number; lastOutputAt: number | null; forceVisible?: boolean }) =>
+  const mountBar = (props: {
+    startedAt: number
+    lastOutputAt: number | null
+    forceVisible?: boolean
+    canBackground?: boolean
+    background?: (commandId: string) => Promise<{ success: boolean; error?: string }>
+  }) =>
     mount(CommandInputBar, {
       props: { commandId: 'cmd-1', submitInput, ...props },
       global: { plugins: [i18n], stubs }
@@ -74,6 +82,35 @@ describe('CommandInputBar', () => {
     await wrapper.setProps({ lastOutputAt: NOW + 10_000 })
     expect(wrapper.find('.command-input-bar').exists()).toBe(true)
     expect(focus).not.toHaveBeenCalled()
+  })
+
+  it('appears 30 seconds after the start for a command that can go to the background, even while it keeps printing', async () => {
+    const wrapper = mountBar({ startedAt: NOW - 29_000, lastOutputAt: NOW, canBackground: true })
+    expect(wrapper.find('.command-input-bar').exists()).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(wrapper.find('.command-input-bar').exists()).toBe(true)
+    expect(wrapper.find('.background-btn').exists()).toBe(true)
+  })
+
+  it('offers no background button when the command cannot go to the background', () => {
+    const wrapper = mountBar({ startedAt: NOW - 30_000, lastOutputAt: null })
+    expect(wrapper.find('.background-btn').exists()).toBe(false)
+  })
+
+  it('moves the command to the background and shows the reason when that fails', async () => {
+    const background = vi.fn().mockResolvedValue({ success: true })
+    const wrapper = mountBar({ startedAt: NOW - 30_000, lastOutputAt: null, canBackground: true, background })
+
+    await wrapper.get('.background-btn').trigger('click')
+    await flushPromises()
+    expect(background).toHaveBeenCalledWith('cmd-1')
+    expect(wrapper.find('.submit-error').exists()).toBe(false)
+
+    background.mockResolvedValueOnce({ success: false, error: 'Command context not found' })
+    await wrapper.get('.background-btn').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.submit-error').text()).toBe('Command context not found')
   })
 
   it('counts silence from the start when there is no output yet', () => {

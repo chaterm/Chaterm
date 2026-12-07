@@ -162,6 +162,24 @@ describe('sshHandle wakeup reuse policy', () => {
     vi.clearAllMocks()
   })
 
+  it('counts a connection for usage statistics unless it is a connection test', async () => {
+    const captureEvent = vi.fn()
+    vi.doMock('../../services/enterpriseUsageStatsService', () => ({
+      enterpriseUsageStatsService: { captureEvent }
+    }))
+    const { handlers } = await setupHandlers()
+    vi.doUnmock('../../services/enterpriseUsageStatsService')
+    const connectHandler = handlers.get('ssh:connect')
+    const event = { sender: { send: vi.fn() } }
+
+    const tested = await connectHandler!(event as any, { ...baseConnectionInfo('test-1'), source: 'connection-test', disablePoolReuse: true })
+    expect(tested).toMatchObject({ status: 'connected' })
+    expect(captureEvent).not.toHaveBeenCalled()
+
+    await connectHandler!(event as any, { ...baseConnectionInfo('session-1'), disablePoolReuse: true })
+    expect(captureEvent).toHaveBeenCalledOnce()
+  })
+
   it('does not reuse pooled connection when disablePoolReuse is true', async () => {
     const { handlers, createdClients } = await setupHandlers()
     const connectHandler = handlers.get('ssh:connect')

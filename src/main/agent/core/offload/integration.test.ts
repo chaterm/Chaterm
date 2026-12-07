@@ -1,5 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { writeToolOutput, readOffloadedFile, shouldOffload, listOffloadFiles, deleteOffloadDir, WriteOffloadResult } from './index'
+import {
+  buildOffloadPreview,
+  writeToolOutput,
+  readOffloadedFile,
+  shouldOffload,
+  listOffloadFiles,
+  deleteOffloadDir,
+  WriteOffloadResult
+} from './index'
 
 describe('Offload Integration Tests', () => {
   const testTaskId = 'integration-test-task-123'
@@ -121,6 +129,41 @@ describe('Offload Integration Tests', () => {
     it('should reject path traversal in readOffloadedFile', async () => {
       await expect(readOffloadedFile(testTaskId, '../../../etc/passwd')).rejects.toThrow(/outside task offload directory|Access denied/)
       await expect(readOffloadedFile(testTaskId, '..')).rejects.toThrow(/outside task offload directory|Access denied/)
+    })
+  })
+
+  describe('Preview of offloaded output', () => {
+    it('shows the first and last lines and where to read the rest', () => {
+      const output = Array.from({ length: 100 }, (_, i) => `line ${i + 1}`).join('\n')
+
+      const preview = buildOffloadPreview(output, '@offload/out.txt')
+      const lines = preview.split('\n')
+
+      expect(lines[0]).toBe(`Output is too large to show in full (100 lines, ${output.length} characters). Preview of the beginning and the end:`)
+      expect(lines.slice(1, 21)).toEqual(Array.from({ length: 20 }, (_, i) => `line ${i + 1}`))
+      expect(lines[21]).toBe('[... middle part omitted ...]')
+      expect(lines.slice(22, 42)).toEqual(Array.from({ length: 20 }, (_, i) => `line ${i + 81}`))
+      expect(lines[42]).toContain('Full output saved to @offload/out.txt')
+      expect(lines).toHaveLength(43)
+    })
+
+    it('does not repeat lines when the output is shorter than both parts together', () => {
+      const output = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n')
+
+      const preview = buildOffloadPreview(output, '@offload/out.txt')
+
+      for (let i = 1; i <= 30; i++) {
+        expect(preview.split('\n').filter((line) => line === `line ${i}`)).toHaveLength(1)
+      }
+    })
+
+    it('bounds the preview of a single very long line', () => {
+      const output = 'a'.repeat(50_000) + 'b'.repeat(50_000)
+
+      const preview = buildOffloadPreview(output, '@offload/out.txt')
+
+      expect(preview).toContain('\n' + 'a'.repeat(1000) + '\n')
+      expect(preview.length).toBeLessThan(1500)
     })
   })
 })

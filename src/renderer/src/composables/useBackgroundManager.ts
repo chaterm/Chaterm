@@ -50,6 +50,7 @@ export function useBackgroundManager() {
       configStore.updateBackgroundImage(bg.mode === 'image' ? bg.image : '')
       configStore.updateBackgroundOpacity(bg.opacity)
       configStore.updateBackgroundBrightness(bg.brightness)
+      configStore.updateBackgroundBlur(bg.blur ?? 0)
     } catch {
       // Silently ignore - will use default empty background
     }
@@ -70,6 +71,21 @@ export function useBackgroundManager() {
     const bgImage = resolveBackgroundImage(configStore.getUserConfig.background.image)
     if (bgImage) {
       const brightness = configStore.getUserConfig.background.brightness ?? 1.0
+      const blur = configStore.getUserConfig.background.blur ?? 0
+      if (blur > 0) {
+        // A blurred layer fades to transparent near its edges, so it is grown
+        // past the window by twice the radius to keep the faded part off screen.
+        const bleed = blur * 2
+        return {
+          backgroundImage: `url('${bgImage}')`,
+          opacity: 1,
+          filter: `brightness(${brightness}) blur(${blur}px)`,
+          top: `-${bleed}px`,
+          left: `-${bleed}px`,
+          width: `calc(100% + ${bleed * 2}px)`,
+          height: `calc(100% + ${bleed * 2}px)`
+        }
+      }
       return {
         backgroundImage: `url('${bgImage}')`,
         opacity: 1, // Background layer itself is fully opaque, opacity is applied to content layer via CSS variable

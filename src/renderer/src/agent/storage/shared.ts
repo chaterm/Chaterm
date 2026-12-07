@@ -115,6 +115,8 @@ export interface ApiHandlerOptions {
   bedrockModelInfo?: Partial<ModelInfo>
   thinkingBudgetTokens?: number
   reasoningEffort?: string
+  chatReasoningEffort?: string
+  chatFastMode?: boolean
   requestTimeoutMs?: number
   onRetryAttempt?: (attempt: number, maxRetries: number, delay: number, error: any) => void
   deepSeekApiKey?: string

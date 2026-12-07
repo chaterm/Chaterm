@@ -304,7 +304,7 @@ const onDrop = async (e: DragEvent) => {
     key: notificationKey,
     message: t('extensions.installing'),
     description: t('extensions.waitForInstall'),
-    icon: () => h(LoadingOutlined, { style: 'color: #1890ff' }),
+    icon: () => h(LoadingOutlined, { style: 'color: var(--primary-color)' }),
     placement: 'bottomRight',
     duration: 0
   })
@@ -690,6 +690,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background-color: var(--bg-color);
 }
 
 .panel_header {
@@ -697,7 +698,7 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 .panel_title {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: 600;
   color: var(--ant-text-color);
 }
@@ -731,7 +732,7 @@ onBeforeUnmount(() => {
   line-height: 1.5 !important;
   padding: 8px !important;
   margin-bottom: 4px !important;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   display: block;
 }
 
@@ -748,7 +749,7 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   margin-right: 12px;
   background: var(--bg-color-tertiary);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -767,7 +768,7 @@ onBeforeUnmount(() => {
 }
 
 .item_desc {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
   white-space: nowrap;
   overflow: hidden;
@@ -781,22 +782,11 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   z-index: 10;
 }
 
 .transparent-Input {
-  background-color: var(--bg-color-secondary) !important;
-  border: 1px solid var(--border-color) !important;
-
-  :deep(.ant-input) {
-    background-color: var(--bg-color-secondary) !important;
-    color: var(--text-color) !important;
-
-    &::placeholder {
-      color: var(--text-color-tertiary) !important;
-    }
-  }
   :deep(.ant-input-suffix) {
     color: var(--text-color-tertiary) !important;
   }
@@ -818,10 +808,10 @@ onBeforeUnmount(() => {
   }
 
   &.ant-btn.ant-btn-sm {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     height: 20px;
     padding: 0px 10px 20px 10px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
 
   &.icon_btn.ant-btn.ant-btn-sm {
@@ -857,7 +847,7 @@ onBeforeUnmount(() => {
 
 .item_name {
   flex: 1;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: 500;
   color: var(--text-color);
   white-space: nowrap;
@@ -870,8 +860,8 @@ onBeforeUnmount(() => {
   margin: 0;
   height: 20px;
   line-height: 18px;
-  font-size: 12px;
-  border-radius: 7px;
+  font-size: var(--font-size-xs);
+  border-radius: var(--radius-md);
   font-weight: normal;
   color: var(--text-color-tertiary);
   border-color: var(--text-color-quaternary);
