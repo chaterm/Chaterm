@@ -32,6 +32,7 @@ interface RunRow {
   finished_at: number | null
   error: string | null
   blocked_commands: string
+  result: string | null
 }
 
 // Runs kept per task; older ones are deleted when a new run is recorded.
@@ -59,6 +60,7 @@ const toRun = (row: RunRow): ScheduledTaskRun => ({
   startedAt: row.started_at,
   finishedAt: row.finished_at,
   error: row.error,
+  result: row.result,
   blockedCommands: JSON.parse(row.blocked_commands)
 })
 
@@ -125,13 +127,14 @@ export function startScheduledTaskRunLogic(db: Database.Database, scheduledTaskI
 export function finishScheduledTaskRunLogic(
   db: Database.Database,
   runId: string,
-  outcome: { status: ScheduledRunStatus; error?: string; blockedCommands: string[] },
+  outcome: { status: ScheduledRunStatus; error?: string; result?: string; blockedCommands: string[] },
   now = Date.now()
 ): void {
-  db.prepare('UPDATE scheduled_task_runs SET status = ?, finished_at = ?, error = ?, blocked_commands = ? WHERE id = ?').run(
+  db.prepare('UPDATE scheduled_task_runs SET status = ?, finished_at = ?, error = ?, result = ?, blocked_commands = ? WHERE id = ?').run(
     outcome.status,
     now,
     outcome.error ?? null,
+    outcome.result ?? null,
     JSON.stringify(outcome.blockedCommands),
     runId
   )

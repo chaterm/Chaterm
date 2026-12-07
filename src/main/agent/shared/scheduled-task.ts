@@ -47,6 +47,8 @@ export interface ScheduledTaskRun {
   startedAt: number
   finishedAt: number | null
   error: string | null
+  // The agent's report of a successful run.
+  result: string | null
   // Commands the unattended policy refused to run.
   blockedCommands: string[]
 }

@@ -1911,6 +1911,24 @@ export default {
       aiApprovalRequired: "Tâche IA en attente d'approbation"
     },
     noEvents: 'Aucun événement sélectionné',
+    guide: {
+      title: 'Guide de configuration',
+      addRobotTitle: 'Ajouter un robot au groupe',
+      addRobotDesc:
+        'Ajoutez un robot personnalisé à la discussion de groupe qui doit recevoir les notifications. Son emplacement sur chaque plateforme est indiqué ci-dessous.',
+      copyUrlTitle: "Copier l'URL du webhook",
+      copyUrlDesc: "Copiez l'URL du webhook du robot. Si la signature est activée sur un robot DingTalk ou Feishu, copiez aussi le secret.",
+      addChannelTitle: 'Ajouter un canal',
+      addChannelDesc: "Cliquez sur « Ajouter un canal », collez l'URL et sélectionnez les événements à recevoir.",
+      testTitle: 'Envoyer un test',
+      testDesc: 'Cliquez sur « Envoyer un test ». Le canal fonctionne lorsque le message arrive dans le groupe.',
+      path: {
+        wecom: '« ... » en haut à droite de la discussion de groupe > Message Push > Ajouter',
+        dingtalk: 'Paramètres du groupe > Bots > Ajouter un robot > Personnalisé',
+        feishu: 'Paramètres du groupe > Bots > Ajouter un bot > Bot personnalisé'
+      },
+      docs: 'Documentation officielle'
+    },
     test: 'Envoyer un test',
     testSent: 'Message de test envoyé',
     deleteConfirm: 'Supprimer le canal de notification « {name} » ?',
@@ -1931,6 +1949,11 @@ export default {
     minute: 'Minute',
     enabled: 'Activée',
     runHistory: 'Historique des exécutions',
+    tabSettings: 'Paramètres',
+    allStatuses: 'Tous les statuts',
+    statusLabel: 'Statut',
+    runTime: 'Début',
+    duration: 'Durée',
     noRuns: 'Aucune exécution pour le moment',
     model: 'Modèle',
     modelDefault: 'Modèle par défaut',
@@ -1950,6 +1973,12 @@ export default {
     lastRun: 'Dernière exécution',
     neverRun: 'pas encore exécutée',
     blockedCommands: '{count} commande(s) refusée(s)',
+    notifyNone:
+      "Aucun canal de notification n'est configuré : les résultats ne sont enregistrés que dans l'historique des exécutions. Configurez-en un pour les recevoir dans un groupe WeCom, DingTalk ou Feishu.",
+    notifyTo: 'Les résultats sont envoyés à : {names}',
+    notifySetup: 'Configurer les notifications',
+    showResult: 'Afficher le résultat',
+    hideResult: 'Masquer le résultat',
     runStarted: 'Exécution démarrée',
     operationFailed: "Échec de l'opération",
     templates: {
