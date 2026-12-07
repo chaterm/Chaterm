@@ -451,12 +451,11 @@
             <DeleteOutlined style="margin-right: 8px" /> {{ $t('common.delete') }}
           </v-contextmenu-item>
         </v-contextmenu>
-        <div
+        <EmptyState
           v-if="quickCommands.length === 0"
-          class="empty-state"
-        >
-          {{ $t('common.noData') }}
-        </div>
+          compact
+          :title="$t('common.noData')"
+        />
       </template>
     </div>
 
@@ -474,6 +473,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/global/empty-state/EmptyState.vue'
 import { ref, onMounted, onUnmounted, computed, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -648,11 +648,14 @@ onMounted(async () => {
 
   // Listen for macro recording limit events
   eventBus.on('macroRecordingLimitReached', handleMacroLimitReached)
+  // A quick command saved from a terminal selection
+  eventBus.on('snippetsChanged', refresh)
 })
 
 onUnmounted(() => {
   window.removeEventListener('click', closeContextMenu)
   eventBus.off('macroRecordingLimitReached', handleMacroLimitReached)
+  eventBus.off('snippetsChanged', refresh)
 })
 
 const openAddCommandDialog = () => {
@@ -1132,8 +1135,8 @@ const toggleMacroRecording = () => {
     align-items: center;
     justify-content: space-between;
     padding: 8px 12px;
-    background-color: rgba(255, 77, 79, 0.1);
-    border-bottom: 1px solid rgba(255, 77, 79, 0.3);
+    background-color: color-mix(in srgb, var(--error-color) 10%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--error-color) 30%, transparent);
 
     .recording-info {
       display: flex;
@@ -1145,38 +1148,38 @@ const toggleMacroRecording = () => {
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background-color: #ff4d4f;
+      background-color: var(--error-color);
       animation: blink 1s ease-in-out infinite;
     }
 
     .recording-text {
-      font-size: 12px;
-      color: #ff4d4f;
+      font-size: var(--font-size-xs);
+      color: var(--error-color);
       font-weight: 500;
     }
 
     .recording-divider {
       color: var(--text-secondary-color);
-      font-size: 12px;
+      font-size: var(--font-size-xs);
       opacity: 0.5;
     }
 
     .recording-count {
-      font-size: 11px;
+      font-size: var(--font-size-2xs);
       color: var(--text-secondary-color);
       position: relative;
       top: 2px;
     }
 
     .stop-btn {
-      color: #ff4d4f;
-      font-size: 12px;
+      color: var(--error-color);
+      font-size: var(--font-size-xs);
       padding: 2px 8px;
       height: auto;
       flex-shrink: 0;
 
       &:hover {
-        background-color: rgba(255, 77, 79, 0.2);
+        background-color: color-mix(in srgb, var(--error-color) 20%, transparent);
       }
     }
 
@@ -1206,7 +1209,7 @@ const toggleMacroRecording = () => {
 
     .group-title {
       font-weight: 600;
-      font-size: 14px;
+      font-size: var(--font-size-md);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -1215,7 +1218,7 @@ const toggleMacroRecording = () => {
 
     .title {
       font-weight: 600;
-      font-size: 14px;
+      font-size: var(--font-size-md);
     }
 
     .add-button {
@@ -1253,7 +1256,7 @@ const toggleMacroRecording = () => {
 
     .macro-btn {
       &.recording {
-        color: #ff4d4f;
+        color: var(--error-color);
         animation: pulse 1.5s ease-in-out infinite;
       }
     }
@@ -1273,7 +1276,7 @@ const toggleMacroRecording = () => {
     }
 
     .back-button {
-      font-size: 16px;
+      font-size: var(--font-size-lg);
       margin-left: -4px;
     }
 
@@ -1294,9 +1297,6 @@ const toggleMacroRecording = () => {
       border: 1px solid var(--border-color) !important;
 
       :deep(.ant-input) {
-        background-color: var(--bg-color-secondary) !important;
-        color: var(--text-color) !important;
-
         &::placeholder {
           color: var(--text-color-tertiary) !important;
         }
@@ -1318,7 +1318,7 @@ const toggleMacroRecording = () => {
     padding: 8px;
 
     .edit-panel-title {
-      font-size: 16px;
+      font-size: var(--font-size-lg);
       font-weight: 600;
       color: var(--text-color);
       margin-bottom: 16px;
@@ -1327,10 +1327,6 @@ const toggleMacroRecording = () => {
     }
 
     :deep(.ant-input) {
-      background-color: var(--bg-color-secondary);
-      border-color: var(--border-color);
-      color: var(--text-color);
-
       &::placeholder {
         color: var(--text-secondary-color);
       }
@@ -1340,27 +1336,17 @@ const toggleMacroRecording = () => {
       }
 
       &:focus {
-        background-color: var(--bg-color-secondary);
-        border-color: #1890ff;
-        box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+        border-color: var(--primary-color);
       }
     }
 
     :deep(.ant-select) {
-      .ant-select-selector {
-        background-color: var(--bg-color-secondary);
-        border-color: var(--border-color);
-        color: var(--text-color);
-      }
-
       &:hover .ant-select-selector {
         border-color: var(--border-color);
       }
 
       &.ant-select-focused .ant-select-selector {
-        background-color: var(--bg-color-secondary);
-        border-color: #1890ff;
-        box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+        border-color: var(--primary-color);
       }
 
       .ant-select-arrow {
@@ -1384,8 +1370,8 @@ const toggleMacroRecording = () => {
 
         &:focus {
           background-color: var(--bg-color-secondary);
-          border-color: #1890ff;
-          box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+          border-color: var(--primary-color);
+          box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent);
         }
       }
     }
@@ -1393,7 +1379,7 @@ const toggleMacroRecording = () => {
     .script-editor-container {
       display: flex;
       border: 1px solid var(--border-color);
-      border-radius: 6px;
+      border-radius: var(--radius-md);
       background-color: var(--bg-color-secondary);
       margin-bottom: 12px;
       overflow: hidden;
@@ -1412,7 +1398,7 @@ const toggleMacroRecording = () => {
           padding: 0 4px 0 6px;
           text-align: right;
           font-family: 'Consolas', 'Monaco', monospace;
-          font-size: 12px;
+          font-size: var(--font-size-xs);
           line-height: 20px;
           color: var(--text-secondary-color);
         }
@@ -1427,7 +1413,7 @@ const toggleMacroRecording = () => {
         background-color: transparent;
         color: var(--text-color);
         font-family: 'Consolas', 'Monaco', monospace;
-        font-size: 12px;
+        font-size: var(--font-size-xs);
         line-height: 20px;
         overflow: auto;
         white-space: pre;
@@ -1440,8 +1426,8 @@ const toggleMacroRecording = () => {
       }
 
       &:focus-within {
-        border-color: #1890ff;
-        box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent);
       }
     }
 
@@ -1465,19 +1451,19 @@ const toggleMacroRecording = () => {
 
         &:hover {
           background-color: var(--hover-bg-color);
-          border-color: #1890ff;
-          color: #1890ff;
+          border-color: var(--primary-color);
+          color: var(--primary-color);
         }
       }
 
       &.ant-btn-primary {
-        background-color: #1890ff;
-        border-color: #1890ff;
+        background-color: var(--primary-color);
+        border-color: var(--primary-color);
         color: #fff;
 
         &:hover {
-          background-color: #40a9ff;
-          border-color: #40a9ff;
+          background-color: var(--primary-color-hover);
+          border-color: var(--primary-color-hover);
         }
       }
     }
@@ -1487,12 +1473,14 @@ const toggleMacroRecording = () => {
     padding: 10px 12px;
     margin-bottom: 8px;
     background-color: var(--bg-color-secondary);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     cursor: pointer;
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    transition: all 0.2s ease;
+    transition:
+      background-color var(--motion-duration-base) var(--motion-ease),
+      border-color var(--motion-duration-base) var(--motion-ease);
     border: 1px solid transparent;
 
     &[draggable='true'] {
@@ -1513,7 +1501,7 @@ const toggleMacroRecording = () => {
         left: 0;
         right: 0;
         height: 2px;
-        background-color: #1890ff;
+        background-color: var(--primary-color);
         border-radius: 1px;
       }
 
@@ -1525,7 +1513,7 @@ const toggleMacroRecording = () => {
         transform: translateX(-50%);
         border-left: 6px solid transparent;
         border-right: 6px solid transparent;
-        border-bottom: 6px solid #1890ff;
+        border-bottom: 6px solid var(--primary-color);
       }
     }
 
@@ -1539,7 +1527,7 @@ const toggleMacroRecording = () => {
         left: 0;
         right: 0;
         height: 2px;
-        background-color: #1890ff;
+        background-color: var(--primary-color);
         border-radius: 1px;
       }
 
@@ -1551,7 +1539,7 @@ const toggleMacroRecording = () => {
         transform: translateX(-50%);
         border-left: 6px solid transparent;
         border-right: 6px solid transparent;
-        border-top: 6px solid #1890ff;
+        border-top: 6px solid var(--primary-color);
       }
     }
 
@@ -1561,13 +1549,13 @@ const toggleMacroRecording = () => {
     }
 
     &.editing {
-      border-color: #1890ff;
+      border-color: var(--primary-color);
       background-color: var(--bg-color);
       cursor: default;
 
       &:hover {
         background-color: var(--bg-color);
-        border-color: #1890ff;
+        border-color: var(--primary-color);
       }
     }
 
@@ -1580,7 +1568,7 @@ const toggleMacroRecording = () => {
     }
 
     .snippet-name {
-      font-size: 13px;
+      font-size: var(--font-size-sm);
       font-weight: 500;
       white-space: nowrap;
       overflow: hidden;
@@ -1597,7 +1585,7 @@ const toggleMacroRecording = () => {
       }
 
       .folder-icon {
-        font-size: 20px;
+        font-size: var(--font-size-xl);
         color: var(--text-secondary-color);
         margin-right: 6px;
       }
@@ -1608,7 +1596,7 @@ const toggleMacroRecording = () => {
         border: none;
         outline: none;
         color: var(--text-color);
-        font-size: 13px;
+        font-size: var(--font-size-sm);
         font-weight: 500;
         padding: 0;
 
@@ -1619,7 +1607,7 @@ const toggleMacroRecording = () => {
     }
 
     .snippet-preview {
-      font-size: 11px;
+      font-size: var(--font-size-2xs);
       color: var(--text-secondary-color);
       white-space: nowrap;
       overflow: hidden;
@@ -1628,11 +1616,11 @@ const toggleMacroRecording = () => {
     }
 
     .group-count {
-      font-size: 12px;
+      font-size: var(--font-size-xs);
       color: var(--text-secondary-color);
       padding: 2px 8px;
       background-color: var(--bg-color);
-      border-radius: 12px;
+      border-radius: var(--radius-xl);
       min-width: 24px;
       text-align: center;
       align-self: center;
@@ -1651,7 +1639,7 @@ const toggleMacroRecording = () => {
 
     .snippet-actions {
       opacity: 0;
-      transition: opacity 0.2s ease;
+      transition: opacity var(--motion-duration-base) var(--motion-ease);
       color: var(--text-secondary-color);
       display: flex;
       align-items: center;
@@ -1659,15 +1647,18 @@ const toggleMacroRecording = () => {
 
       .action-btn {
         padding: 4px;
-        border-radius: 4px;
+        border-radius: var(--radius-sm);
         display: flex;
         align-items: center;
         justify-content: center;
-        transition: all 0.01s;
+        transition:
+          color 0.01s,
+          background-color 0.01s,
+          transform 0.01s;
 
         &:hover {
           background-color: var(--hover-bg-color);
-          color: #1890ff;
+          color: var(--primary-color);
         }
 
         &:active {
@@ -1683,18 +1674,21 @@ const toggleMacroRecording = () => {
 
       .action-btn {
         padding: 4px;
-        border-radius: 4px;
+        border-radius: var(--radius-sm);
         display: flex;
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        transition: all 0.2s;
+        transition:
+          color var(--motion-duration-base) var(--motion-ease),
+          background-color var(--motion-duration-base) var(--motion-ease),
+          transform var(--motion-duration-base) var(--motion-ease);
         color: var(--text-secondary-color);
 
         &.confirm {
           &:hover {
             background-color: #f6ffed;
-            color: #52c41a;
+            color: var(--success-color);
           }
         }
 
@@ -1715,13 +1709,6 @@ const toggleMacroRecording = () => {
       opacity: 1;
     }
   }
-
-  .empty-state {
-    text-align: center;
-    padding: 40px 0;
-    color: var(--text-secondary-color);
-    font-size: 13px;
-  }
 }
 
 .panel_header {
@@ -1734,7 +1721,7 @@ const toggleMacroRecording = () => {
   align-items: center;
   gap: 8px;
   color: var(--text-secondary-color);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .command-reveal-button.ant-btn {
@@ -1742,7 +1729,7 @@ const toggleMacroRecording = () => {
   align-items: center;
   gap: 4px;
   color: var(--text-secondary-color);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 
   &:hover,
   &:active {
@@ -1757,118 +1744,16 @@ const toggleMacroRecording = () => {
 }
 
 .panel_title {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: 600;
   color: var(--text-color);
 }
 
-// Theme adaptation for modal components
-.commandDialog {
-  :deep(.ant-modal-content) {
-    background-color: var(--bg-color);
-    color: var(--text-color);
-  }
-
-  :deep(.ant-modal-header) {
-    background-color: var(--bg-color);
-    border-bottom-color: var(--border-color);
-  }
-
-  :deep(.ant-modal-title) {
-    color: var(--text-color);
-  }
-
-  :deep(.ant-modal-close) {
-    color: var(--text-secondary-color);
-
-    &:hover {
-      color: var(--text-color);
-    }
-  }
-
-  :deep(.ant-modal-body) {
-    background-color: var(--bg-color);
-  }
-
-  :deep(.ant-modal-footer) {
-    background-color: var(--bg-color);
-    border-top-color: var(--border-color);
-  }
-
-  // Input theme
-  :deep(.ant-input) {
-    background-color: var(--bg-color-secondary);
-    border-color: var(--border-color);
-    color: var(--text-color);
-
-    &::placeholder {
-      color: var(--text-secondary-color);
-    }
-
-    &:hover {
-      border-color: var(--border-color);
-    }
-
-    &:focus {
-      background-color: var(--bg-color-secondary);
-      border-color: #1890ff;
-      box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
-    }
-  }
-
-  // Textarea theme
-  :deep(.ant-input-textarea) {
-    .ant-input {
-      background-color: var(--bg-color-secondary);
-      border-color: var(--border-color);
-      color: var(--text-color);
-
-      &::placeholder {
-        color: var(--text-secondary-color);
-      }
-
-      &:hover {
-        border-color: var(--border-color);
-      }
-
-      &:focus {
-        background-color: var(--bg-color-secondary);
-        border-color: #1890ff;
-        box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
-      }
-    }
-  }
-
-  // Button theme
-  :deep(.ant-btn-default) {
-    background-color: var(--bg-color-secondary);
-    border-color: var(--border-color);
-    color: var(--text-color);
-
-    &:hover {
-      background-color: var(--hover-bg-color);
-      border-color: #1890ff;
-      color: #1890ff;
-    }
-  }
-
-  :deep(.ant-btn-primary) {
-    background-color: #1890ff;
-    border-color: #1890ff;
-    color: #fff;
-
-    &:hover {
-      background-color: #40a9ff;
-      border-color: #40a9ff;
-    }
-  }
-}
-
 .script-help {
   background: var(--bg-color-secondary, #f8f9fa);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-color, #e1e1e1);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 1.4;
 
   .help-header {
@@ -1879,21 +1764,21 @@ const toggleMacroRecording = () => {
     padding: 12px 16px;
     color: var(--text-color);
     border-bottom: 1px solid var(--border-color, #e1e1e1);
-    transition: background-color 0.2s ease;
+    transition: background-color var(--motion-duration-base) var(--motion-ease);
 
     &:hover {
       background-color: var(--bg-color-tertiary, rgba(0, 0, 0, 0.02));
     }
 
     .help-title {
-      font-size: 14px;
+      font-size: var(--font-size-md);
       font-weight: 600;
       color: var(--text-color, #333);
     }
 
     .toggle-icon {
-      font-size: 12px;
-      transition: transform 0.3s ease;
+      font-size: var(--font-size-xs);
+      transition: transform var(--motion-duration-slow) var(--motion-ease);
       color: var(--text-color-secondary, #666);
     }
   }
@@ -1927,23 +1812,23 @@ const toggleMacroRecording = () => {
 
     strong {
       color: var(--text-color, #333);
-      font-size: 12px;
+      font-size: var(--font-size-xs);
       display: block;
       margin-bottom: 4px;
     }
 
     span {
       color: var(--text-color-secondary, #666);
-      font-size: 11px;
+      font-size: var(--font-size-2xs);
     }
 
     code {
       background: var(--bg-color-quaternary, #f0f0f0);
       padding: 2px 4px;
-      border-radius: 3px;
+      border-radius: var(--radius-sm);
       font-family: 'Consolas', 'Monaco', monospace;
-      font-size: 11px;
-      color: #1890ff;
+      font-size: var(--font-size-2xs);
+      color: var(--primary-color);
       margin: 0 2px;
     }
 
@@ -1956,9 +1841,9 @@ const toggleMacroRecording = () => {
       code {
         background: var(--bg-color-quaternary, #f8f9fa);
         padding: 2px 6px;
-        border-radius: 3px;
+        border-radius: var(--radius-sm);
         font-family: 'Consolas', 'Monaco', monospace;
-        font-size: 10px;
+        font-size: var(--font-size-3xs);
         color: var(--text-color, #333);
         border: 1px solid var(--border-color, #e1e1e1);
       }
@@ -1972,27 +1857,27 @@ const toggleMacroRecording = () => {
     margin-bottom: 8px;
 
     span {
-      font-size: 12px;
+      font-size: var(--font-size-xs);
       font-weight: 600;
       color: var(--text-color, #333);
     }
 
     .copy-btn {
-      background: #1890ff;
+      background: var(--primary-color);
       color: white;
       border: none;
       padding: 4px 8px;
-      border-radius: 3px;
-      font-size: 11px;
+      border-radius: var(--radius-sm);
+      font-size: var(--font-size-2xs);
       cursor: pointer;
-      transition: all 0.2s ease;
+      transition: background-color var(--motion-duration-base) var(--motion-ease);
 
       &:hover {
-        background: #40a9ff;
+        background: var(--primary-color-hover);
       }
 
       &.copied {
-        background: #52c41a;
+        background: var(--success-color);
       }
     }
   }
@@ -2001,9 +1886,9 @@ const toggleMacroRecording = () => {
     background: var(--bg-color-quaternary, #2d3748);
     color: var(--text-color, #333);
     padding: 12px 2px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-family: 'Consolas', 'Monaco', monospace;
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     line-height: 1.6;
     margin: 0;
     overflow-x: auto;
@@ -2028,7 +1913,7 @@ const toggleMacroRecording = () => {
 .macro-save-content {
   .macro-info {
     margin-top: 8px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-secondary-color);
   }
 }
@@ -2045,42 +1930,6 @@ const toggleMacroRecording = () => {
     padding: 5px 8px !important;
     min-height: 26px;
     line-height: 1.5;
-  }
-}
-
-// Theme adaptation for modals and dropdowns
-.ant-modal-wrap {
-  .ant-modal {
-    .ant-modal-content {
-      background-color: var(--bg-color);
-      color: var(--text-color);
-    }
-
-    .ant-modal-header {
-      background-color: var(--bg-color);
-      border-bottom-color: var(--border-color);
-    }
-
-    .ant-modal-title {
-      color: var(--text-color);
-    }
-
-    .ant-modal-close {
-      color: var(--text-secondary-color);
-
-      &:hover {
-        color: var(--text-color);
-      }
-    }
-
-    .ant-modal-body {
-      background-color: var(--bg-color);
-    }
-
-    .ant-modal-footer {
-      background-color: var(--bg-color);
-      border-top-color: var(--border-color);
-    }
   }
 }
 </style>

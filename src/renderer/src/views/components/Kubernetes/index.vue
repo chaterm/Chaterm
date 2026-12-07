@@ -24,10 +24,12 @@
       @close="clearError"
     />
 
-    <a-spin
-      :spinning="loading"
-      tip="Loading contexts..."
-    >
+    <SkeletonRows
+      v-if="loading && !hasContexts"
+      :label="t('ai.loading')"
+      :rows="4"
+    />
+    <template v-else>
       <div
         v-if="hasContexts"
         class="contexts-list"
@@ -89,11 +91,12 @@
           <CloudServerOutlined style="font-size: 64px; color: #ccc" />
         </template>
       </a-empty>
-    </a-spin>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
+import SkeletonRows from '@/components/global/skeleton/SkeletonRows.vue'
 import { onMounted, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { message } from 'ant-design-vue'
@@ -162,7 +165,7 @@ onMounted(async () => {
 
 .contexts-list {
   background-color: var(--bg-color-secondary);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 8px;
 }
 
@@ -172,7 +175,7 @@ onMounted(async () => {
 }
 
 .context-info {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color-secondary);
 }
 
@@ -184,7 +187,7 @@ onMounted(async () => {
   background-color: var(--bg-color);
   margin-bottom: 8px;
   padding: 12px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-color);
 }
 

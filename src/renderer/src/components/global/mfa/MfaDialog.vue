@@ -87,7 +87,7 @@ const getErrorMessage = () => {
 
 .prompt-text {
   color: var(--text-color-secondary-light);
-  font-size: 14px;
+  font-size: var(--font-size-md);
   text-align: center;
   white-space: pre-wrap;
 }
@@ -100,7 +100,7 @@ const getErrorMessage = () => {
 
 .timer-text {
   color: var(--text-color-secondary-light);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   font-weight: normal;
 }
 
@@ -112,11 +112,11 @@ const getErrorMessage = () => {
   }
 
   .prompt-text {
-    font-size: 13px;
+    font-size: var(--font-size-sm);
   }
 
   .timer-text {
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 }
 </style>
@@ -125,17 +125,12 @@ const getErrorMessage = () => {
 /* Use global style so it works with teleported AntD modal */
 .mfa-modal .ant-modal-content {
   background-color: var(--bg-color-secondary) !important;
-  color: var(--text-color) !important;
   border: 1px solid var(--border-color-light) !important;
 }
 
 .mfa-modal .ant-modal-header {
   background-color: var(--bg-color-secondary) !important;
   border-bottom: 1px solid var(--border-color-light) !important;
-}
-
-.mfa-modal .ant-modal-title {
-  color: var(--text-color) !important;
 }
 
 .mfa-modal .ant-modal-close,

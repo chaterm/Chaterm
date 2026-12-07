@@ -158,10 +158,6 @@ describe('K8s Cluster Config Component', () => {
             props: ['type', 'loading'],
             inheritAttrs: true
           },
-          'a-spin': {
-            template: '<div class="a-spin"><slot /></div>',
-            props: ['spinning']
-          },
           'a-empty': {
             template: '<div class="a-empty">{{ description }}</div>',
             props: ['description']
@@ -573,12 +569,39 @@ describe('K8s Cluster Config Component', () => {
   })
 
   describe('Loading State', () => {
-    it('should show loading spinner when loading', () => {
+    it('should show placeholder rows while the first cluster load is pending', () => {
+      mockK8sStore.loading = true
+      mockK8sStore.clusters = []
+      wrapper = createWrapper()
+
+      const localList = wrapper.findAll('.cluster-list')[0]
+      expect(localList.find('.skeleton-rows').exists()).toBe(true)
+      expect(localList.find('.a-empty').exists()).toBe(false)
+    })
+
+    it('should keep the cluster list visible while it refreshes', () => {
       mockK8sStore.loading = true
       wrapper = createWrapper()
 
-      const spin = wrapper.find('.a-spin')
-      expect(spin.exists()).toBe(true)
+      const localList = wrapper.findAll('.cluster-list')[0]
+      expect(localList.find('.skeleton-rows').exists()).toBe(false)
+      expect(localList.findAll('.cluster-item').length).toBeGreaterThan(0)
+    })
+
+    it('should show placeholder rows on the JumpServer tab until bastions load', async () => {
+      let resolveRoute: (value: unknown) => void = () => {}
+      ;(window as any).api = { getLocalAssetRoute: vi.fn(() => new Promise((resolve) => (resolveRoute = resolve))) }
+      wrapper = createWrapper()
+      await nextTick()
+
+      const bastionList = () => wrapper.findAll('.cluster-list')[1]
+      expect(bastionList().find('.skeleton-rows').exists()).toBe(true)
+
+      resolveRoute({ data: { routers: [] } })
+      await nextTick()
+      await nextTick()
+      expect(bastionList().find('.skeleton-rows').exists()).toBe(false)
+      delete (window as any).api
     })
   })
 })

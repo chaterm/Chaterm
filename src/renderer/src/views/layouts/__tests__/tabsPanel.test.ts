@@ -39,6 +39,13 @@ vi.mock('@views/components/LeftTab/config/userConfig.vue', () => ({
   }
 }))
 
+vi.mock('@views/components/Notification/NotificationConfig.vue', () => ({
+  default: {
+    name: 'NotificationConfig',
+    template: '<div class="notification-config-mock">Notification Config</div>'
+  }
+}))
+
 vi.mock('@views/components/LeftTab/config/assetConfig.vue', () => ({
   default: {
     name: 'AssetConfig',
@@ -123,15 +130,6 @@ vi.mock('@/components/global/onboarding/OnboardingGuide.vue', () => ({
   default: {
     name: 'OnboardingGuide',
     template: '<div class="onboarding-guide-mock">Onboarding Guide</div>'
-  }
-}))
-
-// Mock vuedraggable with slot support
-vi.mock('vuedraggable', () => ({
-  default: {
-    name: 'Draggable',
-    template: '<div class="draggable-mock"><slot name="item" v-for="item in modelValue" :element="item" /></div>',
-    props: ['modelValue', 'group', 'animation', 'handle', 'itemKey']
   }
 }))
 
@@ -272,8 +270,80 @@ describe('TabsPanel Component', () => {
 
     it('should not render when tab id is empty', () => {
       wrapper = createWrapper({ id: '' })
-      expect(wrapper.find('.tabs-bar').exists()).toBe(false)
       expect(wrapper.find('.tabs-content').exists()).toBe(false)
+    })
+  })
+
+  describe('Terminal activity hints', () => {
+    const mountSshTab = (panelVisible: boolean) => {
+      const tabElement = document.createElement('div')
+      let onVisibilityChange: () => void = () => {}
+      const dispose = vi.fn()
+      const api = {
+        id: 'panel-1',
+        isActive: false,
+        isVisible: panelVisible,
+        onDidActiveChange: vi.fn(),
+        onDidVisibilityChange: vi.fn((cb: () => void) => {
+          onVisibilityChange = cb
+          return { dispose }
+        })
+      }
+      wrapper = mount(TabsPanelComponent, {
+        global: { plugins: [pinia], mocks: { $t: mockT } },
+        props: {
+          params: {
+            params: { id: 'tab-1', title: 'web-01', content: 'ssh', organizationId: 'personal', ip: '10.0.0.8', data: {} },
+            api,
+            containerApi: { getPanel: vi.fn(() => ({ view: { tab: { element: tabElement } } })) }
+          } as any
+        }
+      })
+      return { tabElement, api, dispose, showPanel: () => onVisibilityChange() }
+    }
+
+    it('marks the tab of a hidden terminal and clears the mark when it is shown', async () => {
+      vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+      const { tabElement, api, showPanel } = mountSshTab(false)
+
+      wrapper.findComponent({ name: 'SshConnect' }).vm.$emit('terminalActivity', { kind: 'bell' })
+      await nextTick()
+      expect(tabElement.classList.contains('has-terminal-activity')).toBe(true)
+
+      api.isVisible = true
+      showPanel()
+      expect(tabElement.classList.contains('has-terminal-activity')).toBe(false)
+    })
+
+    it('sends a system notification for a finished command while the window is in the background', async () => {
+      const NotificationMock = vi.fn()
+      vi.stubGlobal('Notification', NotificationMock)
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+      const { tabElement } = mountSshTab(true)
+
+      wrapper.findComponent({ name: 'SshConnect' }).vm.$emit('terminalActivity', { kind: 'commandDone', command: 'make build', durationMs: 65_000 })
+      await nextTick()
+
+      expect(NotificationMock).toHaveBeenCalledWith('web-01', { body: 'term.commandFinished' })
+      expect(tabElement.classList.contains('has-terminal-activity')).toBe(true)
+
+      // Returning to the window clears the mark of the visible panel.
+      hasFocus.mockReturnValue(true)
+      window.dispatchEvent(new Event('focus'))
+      expect(tabElement.classList.contains('has-terminal-activity')).toBe(false)
+      vi.unstubAllGlobals()
+    })
+
+    it('stops listening for visibility and focus changes on unmount', () => {
+      vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+      const { tabElement, dispose } = mountSshTab(true)
+      tabElement.classList.add('has-terminal-activity')
+
+      wrapper.unmount()
+      window.dispatchEvent(new Event('focus'))
+
+      expect(dispose).toHaveBeenCalledTimes(1)
+      expect(tabElement.classList.contains('has-terminal-activity')).toBe(true)
     })
   })
 
@@ -315,6 +385,11 @@ describe('TabsPanel Component', () => {
     it('should render UserConfig when content is userConfig', () => {
       wrapper = createWrapper({ content: 'userConfig', organizationId: '' })
       expect(wrapper.html()).toContain('User Config')
+    })
+
+    it('should render NotificationConfig when content is notificationConfig', () => {
+      wrapper = createWrapper({ content: 'notificationConfig', organizationId: '' })
+      expect(wrapper.html()).toContain('Notification Config')
     })
 
     it('should render AssetConfig when content is assetConfig', () => {
@@ -425,71 +500,6 @@ describe('TabsPanel Component', () => {
 
       // The component checks isTransparent computed property
       // Note: This test checks the logic, actual class application depends on store setup
-    })
-  })
-
-  describe('Tab Behavior', () => {
-    it('should emit change-tab when tab title is clicked', async () => {
-      wrapper = createWrapper()
-
-      // Find tab title element and trigger click
-      const tabTitle = wrapper.find('.tab-title')
-      if (tabTitle.exists()) {
-        await tabTitle.trigger('click')
-        await nextTick()
-        // Verify event was emitted
-        expect(wrapper.emitted('change-tab')).toBeTruthy()
-        expect(wrapper.emitted('change-tab')?.[0]).toEqual(['test-tab-1'])
-      }
-    })
-
-    it('should emit close-tab when close button is clicked', async () => {
-      wrapper = createWrapper()
-
-      // Find close button and trigger click
-      const closeBtn = wrapper.find('.close-btn')
-      if (closeBtn.exists()) {
-        await closeBtn.trigger('click')
-        await nextTick()
-        // Verify event was emitted
-        expect(wrapper.emitted('close-tab')).toBeTruthy()
-        expect(wrapper.emitted('close-tab')?.[0]).toEqual(['test-tab-1'])
-      }
-    })
-
-    it('should have close button rendered in draggable tab structure', () => {
-      wrapper = createWrapper()
-      // The close button is within the draggable structure
-      // Since we're mocking draggable, we just verify the component structure
-      const vm = wrapper.vm as any
-      expect(vm.localTab).toBeDefined()
-      expect(vm.localTab.id).toBe('test-tab-1')
-    })
-
-    it('should display original title when tab has ip', () => {
-      wrapper = createWrapper({
-        title: 'Production Server',
-        ip: '192.168.1.1',
-        organizationId: 'org-123'
-      })
-
-      const tabTitle = wrapper.find('.tab-title')
-      if (tabTitle.exists()) {
-        expect(tabTitle.text()).toBe('Production Server')
-      }
-    })
-
-    it('should display translated title when tab has no ip', () => {
-      wrapper = createWrapper({
-        title: 'userConfig',
-        ip: '',
-        organizationId: ''
-      })
-
-      const tabTitle = wrapper.find('.tab-title')
-      if (tabTitle.exists()) {
-        expect(tabTitle.text()).toBe('User Config')
-      }
     })
   })
 
@@ -811,58 +821,6 @@ describe('TabsPanel Component', () => {
       const result = await vm.getTerminalOutputContent('test-tab')
 
       expect(result).toContain('Error retrieving output from sshConnect component')
-    })
-  })
-
-  describe('Context Menu', () => {
-    it('should show context menu on right click', async () => {
-      wrapper = createWrapper()
-      const vm = wrapper.vm as any
-
-      const tabItem = wrapper.find('.tab-item')
-      if (tabItem.exists()) {
-        const mockEvent = {
-          preventDefault: vi.fn(),
-          clientX: 100,
-          clientY: 200
-        } as any
-
-        vm.showContextMenu(mockEvent, vm.localTab)
-        await nextTick()
-
-        expect(vm.contextMenu.visible).toBe(true)
-        expect(vm.contextMenu.targetTab).toBe(vm.localTab)
-      }
-    })
-
-    it('should adjust context menu position when near screen edge', async () => {
-      wrapper = createWrapper()
-      const vm = wrapper.vm as any
-
-      // Mock window dimensions
-      Object.defineProperty(window, 'innerWidth', {
-        writable: true,
-        configurable: true,
-        value: 800
-      })
-      Object.defineProperty(window, 'innerHeight', {
-        writable: true,
-        configurable: true,
-        value: 600
-      })
-
-      const mockEvent = {
-        preventDefault: vi.fn(),
-        clientX: 750, // Near right edge
-        clientY: 500 // Near bottom edge
-      } as any
-
-      vm.showContextMenu(mockEvent, vm.localTab)
-      await nextTick()
-
-      // Menu position should be adjusted
-      expect(vm.contextMenu.x).toBeLessThan(750)
-      expect(vm.contextMenu.y).toBeLessThan(500)
     })
   })
 

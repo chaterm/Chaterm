@@ -145,6 +145,7 @@
             data-onboarding-id="left-module-switcher"
           >
             <LeftTab
+              :current-menu="currentMenu"
               @toggle-menu="toggleMenu"
               @open-user-tab="openUserTab"
             ></LeftTab>
@@ -205,6 +206,8 @@
                   :get-active-dock-terminal-tab-id="getActiveDockTerminalTabId"
                 />
                 <KnowledgeCenter v-else-if="currentMenu == 'knowledgecenter'" />
+                <SkillsPanel v-else-if="currentMenu == 'skills'" />
+                <ScheduledTaskPanel v-else-if="currentMenu == 'scheduledtasks'" />
                 <K8sTerminal v-else-if="currentMenu == 'k8s-explorer' || currentMenu == 'kubernetes'" />
 
                 <ExtensionViewHost
@@ -365,12 +368,14 @@ import Assets from '@views/components/Assets/index.vue'
 import Database from '@views/components/Database/index.vue'
 import Snippets from '@views/components/LeftTab/config/snippets.vue'
 import KnowledgeCenter from '@views/components/KnowledgeCenter/KnowledgeCenter.vue'
+import SkillsPanel from '@views/components/Skills/SkillsPanel.vue'
+import ScheduledTaskPanel from '@views/components/ScheduledTasks/ScheduledTaskPanel.vue'
 import K8sTerminal from '@views/k8s/terminal/index.vue'
 import AgentsSidebar from '@views/components/AgentsSidebar/index.vue'
 import TabsPanel from './tabsPanel.vue'
 import ExtensionViewHost from './ExtensionViewHost.vue'
 import EditorActions from './components/EditorActions.vue'
-import { getDockTerminalTabId, getMenuForDockBackedUserTab } from './terminalLayoutNavigation'
+import { activateAdjacentPanelOnClose, getDockTerminalTabId, getMenuForDockBackedUserTab } from './terminalLayoutNavigation'
 import { getSqueezedLeftSidebarWidthPx } from './aiSidebarSqueeze'
 import { v4 as uuidv4 } from 'uuid'
 import { userInfoStore } from '@/store'
@@ -379,6 +384,7 @@ import { useDatabaseWorkspaceStore } from '@/store/databaseWorkspaceStore'
 import { useOnboardingStore } from '@/store/onboardingStore'
 import { useQuickCommandPrivacyStore } from '@/store/quickCommandPrivacyStore'
 import eventBus from '@/utils/eventBus'
+import { decorateTabWithColorTag } from '@/utils/tabColorTag'
 import { getActualTheme, initializeThemeFromDatabase } from '@/utils/themeUtils'
 import { componentInstances, inputManager, isGlobalInput, isShowCommandBar } from '@renderer/views/components/Ssh/utils/termInputManager'
 import { getSshConnectionId } from '@renderer/views/components/Ssh/utils/sshConnectionRegistry'
@@ -433,11 +439,9 @@ const isSkippedLogin = computed(() => {
 })
 const watermarkContent = reactive({
   content: computed(() => {
-    if (!showWatermark.value) {
+    // A guest has no identity to trace, so a "Guest User" watermark only adds noise.
+    if (!showWatermark.value || isSkippedLogin.value) {
       return ['']
-    }
-    if (isSkippedLogin.value) {
-      return ['Guest User']
     }
     return [userInfoStore().userInfo.name, userInfoStore().userInfo.email]
   }),
@@ -1053,6 +1057,12 @@ onMounted(async () => {
   nextTick(() => {
     updateLeftSidebarMinSize()
     if (props.currentMode === 'terminal') {
+      // The initial percentage is a placeholder: open at the default pixel width so the
+      // sidebar is not wider on a larger window.
+      const leftContainer = getLeftSidebarContainer()
+      if (leftContainer && leftContainer.offsetWidth > 0 && leftPaneSize.value > 0) {
+        leftPaneSize.value = (DEFAULT_WIDTH_PX / leftContainer.offsetWidth) * 100
+      }
       updatePaneSize()
       if (headerRef.value) {
         headerRef.value.switchIcon('right', showAiSidebar.value)
@@ -1209,6 +1219,7 @@ onMounted(async () => {
   eventBus.on('onboarding:showLeftMenu', showLeftMenuForOnboarding)
   eventBus.on('kbEntriesRemoved', handleKbEntriesRemoved)
   eventBus.on('kbFileRenamed', handleKbFileRenamed)
+  eventBus.on('itemTabClosed', handleItemTabClosed)
   eventBus.on('openKbPreview', handleOpenKbPreview)
   eventBus.on('searchHost', handleSearchHost)
   eventBus.on('toggleQuickJump', toggleQuickJump)
@@ -1284,8 +1295,8 @@ const terminalCount = computed(() => componentInstances.value.length)
 const closeGlobalInput = () => {
   isGlobalInput.value = false
 }
-const DEFAULT_WIDTH_PX = 250
-const DEFAULT_WIDTH_RIGHT_PX = 350
+const DEFAULT_WIDTH_PX = 240
+const DEFAULT_WIDTH_RIGHT_PX = 380
 const ONBOARDING_AI_SIDEBAR_WIDTH_PX = 420
 const MIN_AI_SIDEBAR_WIDTH_PX = 320 // AI sidebar minimum usable width
 const SNAP_THRESHOLD_PX = 240 // Sticky resistance threshold
@@ -2137,6 +2148,13 @@ const handleKbEntriesRemoved = (payload: { entries: KbRemovedEntry[] }) => {
   }
 }
 
+// Close the detail tab of a skill or scheduled task, e.g. after the item was deleted
+const handleItemTabClosed = (payload: { content: string; itemId: string }) => {
+  if (!dockApi) return
+  const panel = dockApi.panels.find((item) => item.params?.content === payload.content && item.params?.props?.itemId === payload.itemId)
+  panel?.api.close()
+}
+
 // Update KnowledgeCenterEditor tabs when a file or folder is renamed
 const handleKbFileRenamed = (payload: { oldRelPath: string; newRelPath: string; newName: string }) => {
   if (!dockApi) return
@@ -2217,6 +2235,7 @@ onUnmounted(() => {
   eventBus.off('onboarding:showLeftMenu', showLeftMenuForOnboarding)
   eventBus.off('kbEntriesRemoved', handleKbEntriesRemoved)
   eventBus.off('kbFileRenamed', handleKbFileRenamed)
+  eventBus.off('itemTabClosed', handleItemTabClosed)
   eventBus.off('openKbPreview', handleOpenKbPreview)
   eventBus.off('searchHost', handleSearchHost)
   eventBus.off('toggleQuickJump', toggleQuickJump)
@@ -2361,6 +2380,34 @@ const openUserTab = async function (arg: OpenUserTabArg) {
     return
   }
 
+  // One tab per skill or scheduled task; an empty itemId is the "new item" form
+  if (value === 'skillDetail' || value === 'scheduledTaskDetail') {
+    if (isStringArg) return
+    if (!dockApi) return
+
+    const target = arg as Exclude<OpenUserTabArg, string>
+    const itemId = String(target.props?.itemId || '')
+    const existing = dockApi.panels.find((panel) => panel.params?.content === value && panel.params?.props?.itemId === itemId)
+    if (existing) {
+      existing.api.setActive()
+      return
+    }
+
+    const title = target.title || value
+    addDockPanel({
+      id: `${value}_${itemId || 'new'}`,
+      title,
+      content: value,
+      type: 'config',
+      organizationId: '',
+      ip: '',
+      data: { title, key: value, type: value, props: target.props },
+      props: target.props
+    })
+    checkActiveTab('config')
+    return
+  }
+
   if (value === 'assetManagement') {
     if (isStringArg) return
     if (!dockApi) return
@@ -2399,6 +2446,7 @@ const openUserTab = async function (arg: OpenUserTabArg) {
     value === 'onboardingGuide' ||
     value === 'userInfo' ||
     value === 'userConfig' ||
+    value === 'notificationConfig' ||
     value === 'mcpConfigEditor' ||
     value === 'securityConfigEditor' ||
     value === 'keywordHighlightEditor' ||
@@ -2423,6 +2471,9 @@ const openUserTab = async function (arg: OpenUserTabArg) {
     props: {}
   }
   switch (value) {
+    case 'notificationConfig':
+      p.title = 'notice'
+      break
     case 'onboardingGuide':
       p.title = 'onboardingGuide'
       p.type = 'config'
@@ -2647,7 +2698,7 @@ const sendGlobalCommand = () => {
   }
 }
 const checkActiveTab = (type) => {
-  isShowCommandBar.value = type == 'term' ? true : false
+  isShowCommandBar.value = type == 'term' || type == 'ssh'
 }
 
 const onVerticalSplitResize = (params) => {
@@ -2923,8 +2974,9 @@ const onDockReady = (event: DockviewReadyEvent) => {
   dockApiInstance.value = event.api
   isPreviewActionsVisible.value = computePreviewActionsVisible()
 
-  dockApi.onDidAddPanel(() => {
+  dockApi.onDidAddPanel((panel) => {
     panelCount.value = dockApi?.panels.length ?? 0
+    decorateTabWithColorTag(panel.view.tab.element, panel.params?.data?.colorTag)
   })
 
   dockApi.onDidRemovePanel((panel) => {
@@ -2938,8 +2990,12 @@ const onDockReady = (event: DockviewReadyEvent) => {
 
   dockApi.onDidActivePanelChange(() => {
     isPreviewActionsVisible.value = computePreviewActionsVisible()
+    // Tab clicks and tab closes activate panels without going through checkActiveTab
+    isShowCommandBar.value = getDockTerminalTabId(dockApi?.activePanel) !== null
     handleActivePanelChange()
   })
+
+  activateAdjacentPanelOnClose(dockApi)
 
   panelCount.value = dockApi.panels.length
   nextTick(() => {
@@ -2956,7 +3012,7 @@ const addDockPanel = (params) => {
   const id = 'panel_' + params.id
   let displayTitle
 
-  if (params.content === 'CommonConfigEditor') {
+  if (params.content === 'CommonConfigEditor' || params.content === 'skillDetail' || params.content === 'scheduledTaskDetail') {
     displayTitle = params.title
   } else if (params.ip || params.content.startsWith('plugins:')) {
     displayTitle = params.title
@@ -3039,10 +3095,18 @@ const setupTabContextMenu = () => {
     hideContextMenu()
   }
 
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && contextMenu.value.visible) {
+      hideContextMenu()
+    }
+  }
+
   document.addEventListener('mousedown', handleMouseDown, true)
+  document.addEventListener('keydown', handleKeyDown)
 
   onBeforeUnmount(() => {
     document.removeEventListener('mousedown', handleMouseDown, true)
+    document.removeEventListener('keydown', handleKeyDown)
   })
 }
 
@@ -3486,11 +3550,19 @@ defineExpose({
   &.transparent-bg {
     background: transparent !important;
 
+    // The title bar, the tab strip and the empty-workspace dashboard sit
+    // directly on the image, so they need the same translucent surface as the
+    // panels around them.
+    .term_header,
+    .dashboard-overlay {
+      background: var(--bg-color);
+    }
+
     .dockview-theme-dark,
     .dockview-theme-light {
       --dv-group-view-background-color: transparent !important;
-      --dv-tabs-and-actions-container-background-color: transparent !important;
-      --dv-activegroup-visiblepanel-tab-background-color: rgba(60, 60, 60, 0.3) !important;
+      --dv-tabs-and-actions-container-background-color: var(--bg-color) !important;
+      --dv-activegroup-visiblepanel-tab-background-color: var(--active-bg-color) !important;
       --dv-activegroup-hiddenpanel-tab-background-color: transparent !important;
       --dv-inactivegroup-visiblepanel-tab-background-color: transparent !important;
       --dv-inactivegroup-hiddenpanel-tab-background-color: transparent !important;
@@ -3504,12 +3576,12 @@ defineExpose({
 
   ::-webkit-scrollbar-track {
     background-color: var(--bg-color-secondary) !important;
-    border-radius: 5px;
+    border-radius: var(--radius-md);
   }
 
   ::-webkit-scrollbar-thumb {
     background-color: var(--bg-color-secondary) !important;
-    border-radius: 5px;
+    border-radius: var(--radius-md);
   }
 
   ::-webkit-scrollbar-thumb:hover {
@@ -3533,7 +3605,7 @@ defineExpose({
       position: absolute;
       top: 0;
       left: 0;
-      transition: opacity 0.2s ease;
+      transition: opacity var(--motion-duration-base) var(--motion-ease);
     }
 
     .agents-mode-layout {
@@ -3589,7 +3661,7 @@ defineExpose({
   width: 100%;
   height: 100%;
   background: var(--bg-color) !important;
-  transition: width 0.3s ease;
+  transition: width var(--motion-duration-slow) var(--motion-ease);
   position: relative;
   outline: none;
 }
@@ -3598,24 +3670,17 @@ defineExpose({
   width: 0px;
 }
 
-.bottom-sidebar {
-  width: 100%;
-  height: 100%;
-  background: var(--bg-color) !important;
-  transition: height 0.3s ease;
-  position: relative;
-  outline: none;
-}
-
-.bottom-sidebar:focus-within {
-  box-shadow: inset 0 2px 0 var(--primary-color, #1890ff);
-}
-
 .main-terminal-area {
   position: relative;
 
   width: 100%;
   height: 100%;
+
+  // Fills the workspace, so the empty-workspace dashboard can center and scroll inside it.
+  .dashboard-overlay {
+    position: absolute;
+    inset: 0;
+  }
 
   .main-workspace-tabs-target {
     position: absolute;
@@ -3645,28 +3710,6 @@ defineExpose({
   }
 }
 
-.ant-input-group-wrapper {
-  background-color: #202020 !important;
-
-  .ant-input {
-    background-color: #202020 !important;
-    border: none;
-    color: #fff !important;
-  }
-
-  .ant-input-group-addon {
-    background-color: #202020 !important;
-    border: none;
-    color: #fff !important;
-
-    button {
-      background-color: #202020 !important;
-      border: none;
-      color: #fff !important;
-    }
-  }
-}
-
 .toolbar {
   position: absolute;
   left: 0;
@@ -3685,11 +3728,6 @@ defineExpose({
 
   .ant-input {
     background-color: transparent;
-    color: var(--text-color);
-
-    &::placeholder {
-      color: var(--text-color-tertiary);
-    }
   }
 
   .ant-input-affix-wrapper {
@@ -3699,7 +3737,7 @@ defineExpose({
     &:hover,
     &:focus,
     &:active {
-      border-color: var(--primary-color, #1677ff) !important;
+      border-color: var(--primary-color) !important;
       box-shadow: none !important;
     }
   }
@@ -3710,16 +3748,16 @@ defineExpose({
   align-items: center;
   gap: 4px;
   padding: 4px 10px;
-  background: var(--primary-color-light, rgba(22, 119, 255, 0.1));
-  border: 1px solid var(--primary-color, #1677ff);
-  border-radius: 4px;
+  background: var(--primary-color-light, color-mix(in srgb, var(--primary-color) 10%, transparent));
+  border: 1px solid var(--primary-color);
+  border-radius: var(--radius-sm);
   white-space: nowrap;
-  font-size: 12px;
-  color: var(--primary-color, #1677ff);
+  font-size: var(--font-size-xs);
+  color: var(--primary-color);
 }
 
 .broadcast-icon {
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
 }
 
 .broadcast-text {
@@ -3739,8 +3777,10 @@ defineExpose({
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
-  border-radius: 4px;
-  transition: all 0.2s;
+  border-radius: var(--radius-sm);
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease);
 
   &:hover {
     background: var(--hover-bg-color);
@@ -3830,14 +3870,14 @@ defineExpose({
   position: fixed;
   background-color: var(--bg-color);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 4px;
   z-index: 1000;
   box-shadow:
     0 4px 20px rgba(0, 0, 0, 0.15),
     0 2px 8px rgba(0, 0, 0, 0.1);
   min-width: 180px;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   backdrop-filter: blur(10px);
 }
 
@@ -3846,9 +3886,13 @@ defineExpose({
   margin: 1px 0;
   cursor: pointer;
   color: var(--text-color);
-  border-radius: 6px;
-  font-weight: 500;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: var(--radius-md);
+  // 16px line + 12px padding gives the 28px row every context menu uses.
+  line-height: 16px;
+  font-weight: 400;
+  transition:
+    background-color var(--motion-duration-base) var(--motion-ease),
+    transform var(--motion-duration-base) var(--motion-ease);
   user-select: none;
 }
 
@@ -3864,7 +3908,7 @@ defineExpose({
 
 .tab-title-input {
   flex: 1;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   border: 1px solid #007acc;
   border-radius: 2px;
   background-color: var(--bg-color);
@@ -3879,7 +3923,7 @@ defineExpose({
 
 .dockview-theme-light {
   --dv-paneview-active-outline-color: dodgerblue;
-  --dv-tabs-and-actions-container-font-size: 13px;
+  --dv-tabs-and-actions-container-font-size: var(--font-size-sm);
   --dv-tabs-and-actions-container-height: 35px;
   --dv-drag-over-background-color: rgba(83, 89, 93, 0.5);
   --dv-drag-over-border-color: transparent;
@@ -3927,7 +3971,7 @@ defineExpose({
 
 .dockview-theme-dark {
   --dv-paneview-active-outline-color: dodgerblue;
-  --dv-tabs-and-actions-container-font-size: 13px;
+  --dv-tabs-and-actions-container-font-size: var(--font-size-sm);
   --dv-tabs-and-actions-container-height: 35px;
   --dv-drag-over-background-color: rgba(83, 89, 93, 0.5);
   --dv-drag-over-border-color: transparent;
@@ -3976,6 +4020,17 @@ defineExpose({
 .dockview-theme-dark .dv-default-tab {
   min-width: 0;
   overflow: hidden;
+}
+
+/* Color tag of the tab's asset, set by decorateTabWithColorTag */
+.dv-default-tab.has-color-tag::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background-color: var(--tab-color-tag);
 }
 
 .dockview-theme-light .dv-default-tab .dv-default-tab-content,

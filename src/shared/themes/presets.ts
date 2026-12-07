@@ -161,10 +161,11 @@ const DARK_TERM: TerminalThemeColors = {
 }
 
 const LIGHT_TERM: TerminalThemeColors = {
-  background: '#ffffff',
+  // Matches --bg-color of LEGACY_LIGHT_UI so the terminal blends with the panels around it.
+  background: '#f3f3f3',
   foreground: '#141414',
   cursor: '#141414',
-  cursorAccent: '#ffffff',
+  cursorAccent: '#f3f3f3',
   selectionBackground: '#cce4ff',
   black: '#000000',
   red: '#cc0000',

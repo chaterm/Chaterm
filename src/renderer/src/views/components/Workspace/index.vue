@@ -113,13 +113,16 @@
                     class="title-with-icon"
                     @click="handleFolderRowClick($event, dataRef)"
                   >
-                    <span v-if="editingNode !== dataRef.key">
-                      {{ title }}
+                    <span
+                      v-if="editingNode !== dataRef.key"
+                      class="folder-title"
+                    >
+                      <span class="folder-title-text">{{ title }}</span>
                       <span
                         v-if="!isSecondLevel(dataRef) && getOriginalChildrenCount(dataRef) > 0"
                         class="child-count"
                       >
-                        ({{ getOriginalChildrenCount(dataRef) }})
+                        {{ getOriginalChildrenCount(dataRef) }}
                       </span>
                     </span>
                   </span>
@@ -131,7 +134,16 @@
                     @dblclick="handleDblClick(dataRef)"
                     @contextmenu="handleContextMenu($event, dataRef)"
                   >
-                    <laptop-outlined class="computer-icon" />
+                    <span class="host-icon">
+                      <component
+                        :is="getHostIcon(dataRef)"
+                        class="computer-icon"
+                      />
+                      <span
+                        v-if="isHostOpened(dataRef)"
+                        class="host-status-dot"
+                      ></span>
+                    </span>
                     <span class="hostname-text">{{ getDisplayText(dataRef, title) }}</span>
 
                     <div
@@ -175,7 +187,10 @@
                     v-else-if="editingNode === dataRef.key"
                     class="title-with-icon"
                   >
-                    <laptop-outlined class="computer-icon" />
+                    <component
+                      :is="getHostIcon(dataRef)"
+                      class="computer-icon"
+                    />
                     <div class="edit-container">
                       <a-input
                         ref="renameInputRef"
@@ -203,6 +218,11 @@
                 </div>
               </template>
             </a-tree>
+            <SkeletonRows
+              v-else-if="!personalAssetsLoaded"
+              :label="t('ai.loading')"
+              :rows="6"
+            />
           </div>
           <div v-show="company !== 'personal_user_id'">
             <a-tree
@@ -228,13 +248,16 @@
                     @click="handleFolderRowClick($event, dataRef)"
                     @contextmenu="handleContextMenu($event, dataRef)"
                   >
-                    <span v-if="editingNode !== dataRef.key">
-                      {{ title }}
+                    <span
+                      v-if="editingNode !== dataRef.key"
+                      class="folder-title"
+                    >
+                      <span class="folder-title-text">{{ title }}</span>
                       <span
                         v-if="!isSecondLevel(dataRef) && getOriginalChildrenCount(dataRef) > 0"
                         class="child-count"
                       >
-                        ({{ getOriginalChildrenCount(dataRef) }})
+                        {{ getOriginalChildrenCount(dataRef) }}
                       </span>
                     </span>
                   </span>
@@ -246,7 +269,16 @@
                     @dblclick="handleDblClick(dataRef)"
                     @contextmenu="handleContextMenu($event, dataRef)"
                   >
-                    <laptop-outlined class="computer-icon" />
+                    <span class="host-icon">
+                      <component
+                        :is="getHostIcon(dataRef)"
+                        class="computer-icon"
+                      />
+                      <span
+                        v-if="isHostOpened(dataRef)"
+                        class="host-status-dot"
+                      ></span>
+                    </span>
                     <span class="hostname-text">{{ getDisplayText(dataRef, title) }}</span>
                     <span
                       v-if="dataRef.comment"
@@ -270,7 +302,10 @@
                     v-else-if="commentNode === dataRef.key"
                     class="title-with-icon"
                   >
-                    <laptop-outlined class="computer-icon" />
+                    <component
+                      :is="getHostIcon(dataRef)"
+                      class="computer-icon"
+                    />
                     <span class="hostname-text">{{ getDisplayText(dataRef, title) }}</span>
                     <div class="comment-edit-container">
                       <a-input
@@ -327,6 +362,11 @@
                 </div>
               </template>
             </a-tree>
+            <SkeletonRows
+              v-else-if="!enterpriseAssetsLoaded"
+              :label="t('ai.loading')"
+              :rows="6"
+            />
           </div>
         </div>
       </div>
@@ -701,6 +741,7 @@ import { deepClone } from '@/utils/util'
 
 const logger = createRendererLogger('workspace')
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import SkeletonRows from '@/components/global/skeleton/SkeletonRows.vue'
 import {
   StarFilled,
   StarOutlined,
@@ -717,12 +758,14 @@ import {
   ApiOutlined,
   QuestionCircleOutlined,
   MoreOutlined,
-  CopyOutlined
+  CopyOutlined,
+  ClusterOutlined,
+  GatewayOutlined
 } from '@ant-design/icons-vue'
 import eventBus from '@/utils/eventBus'
 import i18n from '@/locales'
 import { refreshOrganizationAssetFromWorkspace } from '../LeftTab/components/refreshOrganizationAssets'
-import { isOrganizationAsset } from '../LeftTab/utils/types'
+import { isOrganizationAsset, isSwitch } from '../LeftTab/utils/types'
 import { userConfigStore } from '@/services/userConfigStoreService'
 import { message, Modal, Input, Button } from 'ant-design-vue'
 
@@ -893,6 +936,9 @@ interface AssetNode {
 }
 const originalTreeData = ref<AssetNode[]>([])
 const assetTreeData = ref<AssetNode[]>([])
+// False until the first load of each tree settles; the tree shows placeholder rows until then.
+const personalAssetsLoaded = ref(false)
+const enterpriseAssetsLoaded = ref(false)
 const enterpriseData = ref<AssetNode[]>([])
 const treeContainerRef = ref<HTMLElement | null>(null)
 const treeHeight = ref(600)
@@ -1009,6 +1055,9 @@ const getLocalAssetMenu = () => {
       }
     })
     .catch((err) => logger.error('Failed to get local asset menu', { error: err }))
+    .finally(() => {
+      personalAssetsLoaded.value = true
+    })
 }
 
 const getUserAssetMenu = () => {
@@ -1026,6 +1075,9 @@ const getUserAssetMenu = () => {
       }
     })
     .catch((err) => logger.error('Failed to get user asset menu', { error: err }))
+    .finally(() => {
+      enterpriseAssetsLoaded.value = true
+    })
 }
 
 const expandDefaultNodes = async () => {
@@ -2349,8 +2401,8 @@ const handleContextMenu = (event: MouseEvent, dataRef: any) => {
   ].filter(Boolean).length
 
   // Estimate menu dimensions based on CSS styles
-  const menuItemHeight = 25 // approximate height per menu item (12px font * 1.4 line-height + 8px padding)
-  const menuPadding = 4 // top + bottom padding (2px each)
+  const menuItemHeight = 29 // 16px line + 12px padding + 1px margin between rows
+  const menuPadding = 8 // top + bottom padding (4px each)
   const menuBorder = 2 // border width
   const menuWidth = 160 // approximate menu width
   const estimatedMenuHeight = menuPadding + menuBorder + menuItemCount * menuItemHeight
@@ -2619,6 +2671,17 @@ const refreshAssetMenu = () => {
   }
 }
 
+// Tree icon per asset type: network switch, bastion-managed asset, or plain server.
+const getHostIcon = (node: any) => {
+  if (isSwitch(node?.asset_type)) return ClusterOutlined
+  if (isOrganizationAsset(node?.asset_type)) return GatewayOutlined
+  return LaptopOutlined
+}
+
+// Asset keys of hosts that currently have a terminal tab open.
+const openedHostKeys = ref(new Set<string>())
+const isHostOpened = (node: any): boolean => openedHostKeys.value.has(getAssetTunnelKey(node))
+
 const handleAllOpenedHostsResult = (hosts: any[]) => {
   if (!Array.isArray(hosts)) return
 
@@ -2631,6 +2694,11 @@ const handleAllOpenedHostsResult = (hosts: any[]) => {
     if (host?.ip) {
       openedIps.add(String(host.ip))
     }
+  }
+  // Polled every 3s: only replace the set when it changed, so the tree does not re-render each tick.
+  const previousKeys = openedHostKeys.value
+  if (previousKeys.size !== openedAssetKeys.size || [...openedAssetKeys].some((key) => !previousKeys.has(key))) {
+    openedHostKeys.value = openedAssetKeys
   }
 
   void ensureOpenedHostTunnels(hosts)
@@ -2658,6 +2726,12 @@ const handleDocumentClick = () => {
   contextMenuData.value = null
 }
 
+const handleDocumentKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Escape' && contextMenuVisible.value) {
+    handleDocumentClick()
+  }
+}
+
 onMounted(() => {
   eventBus.on('LocalAssetMenu', refreshAssetMenu)
   // Listen for language change event, reload asset data
@@ -2678,6 +2752,10 @@ onMounted(() => {
 
   // Add click outside listener to close context menu
   document.addEventListener('click', handleDocumentClick)
+  // Capture phase: a right-click anywhere closes the open menu before the node
+  // under the pointer, if any, opens its own.
+  document.addEventListener('contextmenu', handleDocumentClick, true)
+  document.addEventListener('keydown', handleDocumentKeydown)
 
   // Track tree container height for virtual scroll
   const updateTreeHeight = () => {
@@ -2697,6 +2775,8 @@ onUnmounted(() => {
   eventBus.off('focusHostSearch', focusSearchInput)
   eventBus.off('allOpenedHostsResult', handleAllOpenedHostsResult)
   document.removeEventListener('click', handleDocumentClick)
+  document.removeEventListener('contextmenu', handleDocumentClick, true)
+  document.removeEventListener('keydown', handleDocumentKeydown)
   if (searchDebounceTimer !== null) {
     clearTimeout(searchDebounceTimer)
   }
@@ -2736,16 +2816,8 @@ onUnmounted(() => {
     padding: 4px;
 
     .transparent-Input {
-      background-color: var(--bg-color-secondary) !important;
-      border: 1px solid var(--border-color) !important;
-
-      :deep(.ant-input) {
-        background-color: var(--bg-color-secondary) !important;
-        color: var(--text-color) !important;
-        &::placeholder {
-          color: var(--text-color-tertiary) !important;
-        }
-      }
+      height: 28px;
+      border-radius: var(--radius-md);
 
       :deep(.ant-input-suffix) {
         color: var(--text-color-tertiary) !important;
@@ -2758,14 +2830,14 @@ onUnmounted(() => {
       color: var(--text-color) !important;
 
       &:hover {
-        color: #1890ff !important;
-        border-color: #1890ff !important;
+        color: var(--primary-color) !important;
+        border-color: var(--primary-color) !important;
       }
     }
   }
 }
 .tree-container {
-  margin-top: 8px;
+  margin-top: 4px;
   overflow: hidden;
   border-radius: 2px;
   background-color: transparent;
@@ -2773,7 +2845,7 @@ onUnmounted(() => {
 
   /* Scrollbar styles */
   &::-webkit-scrollbar {
-    width: 6px;
+    width: var(--scrollbar-size);
   }
 
   &::-webkit-scrollbar-track {
@@ -2782,7 +2854,7 @@ onUnmounted(() => {
 
   &::-webkit-scrollbar-thumb {
     background-color: var(--border-color-light);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
   }
 
   &::-webkit-scrollbar-thumb:hover {
@@ -2846,10 +2918,10 @@ onUnmounted(() => {
 
   // Selected host: blue text + blue icon, no border
   .ant-tree-node-selected .title-with-icon {
-    color: #1890ff !important;
+    color: var(--primary-color) !important;
 
     .computer-icon {
-      color: #1890ff !important;
+      color: var(--primary-color) !important;
     }
   }
 
@@ -2884,13 +2956,13 @@ onUnmounted(() => {
     margin-left: auto;
     padding: 2px 4px;
     color: var(--text-color-tertiary);
-    font-size: 14px;
+    font-size: var(--font-size-md);
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     opacity: 0;
     transition:
-      opacity 0.2s ease,
-      background-color 0.15s ease;
+      opacity var(--motion-duration-base) var(--motion-ease),
+      background-color var(--motion-duration-fast) var(--motion-ease);
     flex-shrink: 0;
 
     &:hover {
@@ -2907,9 +2979,12 @@ onUnmounted(() => {
     min-width: 0;
     overflow: hidden;
     cursor: pointer;
-    border-radius: 4px;
-    padding: 2px 4px;
-    transition: all 0.2s ease;
+    border-radius: var(--radius-sm);
+    padding: 0 4px;
+    font-size: var(--font-size-sm);
+    transition:
+      color var(--motion-duration-base) var(--motion-ease),
+      background-color var(--motion-duration-base) var(--motion-ease);
     border: 1px solid transparent;
 
     &:hover {
@@ -2918,18 +2993,51 @@ onUnmounted(() => {
 
     // Selection state for right-clicked hosts
     &.selected {
-      color: #1890ff !important;
+      color: var(--primary-color) !important;
 
       .computer-icon {
-        color: #1890ff !important;
+        color: var(--primary-color) !important;
       }
     }
 
     .computer-icon {
       margin-right: 6px;
-      font-size: 14px;
+      font-size: var(--font-size-md);
       color: var(--text-color) !important;
       flex-shrink: 0;
+    }
+
+    .host-icon {
+      position: relative;
+      display: inline-flex;
+      flex-shrink: 0;
+    }
+
+    // Marks a host that has a terminal tab open.
+    .host-status-dot {
+      position: absolute;
+      right: 4px;
+      bottom: -1px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: var(--success-color);
+      box-shadow: 0 0 0 1.5px var(--bg-color);
+    }
+
+    .folder-title {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .folder-title-text {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     // Host name text style - Display in one line, ellipsis displayed when exceeding the limit
@@ -2956,9 +3064,9 @@ onUnmounted(() => {
     display: none;
     cursor: pointer;
     color: var(--text-color-tertiary);
-    font-size: 14px;
+    font-size: var(--font-size-md);
     &:hover {
-      color: #1890ff;
+      color: var(--primary-color);
     }
   }
 
@@ -2970,30 +3078,33 @@ onUnmounted(() => {
     background-color: var(--bg-color) !important;
     border-color: var(--bg-color) !important;
     color: var(--text-color-tertiary) !important;
-    transition: all 0.2s ease !important;
+    transition:
+      color var(--motion-duration-base) var(--motion-ease),
+      background-color var(--motion-duration-base) var(--motion-ease),
+      border-color var(--motion-duration-base) var(--motion-ease) !important;
 
     &:hover {
-      background-color: #1890ff !important;
-      border-color: #1890ff !important;
+      background-color: var(--primary-color) !important;
+      border-color: var(--primary-color) !important;
       color: #ffffff !important;
     }
 
     &:focus {
-      background-color: #1890ff !important;
-      border-color: #1890ff !important;
+      background-color: var(--primary-color) !important;
+      border-color: var(--primary-color) !important;
       color: #ffffff !important;
     }
 
     &:active {
-      background-color: #096dd9 !important;
-      border-color: #096dd9 !important;
+      background-color: var(--primary-color-active) !important;
+      border-color: var(--primary-color-active) !important;
       color: #ffffff !important;
     }
   }
 
   .comment-text {
     color: var(--text-color-tertiary);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     opacity: 0.8;
     flex: 0 1 auto;
     min-width: 0;
@@ -3007,12 +3118,12 @@ onUnmounted(() => {
   .tunnel-icon {
     margin-left: 6px;
     color: #8c8c8c;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     flex-shrink: 0;
-    transition: color 0.2s ease;
+    transition: color var(--motion-duration-base) var(--motion-ease);
 
     &.active {
-      color: #52c41a;
+      color: var(--success-color);
     }
   }
 
@@ -3025,19 +3136,12 @@ onUnmounted(() => {
     max-width: 200px;
 
     .ant-input {
-      background-color: var(--bg-color-secondary);
-      border-color: var(--border-color);
-      color: var(--text-color) !important;
       flex: 1;
       min-width: 60px;
       max-width: 120px;
       height: 24px;
       padding: 0 4px;
-      font-size: 12px;
-
-      &::placeholder {
-        color: var(--text-color-tertiary) !important;
-      }
+      font-size: var(--font-size-xs);
     }
 
     .confirm-icon {
@@ -3046,12 +3150,12 @@ onUnmounted(() => {
       justify-content: center;
       margin-left: 2px;
       cursor: pointer;
-      color: #52c41a;
+      color: var(--success-color);
       min-width: 14px;
       height: 24px;
       flex-shrink: 0;
       &:hover {
-        color: #73d13d;
+        color: color-mix(in srgb, var(--success-color) 80%, white);
       }
     }
 
@@ -3061,12 +3165,12 @@ onUnmounted(() => {
       justify-content: center;
       margin-left: 2px;
       cursor: pointer;
-      color: #ff4d4f;
+      color: var(--error-color);
       min-width: 14px;
       height: 24px;
       flex-shrink: 0;
       &:hover {
-        color: #ff7875;
+        color: color-mix(in srgb, var(--error-color) 80%, white);
       }
     }
   }
@@ -3074,8 +3178,11 @@ onUnmounted(() => {
 
 .child-count {
   color: var(--text-color-tertiary);
-  font-size: 12px;
-  margin-left: 4px;
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+  padding-left: 8px;
+  flex-shrink: 0;
   opacity: 0.8;
 }
 
@@ -3086,17 +3193,10 @@ onUnmounted(() => {
   width: 100%;
 
   .ant-input {
-    background-color: var(--bg-color-secondary);
-    border-color: var(--border-color);
-    color: var(--text-color) !important;
     flex: 1;
     min-width: 50px;
     height: 24px;
     padding: 0 4px;
-
-    &::placeholder {
-      color: var(--text-color-tertiary) !important;
-    }
   }
 
   .confirm-icon {
@@ -3105,12 +3205,12 @@ onUnmounted(() => {
     justify-content: center;
     margin-left: 6px;
     cursor: pointer;
-    color: #52c41a;
+    color: var(--success-color);
     min-width: 14px;
     height: 24px;
     flex-shrink: 0;
     &:hover {
-      color: #73d13d;
+      color: color-mix(in srgb, var(--success-color) 80%, white);
     }
   }
 
@@ -3120,20 +3220,25 @@ onUnmounted(() => {
     justify-content: center;
     margin-left: 2px;
     cursor: pointer;
-    color: #ff4d4f;
+    color: var(--error-color);
     min-width: 14px;
     height: 24px;
     flex-shrink: 0;
     &:hover {
-      color: #ff7875;
+      color: color-mix(in srgb, var(--error-color) 80%, white);
     }
   }
 }
 .workspace-button {
-  font-size: 14px;
-  height: 30px;
+  flex-shrink: 0;
+  font-size: var(--font-size-md);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
+  justify-content: center;
   background-color: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.08);
 
@@ -3155,7 +3260,7 @@ onUnmounted(() => {
 }
 .tunnel-help-item {
   color: var(--text-color-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 1.5;
 }
 
@@ -3184,14 +3289,14 @@ onUnmounted(() => {
 
 .tunnel-list-title {
   color: var(--text-color);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   line-height: 1.4;
   word-break: break-all;
 }
 
 .tunnel-help-trigger {
   color: var(--text-color-tertiary);
-  font-size: 14px;
+  font-size: var(--font-size-md);
   cursor: pointer;
   flex-shrink: 0;
 
@@ -3206,13 +3311,13 @@ onUnmounted(() => {
 
 .tunnel-tooltip-title {
   color: var(--text-color);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   margin-bottom: 6px;
 }
 
 .tunnel-empty {
   color: var(--text-color-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   text-align: center;
   padding: 18px 0;
 }
@@ -3232,7 +3337,7 @@ onUnmounted(() => {
   gap: 12px;
   padding: 8px 10px;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 
 .tunnel-list-main {
@@ -3245,19 +3350,19 @@ onUnmounted(() => {
 
 .tunnel-list-type {
   color: var(--text-color);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   white-space: nowrap;
 }
 
 .tunnel-list-port {
   color: var(--text-color-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   white-space: nowrap;
 }
 
 .tunnel-list-desc {
   color: var(--text-color-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3272,7 +3377,7 @@ onUnmounted(() => {
 .tunnel-type-help {
   margin: 2px 0 0;
   color: var(--text-color-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 1.5;
 }
 
@@ -3281,15 +3386,8 @@ onUnmounted(() => {
 }
 
 :global(.tunnel-help-tooltip .ant-tooltip-inner) {
-  background-color: var(--bg-color-secondary) !important;
   color: var(--text-color-secondary) !important;
-  border: 1px solid var(--border-color) !important;
   box-shadow: 0 4px 12px var(--hover-bg-color) !important;
-}
-
-:global(.tunnel-help-tooltip .ant-tooltip-arrow::before) {
-  background-color: var(--bg-color-secondary) !important;
-  border: 1px solid var(--border-color) !important;
 }
 
 .tunnel-form-row {
@@ -3307,20 +3405,13 @@ onUnmounted(() => {
   .ant-select,
   .ant-input {
     flex: 1;
-    color: var(--text-color) !important;
     background-color: var(--bg-color-secondary) !important;
   }
 
   :deep(.ant-input),
   :deep(.ant-input-affix-wrapper),
   :deep(.ant-select-selector) {
-    background-color: var(--bg-color-secondary) !important;
     border-color: var(--border-color) !important;
-    color: var(--text-color) !important;
-  }
-
-  :deep(.ant-input::placeholder) {
-    color: var(--text-color-tertiary) !important;
   }
 
   :deep(.ant-input:hover),
@@ -3349,8 +3440,8 @@ onUnmounted(() => {
 }
 .top-icon {
   &:hover {
-    color: #52c41a;
-    transition: color 0.3s;
+    color: var(--success-color);
+    transition: color var(--motion-duration-slow) var(--motion-ease);
   }
 }
 :deep(.ant-card) {
@@ -3358,42 +3449,10 @@ onUnmounted(() => {
   border: 1px solid var(--border-color);
 }
 
-:global(.ant-select-dropdown) {
-  background-color: var(--bg-color-secondary) !important;
-  border-color: var(--border-color) !important;
-}
-:global(.ant-select-dropdown .ant-select-item) {
-  color: var(--text-color-secondary) !important;
-}
-:global(.ant-select-item-option-selected:not(.ant-select-item-option-disabled)) {
-  background-color: var(--hover-bg-color) !important;
-  color: var(--text-color) !important;
-}
-:global(.ant-select-item-option-active:not(.ant-select-item-option-disabled)) {
-  background-color: var(--hover-bg-color) !important;
-}
 .manage {
   display: flex;
   gap: 10px;
-  :deep(.ant-input-affix-wrapper) {
-    background-color: transparent;
-    border-color: var(--border-color);
-    box-shadow: none;
-  }
 }
-.transparent-Input {
-  background-color: transparent;
-  color: var(--text-color);
-
-  :deep(.ant-input) {
-    background-color: transparent;
-    color: var(--text-color) !important;
-    &::placeholder {
-      color: var(--text-color-tertiary);
-    }
-  }
-}
-
 :deep(.css-dev-only-do-not-override-1p3hq3p.ant-btn-primary.ant-btn-background-ghost) {
   border-color: transparent !important;
 }
@@ -3409,18 +3468,27 @@ onUnmounted(() => {
 /* Workspace tabs container */
 .workspace-tabs-container {
   width: 100%;
-  margin-bottom: 12px;
+  padding: 4px 4px 0;
+  margin-bottom: 2px;
 }
 
 /* Workspace tabs styling */
 .workspace-tabs {
   width: 100%;
 
+  // The two workspaces are shown as one segmented control: a rounded track with the
+  // selected segment raised.
   :deep(.ant-tabs-nav) {
     margin-bottom: 0;
-    background-color: transparent;
+    padding: 2px;
+    background-color: var(--bg-color-secondary);
     width: 100%;
-    border-bottom: 1px solid var(--border-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+
+    &::before {
+      display: none;
+    }
   }
 
   :deep(.ant-tabs-nav-wrap) {
@@ -3435,27 +3503,28 @@ onUnmounted(() => {
 
   :deep(.ant-tabs-tab) {
     flex: 1;
-    background-color: rgba(255, 255, 255, 0.06);
+    background-color: transparent;
     border: none;
-    border-radius: 6px 6px 0 0;
-    margin: 0 2px;
-    margin-bottom: -1px;
-    padding: 6px 16px;
+    border-radius: var(--radius-md);
+    margin: 0;
+    padding: 0 8px;
     color: var(--text-color-secondary);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition:
+      color var(--motion-duration-slow) var(--motion-ease),
+      background-color var(--motion-duration-slow) var(--motion-ease),
+      border-color var(--motion-duration-slow) var(--motion-ease);
     text-align: center;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     font-weight: 400;
     position: relative;
     overflow: hidden;
-    height: 32px;
+    height: 26px;
     display: flex;
     align-items: center;
     justify-content: center;
 
     &:hover {
       color: var(--text-color) !important;
-      background-color: var(--hover-bg-color);
     }
 
     &:active {
@@ -3464,15 +3533,11 @@ onUnmounted(() => {
   }
 
   :deep(.ant-tabs-tab-active) {
-    background-color: var(--bg-color);
-    border: 1px solid var(--border-color);
-    border-bottom-color: var(--bg-color);
-    color: #1890ff;
+    background-color: var(--active-bg-color);
     font-weight: 500;
 
-    &:hover {
-      background-color: var(--bg-color);
-      color: #1890ff;
+    .ant-tabs-tab-btn {
+      color: var(--text-color) !important;
     }
   }
 
@@ -3494,14 +3559,14 @@ onUnmounted(() => {
   // nav bar and shifts everything below down by ~7px for one frame. Cap its
   // height so it can never stretch the flex line.
   :deep(.ant-tabs-nav-operations) {
-    height: 31px;
-    max-height: 31px;
+    height: 26px;
+    max-height: 26px;
     align-self: flex-start;
   }
 
   :deep(.ant-tabs-nav-more) {
-    height: 31px;
-    max-height: 31px;
+    height: 26px;
+    max-height: 26px;
     padding: 0 8px;
   }
 }
@@ -3509,10 +3574,10 @@ onUnmounted(() => {
 .move-folder-item {
   padding: 12px;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   margin-bottom: 8px;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color var(--motion-duration-base) var(--motion-ease);
 
   &:hover {
     background-color: var(--hover-bg-color);
@@ -3526,37 +3591,44 @@ onUnmounted(() => {
 
   &__desc {
     color: var(--text-color-secondary);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 }
 
 /* Context menu styles */
+// Same surface and row metrics as .v-contextmenu in theme.less. handleContextMenu
+// estimates the menu height from these numbers, so change both together.
 .context-menu {
-  background: var(--bg-color-secondary);
+  background: var(--bg-color);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-  padding: 2px 0;
-  min-width: 140px;
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 4px 20px rgba(0, 0, 0, 0.15),
+    0 2px 8px rgba(0, 0, 0, 0.1);
+  padding: 4px;
+  min-width: 160px;
   z-index: 9999;
+  backdrop-filter: blur(10px);
 
   .context-menu-item {
     display: flex;
     align-items: center;
-    padding: 4px 8px;
+    padding: 6px 12px;
+    margin: 1px 0;
     cursor: pointer;
     color: var(--text-color) !important;
-    font-size: 12px;
-    transition: background-color 0.15s;
-    line-height: 1.4;
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-sm);
+    transition: background-color var(--motion-duration-fast) var(--motion-ease);
+    line-height: 16px;
 
     &:hover {
       background-color: var(--hover-bg-color);
     }
 
     .menu-icon {
-      margin-right: 6px;
-      font-size: 12px;
+      margin-right: 8px;
+      font-size: var(--font-size-sm);
       width: 14px;
       text-align: center;
       flex-shrink: 0;

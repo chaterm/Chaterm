@@ -15,6 +15,10 @@ const createMessageOptions = () => ({
   handleCustomInputChange: vi.fn(),
   getCustomInput: vi.fn(() => ''),
   hasCustomInput: vi.fn(() => false),
+  isMultiSelect: vi.fn(() => false),
+  isOptionSelected: vi.fn((_message: ChatMessage, _option: string) => false),
+  handleOptionToggle: vi.fn(),
+  hasAnswer: vi.fn(() => false),
   handleOptionChoose: vi.fn(),
   handleOptionSubmit: vi.fn(),
   handleOptionSkip: vi.fn(),
@@ -103,12 +107,28 @@ describe('FollowupOptions', () => {
     await wrapper.get('.followup-skip-btn').trigger('click')
     expect(mocks.state.handleOptionSkip).toHaveBeenCalledExactlyOnceWith(message)
 
-    mocks.state.hasCustomInput.mockReturnValue(true)
+    mocks.state.hasAnswer.mockReturnValue(true)
     const typed = mountOptions({ question: 'Q', options: ['A'] })
     expect(typed.wrapper.find('.followup-skip-btn').exists()).toBe(false)
     await typed.wrapper.get('.followup-action-btn').trigger('click')
     expect(typed.wrapper.get('.followup-action-btn').text()).toBe('ai.submit')
     expect(mocks.state.handleOptionSubmit).toHaveBeenCalledExactlyOnceWith(typed.message)
+  })
+
+  it('toggles options instead of answering when the question is multi-select', async () => {
+    mocks.state.isMultiSelect.mockReturnValue(true)
+    mocks.state.isOptionSelected.mockImplementation((_message, option) => option === 'B')
+    const { wrapper, message } = mountOptions({ question: 'Q', options: ['A', 'B'], multiSelect: true })
+
+    const options = wrapper.findAll('.followup-option')
+    await options[0].trigger('click')
+
+    expect(mocks.state.handleOptionToggle).toHaveBeenCalledExactlyOnceWith(message, 'A')
+    expect(mocks.state.handleOptionChoose).not.toHaveBeenCalled()
+    expect(options.map((o) => o.classes('is-selected'))).toEqual([false, true])
+    // A chosen option swaps its number for a check mark
+    expect(options[0].get('.followup-option-index').text()).toBe('1')
+    expect(options[1].get('.followup-option-index').text()).toBe('')
   })
 
   it('disables every control while the question is still streaming', () => {

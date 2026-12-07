@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { fixModelHtmlEscaping, removeInvalidChars } from '../string'
+import { fixModelHtmlEscaping, redactUrlCredentials, removeInvalidChars } from '../string'
 
 describe('fixModelHtmlEscaping', () => {
   it('should convert &gt; to >', () => {
@@ -52,5 +52,22 @@ describe('removeInvalidChars', () => {
 
   it('should return unchanged string when no replacement characters are present', () => {
     expect(removeInvalidChars('normal string')).toBe('normal string')
+  })
+})
+
+describe('redactUrlCredentials', () => {
+  it('hides the password and keeps the user name', () => {
+    expect(redactUrlCredentials('origin https://alice:s3cret@github.com/acme/app.git (push)')).toBe(
+      'origin https://alice:***@github.com/acme/app.git (push)'
+    )
+  })
+
+  it('hides a token used as the user part', () => {
+    expect(redactUrlCredentials('https://ghp_0123456789abcdefghijklmnop@github.com/acme/app.git')).toBe('https://***@github.com/acme/app.git')
+  })
+
+  it('keeps ordinary user names and URLs without credentials', () => {
+    const text = 'ssh://git@github.com/acme/app.git https://github.com/acme/app.git git@github.com:acme/app.git'
+    expect(redactUrlCredentials(text)).toBe(text)
   })
 })

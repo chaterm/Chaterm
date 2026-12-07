@@ -288,7 +288,8 @@ export async function remoteSshExecStream(
   sessionId: string,
   command: string,
   onData: (chunk: string) => void,
-  timeoutMs: number = 30 * 60 * 1000
+  timeoutMs: number = 30 * 60 * 1000,
+  onStream?: (stream: { close: () => void }) => void
 ): Promise<{ success?: boolean; error?: string; stream?: any }> {
   const conn = remoteConnections.get(sessionId)
   if (!conn) {
@@ -320,6 +321,14 @@ export async function remoteSshExecStream(
 
       // Store the stream for later input operations
       remoteShellStreams.set(sessionId, stream)
+      onStream?.(stream)
+
+      // A later command of the same session may have replaced the entry while this one kept running in the background
+      const forgetStream = () => {
+        if (remoteShellStreams.get(sessionId) === stream) {
+          remoteShellStreams.delete(sessionId)
+        }
+      }
 
       stream.on('data', (data: Buffer) => {
         try {
@@ -345,7 +354,7 @@ export async function remoteSshExecStream(
 
       stream.on('close', (code: number | null) => {
         // Clean up the stored stream when it closes
-        remoteShellStreams.delete(sessionId)
+        forgetStream()
 
         // Add exit code information for AI model to interpret
         if (code !== null && code !== 0) {
@@ -383,7 +392,7 @@ export async function remoteSshExecStream(
           stream.close()
         } catch {}
         // Clean up the stored stream on timeout
-        remoteShellStreams.delete(sessionId)
+        forgetStream()
         safeResolve({
           success: false,
           error: `Command execution timed out (${timeoutMs}ms)`
