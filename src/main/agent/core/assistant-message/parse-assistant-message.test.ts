@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { hasUsableAssistantContent, parseAssistantMessageV2 } from './parse-assistant-message'
+import { DSML_PARAM_PREFIX } from './dsml-output-parser'
+import type { AssistantMessageContent, ToolUse } from '.'
 import { encodeNativeParam } from '../../shared/native-tools'
 
 const issueMessage = `The service list was offloaded. Let me read it to understand the topology.
@@ -343,6 +345,234 @@ describe('parseAssistantMessageV2 DSML compatibility', () => {
         partial: false
       }
     ])
+  })
+})
+
+describe('official DSML output parser port', () => {
+  it('converts a standard DSML tool-call block and preserves surrounding text', () => {
+    const message = `Before.
+
+<｜DSML｜tool_calls>
+<｜DSML｜invoke name="execute_command">
+<｜DSML｜parameter name="command" string="true">printf "<&>"</｜DSML｜parameter>
+<｜DSML｜parameter name="ip" string="true">10.0.0.1</｜DSML｜parameter>
+</｜DSML｜invoke>
+</｜DSML｜tool_calls>
+
+After.`
+
+    const blocks = parseAssistantMessageV2(message)
+    expect(blocks).toContainEqual({
+      type: 'tool_use',
+      name: 'execute_command',
+      params: { command: 'printf "<&>"', ip: '10.0.0.1' },
+      partial: false
+    })
+    const text = blocks
+      .filter((block) => block.type === 'text')
+      .map((block) => block.content)
+      .join('')
+    expect(text).toContain('Before.')
+    expect(text).toContain('After.')
+  })
+
+  it('converts multiple invokes in one tool-call block', () => {
+    const message = `<｜DSML｜tool_calls>
+<｜DSML｜invoke name="read_file">
+<｜DSML｜parameter name="path" string="true">a.txt</｜DSML｜parameter>
+</｜DSML｜invoke>
+<｜DSML｜invoke name="read_file">
+<｜DSML｜parameter name="path" string="true">b.txt</｜DSML｜parameter>
+</｜DSML｜invoke>
+</｜DSML｜tool_calls>`
+
+    const tools = parseAssistantMessageV2(message).filter((block) => block.type === 'tool_use')
+    expect(tools).toEqual([
+      { type: 'tool_use', name: 'read_file', params: { path: 'a.txt' }, partial: false },
+      { type: 'tool_use', name: 'read_file', params: { path: 'b.txt' }, partial: false }
+    ])
+  })
+
+  const D = '｜DSML｜'
+  const dsmlBlock = (inner: string) => `<${D}tool_calls>
+<${D}invoke name="execute_command">
+${inner}
+</${D}invoke>
+</${D}tool_calls>`
+  // Re-parse every prefix the way streaming chunks arrive.
+  const parsePrefixes = (message: string): AssistantMessageContent[][] =>
+    Array.from({ length: message.length }, (_, i) => parseAssistantMessageV2(message.slice(0, i + 1)))
+  const toolUses = (blocks: AssistantMessageContent[]): ToolUse[] => blocks.filter((block): block is ToolUse => block.type === 'tool_use')
+  const expectNoBridgeLeak = (blocks: AssistantMessageContent[]) => {
+    for (const tool of toolUses(blocks)) {
+      for (const value of Object.values(tool.params)) expect(value).not.toContain(DSML_PARAM_PREFIX)
+    }
+  }
+
+  it('streams a standard DSML call without leaking bridge encoding', () => {
+    const message = dsmlBlock(`<${D}parameter name="command" string="true">echo "</command>"</${D}parameter>`)
+    const expected = { type: 'tool_use', name: 'execute_command', params: { command: 'echo "</command>"' }, partial: false }
+    for (const blocks of parsePrefixes(message)) {
+      expectNoBridgeLeak(blocks)
+      for (const tool of toolUses(blocks)) expect(tool.name).toBe('execute_command')
+    }
+    expect(parseAssistantMessageV2(message)).toEqual([expected])
+  })
+
+  it('keeps DSML opener text inside a parameter value verbatim', () => {
+    const message = dsmlBlock(
+      `<${D}parameter name="command" string="true">printf 'invoke name="todo_read"'</${D}parameter>
+<${D}parameter name="requires_approval" string="true">false</${D}parameter>`
+    )
+    const expected = {
+      type: 'tool_use',
+      name: 'execute_command',
+      params: { command: `printf 'invoke name="todo_read"'`, requires_approval: 'false' },
+      partial: false
+    }
+    for (const blocks of parsePrefixes(message)) {
+      expectNoBridgeLeak(blocks)
+      for (const tool of toolUses(blocks)) {
+        expect(tool.name).toBe('execute_command')
+        if (!tool.partial) expect(tool).toEqual(expected)
+      }
+    }
+    expect(parseAssistantMessageV2(message)).toEqual([expected])
+  })
+
+  it('preserves XML parameters mixed into a DSML invoke', () => {
+    const message = dsmlBlock(`<${D}parameter name="command" string="true">ls</${D}parameter>
+<ip>10.0.0.1</ip>
+<requires_approval>false</requires_approval>`)
+    const expected = {
+      type: 'tool_use',
+      name: 'execute_command',
+      params: { command: 'ls', ip: '10.0.0.1', requires_approval: 'false' },
+      partial: false
+    }
+    for (const blocks of parsePrefixes(message)) {
+      expectNoBridgeLeak(blocks)
+      for (const tool of toolUses(blocks)) {
+        expect(tool.name).toBe('execute_command')
+        if (!tool.partial) expect(tool).toEqual(expected)
+      }
+    }
+    expect(parseAssistantMessageV2(message)).toEqual([expected])
+  })
+
+  it('converts a DSML block that follows a closed XML tool call', () => {
+    const message = `<read_file><path>a.txt</path></read_file>
+${dsmlBlock(`<${D}parameter name="command" string="true">echo "</command>"</${D}parameter>`)}`
+    expect(toolUses(parseAssistantMessageV2(message))).toEqual([
+      { type: 'tool_use', name: 'read_file', params: { path: 'a.txt' }, partial: false },
+      { type: 'tool_use', name: 'execute_command', params: { command: 'echo "</command>"' }, partial: false }
+    ])
+  })
+
+  it('keeps an unregistered invoke as text when a block mixes it with a registered tool', () => {
+    const unregistered = `<${D}invoke name="foo_tool">
+<${D}parameter name="x" string="true">1</${D}parameter>
+</${D}invoke>`
+    const message = `<${D}tool_calls>
+${unregistered}
+<${D}invoke name="read_file">
+<${D}parameter name="path" string="true">a.txt</${D}parameter>
+</${D}invoke>
+</${D}tool_calls>`
+    for (const blocks of parsePrefixes(message)) {
+      expectNoBridgeLeak(blocks)
+      for (const tool of toolUses(blocks)) expect(tool.name).toBe('read_file')
+    }
+    expect(parseAssistantMessageV2(message)).toEqual([
+      { type: 'text', content: unregistered, partial: false },
+      { type: 'tool_use', name: 'read_file', params: { path: 'a.txt' }, partial: false }
+    ])
+  })
+
+  it('does not convert a DSML example inside an XML parameter value', () => {
+    const example = dsmlBlock(`<${D}parameter name="command" string="true">ls</${D}parameter>`)
+    const message = `<write_to_file>
+<path>doc.md</path>
+<content>Example:
+${example}
+</content>
+</write_to_file>`
+    for (const blocks of parsePrefixes(message)) {
+      expectNoBridgeLeak(blocks)
+      for (const tool of toolUses(blocks)) expect(tool.name).toBe('write_to_file')
+    }
+    expect(parseAssistantMessageV2(message)).toEqual([
+      { type: 'tool_use', name: 'write_to_file', params: { path: 'doc.md', content: `Example:\n${example}` }, partial: false }
+    ])
+  })
+
+  it('does not convert a DSML example after a literal tool closer inside XML content', () => {
+    const example = dsmlBlock(`<${D}parameter name="command" string="true">ls</${D}parameter>`)
+    const content = `Use </write_to_file> to close. Example:\n${example}`
+    const message = `<write_to_file>
+<path>doc.md</path>
+<content>${content}</content>
+</write_to_file>`
+    for (const blocks of parsePrefixes(message)) {
+      expectNoBridgeLeak(blocks)
+      for (const tool of toolUses(blocks)) expect(tool.name).toBe('write_to_file')
+    }
+    expect(parseAssistantMessageV2(message)).toEqual([
+      { type: 'tool_use', name: 'write_to_file', params: { path: 'doc.md', content }, partial: false }
+    ])
+  })
+
+  it('preserves a literal bridge marker inside XML parameter values', () => {
+    const content = 'A<!--chaterm-dsml-tool-->B'
+    const xml = `<write_to_file><path>a.txt</path><content>${content}</content></write_to_file>`
+    expect(parseAssistantMessageV2(xml)).toEqual([{ type: 'tool_use', name: 'write_to_file', params: { path: 'a.txt', content }, partial: false }])
+    const mixed = `${xml}\n${dsmlBlock(`<${D}parameter name="command" string="true">ls</${D}parameter>`)}`
+    expect(toolUses(parseAssistantMessageV2(mixed))).toEqual([
+      { type: 'tool_use', name: 'write_to_file', params: { path: 'a.txt', content }, partial: false },
+      { type: 'tool_use', name: 'execute_command', params: { command: 'ls' }, partial: false }
+    ])
+  })
+
+  it('keeps earlier DSML conversions when a later block falls back', () => {
+    const command = { type: 'tool_use', name: 'execute_command', params: { command: 'printf "</command>"' }, partial: false }
+    const first = dsmlBlock(`<${D}parameter name="command" string="true">printf "</command>"</${D}parameter>`)
+    const example = dsmlBlock(`<${D}parameter name="command" string="true">ls</${D}parameter>`)
+    const content = `Example:\n${example}`
+    const insideXml = `${first}\n<write_to_file><path>doc.md</path><content>${content}</content></write_to_file>`
+    expect(toolUses(parseAssistantMessageV2(insideXml))).toEqual([
+      command,
+      { type: 'tool_use', name: 'write_to_file', params: { path: 'doc.md', content }, partial: false }
+    ])
+    const lenient = `${first}\n<${D}calls>\n<${D}invoke name="read_file">\n<${D}parameter name="path">a.txt</${D}parameter>\n</${D}invoke>\n</${D}calls>`
+    expect(toolUses(parseAssistantMessageV2(lenient))).toEqual([
+      command,
+      { type: 'tool_use', name: 'read_file', params: { path: 'a.txt' }, partial: false }
+    ])
+    const unregistered = `<${D}invoke name="foo_tool">\n<${D}parameter name="x" string="true">1</${D}parameter>\n</${D}invoke>`
+    const blocks = parseAssistantMessageV2(`${first}\n<${D}tool_calls>\n${unregistered}\n</${D}tool_calls>`)
+    expect(toolUses(blocks)).toEqual([command])
+    expect(blocks).toContainEqual({ type: 'text', content: unregistered, partial: true })
+  })
+
+  it('decodes only parameters produced by DSML conversion', () => {
+    const content = `${DSML_PARAM_PREFIX}YQ==`
+    const message = `<write_to_file><path>a.txt</path><content>${content}</content></write_to_file>
+${dsmlBlock(`<${D}parameter name="command" string="true">ls</${D}parameter>`)}`
+    expect(toolUses(parseAssistantMessageV2(message))).toEqual([
+      { type: 'tool_use', name: 'write_to_file', params: { path: 'a.txt', content }, partial: false },
+      { type: 'tool_use', name: 'execute_command', params: { command: 'ls' }, partial: false }
+    ])
+  })
+
+  it('trims newlines around standard DSML parameter values', () => {
+    const message = `<${D}tool_calls>
+<${D}invoke name="read_file">
+<${D}parameter name="path" string="true">
+a.txt
+</${D}parameter>
+</${D}invoke>
+</${D}tool_calls>`
+    expect(parseAssistantMessageV2(message)).toEqual([{ type: 'tool_use', name: 'read_file', params: { path: 'a.txt' }, partial: false }])
   })
 })
 

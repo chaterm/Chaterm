@@ -5,6 +5,7 @@
 // Licensed under the Apache License, Version 2.0
 
 import { AssistantMessageContent, TextContent, ToolUse, ToolParamName, toolParamNames, toolUseNames, ToolUseName } from '.' // Assuming types are defined in index.ts or a similar file
+import { convertDsmlToolCalls, decodeDsmlParam } from './dsml-output-parser'
 import { decodeNativeParam } from '../../shared/native-tools'
 
 const DSML_PREFIX = '(?:[｜|‖]\\s*)+DSML\\s*(?:[｜|‖]\\s*)+'
@@ -293,6 +294,12 @@ export function parseAssistantMessageV2(assistantMessage: string, options: { nat
   // GLM models wrap tool calls with <tool_call>/<tool_call>, strip them so
   // the standard XML parser can find the actual tool tags directly.
   assistantMessage = assistantMessage.replace(/<\/?tool_call>/g, '')
+
+  // Normalize standard DeepSeek DSML tool-call blocks with the text-mode port
+  // of the official state machine before the generic XML parser runs.
+  const dsmlConversion = convertDsmlToolCalls(assistantMessage, toolUseNames, toolParamNames)
+  assistantMessage = dsmlConversion.text
+  const dsmlBridge = dsmlConversion.converted
 
   // DeepSeek-compatible endpoints can leak DSML tool calls into the text stream.
   // Recognize them here so they use the same registry, approval and dispatch path
@@ -607,6 +614,16 @@ export function parseAssistantMessageV2(assistantMessage: string, options: { nat
     currentTextContent.content = cleanText(currentTextContent.content)
     if (currentTextContent.content.length > 0) {
       contentBlocks.push(currentTextContent)
+    }
+  }
+
+  if (dsmlBridge) {
+    for (const block of contentBlocks) {
+      if (block.type !== 'tool_use') continue
+      for (const key of Object.keys(block.params) as ToolParamName[]) {
+        const value = block.params[key]
+        if (value !== undefined) block.params[key] = decodeDsmlParam(value, dsmlConversion.paramPrefix).trim()
+      }
     }
   }
 
