@@ -152,9 +152,14 @@ import {
   HostResolutionError,
   LIST_HOSTS_DEFAULT_LIMIT,
   LIST_HOSTS_MAX_LIMIT,
+  type ManagedTarget,
   formatManagedHosts,
+  hostLabel,
   parseBoundedInt,
   pickManagedTarget,
+  pickSelectedHost,
+  sharesAddress,
+  splitUserHost,
   targetToHost
 } from './host-resolver'
 import { DEFAULT_RUN_TIMEOUT_MINUTES } from '@shared/scheduled-task'
@@ -1165,6 +1170,9 @@ export class Task {
       }
     }
 
+    // user@host names an SSH account; the URL patterns below must not match its username
+    if (ip.includes('@')) return false
+
     // Also check if IP matches the current K8S Agent cluster server URL
     const k8sAgentManager = getK8sAgentManager()
     const currentCluster = k8sAgentManager.getCurrentCluster()
@@ -1414,10 +1422,39 @@ export class Task {
    * map to exactly one asset Chaterm manages, otherwise a HostResolutionError is thrown.
    */
   private async resolveTargetHost(ip?: string): Promise<Host | undefined> {
-    const selected = ip ? this.hosts?.find((host) => host.host === ip) : this.hosts?.[0]
-    if (selected || !ip) return selected
+    const hosts = await this.selectedHosts()
+    if (!ip) return hosts[0]
+    const name = ip.trim()
+    const selected = pickSelectedHost(name, hosts)
+    if (selected) return selected
+    const { username, address } = splitUserHost(name)
     const dbService = await ChatermDatabaseService.getInstance()
-    return targetToHost(pickManagedTarget(ip.trim(), dbService.findMcpTargetsByHost(ip.trim())))
+    let targets: ManagedTarget[] = dbService.findMcpTargetsByHost(address)
+    if (username || targets.length > 1) {
+      targets = await Promise.all(targets.map(async (target) => ({ ...target, username: await this.lookupUsername(target.target_id) })))
+    }
+    if (username) {
+      targets = targets.filter((target) => target.username === username)
+    }
+    return targetToHost(pickManagedTarget(name, targets))
+  }
+
+  /** The SSH account a personal asset logs in with. */
+  private async lookupUsername(uuid: string): Promise<string | undefined> {
+    const info = (await connectAssetInfo(uuid)) ?? ExternalAssetCache.get(uuid)
+    // A bastion child logs in with the bastion account, which does not identify the account on the target.
+    return info && !info.organization_uuid ? info.username || undefined : undefined
+  }
+
+  /** The @-selected hosts, with the SSH account filled in for those that share an address. */
+  private async selectedHosts(): Promise<Host[]> {
+    const hosts = this.hosts ?? []
+    for (const host of hosts) {
+      if (!host.username && sharesAddress(host, hosts)) {
+        host.username = await this.lookupUsername(host.uuid)
+      }
+    }
+    return hosts
   }
 
   private async connectTerminal(ip?: string) {
@@ -3630,7 +3667,8 @@ export class Task {
     const timeZoneOffsetStr = `${timeZoneOffset >= 0 ? '+' : ''}${timeZoneOffset}:00`
     details += `\n\n# ${this.messages.currentTimeTitle}:\n${formatter.format(now)} (${timeZone}, UTC${timeZoneOffsetStr})`
 
-    const hosts = this.hosts?.map((h) => h.host).join(', ') ?? ''
+    const selectedHosts = await this.selectedHosts()
+    const hosts = selectedHosts.map((h) => hostLabel(h, selectedHosts)).join(', ')
     details += `\n\n# ${this.messages.currentHostsTitle}:[${hosts}]\n\n`
 
     const backgroundReport = this.backgroundCommands.report({
@@ -5636,7 +5674,11 @@ export class Task {
       } else {
         logger.info(`Collecting system information for ${this.hosts.length} host(s)`)
 
-        for (const host of this.hosts) {
+        const selectedHosts = await this.selectedHosts()
+        for (const host of selectedHosts) {
+          // Hosts sharing an address are told apart as user@host
+          const hostName = hostLabel(host, selectedHosts)
+          const cacheKey = host.uuid || host.host
           try {
             if (host.assetType?.startsWith('person-switch-')) {
               continue
@@ -5667,7 +5709,7 @@ export class Task {
             }
 
             // Check cache, if no cache, get system info and cache it
-            let hostInfo = this.hostSystemInfoCache.get(host.host)
+            let hostInfo = this.hostSystemInfoCache.get(cacheKey)
             if (!hostInfo) {
               logger.debug('Fetching system information for host')
 
@@ -5686,7 +5728,7 @@ USERNAME:${localSystemInfo.userName}`
                 // Optimization: Get all system information at once to avoid multiple network requests
                 // Simplified script to avoid complex quoting issues in JumpServer environment
                 const systemInfoScript = `uname -a | sed 's/^/OS_VERSION:/' && echo "DEFAULT_SHELL:$SHELL" && echo "HOME_DIR:$HOME" && hostname | sed 's/^/HOSTNAME:/' && whoami | sed 's/^/USERNAME:/'`
-                systemInfoOutput = await this.executeCommandInRemoteServer(systemInfoScript, host.host)
+                systemInfoOutput = await this.executeCommandInRemoteServer(systemInfoScript, hostName)
               }
 
               logger.debug(`System info command completed for host: ${host.host}`, {
@@ -5751,13 +5793,13 @@ USERNAME:${localSystemInfo.userName}`
               })
 
               // Cache system information
-              this.hostSystemInfoCache.set(host.host, hostInfo)
+              this.hostSystemInfoCache.set(cacheKey, hostInfo)
             } else {
               logger.debug('Using cached system information for host')
             }
 
             systemInformation += `
-            ## Host: ${host.host}
+            ## Host: ${hostName}
             ${this.messages.osVersion}: ${hostInfo.osVersion}
             ${this.messages.defaultShell}: ${hostInfo.defaultShell}${/powershell|pwsh/i.test(hostInfo.defaultShell) ? `\n            ${this.messages.powershellNote} ${/pwsh/i.test(hostInfo.defaultShell) ? this.messages.powershellCoreNote : this.messages.powershellDesktopNote}` : ''}
             ${this.messages.homeDirectory}: ${hostInfo.homeDir.toPosix()}
@@ -5777,7 +5819,7 @@ USERNAME:${localSystemInfo.userName}`
             }
             // Even if getting system information fails, add basic information
             systemInformation += `
-            ## Host: ${host.host}
+            ## Host: ${hostName}
             ${this.messages.osVersion}: ${this.messages.unableToRetrieve} (${error instanceof Error ? error.message : this.messages.unknown})
             ${this.messages.defaultShell}: ${this.messages.unableToRetrieve}
             ${this.messages.homeDirectory}: ${this.messages.unableToRetrieve}
@@ -6356,7 +6398,13 @@ USERNAME:${localSystemInfo.userName}`
       const limit = parseBoundedInt(block.params.limit, LIST_HOSTS_DEFAULT_LIMIT, 1, LIST_HOSTS_MAX_LIMIT)
       const offset = parseBoundedInt(block.params.offset, 0, 0, Number.MAX_SAFE_INTEGER)
       const dbService = await ChatermDatabaseService.getInstance()
-      const summary = formatManagedHosts(dbService.listMcpTargets(search, limit, offset), limit, offset)
+      const targets: ManagedTarget[] = dbService.listMcpTargets(search, limit, offset)
+      for (const target of targets) {
+        if (sharesAddress(target, targets)) {
+          target.username = await this.lookupUsername(target.target_id)
+        }
+      }
+      const summary = formatManagedHosts(targets, limit, offset)
       await this.say('search_result', summary, false)
       await this.pushToolResult(toolDescription, summary)
       await this.saveCheckpoint()

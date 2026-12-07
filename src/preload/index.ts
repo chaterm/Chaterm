@@ -1440,6 +1440,7 @@ const api = {
   uploadDirectory: (opts: { id: string; localDir: string; remoteDir: string }) => ipcRenderer.invoke('ssh:sftp:upload-directory', opts),
   downloadFile: (opts: SftpDownloadFileArgs) => ipcRenderer.invoke('ssh:sftp:download-file', opts),
   writeRemoteFile: (opts: { id: string; remotePath: string; content: string }) => ipcRenderer.invoke('ssh:sftp:write-file', opts),
+  readRemoteFile: (opts: { id: string; remotePath: string }) => ipcRenderer.invoke('ssh:sftp:read-file', opts),
   onFileEditorReplace: (callback: () => void) => {
     const listener = () => callback()
     ipcRenderer.on('file-editor:replace', listener)
