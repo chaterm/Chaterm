@@ -16,10 +16,9 @@
         </div>
       </template>
       <template v-else>
-        <img
-          src="@/assets/icons/voice.svg"
-          alt="tencent-voice"
-          style="width: 14px; height: 14px"
+        <ChatIcon
+          name="mic"
+          style="font-size: var(--font-size-md)"
         />
       </template>
     </a-button>
@@ -30,6 +29,7 @@
 import { ref, onUnmounted } from 'vue'
 import { notification } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
+import ChatIcon from '../ChatIcon.vue'
 import { getSpeechWsUrl } from '@/utils/edition'
 
 const logger = createRendererLogger('ai.voice.realtime')
@@ -336,12 +336,15 @@ defineExpose({
 <style>
 /* Voice button base styles */
 .voice-button {
-  transition: all 0.3s ease;
+  transition:
+    color var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease),
+    border-color var(--motion-duration-slow) var(--motion-ease);
 }
 
 .voice-button.recording {
-  background-color: #1890ff;
-  border-color: #1890ff;
+  background-color: var(--primary-color);
+  border-color: var(--primary-color);
   color: white;
 }
 
@@ -385,11 +388,15 @@ defineExpose({
   width: 18px;
   padding: 0;
   border-radius: 50%;
-  font-size: 10px;
+  font-size: var(--font-size-3xs);
   background-color: transparent;
   border: none;
   color: var(--text-color);
-  transition: all 0.2s ease;
+  transition:
+    background-color var(--motion-duration-base) var(--motion-ease),
+    box-shadow var(--motion-duration-base) var(--motion-ease),
+    opacity var(--motion-duration-base) var(--motion-ease),
+    transform var(--motion-duration-base) var(--motion-ease);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -414,10 +421,5 @@ defineExpose({
 
 .custom-round-button[disabled]:hover {
   transform: none;
-}
-
-.custom-round-button img {
-  filter: brightness(1) contrast(1);
-  opacity: 1;
 }
 </style>

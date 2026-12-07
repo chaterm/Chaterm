@@ -2,21 +2,60 @@
   <div
     ref="terminalContainer"
     class="terminal-container"
-    :class="{ 'transparent-bg': isTransparent }"
+    :class="{ 'transparent-bg': isTransparent, 'has-status-bar': statusBarVisible }"
+    :style="containerStyle"
     :data-ssh-connect-id="currentConnectionId"
   >
-    <SearchComp
-      v-if="showSearch"
-      :search-addon="searchAddon"
-      @close-search="closeSearch"
+    <div
+      v-if="colorTagColor"
+      class="terminal-color-strip"
+      :style="{ backgroundColor: colorTagColor }"
+    ></div>
+    <Transition name="motion-pop">
+      <SearchComp
+        v-if="showSearch"
+        :search-addon="searchAddon"
+        @close-search="closeSearch"
+      />
+    </Transition>
+    <ReconnectBanner
+      v-if="reconnectBanner"
+      :state="reconnectBanner"
+      @reconnect="manualReconnect"
     />
     <div
       ref="terminalElement"
       class="terminal"
       @contextmenu="handleRightClick"
       @mousedown="handleMouseDown"
+      @paste.capture="handleNativePaste"
     >
     </div>
+    <TerminalStatusBar
+      v-if="statusBarVisible"
+      :host="statusHost"
+      :user="statusUser"
+      :cwd="currentCwd"
+      :latency-ms="latencyPoller.latencyMs.value"
+      :cols="termCols"
+      :rows="termRows"
+      :connected="isConnected"
+      :recording="sessionLog.isRecording.value"
+      :log-file-path="sessionLog.filePath.value"
+      @reveal-log="revealSessionLog"
+    />
+    <ScrollToBottomButton
+      v-if="isScrolledUp"
+      :has-new-output="hasNewOutputWhileScrolledUp"
+      @scroll="scrollTerminalToBottom"
+    />
+    <PasteConfirm
+      :open="!!pendingPaste"
+      :text="pendingPaste?.text ?? ''"
+      :get-container="getContainerFunc"
+      @confirm="confirmPendingPaste"
+      @cancel="cancelPendingPaste"
+    />
     <ZmodemProgress
       v-model:visible="progressModalVisible"
       :get-container="getContainerFunc"
@@ -53,11 +92,17 @@
       @trigger-ai="onAiTriggerHover"
       @click-item="onSuggestionClickItem"
     />
-    <v-contextmenu ref="contextmenu">
+    <v-contextmenu
+      ref="contextmenu"
+      @show="keepContextMenuInView"
+    >
       <Context
         :is-connect="isConnected"
         :term-instance="terminal as any"
         :copy-text="copyText"
+        :has-selection="hasSelection"
+        :is-recording="sessionLog.isRecording.value"
+        :allow-download="!isLocalShellTab"
         :terminal-id="connectionId"
         :tab-info="props.serverInfo"
         @context-act="contextAct"
@@ -99,6 +144,10 @@ import TransferPanel from '@views/components/Files/fileTransferProgress.vue'
 import { ensureTransferListener } from '@views/components/Files/fileTransfer'
 
 import SearchComp from './components/searchComp.vue'
+import TerminalStatusBar from './components/terminalStatusBar.vue'
+import ReconnectBanner from './components/reconnectBanner.vue'
+import ScrollToBottomButton from './components/scrollToBottomButton.vue'
+import PasteConfirm from './components/pasteConfirm.vue'
 
 import type { IBufferLine, ILink, ILinkProvider } from '@xterm/xterm'
 import { IDisposable, Terminal } from '@xterm/xterm'
@@ -106,8 +155,7 @@ import ZmodemProgress from './utils/zmodemProgress.vue'
 import Context from './components/contextComp.vue'
 import SuggComp from './components/suggestion.vue'
 import eventBus from '@/utils/eventBus'
-import { getActualTheme } from '@/utils/themeUtils'
-import { getResolvedTerminalTheme } from '@/themes/terminalTheme'
+import { getResolvedTerminalTheme, withZeroAlpha } from '@/themes/terminalTheme'
 import type { ThemeId, ThemeChangePayload } from '../../../../../shared/themes/types'
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, PropType, reactive, ref, watch } from 'vue'
 import { shortcutService } from '@/services/shortcutService'
@@ -115,6 +163,8 @@ import { useI18n } from 'vue-i18n'
 import CommandDialog from '@/components/global/CommandDialog.vue'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
+import { Unicode11Addon } from '@xterm/addon-unicode11'
+import { ImageAddon } from '@xterm/addon-image'
 import '@xterm/xterm/css/xterm.css'
 import EditorCode, { editorData } from './editors/dragEditor.vue'
 import { LanguageMap } from '../Editors/base/languageMap'
@@ -138,6 +188,8 @@ import {
 import { shouldSkipAssetLookup } from './utils/wakeupConnection'
 import { registerSshConnection, unregisterSshConnection } from './utils/sshConnectionRegistry'
 import { getLastNonEmptyLine, isTerminalPromptLine } from './utils/terminalPrompt'
+import { formatWelcomeLine } from './utils/welcomeMessage'
+import { clampMenuTop } from './utils/contextMenuPosition'
 import { findBlockAt } from './utils/terminalBlocks'
 import { stripAnsiBasic, stripAnsiExtended } from './utils/ansiUtils'
 import { useDeviceStore } from '@/store/useDeviceStore'
@@ -149,10 +201,26 @@ import { shouldAutoScrollAfterTerminalStateUpdate, shouldAutoScrollAfterTerminal
 import { alignPromptRedraw, createPtyResizeSync, type CursorAnchor, fitAndClearStaleSelection, fitKeepingCursorInLine } from './utils/terminalResize'
 import { LocalEchoController } from './utils/localEcho'
 import { recheckSftpAvailable, resolveAliasExpansion, shouldSuppressCtrlVAfterNativePaste } from './utils/terminalInput'
-import { applyTerminalRuntimeConfig, TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT, type TerminalRuntimeConfig } from '@/utils/terminalRuntimeConfig'
+import { shouldConfirmPaste } from './utils/terminalPaste'
+import type { ReconnectBannerState } from './utils/reconnectBanner'
+import {
+  applyTerminalRuntimeConfig,
+  buildTerminalContainerStyle,
+  getTerminalSchemeColors,
+  resolveMinimumContrastRatio,
+  TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT,
+  type TerminalRuntimeConfig
+} from '@/utils/terminalRuntimeConfig'
+import { getAssetColorTagColor } from '../../../../../shared/assetColorTag'
 import { resolveTerminalFontFamily } from '@/utils/terminalFontFamily'
 import { createTerminalWriteQueue, type TerminalWriteQueue } from '@/utils/terminalWriteQueue'
 import { cancelConnectionOnUnmount, createConnectionCancellationGuard } from './utils/connectionCancellation'
+import { buildScrollbackFileName, getTerminalBufferText } from './utils/terminalBufferText'
+import { getPathBaseName, parseSelectedPath, resolveRemotePath } from './utils/selectionPath'
+import { CommandActivityTracker, type TerminalActivity } from './utils/terminalActivity'
+import { createSessionLogController } from './utils/sessionLogController'
+import { createLatencyPoller } from './utils/latencyPoller'
+import { createImageSequenceTracker } from './utils/imageSequenceTracker'
 
 // Pre-compiled regex constants for checkFullScreenClear / checkHeavyUiStyle (avoid re-creation per call)
 const CLEAR_SCREEN_PATTERNS = [
@@ -180,7 +248,36 @@ const selectFlag = ref(false)
 const configStore = userConfigStore()
 const isTransparent = computed(() => !!configStore.getUserConfig.background.image)
 const hasCustomBg = (): boolean => isTransparent.value === true
-let viewportScrollbarHideTimer: number | null = null
+// Padding and color scheme of this terminal, taken from the user config on mount
+// and kept current by the runtime config event.
+const appearanceConfig = ref<Partial<TerminalRuntimeConfig>>({})
+// Background and theme id of the theme last handed to xterm.
+const terminalBackground = ref('')
+let terminalThemeId: ThemeId = 'auto'
+const containerStyle = computed(() => buildTerminalContainerStyle(appearanceConfig.value, terminalBackground.value, isTransparent.value))
+// Resolve the xterm theme for a theme id and remember it for the container style.
+const resolveTerminalTheme = (themeId: ThemeId) => {
+  const theme = getResolvedTerminalTheme(themeId, {
+    hasCustomBg: hasCustomBg(),
+    scheme: getTerminalSchemeColors(appearanceConfig.value),
+    opacity: configStore.getUserConfig.background.opacity
+  })
+  terminalThemeId = themeId
+  terminalBackground.value = theme.background
+  // Over a background image the container paints the translucent background,
+  // so the terminal itself stays clear and the padding matches the text area.
+  if (hasCustomBg()) {
+    theme.background = withZeroAlpha(theme.background)
+  }
+  return theme
+}
+// The terminal background depends on whether a background image is shown and
+// on its opacity, so the theme is resolved again when either changes.
+watch([isTransparent, () => configStore.getUserConfig.background.opacity], () => {
+  if (terminal.value) {
+    terminal.value.options.theme = resolveTerminalTheme(terminalThemeId)
+  }
+})
 let registerInstanceTimer: ReturnType<typeof setTimeout> | null = null
 
 // Coalesced scrollToBottom: uses requestAnimationFrame for smooth alignment with browser repaint
@@ -209,26 +306,35 @@ const scheduleScrollToBottomAndFocus = () => {
   scheduleScrollToBottom({ force: true })
 }
 
-const showTerminalScrollbarTemporarily = () => {
-  const container = terminalContainer.value
-  if (!container) return
-
-  container.classList.add('scrollbar-visible')
-
-  if (viewportScrollbarHideTimer) {
-    window.clearTimeout(viewportScrollbarHideTimer)
-  }
-
-  viewportScrollbarHideTimer = window.setTimeout(() => {
-    container.classList.remove('scrollbar-visible')
-    viewportScrollbarHideTimer = null
-  }, 2000)
+const isScrolledUp = ref(false)
+const hasNewOutputWhileScrolledUp = ref(false)
+const scrollTerminalToBottom = () => {
+  isScrolledUp.value = false
+  hasNewOutputWhileScrolledUp.value = false
+  scheduleScrollToBottomAndFocus()
 }
 
 const handleViewportScroll = () => {
-  terminalWriteQueue?.setPaused(!shouldAutoScrollAfterTerminalWrite(terminal.value))
+  const scrolledUp = !shouldAutoScrollAfterTerminalWrite(terminal.value)
+  terminalWriteQueue?.setPaused(scrolledUp)
+  isScrolledUp.value = scrolledUp
+  if (!scrolledUp) {
+    hasNewOutputWhileScrolledUp.value = false
+  }
   updateSelectionButtonPosition()
-  showTerminalScrollbarTemporarily()
+}
+
+// xterm 6 scrolls through its own scrollable element instead of a native scroll
+// container, so the viewport never emits a DOM scroll event; Terminal.onScroll
+// is the signal. It also fires once per line of output, so the handler runs at
+// most once per frame.
+let viewportScrollFrame: number | null = null
+const scheduleViewportScrollUpdate = () => {
+  if (viewportScrollFrame !== null) return
+  viewportScrollFrame = requestAnimationFrame(() => {
+    viewportScrollFrame = null
+    handleViewportScroll()
+  })
 }
 
 const getContainerFunc = () => {
@@ -264,6 +370,7 @@ const props = defineProps({
   currentConnectionId: { type: String, required: true },
   isActive: { type: Boolean, default: false }
 })
+const colorTagColor = computed(() => getAssetColorTagColor(props.connectData?.colorTag))
 const queryCommandFlag = ref(false)
 
 // Merged suggestion list: local autocomplete + AI suggestion
@@ -315,12 +422,80 @@ export interface sshConnectData {
   hostname?: string
   host?: string
   comment?: string
+  // Color tag id of the asset, see shared/assetColorTag.ts
+  colorTag?: string
   source?: string
   wakeupSource?: string
   wakeupNewTab?: boolean
   disablePoolReuse?: boolean
   skipAssetLookup?: boolean
   forkFromConnectionId?: string
+}
+
+// A paste held back until the user confirms it in the dialog.
+const pendingPaste = ref<{ text: string; send: (text: string) => void } | null>(null)
+
+// The buffer type is read from xterm itself: terminalMode is a heuristic over
+// the output stream and is not maintained for local shells.
+const needsPasteConfirm = (text: string): boolean =>
+  shouldConfirmPaste(text, {
+    enabled: config?.multilinePasteConfirm !== false,
+    isAlternateScreen: terminal.value?.buffer.active.type === 'alternate'
+  })
+
+const pasteWithConfirm = (text: string, send: (text: string) => void) => {
+  if (needsPasteConfirm(text)) {
+    pendingPaste.value = { text, send }
+    return
+  }
+  send(text)
+}
+
+// Used by the context menu and mouse-button pastes.
+const pasteToShell = (text: string) => {
+  pasteFlag.value = true
+  sendDataAutoSwitchTerminal(text)
+  terminal.value?.focus()
+}
+
+const confirmPendingPaste = (dontAskAgain: boolean) => {
+  const pending = pendingPaste.value
+  pendingPaste.value = null
+  if (!pending) return
+  if (dontAskAgain) {
+    config.multilinePasteConfirm = false
+    serviceUserConfig.saveConfig({ multilinePasteConfirm: false }).catch((error) => {
+      logger.error('Failed to save paste confirmation setting', { error: error })
+    })
+  }
+  pending.send(pending.text)
+  terminal.value?.focus()
+}
+
+const cancelPendingPaste = () => {
+  pendingPaste.value = null
+  terminal.value?.focus()
+}
+
+// Keyboard paste. This runs in the capture phase on the terminal container, so
+// it sees the event before xterm's own listener on the helper textarea. A paste
+// that needs confirmation is stopped here and replayed through Terminal.paste,
+// which applies the same line-ending and bracketed-paste handling.
+const handleNativePaste = (event: ClipboardEvent) => {
+  const text = event.clipboardData?.getData('text/plain') ?? ''
+  if (!needsPasteConfirm(text)) return
+  event.preventDefault()
+  event.stopPropagation()
+  // The textarea's own paste listener no longer sees this event, so record the
+  // paste here to keep the Ctrl+V that came with it from pasting a second time.
+  lastNativePasteAt = Date.now()
+  pendingPaste.value = {
+    text,
+    send: (confirmedText) => {
+      pasteFlag.value = true
+      terminal.value?.paste(confirmedText)
+    }
+  }
 }
 
 const handleRightClick = (event) => {
@@ -331,12 +506,10 @@ const handleRightClick = (event) => {
       if (startStr.value == '') {
         startStr.value = beginStr.value
       }
-      pasteFlag.value = true
       navigator.clipboard
         .readText()
         .then((text) => {
-          sendDataAutoSwitchTerminal(text)
-          terminal.value?.focus()
+          pasteWithConfirm(text, pasteToShell)
         })
         .catch(() => {
           logger.warn('Clipboard read failed')
@@ -361,12 +534,10 @@ const handleMouseDown = (event) => {
         if (startStr.value == '') {
           startStr.value = beginStr.value
         }
-        pasteFlag.value = true
         navigator.clipboard
           .readText()
           .then((text) => {
-            sendDataAutoSwitchTerminal(text)
-            terminal.value?.focus()
+            pasteWithConfirm(text, pasteToShell)
           })
           .catch(() => {
             logger.warn('Clipboard read failed')
@@ -392,6 +563,14 @@ const setRef = (el, key) => {
   }
 }
 const isConnected = ref(false)
+// Shown over the terminal while the session is down, so reconnect progress
+// does not pile up in the scrollback.
+const reconnectBanner = ref<ReconnectBannerState | null>(null)
+watch(isConnected, (connected) => {
+  if (connected) {
+    reconnectBanner.value = null
+  }
+})
 // Auto reconnect state used when a session is interrupted by network failure.
 const manualDisconnectRequested = ref(false)
 const disconnectedByNetwork = ref(false)
@@ -416,9 +595,38 @@ const traceAiSuggest = (message: string, meta?: Record<string, unknown>) => {
 const connectionHasSudo = ref(false)
 const connectionSftpAvailable = ref(false)
 const cleanupListeners = ref<Array<() => void>>([])
+// Listeners of the current shell session. They are kept apart from
+// cleanupListeners, which holds cleanups for the lifetime of the component: a
+// manual disconnect must drop the session's listeners without also tearing down
+// the write queue and event handlers that the next connect still relies on.
+const sessionListeners: Array<() => void> = []
+const releaseSessionListeners = () => {
+  sessionListeners.splice(0).forEach((cleanup) => cleanup())
+}
 const terminalElement = ref<HTMLDivElement | undefined>(undefined)
 const terminalContainer = ref<HTMLDivElement | null>(null)
 const contextmenu = ref()
+// The menu is taller than half the window, so the library cannot always flip it above
+// the pointer. Re-show it at a clamped position once its height is known.
+const keepContextMenuInView = () => {
+  nextTick(() => {
+    const el = contextmenu.value?.contextmenuRef as HTMLElement | undefined
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const top = clampMenuTop(rect.top, rect.height, window.innerHeight)
+    if (Math.abs(top - rect.top) >= 1) {
+      contextmenu.value.show({ top, left: rect.left })
+    }
+  })
+}
+// xterm stops key events from bubbling while the terminal has focus, so listen in the
+// capture phase. Escape closes the open menu and is not passed on to the shell.
+const closeContextMenuOnEscape = (e: KeyboardEvent) => {
+  if (e.key !== 'Escape' || !contextmenu.value?.visible) return
+  e.preventDefault()
+  e.stopPropagation()
+  contextmenu.value.hide()
+}
 const cursorStartX = ref(0)
 const api = window.api as any
 const connectionCancellationGuard = createConnectionCancellationGuard()
@@ -469,6 +677,152 @@ const localEcho = new LocalEchoController()
 let resizeObserver: ResizeObserver | null = null
 const showSearch = ref(false)
 const searchAddon = ref<SearchAddon | null>(null)
+
+// Status bar, session log and activity notification state
+const isLocalShellTab = props.connectData.asset_type === 'shell'
+const hasSelection = ref(false)
+const statusBarVisible = ref(false)
+const termCols = ref(80)
+const termRows = ref(24)
+const currentCwd = ref('')
+const statusHost = computed(() => String(props.connectData.ip || props.connectData.host || props.serverInfo?.title || ''))
+// The connection id starts with the login user; a local shell has none.
+const statusUser = computed(() => (isLocalShellTab ? '' : connectionId.value.split('@')[0] || String(props.connectData.username || '')))
+const sessionLog = createSessionLogController(api, props.currentConnectionId)
+const latencyPoller = createLatencyPoller(api, () =>
+  isConnected.value && !isLocalShellTab && props.isActive && statusBarVisible.value ? connectionId.value : null
+)
+const commandActivity = new CommandActivityTracker()
+const imageSequenceTracker = createImageSequenceTracker()
+let commandRunning = false
+let promptCheckTimer: ReturnType<typeof setTimeout> | null = null
+
+const reportTerminalActivity = (activity: TerminalActivity | null) => {
+  if (activity && config?.terminalNotification !== false) {
+    emit('terminalActivity', activity)
+  }
+}
+
+const refreshCwd = () => {
+  if (isLocalShellTab || !statusBarVisible.value || !isConnected.value) return
+  const id = connectionId.value
+  api
+    .getCwd?.({ id })
+    ?.then((res: any) => {
+      if (id === connectionId.value && res?.success && res.cwd) currentCwd.value = String(res.cwd)
+    })
+    .catch(() => {})
+}
+
+// Runs once output has gone quiet after a command was entered. The command is
+// over when the cursor sits on a shell prompt again.
+const checkPromptReturned = () => {
+  promptCheckTimer = null
+  const term = terminal.value
+  if (!term || !commandRunning || term.buffer.active.type !== 'normal') return
+  const buffer = term.buffer.active
+  const cursorLine = buffer.getLine(buffer.baseY + buffer.cursorY)?.translateToString(true) ?? ''
+  if (!isTerminalPromptLine(cursorLine)) return
+  commandRunning = false
+  reportTerminalActivity(commandActivity.promptReturned(Date.now()))
+  refreshCwd()
+}
+
+const schedulePromptCheck = () => {
+  if (!commandRunning) return
+  if (promptCheckTimer) clearTimeout(promptCheckTimer)
+  promptCheckTimer = setTimeout(checkPromptReturned, 300)
+}
+
+watch(isConnected, (connected) => {
+  if (!connected) {
+    currentCwd.value = ''
+    commandRunning = false
+    commandActivity.reset()
+    return
+  }
+  void latencyPoller.sample()
+  // The shell pid that the working directory lookup depends on is resolved
+  // in the background after the shell starts.
+  setTimeout(refreshCwd, 3000)
+  if (config?.sessionLogAuto === true) void startSessionLog()
+})
+
+const startSessionLog = async () => {
+  const label = statusUser.value ? `${statusUser.value}@${statusHost.value}` : statusHost.value
+  const started = await sessionLog.start(label)
+  if (!started) message.error(t('term.sessionLogFailed'))
+  return started
+}
+
+const toggleSessionLog = async () => {
+  if (sessionLog.isRecording.value) {
+    const filePath = await sessionLog.stop()
+    if (filePath) message.success(t('term.sessionLogStopped', { path: filePath }))
+  } else if (await startSessionLog()) {
+    message.success(t('term.sessionLogStarted', { path: sessionLog.filePath.value }))
+  }
+}
+
+const revealSessionLog = () => {
+  if (sessionLog.filePath.value) void api.revealSessionLog({ filePath: sessionLog.filePath.value })
+}
+
+const exportScrollback = async () => {
+  if (!terminal.value) return
+  const fileName = buildScrollbackFileName(statusHost.value, new Date())
+  const localPath = await api.openSaveDialog({ fileName })
+  if (!localPath) return
+  try {
+    await api.writeLocalFile(localPath, getTerminalBufferText(terminal.value))
+    message.success(t('term.exportScrollbackSuccess'))
+  } catch (error) {
+    logger.error('Export scrollback failed', { error: error })
+    message.error(t('term.exportScrollbackFailed'))
+  }
+}
+
+const explainSelection = () => {
+  const text = terminal.value?.getSelection().trim()
+  if (!text) return
+  eventBus.emit('openAiRight')
+  setTimeout(() => {
+    eventBus.emit('chatToAi', `${t('term.explainSelectionPrompt')}\n\`\`\`\n${text}\n\`\`\``)
+  }, 100)
+}
+
+const saveSelectionAsSnippet = async () => {
+  const content = terminal.value?.getSelection().trim()
+  if (!content) return
+  const firstLine = content.split('\n')[0].trim()
+  try {
+    await api.userSnippetOperation({
+      operation: 'create',
+      params: { snippet_name: firstLine.slice(0, 30), snippet_content: content }
+    })
+    eventBus.emit('snippetsChanged')
+    message.success(t('term.snippetSaved'))
+  } catch (error) {
+    logger.error('Save selection as snippet failed', { error: error })
+    message.error(t('term.snippetSaveFailed'))
+  }
+}
+
+const downloadSelectedPath = async () => {
+  const parsed = parseSelectedPath(terminal.value?.getSelection() ?? '')
+  if (!parsed) return
+  let cwd: string | null = null
+  if (!parsed.isAbsolute) {
+    const res = await api.getCwd?.({ id: connectionId.value })?.catch(() => null)
+    cwd = res?.success ? (res.cwd ?? null) : null
+  }
+  const remotePath = resolveRemotePath(parsed.path, cwd)
+  if (!remotePath) {
+    message.error(`${t('files.downloadError')}：${t('files.getCwdFailed')}`)
+    return
+  }
+  downloadFile(remotePath, getPathBaseName(remotePath))
+}
 const showAiButton = ref(false)
 let jumpServerStatusHandler: ReturnType<typeof createJumpServerStatusHandler> | null = null
 const translateJumpServerStatus = (data: JumpServerStatusData) => {
@@ -833,6 +1187,7 @@ onMounted(async () => {
   const userInfoReady = isLocalShellConnection ? Promise.resolve() : getUserInfo()
   config = await serviceUserConfig.getConfig()
   dbConfigStash = config
+  appearanceConfig.value = config
   queryCommandFlag.value = config.autoCompleteStatus == 1
 
   // Load keyword highlight configuration
@@ -853,6 +1208,7 @@ onMounted(async () => {
       fontFamily: resolveTerminalFontFamily(config.fontFamily),
       lineHeight: typeof config.lineHeight === 'number' ? config.lineHeight : 1,
       allowTransparency: true,
+      minimumContrastRatio: resolveMinimumContrastRatio(config.contrastProtection),
       // By default xterm truncates the cursor's line on a width change and waits for
       // the shell to redraw it. The pty only learns the settled size of a drag, and
       // none at all when the drag ends at the starting width, so a long prompt would
@@ -863,7 +1219,7 @@ onMounted(async () => {
       // addon throws before it can report result counts, so the search bar's
       // match counter stays empty and its prev/next buttons stay disabled.
       allowProposedApi: true,
-      theme: getResolvedTerminalTheme(config.theme as ThemeId, { hasCustomBg: hasCustomBg() })
+      theme: resolveTerminalTheme(config.theme as ThemeId)
     })
   )
   terminal.value = termInstance
@@ -891,13 +1247,14 @@ onMounted(async () => {
 
   termInstance?.onKey(handleKeyInput)
   termInstance?.onSelectionChange(() => {
+    hasSelection.value = termInstance.hasSelection()
     if (termInstance.hasSelection()) {
       copyText.value = termInstance.getSelection()
       // Block selection comes from a plain click, so auto-copying it would
       // overwrite the clipboard on every click in the terminal. Drag and
       // double/triple click still copy. copyText is set either way, so the
       // Chat to AI button works for block selections too.
-      if (!applyingBlockSelection && copyText.value.trim()) {
+      if (config?.copyOnSelect !== false && !applyingBlockSelection && copyText.value.trim()) {
         navigator.clipboard.writeText(copyText.value.trim()).catch(() => {
           logger.warn('Failed to copy to clipboard')
         })
@@ -905,12 +1262,10 @@ onMounted(async () => {
     }
     updateSelectionButtonPosition()
   })
-  nextTick(() => {
-    const viewport = terminalElement.value?.querySelector('.xterm-viewport')
-    if (viewport) {
-      viewport.addEventListener('scroll', handleViewportScroll, { passive: true })
-    }
-  })
+  termInstance.onScroll(scheduleViewportScrollUpdate)
+  // Entering or leaving the alternate screen changes the scroll position
+  // without a scroll event.
+  termInstance.buffer.onBufferChange(scheduleViewportScrollUpdate)
 
   perfMark('chaterm/terminal/willLoadAddons')
   fitAddon.value = new FitAddon()
@@ -923,6 +1278,22 @@ onMounted(async () => {
   fitAddon?.value.fit()
   searchAddon.value = new SearchAddon()
   termInstance.loadAddon(searchAddon.value)
+  // Unicode 11 width tables: without them CJK punctuation and emoji are
+  // measured as one cell and the cursor drifts away from the text.
+  termInstance.loadAddon(new Unicode11Addon())
+  termInstance.unicode.activeVersion = '11'
+  // Sixel and iTerm inline images
+  termInstance.loadAddon(new ImageAddon())
+
+  statusBarVisible.value = config.terminalStatusBar !== false
+  termCols.value = termInstance.cols
+  termRows.value = termInstance.rows
+  termInstance.onResize(({ cols, rows }) => {
+    termCols.value = cols
+    termRows.value = rows
+  })
+  termInstance.onBell(() => reportTerminalActivity(commandActivity.bell(Date.now())))
+  latencyPoller.start()
   perfMark('chaterm/terminal/didLoadAddons')
   termInstance.scrollToBottom()
   termInstance.focus()
@@ -964,17 +1335,15 @@ onMounted(async () => {
 
   ensureTransferListener()
   // Enable GPU-accelerated rendering for better performance with large output
-  if (!config.background?.image && getActualTheme(config.theme) !== 'light') {
-    try {
-      const { WebglAddon } = await import('@xterm/addon-webgl')
-      const webglAddon = new WebglAddon()
-      webglAddon.onContextLoss(() => {
-        webglAddon.dispose()
-      })
-      termInstance.loadAddon(webglAddon)
-    } catch {
-      // WebGL not available, fall back to default canvas renderer
-    }
+  try {
+    const { WebglAddon } = await import('@xterm/addon-webgl')
+    const webglAddon = new WebglAddon()
+    webglAddon.onContextLoss(() => {
+      webglAddon.dispose()
+    })
+    termInstance.loadAddon(webglAddon)
+  } catch {
+    // WebGL not available, fall back to default canvas renderer
   }
   const textarea = termInstance?.element?.querySelector('.xterm-helper-textarea') as HTMLTextAreaElement | null
   if (textarea) {
@@ -1105,6 +1474,17 @@ onMounted(async () => {
     const currentIsUserCall = options?.isUserCall ?? false
     const updateStateAfterWrite = options?.updateStateAfterWrite === true
     userInputFlag.value = currentIsUserCall
+    if (!currentIsUserCall && isScrolledUp.value) {
+      hasNewOutputWhileScrolledUp.value = true
+    }
+
+    // An inline image has to reach xterm unmodified and complete, so its
+    // chunks skip keyword highlighting and may not be dropped under load.
+    const isImageChunk = !currentIsUserCall && imageSequenceTracker.feed(data)
+    if (!currentIsUserCall) {
+      sessionLog.write(data)
+      schedulePromptCheck()
+    }
 
     // Track write frequency to detect high-throughput scenarios (e.g., cat large file)
     if (!currentIsUserCall) {
@@ -1131,7 +1511,7 @@ onMounted(async () => {
     if ((highThroughputMode || pendingBytes >= HIGH_THROUGHPUT_PENDING_BYTES) && !currentIsUserCall) {
       const shouldAutoScroll = shouldAutoScrollAfterTerminalWrite(terminal.value)
       terminalWriteQueue?.enqueue(data, {
-        droppable: terminalMode.value === 'none',
+        droppable: !isImageChunk && terminalMode.value === 'none',
         callback: () => {
           if (shouldAutoScroll) {
             scheduleScrollToBottom()
@@ -1156,13 +1536,13 @@ onMounted(async () => {
     let processedData = data
     // Only apply keyword highlight when not in alternate/UI modes to avoid corrupting
     // complex terminal UIs or high-frequency redraw output.
-    if (!currentIsUserCall && terminalMode.value === 'none' && keywordHighlightService.isEnabled()) {
+    if (!currentIsUserCall && !isImageChunk && terminalMode.value === 'none' && keywordHighlightService.isEnabled()) {
       processedData = keywordHighlightService.applyHighlight(data)
     }
 
     const shouldAutoScroll = !currentIsUserCall && shouldAutoScrollAfterTerminalWrite(terminal.value)
     terminalWriteQueue?.enqueue(processedData, {
-      droppable: terminalMode.value === 'none',
+      droppable: !isImageChunk && terminalMode.value === 'none',
       callback: () => {
         if (!currentIsUserCall || updateStateAfterWrite) {
           debouncedUpdateTerminalState(data, currentIsUserCall, shouldAutoScroll, { allowHighlight: options?.allowHighlightAfterWrite === true })
@@ -1188,6 +1568,7 @@ onMounted(async () => {
   window.addEventListener('online', handleBrowserOnline)
   window.addEventListener('offline', handleBrowserOffline)
   window.addEventListener('keydown', handleGlobalKeyDown)
+  window.addEventListener('keydown', closeContextMenuOnEscape, true)
   window.addEventListener('click', () => {
     if (contextmenu.value && typeof contextmenu.value.hide === 'function') {
       contextmenu.value.hide()
@@ -1271,7 +1652,7 @@ onMounted(async () => {
   const handleUpdateTheme = (payload: string | ThemeChangePayload) => {
     const themeId = (typeof payload === 'string' ? payload : payload.themeId) as ThemeId
     if (terminal.value) {
-      terminal.value.options.theme = getResolvedTerminalTheme(themeId, { hasCustomBg: hasCustomBg() })
+      terminal.value.options.theme = resolveTerminalTheme(themeId)
     }
   }
 
@@ -1289,9 +1670,17 @@ onMounted(async () => {
       ...(config || {}),
       ...updatedConfig
     }
+    appearanceConfig.value = config
+    if (terminal.value && ('terminalColorScheme' in updatedConfig || 'customTerminalSchemes' in updatedConfig)) {
+      terminal.value.options.theme = resolveTerminalTheme(terminalThemeId)
+    }
 
     const { requiresResize } = applyTerminalRuntimeConfig(terminal.value, updatedConfig)
-    if (requiresResize) {
+    const statusBarChanged = typeof updatedConfig.terminalStatusBar === 'boolean' && updatedConfig.terminalStatusBar !== statusBarVisible.value
+    if (statusBarChanged) {
+      statusBarVisible.value = updatedConfig.terminalStatusBar === true
+    }
+    if (requiresResize || statusBarChanged) {
       nextTick(() => {
         handleResize()
       })
@@ -1370,6 +1759,7 @@ onMounted(async () => {
     eventBus.off('fontSizeDecrease')
     eventBus.off('triggerAiSuggest')
     window.removeEventListener('keydown', handleGlobalKeyDown)
+    window.removeEventListener('keydown', closeContextMenuOnEscape, true)
     window.removeEventListener('message', handlePostMessage)
   })
 
@@ -1430,6 +1820,12 @@ const handlePinchZoomStatusChanged = async (enabled: boolean) => {
 
 onBeforeUnmount(() => {
   connectionCancellationGuard.cancel()
+  latencyPoller.stop()
+  void sessionLog.stop()
+  if (promptCheckTimer) {
+    clearTimeout(promptCheckTimer)
+    promptCheckTimer = null
+  }
   manualDisconnectRequested.value = true
   localEcho.reset()
   localEcho.setTerminal(null)
@@ -1465,6 +1861,7 @@ onBeforeUnmount(() => {
   currentCommandMarker.value = null
   currentCommandTabId.value = undefined
 
+  releaseSessionListeners()
   cleanupListeners.value.forEach((cleanup) => cleanup())
   cleanupListeners.value = []
 
@@ -1486,14 +1883,9 @@ onBeforeUnmount(() => {
 
   cancelCurrentConnection()
 
-  const viewport = terminalElement.value?.querySelector('.xterm-viewport')
-  if (viewport) {
-    viewport.removeEventListener('scroll', handleViewportScroll)
-  }
-
-  if (viewportScrollbarHideTimer) {
-    window.clearTimeout(viewportScrollbarHideTimer)
-    viewportScrollbarHideTimer = null
+  if (viewportScrollFrame !== null) {
+    cancelAnimationFrame(viewportScrollFrame)
+    viewportScrollFrame = null
   }
 
   // Cleanup AI suggestion state
@@ -1780,21 +2172,27 @@ const handleResize = throttle(() => {
   }
 }, RESIZE_THROTTLE_MS)
 
-const emit = defineEmits(['connectSSH', 'disconnectSSH', 'closeTabInTerm', 'createNewTerm'])
+const emit = defineEmits(['connectSSH', 'disconnectSSH', 'closeTabInTerm', 'createNewTerm', 'terminalActivity'])
 
 // Keep reconnect prompts fully i18n-based.
 const getAutoReconnectMessage = (key: string, params?: Record<string, unknown>) => {
   return t(`ssh.autoReconnect.${key}`, params || {})
 }
 
-// Mirror reconnect progress to app logger and terminal output.
-const writeAutoReconnectLog = (text: string) => {
-  const tag = getAutoReconnectMessage('tag')
+// Reconnect progress goes to the app logger; the banner shows the live state.
+const logAutoReconnect = (text: string) => {
   logger.info('Auto reconnect trace', {
     event: 'ssh.auto-reconnect.trace',
     connectionId: connectionId.value,
     message: text
   })
+}
+
+// Only the disconnect itself is written to the terminal, as a record of when
+// and why the session dropped.
+const writeAutoReconnectLog = (text: string) => {
+  const tag = getAutoReconnectMessage('tag')
+  logAutoReconnect(text)
   cusWrite?.(`\r\n[${tag}] ${text}\r\n`, { isUserCall: true })
 }
 
@@ -1820,6 +2218,17 @@ const prepareManualReconnectAttempt = () => {
   clearAutoReconnectTimer()
   autoReconnectInProgress.value = false
   autoReconnectAttempts.value = 0
+}
+
+// Shared by the Enter key, the context menu and the banner button.
+const manualReconnect = async () => {
+  if (connectInProgress.value) return
+  prepareManualReconnectAttempt()
+  reconnectBanner.value = { status: 'connecting' }
+  const success = await connectSSH()
+  if (!success) {
+    reconnectBanner.value = { status: 'disconnected' }
+  }
 }
 
 // Central retry scheduler: gate by state, retry with backoff, stop after max attempts.
@@ -1857,16 +2266,18 @@ const scheduleAutoReconnect = (delayMs = 0) => {
 
     if (!navigator.onLine) {
       waitingForNetworkRestore.value = true
-      writeAutoReconnectLog(getAutoReconnectMessage('networkOfflineWaitingRestoration'))
+      logAutoReconnect(getAutoReconnectMessage('networkOfflineWaitingRestoration'))
+      reconnectBanner.value = { status: 'offline' }
       return
     }
 
     if (autoReconnectAttempts.value >= AUTO_RECONNECT_MAX_ATTEMPTS) {
-      writeAutoReconnectLog(
+      logAutoReconnect(
         getAutoReconnectMessage('stoppedAfterMaxAttempts', {
           max: AUTO_RECONNECT_MAX_ATTEMPTS
         })
       )
+      reconnectBanner.value = { status: 'failed', max: AUTO_RECONNECT_MAX_ATTEMPTS }
       disconnectedByNetwork.value = false
       autoReconnectInProgress.value = false
       waitingForNetworkRestore.value = false
@@ -1876,18 +2287,19 @@ const scheduleAutoReconnect = (delayMs = 0) => {
     autoReconnectInProgress.value = true
     autoReconnectAttempts.value += 1
     const currentAttempt = autoReconnectAttempts.value
-    writeAutoReconnectLog(
+    logAutoReconnect(
       getAutoReconnectMessage('attemptProgress', {
         current: currentAttempt,
         max: AUTO_RECONNECT_MAX_ATTEMPTS
       })
     )
+    reconnectBanner.value = { status: 'attempting', current: currentAttempt, max: AUTO_RECONNECT_MAX_ATTEMPTS }
 
     const success = await connectSSH({ isAutoReconnect: true })
     autoReconnectInProgress.value = false
 
     if (success) {
-      writeAutoReconnectLog(
+      logAutoReconnect(
         getAutoReconnectMessage('connectedOnAttempt', {
           current: currentAttempt,
           max: AUTO_RECONNECT_MAX_ATTEMPTS
@@ -1897,7 +2309,7 @@ const scheduleAutoReconnect = (delayMs = 0) => {
       return
     }
 
-    writeAutoReconnectLog(
+    logAutoReconnect(
       getAutoReconnectMessage('attemptFailed', {
         current: currentAttempt,
         max: AUTO_RECONNECT_MAX_ATTEMPTS
@@ -1905,22 +2317,25 @@ const scheduleAutoReconnect = (delayMs = 0) => {
     )
 
     if (currentAttempt >= AUTO_RECONNECT_MAX_ATTEMPTS) {
-      writeAutoReconnectLog(
+      logAutoReconnect(
         getAutoReconnectMessage('stoppedAfterMaxAttempts', {
           max: AUTO_RECONNECT_MAX_ATTEMPTS
         })
       )
+      reconnectBanner.value = { status: 'failed', max: AUTO_RECONNECT_MAX_ATTEMPTS }
       disconnectedByNetwork.value = false
       waitingForNetworkRestore.value = false
       return
     }
 
     const nextDelay = AUTO_RECONNECT_BASE_DELAY_MS * currentAttempt
-    writeAutoReconnectLog(
+    const retrySeconds = Math.ceil(nextDelay / 1000)
+    logAutoReconnect(
       getAutoReconnectMessage('retryingInSeconds', {
-        seconds: Math.ceil(nextDelay / 1000)
+        seconds: retrySeconds
       })
     )
+    reconnectBanner.value = { status: 'waitingRetry', seconds: retrySeconds }
     scheduleAutoReconnect(nextDelay)
   }, delayMs)
 }
@@ -1945,7 +2360,7 @@ const handleBrowserOnline = () => {
   })
 
   if (disconnectedByNetwork.value && !manualDisconnectRequested.value && !isConnected.value) {
-    writeAutoReconnectLog(getAutoReconnectMessage('networkRestoredStartReconnect'))
+    logAutoReconnect(getAutoReconnectMessage('networkRestoredStartReconnect'))
     scheduleAutoReconnect(0)
   }
 }
@@ -1972,20 +2387,6 @@ const connectSSH = async (_opts?: { isAutoReconnect?: boolean }) => {
       connectionId: connectionId.value,
       isAutoReconnect: _opts?.isAutoReconnect === true
     })
-
-    if (terminal.value) {
-      const textarea = terminal.value.element?.querySelector('.xterm-helper-textarea') as HTMLTextAreaElement | null
-      if (textarea) {
-        if (textareaCompositionListener) {
-          textarea.removeEventListener('compositionend', textareaCompositionListener)
-          textareaCompositionListener = null
-        }
-        if (textareaPasteListener) {
-          textarea.removeEventListener('paste', textareaPasteListener, true)
-          textareaPasteListener = null
-        }
-      }
-    }
 
     try {
       const skipAssetLookup = shouldSkipAssetLookup(props.connectData)
@@ -2061,7 +2462,7 @@ const connectSSH = async (_opts?: { isAutoReconnect?: boolean }) => {
           autoReconnectAttempts.value = 0
           if (!isAutoReconnect) {
             const welcomeName = email.split('@')[0] || userInfoStore().userInfo.name
-            const welcome = '\x1b[38;2;22;119;255m' + t('ssh.welcomeMessage', { username: welcomeName }) + ' \x1b[m\r\n'
+            const welcome = formatWelcomeLine(t('ssh.welcomeMessage', { username: welcomeName }), terminal.value?.options.theme?.foreground)
             terminal.value?.writeln('')
             terminal.value?.writeln(welcome)
             terminal.value?.writeln(t('ssh.connectingTo', { ip: props.connectData.ip }))
@@ -2208,7 +2609,7 @@ const connectSSH = async (_opts?: { isAutoReconnect?: boolean }) => {
               // Non-critical: do not block connection flow
             }
             const welcomeName = email.split('@')[0] || userInfoStore().userInfo.name
-            const welcome = '\x1b[38;2;22;119;255m' + t('ssh.welcomeMessage', { username: welcomeName }) + ' \x1b[m\r\n'
+            const welcome = formatWelcomeLine(t('ssh.welcomeMessage', { username: welcomeName }), terminal.value?.options.theme?.foreground)
             terminal.value?.writeln('') // Add empty line separator
             terminal.value?.writeln(welcome)
             terminal.value?.writeln(t('ssh.connectingTo', { ip: props.connectData.ip }))
@@ -2343,7 +2744,7 @@ const startShell = async () => {
             date: new Date().toDateString()
           }) + '\r\n'
         )
-        cusWrite?.('\r\n' + t('ssh.pressEnterToReconnect') + '\r\n', { isUserCall: true })
+        reconnectBanner.value = { status: 'disconnected' }
 
         // Manual disconnect should not trigger automatic reconnect.
         if (manualDisconnectRequested.value) {
@@ -2380,11 +2781,12 @@ const startShell = async () => {
         if (navigator.onLine) {
           scheduleAutoReconnect(0)
         } else {
-          writeAutoReconnectLog(getAutoReconnectMessage('networkOfflineWaitingReconnect'))
+          logAutoReconnect(getAutoReconnectMessage('networkOfflineWaitingReconnect'))
+          reconnectBanner.value = { status: 'offline' }
         }
       })
 
-      cleanupListeners.value.push(removeDataListener, removeErrorListener, removeCloseListener)
+      sessionListeners.push(removeDataListener, removeErrorListener, removeCloseListener)
     } else {
       terminal.value?.writeln(
         JSON.stringify({
@@ -2444,19 +2846,6 @@ const connectLocalSSH = async () => {
     termOnBinary?.dispose()
     termOnBinary = null
   }
-  if (terminal.value) {
-    const textarea = terminal.value.element?.querySelector('.xterm-helper-textarea') as HTMLTextAreaElement | null
-    if (textarea) {
-      if (textareaCompositionListener) {
-        textarea.removeEventListener('compositionend', textareaCompositionListener)
-        textareaCompositionListener = null
-      }
-      if (textareaPasteListener) {
-        textarea.removeEventListener('paste', textareaPasteListener, true)
-        textareaPasteListener = null
-      }
-    }
-  }
 
   connectionId.value = `localhost@127.0.0.1:local:${props.currentConnectionId}`
 
@@ -2486,7 +2875,7 @@ const connectLocalSSH = async () => {
         // Non-critical: do not block connection flow
       }
       const welcomeName = email.split('@')[0] || userInfoStore().userInfo.name
-      const welcome = '\x1b[38;2;22;119;255m' + t('ssh.welcomeMessage', { username: welcomeName }) + ' \x1b[m\r\n'
+      const welcome = formatWelcomeLine(t('ssh.welcomeMessage', { username: welcomeName }), terminal.value?.options.theme?.foreground)
       terminal.value?.writeln('') // Add empty line separator
       terminal.value?.writeln(welcome)
 
@@ -2581,9 +2970,9 @@ const startLocalShell = async () => {
   })
 
   if (removeErrorListener) {
-    cleanupListeners.value.push(removeDataListener, removeErrorListener, removeCloseListener)
+    sessionListeners.push(removeDataListener, removeErrorListener, removeCloseListener)
   } else {
-    cleanupListeners.value.push(removeDataListener, removeCloseListener)
+    sessionListeners.push(removeDataListener, removeCloseListener)
   }
 }
 
@@ -3004,20 +3393,24 @@ const setupTerminalInput = () => {
         navigator.clipboard
           .readText()
           .then((text) => {
-            sendData(text)
-            // Ensure scroll to bottom after paste
-            scheduleScrollToBottomAndFocus()
+            pasteWithConfirm(text, (confirmedText) => {
+              sendData(confirmedText)
+              // Ensure scroll to bottom after paste
+              scheduleScrollToBottomAndFocus()
+            })
           })
           .catch(() => {})
       }
     } else if (data == '\r') {
       if (!isConnected.value) {
-        prepareManualReconnectAttempt()
-        cusWrite?.('\r\n' + t('ssh.reconnecting') + '\r\n', { isUserCall: true })
-        connectSSH()
+        manualReconnect()
         return
       }
       const cmd = terminalState.value.content
+      if (cmd && terminalMode.value === 'none') {
+        commandActivity.commandStarted(cmd, Date.now())
+        commandRunning = true
+      }
       if (cmd && isListingCmd(cmd)) {
         const ts = Date.now()
         pendingLs.value = {
@@ -4727,12 +5120,13 @@ const highlightSyntax = (allData: any, userConfig?: SyntaxHighlightConfig) => {
 
   if (!arg) {
     if (buf) {
-      cusWrite?.(buf, { isUserCall: true })
-      setTimeout(() => {
-        const row = cursorPosition.row + 1
-        const col = cursorPosition.col + 1
-        cusWrite?.(`\x1b[${row};${col}H`, { isUserCall: true })
-      })
+      // The cursor is put back in the same write. Restoring it from a timer let
+      // the restore land after the command's output when Enter followed
+      // quickly, which moved the cursor back up onto the command line and had
+      // the next prompt drawn over the output.
+      const row = cursorPosition.row + 1
+      const col = cursorPosition.col + 1
+      cusWrite?.(`${buf}\x1b[${row};${col}H`, { isUserCall: true })
     }
     return
   }
@@ -5421,11 +5815,10 @@ const disconnectSSH = async () => {
   try {
     const result = await api.disconnect({ id: connectionId.value })
     if (result.status === 'success') {
-      cleanupListeners.value.forEach((cleanup) => cleanup())
-      cleanupListeners.value = []
+      releaseSessionListeners()
       isConnected.value = false
-      cusWrite?.('\r\n' + t('ssh.disconnected'), { isUserCall: true })
-      cusWrite?.('\r\n' + t('ssh.pressEnterToReconnect') + '\r\n', { isUserCall: true })
+      cusWrite?.('\r\n' + t('ssh.disconnected') + '\r\n', { isUserCall: true })
+      reconnectBanner.value = { status: 'disconnected' }
     } else {
       cusWrite?.('\r\n' + t('ssh.disconnectError', { message: result.message }), { isUserCall: true })
     }
@@ -5442,10 +5835,8 @@ const contextAct = (action) => {
       if (startStr.value == '') {
         startStr.value = beginStr.value
       }
-      pasteFlag.value = true
       navigator.clipboard.readText().then((text) => {
-        sendDataAutoSwitchTerminal(text)
-        terminal.value?.focus()
+        pasteWithConfirm(text, pasteToShell)
       })
       break
     case 'disconnect':
@@ -5454,7 +5845,7 @@ const contextAct = (action) => {
       })
       break
     case 'reconnect':
-      connectSSH()
+      manualReconnect()
       break
     case 'newTerminal':
       emit('createNewTerm', props.serverInfo)
@@ -5477,6 +5868,24 @@ const contextAct = (action) => {
       break
     case 'fileManager':
       eventBus.emit('openUserTab', 'files')
+      break
+    case 'selectAll':
+      terminal.value?.selectAll()
+      break
+    case 'explainSelection':
+      explainSelection()
+      break
+    case 'saveSelectionAsSnippet':
+      void saveSelectionAsSnippet()
+      break
+    case 'downloadSelectedPath':
+      void downloadSelectedPath()
+      break
+    case 'exportScrollback':
+      void exportScrollback()
+      break
+    case 'toggleSessionLog':
+      void toggleSessionLog()
       break
     default:
       break
@@ -6321,25 +6730,51 @@ const createCtrlLinkProvider = (term: Terminal): ILinkProvider => {
 </script>
 
 <style lang="less">
-.ant-form-item .ant-form-item-label > label {
-  color: var(--text-color);
-}
-
-.ant-radio-wrapper {
-  color: var(--text-color);
-}
-
 .terminal-container {
   width: 100%;
   height: 100%;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   overflow: hidden;
-  padding: 4px 4px 0px 12px;
+  padding: 8px;
   position: relative;
+
+  // Only switch to a column layout while the status bar is shown, so the
+  // terminal keeps its original sizing rules when the bar is turned off.
+  &.has-status-bar {
+    display: flex;
+    flex-direction: column;
+
+    > .terminal {
+      flex: 1 1 0;
+      min-height: 0;
+      height: auto;
+    }
+
+    // Keep the scroll-to-bottom button clear of the 23px status bar.
+    > .scroll-to-bottom-button {
+      bottom: 39px;
+    }
+  }
 
   &.transparent-bg {
     background-color: transparent !important;
   }
+}
+
+.terminal-color-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+// With split panes, dim the terminals of the groups that do not have focus so
+// the focused pane stands out. xterm already draws an outline cursor there.
+.dv-groupview.dv-inactive-group .terminal-container .terminal {
+  opacity: 0.7;
 }
 
 .terminal {
@@ -6358,17 +6793,17 @@ const createCtrlLinkProvider = (term: Terminal): ILinkProvider => {
 }
 
 .terminal ::-webkit-scrollbar {
-  width: 6px;
+  width: var(--scrollbar-size);
 }
 
 .terminal ::-webkit-scrollbar-track {
   background: transparent;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 
 .terminal ::-webkit-scrollbar-thumb {
   background-color: transparent;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 
 /* Firefox scrollbar styles */
@@ -6382,42 +6817,25 @@ const createCtrlLinkProvider = (term: Terminal): ILinkProvider => {
   scrollbar-color: transparent transparent !important;
 }
 
-/* Show scrollbar only while content is scrolling (hide after 2s of no scrolling) */
-.terminal-container.scrollbar-visible .terminal ::-webkit-scrollbar-thumb {
-  background-color: var(--border-color-light);
-}
-
-.terminal-container.scrollbar-visible .terminal ::-webkit-scrollbar-thumb:hover {
-  background-color: var(--text-color-tertiary);
-}
-
-.terminal-container.scrollbar-visible .terminal {
-  scrollbar-color: var(--border-color-light) transparent;
-}
-
-.terminal-container.scrollbar-visible .terminal .xterm-viewport {
-  scrollbar-color: var(--border-color-light) transparent !important;
-}
-
 .select-button {
   position: absolute;
   z-index: 10;
   padding: 4px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   color: var(--text-color);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   background-color: var(--bg-color-secondary);
   border: 1px solid var(--border-color-light);
 
   .main-text {
     color: var(--text-color);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     font-weight: 500;
   }
 
   .shortcut-text {
     color: var(--text-color-secondary);
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
     margin-left: 4px;
     font-weight: 400;
   }

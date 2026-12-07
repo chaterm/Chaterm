@@ -390,7 +390,7 @@ onBeforeUnmount(() => {
 .spotlight-highlight {
   position: fixed;
   border: 2px solid var(--button-bg-color);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.28),
     0 8px 28px rgba(0, 0, 0, 0.3);
@@ -398,32 +398,32 @@ onBeforeUnmount(() => {
 }
 
 .spotlight-highlight-secondary {
-  background: rgba(22, 119, 255, 0.12);
+  background: color-mix(in srgb, var(--primary-color) 12%, transparent);
 }
 
 .spotlight-card {
   position: fixed;
   width: 304px;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   color: var(--text-color);
   background: var(--bg-color);
   border: 1px solid var(--border-color);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--shadow-lg);
   overflow: auto;
   pointer-events: auto;
 
   h3 {
     margin: 0 22px 8px 0;
     color: var(--text-color);
-    font-size: 16px;
+    font-size: var(--font-size-lg);
     line-height: 1.35;
   }
 
   p {
     margin: 0;
     color: var(--text-color-secondary);
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     line-height: 1.55;
   }
 }
@@ -458,7 +458,7 @@ onBeforeUnmount(() => {
 
   span {
     color: var(--text-color-tertiary);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 }
 

@@ -38,6 +38,9 @@ export default {
     saved: 'Сохранено',
     create: 'Создать',
     cancel: 'Отмена',
+    discard: 'Отменить изменения',
+    unsavedChangesTitle: 'Отменить несохранённые изменения?',
+    unsavedChangesContent: 'Введённые данные не будут сохранены.',
     done: 'Готово',
     remove: 'Удалить',
     noData: 'Нет данных',
@@ -141,7 +144,33 @@ export default {
     welcome: 'Добро пожаловать в Chaterm',
     searchPlaceholder: 'Поиск содержимого терминала...',
     searchPrevious: 'Предыдущий (Shift+Enter)',
-    searchNext: 'Следующий (Enter)'
+    searchNext: 'Следующий (Enter)',
+    searchCaseSensitive: 'Учитывать регистр',
+    searchWholeWord: 'Слово целиком',
+    searchRegex: 'Использовать регулярное выражение',
+    selectAll: 'Выделить всё',
+    explainSelection: 'Объяснить выделенное с помощью ИИ',
+    explainSelectionPrompt: 'Объясни следующий вывод терминала:',
+    saveSelectionAsSnippet: 'Сохранить выделенное как быструю команду',
+    downloadSelectedPath: 'Скачать выделенный путь',
+    exportScrollback: 'Экспортировать историю прокрутки в файл',
+    exportScrollbackSuccess: 'История прокрутки экспортирована',
+    exportScrollbackFailed: 'Не удалось экспортировать историю прокрутки',
+    startSessionLog: 'Начать запись журнала сеанса',
+    stopSessionLog: 'Остановить запись журнала сеанса',
+    sessionLogStarted: 'Запись журнала сеанса начата: {path}',
+    sessionLogStopped: 'Журнал сеанса сохранён: {path}',
+    sessionLogFailed: 'Не удалось начать запись журнала сеанса',
+    snippetSaved: 'Сохранено как быстрая команда',
+    snippetSaveFailed: 'Не удалось сохранить быструю команду',
+    statusConnected: 'Подключено',
+    statusDisconnected: 'Отключено',
+    statusRecording: 'Запись',
+    statusLatency: 'Задержка соединения',
+    statusEncoding: 'Кодировка',
+    statusSize: 'Размер терминала (столбцы x строки)',
+    bellReceived: 'Звуковой сигнал терминала',
+    commandFinished: 'Команда завершена за {duration}: {command}'
   },
   login: {
     enterprise: 'Корпоративный',
@@ -179,6 +208,12 @@ export default {
     deviceVerificationRequired: 'Вход с незнакомого устройства, пожалуйста, используйте вход с кодом подтверждения',
     loginFailed: 'Вход не удался',
     externalLoginFailed: 'Не удалось запустить внешний вход',
+    waitingForBrowser: 'Ожидание входа в браузере',
+    waitingForBrowserHint: 'Страница входа открыта в браузере. После завершения вы автоматически вернётесь сюда.',
+    reopenBrowser: 'Открыть снова',
+    cancelLogin: 'Отмена',
+    showPassword: 'Показать пароль',
+    hidePassword: 'Скрыть пароль',
     loginProcessFailed: 'Процесс входа не удался',
     accountLoginNotImplemented: 'Функция входа по учётной записи ещё не реализована',
     databaseInitFailed: 'Не удалось инициализировать базу данных',
@@ -260,7 +295,19 @@ export default {
     cursorStyleUnderline: 'Подчеркивание',
     cursorBlink: 'Мигание курсора',
     lineHeight: 'Высота строки',
+    terminalPadding: 'Внутренний отступ терминала',
+    terminalColorScheme: 'Цветовая схема терминала',
+    terminalColorSchemeFollowApp: 'Как в теме приложения',
+    terminalColorSchemeImport: 'Импортировать цвета iTerm2',
+    terminalColorSchemeRemove: 'Удалить эту схему',
+    terminalColorSchemeImportFailed: 'Не удалось импортировать: файл не является цветовой схемой iTerm2',
+    contrastProtection: 'Защита контраста',
     localEcho: 'Включить локальное эхо',
+    terminalStatusBar: 'Показывать строку состояния терминала',
+    terminalNotification: 'Уведомлять о сигнале и завершении долгих команд',
+    sessionLogAuto: 'Автоматически записывать журналы сеансов',
+    copyOnSelect: 'Копировать при выделении',
+    multilinePasteConfirm: 'Подтверждать вставку нескольких строк',
     mouseEvent: 'Событие мыши',
     middleMouseEvent: 'Событие средней кнопки мыши',
     rightMouseEvent: 'Событие правой кнопки мыши',
@@ -507,6 +554,8 @@ export default {
     ollamaBaseUrl: 'Ollama URL базы',
     ollamaBaseUrlPh: 'Введите Base URL',
     ollamaBaseUrlDescribe: 'URL базы для Ollama сервиса, по умолчанию http://localhost:11434',
+    ollamaInstalledModels: 'Установленные модели',
+    ollamaModelLoaded: 'В памяти: {size}',
     checkModelConfigFailMessage: 'Отсутствуют необходимые параметры конфигурации',
     checkModelConfigFailDescription:
       'Пожалуйста, заполните необходимую конфигурацию модели, Настройки -> Модели -> Добавить модель -> Конфигурация API',
@@ -582,6 +631,7 @@ export default {
     backgroundCustomUpload: 'Пользовательская загрузка (JPG, PNG, WebP, GIF)',
     backgroundOpacity: 'Непрозрачность',
     backgroundBrightness: 'Яркость',
+    backgroundBlur: 'Размытие',
     saveBackgroundFailed: 'Не удалось сохранить фоновое изображение'
   },
   extensions: {
@@ -691,7 +741,9 @@ export default {
   quickJump: {
     placeholder: 'Поиск хостов, вкладок, фрагментов, базы знаний',
     hosts: 'Хосты',
-    tabs: 'Вкладки'
+    tabs: 'Вкладки',
+    navigate: 'Навигация',
+    open: 'Открыть'
   },
   shortcuts: {
     actions: {
@@ -911,6 +963,7 @@ export default {
     password: 'Пароль',
     copyPassword: 'Копировать пароль',
     copyIp: 'Копировать IP',
+    copySshCommand: 'Копировать команду SSH',
     copyHostname: 'Копировать имя хоста',
     copyPasswordSuccess: 'Пароль скопирован',
     copySuccess: 'Скопировано',
@@ -931,6 +984,8 @@ export default {
     validationPasswordCredentialRequired: 'Учётные данные пароля не могут быть пустыми',
     validationPasswordCredentialUsernameRequired: 'В учётных данных пароля отсутствует имя пользователя. Обновите их в управлении учётными данными.',
     pleaseInputAlias: 'напр. Рабочая БД',
+    colorTag: 'Цветовая метка',
+    colorTagNone: 'Нет',
     pleaseSelectGroup: 'Выберите или создайте группу',
     newGroup: 'Новая группа',
     newGroupPlaceholder: 'Введите название группы и нажмите Enter',
@@ -1000,6 +1055,12 @@ export default {
     selectAllMatchingHosts: 'Выбрать все результаты поиска',
     validationRemoteHostRequired: 'Удаленный хост не может быть пустым',
     validationPortRequired: 'Порт не может быть пустым',
+    validationPortRange: 'Порт должен быть целым числом от 1 до 65535',
+    testConnection: 'Проверить подключение',
+    testConnectionSuccess: 'Подключение установлено',
+    testConnectionBastionSuccess: 'Вход на бастион-хост выполнен',
+    testConnectionFailed: 'Не удалось подключиться: {error}',
+    testConnectionTimeout: 'Время ожидания подключения истекло. Проверьте адрес, порт и сеть.',
     validationUsernameRequired: 'Имя пользователя не может быть пустым',
     validationPasswordRequired: 'Пароль не может быть пустым',
     validationKeychainRequired: 'Keychain не может быть пустым',
@@ -1112,6 +1173,9 @@ export default {
     importSuccessNeedPassword: 'Успешно импортировано {count} сессий, пожалуйста, вручную установите пароли для сессий по необходимости'
   },
   ai: {
+    reasoningEffort: 'Рассуждение',
+    outputSpeed: 'Скорость',
+    fastMode: 'Быстро',
     today: 'Сегодня',
     yesterday: 'Вчера',
     favorite: 'Избранные',
@@ -1161,12 +1225,22 @@ export default {
     addHost: 'Добавить хост',
     processing: 'Обработка...',
     queuedMessages: 'В очереди · {count}',
+    backgroundCommands: 'Фоновые команды · {count}',
+    backgroundCommandStop: 'Остановить',
     queueSendNow: 'Отправить сейчас',
     queueRemove: 'Удалить сообщение из очереди',
     queueMore: 'Другие действия',
     queueEdit: 'Изменить',
     queueDragHandle: 'Перетащите для сортировки',
-    searchHistoryPH: 'Пожалуйста, введите',
+    searchHistoryPH: 'Поиск по названиям и сообщениям',
+    historySource: {
+      all: 'Все',
+      manual: 'Вручную',
+      scheduled: 'По расписанию'
+    },
+    historyRunCount: 'Запусков: {count}',
+    toolResultImage: 'Изображение, возвращённое инструментом',
+    modelNoImageSupport: 'Выбранная модель может не принимать изображения: они могут быть проигнорированы, или запрос завершится ошибкой',
     loading: 'Загрузка...',
     loadMore: 'Загрузить больше',
     historyLoadHint: 'Доступны более старые сообщения. Прокрутите вверх, чтобы загрузить их.',
@@ -1179,6 +1253,10 @@ export default {
     forkConversationFailed: 'Не удалось создать ответвление беседы',
     retry: 'Повторить',
     taskCompleted: 'Задача выполнена',
+    runSummary: 'Время работы {duration} · вызовов инструментов: {count}',
+    runDurationMinutes: '{minutes} мин {seconds} с',
+    runDurationSeconds: '{seconds} с',
+    sessionCost: 'Общая стоимость: {cost}',
     kbSearchProgressRunning: 'Поиск в базе знаний · {seconds} с',
     kbSearchProgressCompleted: 'Поиск в базе знаний завершён · {seconds} с',
     kbSearchProgressFailed: 'Ошибка поиска в базе знаний · {seconds} с',
@@ -1312,10 +1390,37 @@ export default {
     selectAll: 'Выбрать все',
     deselectAll: 'Снять выбор',
     clearSelection: 'Очистить',
+    selectedHostCount: 'Выбрано: {count}',
+    toggleGroupSelection: 'Выбрать или снять выбор со всех хостов этой группы',
     addSelected: 'Добавить выбранные({count})',
     switchNotSupportAgent: 'Сетевые устройства не поддерживают режим Agent, автоматически переключен на режим Command',
     contextTruncating: 'Идёт автоматическое сжатие контекстной информации',
-    contextTruncated: 'Контекстная информация автоматически сжата'
+    contextTruncated: 'Контекстная информация автоматически сжата',
+    fileChangeNew: 'новый',
+    fileChangeNoDiff: 'Различия недоступны',
+    fileChangesSummary: 'Изменений файлов: {count}',
+    fileChangeRevert: 'Отменить',
+    fileChangeRevertConfirm: 'Восстановить содержимое файла, которое было до записи?',
+    fileChangeReverted: 'отменено',
+    fileChangeRevertError: {
+      conflict: 'Файл был изменён после записи, поэтому он не восстановлен.',
+      failed: 'Не удалось восстановить файл.',
+      busy: 'Дождитесь завершения работы агента и повторите попытку.',
+      unavailable: 'Это изменение больше нельзя отменить.'
+    },
+    subagentsTitle: 'Субагенты: {count}',
+    subagentStatus: {
+      queued: 'В очереди',
+      running: 'выполняется',
+      success: 'готово',
+      failed: 'ошибка',
+      timeout: 'время истекло',
+      cancelled: 'остановлен'
+    },
+    subagentLoading: 'Загрузка...',
+    subagentNoSteps: 'Пока нечего показать',
+    subagentLoadFailed: 'Не удалось загрузить шаги',
+    subagentOpenConversation: 'Открыть весь диалог'
   },
   keyChain: {
     keyChain: 'KeyChain',
@@ -1341,6 +1446,12 @@ export default {
     alias: 'Псевдоним',
     key: 'Ключ',
     pleaseInput: 'Пожалуйста, введите',
+    namePlaceholder: 'например, prod-root',
+    usernamePlaceholder: 'например, root',
+    privateKeyPlaceholder: 'Вставьте закрытый ключ или импортируйте файл ключа ниже',
+    passwordCredentialHint: 'Хранит имя пользователя и пароль, которые можно выбрать при добавлении хоста и использовать для нескольких хостов.',
+    keyCredentialHint: 'Хранит закрытый ключ SSH, который можно выбрать при добавлении хоста и использовать для нескольких хостов.',
+    optional: 'Необязательно',
     name: 'Имя',
     type: 'Тип: ',
     deleteSuccess: 'Учётные данные {name} удалены успешно',
@@ -1361,6 +1472,9 @@ export default {
     publicKeyContainsSpace: 'Публичный ключ не может содержать пробелы',
     passphraseContainsSpace: 'Пароль не может содержать пробелы',
     noKeys: 'Нет ключей',
+    hostCount: 'Хосты: {count}',
+    unused: 'Не используется',
+    deleteInUseWarning: 'Эти учётные данные сейчас используются хостами: {count}.',
     noCredentials: 'Нет учётных данных'
   },
   userInfo: {
@@ -1516,6 +1630,15 @@ export default {
     more: 'Больше',
     download: 'Скачать',
     doubleClickToOpen: 'Двойной клик для открытия',
+    bookmarks: 'Закладки',
+    addBookmark: 'Добавить текущий каталог в закладки',
+    removeBookmark: 'Удалить закладку',
+    noBookmarks: 'Закладок пока нет',
+    recentDirectories: 'Недавние каталоги',
+    renameBookmark: 'Переименовать закладку',
+    bookmarkName: 'Название закладки',
+    imageTooLarge: 'Изображение слишком велико для предпросмотра (макс. 20 МБ)',
+    imagePreviewFailed: 'Не удалось открыть предпросмотр изображения',
     sftpConnectFailed: 'Ошибка соединения SFTP',
     noDataAvailable: 'Нет данных, пожалуйста, подключитесь к серверу сначала',
     pleaseInputNewFileName: 'Пожалуйста, введите новое имя файла',
@@ -1608,6 +1731,13 @@ export default {
     connectingTo: 'Соединение с {ip}',
     welcomeMessage: '{username}, Добро пожаловать в использование Chaterm',
     reconnecting: 'Переподключение...',
+    scrollToBottom: 'Прокрутить вниз',
+    pasteConfirm: {
+      title: 'Вставить несколько строк?',
+      description: 'Вы собираетесь вставить строк: {count}. Переводы строк могут сразу выполнить команды.',
+      truncated: 'Показаны только первые строки: {max}',
+      dontAskAgain: 'Больше не спрашивать'
+    },
     terminalConnectionError: 'Ошибка соединения. Пожалуйста, проверьте, запущен ли терминальный сервер.',
     autoReconnect: {
       tag: 'Автопереподключение',
@@ -1742,6 +1872,127 @@ export default {
     seconds: 'секунды',
     milliseconds: 'миллисекунды'
   },
+  notification: {
+    title: 'Уведомления',
+    description:
+      'Получайте уведомления о запланированных задачах и задачах ИИ через вебхук группового робота WeCom, DingTalk или Feishu. Если робот проверяет ключевое слово, укажите в качестве ключевого слова Chaterm.',
+    add: 'Добавить канал',
+    edit: 'Изменить канал',
+    empty: 'Каналов уведомлений пока нет',
+    type: 'Тип',
+    types: {
+      wecom: 'WeCom',
+      dingtalk: 'DingTalk',
+      feishu: 'Feishu'
+    },
+    name: 'Название',
+    namePlaceholder: 'например: группа оповещений Ops',
+    webhookUrl: 'URL вебхука',
+    secret: 'Секрет подписи',
+    secretPlaceholder: 'Оставьте пустым, если робот не использует подпись',
+    events: 'События',
+    event: {
+      scheduledTask: 'Запланированная задача завершена',
+      aiTaskCompleted: 'Задача ИИ выполнена',
+      aiApprovalRequired: 'Задача ИИ ожидает подтверждения'
+    },
+    noEvents: 'События не выбраны',
+    test: 'Отправить тест',
+    testSent: 'Тестовое сообщение отправлено',
+    deleteConfirm: 'Удалить канал уведомлений «{name}»?',
+    operationFailed: 'Операция не выполнена'
+  },
+  scheduledTask: {
+    title: 'Запланированные задачи',
+    description: 'Запускает задачу Agent по расписанию. Задачи выполняются только пока Chaterm открыт; пропущенные запуски не выполняются позже.',
+    add: 'Новая задача',
+    empty: 'Нет запланированных задач',
+    name: 'Название',
+    prompt: 'Промпт',
+    promptPlaceholder: 'Что должен сделать Agent, например: проверить использование дисков и сообщить обо всём, что выше 80%',
+    hosts: 'Хосты',
+    hostsPlaceholder: 'Выберите хосты',
+    schedule: 'Расписание',
+    minute: 'Минута',
+    enabled: 'Включена',
+    runHistory: 'История запусков',
+    noRuns: 'Запусков пока нет',
+    model: 'Модель',
+    modelDefault: 'Модель по умолчанию',
+    timeout: 'Лимит времени (минуты)',
+    cronPlaceholder: 'минута час день месяц день-недели, например 0 8 * * 1-5',
+    allowWrites: 'Разрешить операции записи',
+    allowWritesDescription: 'Выключено: выполняются только команды чтения. Всё остальное отклоняется и перечисляется в результате запуска.',
+    allowWritesConfirmTitle: 'Разрешить этой задаче изменять ваши хосты?',
+    allowWritesConfirmContent:
+      'Если запись разрешена, задача выполняет команды, изменяющие выбранные хосты, без чьего-либо подтверждения. Команды, которые политика безопасности считает опасными, по-прежнему отклоняются. Включайте только для промпта, которому полностью доверяете.',
+    allowWritesConfirmOk: 'Разрешить запись',
+    writesAllowedTag: 'Запись разрешена',
+    readOnlyTag: 'Только чтение',
+    runNow: 'Запустить сейчас',
+    deleteConfirm: 'Удалить запланированную задачу «{name}»?',
+    nextRun: 'Следующий запуск',
+    lastRun: 'Последний запуск',
+    neverRun: 'ещё не запускалась',
+    blockedCommands: 'Отклонено команд: {count}',
+    runStarted: 'Запуск начат',
+    operationFailed: 'Операция не выполнена',
+    templates: {
+      title: 'Начать с шаблона',
+      systemHealth: {
+        name: 'Проверка состояния системы',
+        prompt:
+          'Проверь нагрузку на CPU, использование памяти и swap, заполнение дисков и время работы системы. Дай краткую сводку и отметь аномальные значения, например нагрузку выше числа ядер CPU, использование памяти выше 90% или заполнение диска выше 80%.'
+      },
+      diskUsage: {
+        name: 'Проверка места на диске',
+        prompt:
+          'Проверь свободное место и использование inode на каждой смонтированной файловой системе. Для файловых систем, заполненных более чем на 80%, перечисли самые большие каталоги и файлы, чтобы было понятно, что занимает место.'
+      },
+      serviceStatus: {
+        name: 'Проверка состояния служб',
+        prompt:
+          'Перечисли юниты systemd в состоянии failed и проверь, что ключевые службы на этом хосте запущены, а их порты прослушиваются. Для каждой неработающей службы приведи последние строки её журнала.'
+      },
+      securityAudit: {
+        name: 'Аудит входов в систему',
+        prompt:
+          'Проверь входы в систему за последние 24 часа: неудачные попытки входа по SSH с группировкой по IP-адресу источника, успешные входы с необычных адресов, использование sudo, созданные или изменённые учётные записи. Сообщи обо всём подозрительном.'
+      },
+      logErrors: {
+        name: 'Проверка системных журналов',
+        prompt:
+          'Найди ошибки в системных журналах и журнале ядра за последние 24 часа: завершение процессов из-за нехватки памяти (OOM), ошибки диска или файловой системы, сбои и перезапуски служб. Для каждого типа проблемы укажи количество и одну строку для примера.'
+      },
+      certExpiry: {
+        name: 'Проверка срока действия сертификатов',
+        prompt:
+          'Найди TLS-сертификаты, которые используют веб-службы на этом хосте, и проверь срок их действия. Перечисли сертификаты, срок действия которых истекает в течение 30 дней, с путём, доменом и числом оставшихся дней.'
+      }
+    },
+    kind: {
+      once: 'Один раз',
+      hourly: 'Каждый час',
+      daily: 'Каждый день',
+      weekly: 'Каждую неделю',
+      cron: 'Cron-выражение'
+    },
+    weekday: {
+      0: 'Воскресенье',
+      1: 'Понедельник',
+      2: 'Вторник',
+      3: 'Среда',
+      4: 'Четверг',
+      5: 'Пятница',
+      6: 'Суббота'
+    },
+    status: {
+      running: 'Выполняется',
+      success: 'Успешно',
+      failed: 'Ошибка',
+      timeout: 'Превышено время'
+    }
+  },
   mcp: {
     installInstructions: 'Инструкция по установке',
     copyInstallInstructions: 'Копировать инструкцию по установке',
@@ -1791,6 +2042,7 @@ export default {
     restartSuccess: 'Перезапуск успешно',
     restartFailed: 'Ошибка перезапуска',
     noTools: 'Нет инструментов',
+    readOnly: 'только чтение',
     noResources: 'Нет ресурсов',
     toolDescription: 'Описание инструмента',
     autoApproveHelp: 'Автоматически одобренные инструменты будут выполняться без подтверждения пользователя'
@@ -1940,6 +2192,8 @@ export default {
     sending: 'Отправка...',
     tuiNoticeNoAutoCancel: 'Обнаружена полноэкранная программа, взаимодействуйте напрямую в терминале',
     cancelTip: 'Отправить Ctrl+C',
+    background: 'В фоновый режим',
+    backgroundTip: 'Не ждать завершения команды. Она продолжит выполняться, а ИИ продолжит работу',
     exitKeyTip: 'Отправить клавишу выхода: {key}'
   },
   k8s: {

@@ -4,7 +4,15 @@ import * as path from 'path'
 import * as fs from 'fs'
 import EventEmitter from 'events'
 import { randomUUID } from 'crypto'
+import { findOnWindowsPath, toAbsoluteWindowsShell, windowsSystemCmd } from './windowsShell'
 const logger = createLogger('agent')
+
+// PowerShell writes to a pipe in the console code page (e.g. GBK), which turns non-ASCII
+// output into mojibake when read as UTF-8. Switch its output to UTF-8 before the command.
+const POWERSHELL_UTF8_OUTPUT = 'try { [Console]::OutputEncoding = $OutputEncoding = [System.Text.UTF8Encoding]::new($false) } catch {}; '
+
+// Time allowed for the remaining output to arrive after the shell exits
+const EXIT_DRAIN_MS = 200
 
 export interface LocalTerminalInfo {
   id: number
@@ -102,7 +110,7 @@ export class LocalTerminalManager {
           }
         }
         // Default: try PowerShell, then CMD
-        return this.findExecutable(['pwsh.exe', 'powershell.exe', 'cmd.exe']) || 'cmd.exe'
+        return this.findExecutable(['pwsh.exe', 'powershell.exe', 'cmd.exe']) || windowsSystemCmd()
       case 'darwin':
         return process.env.SHELL || this.findExecutable(['/bin/zsh', '/bin/bash']) || '/bin/bash'
       case 'linux':
@@ -132,15 +140,11 @@ export class LocalTerminalManager {
                 return fullPath
               }
             }
-            // Try using 'where' command as fallback
-            try {
-              const { execSync } = require('child_process')
-              const result = execSync(`where ${cmd}`, { encoding: 'utf8', stdio: 'pipe' })
-              const firstPath = result.trim().split('\n')[0]
-              if (firstPath && fs.existsSync(firstPath)) {
-                return firstPath
-              }
-            } catch {}
+            // Fall back to searching PATH
+            const onPath = findOnWindowsPath(cmd)
+            if (onPath) {
+              return onPath
+            }
           } else if (cmd === 'pwsh.exe') {
             const searchPaths = [
               path.join(process.env.PROGRAMFILES || 'C:\\Program Files', 'PowerShell', '7', cmd),
@@ -185,8 +189,9 @@ export class LocalTerminalManager {
    */
   async createTerminal(shell?: string): Promise<LocalTerminalInfo> {
     // Use provided shell, or detect default shell
-    const terminalShell = shell || this.getDefaultShell()
     const platform = os.platform()
+    const requestedShell = shell || this.getDefaultShell()
+    const terminalShell = platform === 'win32' ? toAbsoluteWindowsShell(requestedShell, (commands) => this.findExecutable(commands)) : requestedShell
     const sessionId = `localhost_${Date.now()}_${randomUUID().replace(/-/g, '').slice(0, 12)}`
 
     const terminal: LocalTerminalInfo = {
@@ -279,7 +284,7 @@ export class LocalTerminalManager {
       } else {
         // PowerShell - translate Unix commands
         finalCommand = this.translateCommandForPowerShell(command)
-        shellArgs = ['-Command', finalCommand]
+        shellArgs = ['-Command', POWERSHELL_UTF8_OUTPUT + finalCommand]
       }
     } else {
       // Unix-like platforms: use login shell to load user configuration
@@ -315,24 +320,37 @@ export class LocalTerminalManager {
     })
 
     let output = ''
+    let finished = false
+    let exitDrainTimer: NodeJS.Timeout | undefined
+
+    const onOutput = (data: Buffer) => {
+      // Output of a process left running by the command arrives after completion and is dropped
+      if (finished) return
+      const chunk = data.toString()
+      output += chunk
+      commandProcess.emit('line', chunk)
+    }
+
+    const finish = (code: number | null) => {
+      if (finished) return
+      finished = true
+      clearTimeout(exitDrainTimer)
+      commandProcess.emit('completed', { code, output })
+    }
 
     // Handle standard output
-    childProcess.stdout?.on('data', (data: Buffer) => {
-      const chunk = data.toString()
-      output += chunk
-      commandProcess.emit('line', chunk)
-    })
+    childProcess.stdout?.on('data', onOutput)
 
     // Handle standard error
-    childProcess.stderr?.on('data', (data: Buffer) => {
-      const chunk = data.toString()
-      output += chunk
-      commandProcess.emit('line', chunk)
-    })
+    childProcess.stderr?.on('data', onOutput)
 
     // Handle process exit
-    childProcess.on('close', (code: number | null) => {
-      commandProcess.emit('completed', { code, output })
+    childProcess.on('close', finish)
+
+    // A process started with `cmd &` or nohup inherits the output pipes and keeps them open, so
+    // 'close' would only arrive when that process ends. Complete shortly after the shell itself exits.
+    childProcess.on('exit', (code: number | null) => {
+      exitDrainTimer = setTimeout(() => finish(code), EXIT_DRAIN_MS)
     })
 
     // Handle process error

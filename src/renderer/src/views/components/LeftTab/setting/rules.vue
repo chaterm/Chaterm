@@ -31,23 +31,19 @@
           </p>
           <div class="rules-list">
             <!-- Empty state display -->
-            <div
+            <EmptyState
               v-if="userRules.length === 0"
-              class="empty-state"
+              :title="$t('user.noRulesYet')"
+              :description="$t('user.noRulesDescription')"
             >
-              <div class="empty-content">
-                <p class="empty-title">{{ $t('user.noRulesYet') }}</p>
-                <p class="empty-description">{{ $t('user.noRulesDescription') }}</p>
-                <a-button
-                  type="default"
-                  class="empty-add-btn"
-                  size="small"
-                  @click="addUserRule"
-                >
-                  {{ $t('user.addRule') }}
-                </a-button>
-              </div>
-            </div>
+              <a-button
+                type="primary"
+                size="small"
+                @click="addUserRule"
+              >
+                {{ $t('user.addRule') }}
+              </a-button>
+            </EmptyState>
 
             <!-- Rules list -->
             <div
@@ -127,6 +123,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/global/empty-state/EmptyState.vue'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { updateGlobalState, getGlobalState } from '@renderer/agent/storage/state'
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons-vue'
@@ -309,7 +306,7 @@ const editUserRule = (index: number) => {
   margin: 30px 16px 16px 28px;
 
   h3 {
-    font-size: 20px;
+    font-size: var(--font-size-xl);
     font-weight: bold;
     line-height: 1.3;
     margin: 0;
@@ -327,14 +324,14 @@ const editUserRule = (index: number) => {
 
 .setting-description {
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
   padding-left: 22px;
 }
 
 .setting-description-no-padding {
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
 }
 
@@ -356,7 +353,7 @@ const editUserRule = (index: number) => {
 
   &:hover,
   &:focus {
-    border-color: #1890ff;
+    border-color: var(--primary-color);
   }
 
   &::placeholder {
@@ -394,36 +391,14 @@ const editUserRule = (index: number) => {
   &.ant-select-focused {
     .ant-select-selector {
       background-color: var(--bg-color-octonary) !important;
-      border-color: #1890ff !important;
+      border-color: var(--primary-color) !important;
     }
   }
 }
 
 :deep(.ant-checkbox-checked .ant-checkbox-inner) {
-  background-color: #1890ff !important;
-  border-color: #1890ff !important;
-}
-
-// Dropdown menu styles
-:deep(.ant-select-dropdown) {
-  background-color: var(--bg-color-octonary);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-
-  .ant-select-item {
-    color: var(--text-color-secondary);
-    background-color: var(--bg-color-octonary);
-
-    &-option-active,
-    &-option-selected {
-      color: var(--text-color-secondary) !important; // Add selected item text color
-      background-color: rgba(24, 144, 255, 0.2);
-    }
-
-    &-option:hover {
-      color: var(--text-color-secondary);
-      background-color: rgba(255, 255, 255, 0.08);
-    }
-  }
+  background-color: var(--primary-color) !important;
+  border-color: var(--primary-color) !important;
 }
 
 // Color of selected items in select box
@@ -477,8 +452,8 @@ const editUserRule = (index: number) => {
 }
 
 :deep(.ant-checkbox-checked .ant-checkbox-inner) {
-  background-color: #1890ff !important;
-  border-color: #1890ff !important;
+  background-color: var(--primary-color) !important;
+  border-color: var(--primary-color) !important;
 }
 
 :deep(.label-header-container) {
@@ -497,17 +472,17 @@ const editUserRule = (index: number) => {
 .header-add-btn {
   height: 24px;
   padding: 0 8px;
-  border-radius: 4px;
-  font-size: 12px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
   font-weight: 400;
   background-color: var(--bg-color-octonary) !important;
   color: var(--text-color) !important;
   border: none !important;
   box-shadow: none !important;
-  transition: background 0.2s;
+  transition: background var(--motion-duration-base) var(--motion-ease);
 
   .anticon {
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 
   &:hover,
@@ -520,77 +495,15 @@ const editUserRule = (index: number) => {
     background-color: var(--bg-color-novenary) !important;
     color: var(--text-color) !important;
   }
-
-  &:focus-visible {
-    box-shadow: none !important;
-    outline: none !important;
-  }
 }
 
 .setting-description-no-padding {
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
 }
 
-.rules-list-item {
-  margin-bottom: 20px;
-}
-
-.rules-list-item :deep(.ant-form-item-control) {
-  margin-left: 0 !important;
-  max-width: 100% !important;
-}
-
 .rules-list {
-  .empty-state {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 200px;
-    border: 2px dashed var(--border-color);
-    border-radius: 8px;
-    background-color: var(--bg-color-secondary);
-
-    .empty-content {
-      text-align: center;
-
-      .empty-title {
-        font-size: 16px;
-        font-weight: 500;
-        color: var(--text-color-secondary);
-        margin: 0 0 8px 0;
-      }
-
-      .empty-description {
-        font-size: 14px;
-        color: var(--text-color-tertiary);
-        margin: 0 0 16px 0;
-      }
-
-      .empty-add-btn {
-        background-color: #666666;
-        border-color: #666666;
-        color: #ffffff;
-
-        &:hover {
-          background-color: #777777;
-          border-color: #777777;
-        }
-
-        &:focus {
-          box-shadow: none !important;
-          outline: none !important;
-        }
-
-        &:focus-visible {
-          box-shadow: none !important;
-          outline: none !important;
-        }
-      }
-    }
-  }
-
   .rule-item {
     position: relative;
     margin-bottom: 16px;
@@ -599,19 +512,14 @@ const editUserRule = (index: number) => {
       width: 100%;
       background-color: var(--bg-color-secondary);
       border: 1px solid var(--border-color);
-      border-radius: 6px;
+      border-radius: var(--radius-md);
 
       :deep(.ant-input) {
-        background-color: var(--bg-color-secondary);
         border: none;
         color: var(--text-color);
-        font-size: 14px;
+        font-size: var(--font-size-md);
         line-height: 1.5;
         padding: 8px;
-
-        &:focus {
-          box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
-        }
 
         &::placeholder {
           color: var(--text-color-secondary);
@@ -622,13 +530,13 @@ const editUserRule = (index: number) => {
     .rule-display {
       background-color: var(--bg-color-secondary);
       border: 1px solid var(--border-color);
-      border-radius: 6px;
+      border-radius: var(--radius-md);
       padding: 8px;
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
       gap: 12px;
-      transition: all 0.2s;
+      transition: border-color var(--motion-duration-base) var(--motion-ease);
 
       &:hover {
         border-color: var(--text-color-quaternary);
@@ -637,7 +545,7 @@ const editUserRule = (index: number) => {
       .rule-content {
         flex: 1;
         color: var(--text-color);
-        font-size: 14px;
+        font-size: var(--font-size-md);
         line-height: 1.5;
         white-space: pre-wrap;
         cursor: pointer;
@@ -670,9 +578,11 @@ const editUserRule = (index: number) => {
           align-items: center;
           justify-content: center;
           border: none;
-          border-radius: 4px;
-          transition: all 0.2s;
-          font-size: 14px;
+          border-radius: var(--radius-sm);
+          transition:
+            color var(--motion-duration-base) var(--motion-ease),
+            background-color var(--motion-duration-base) var(--motion-ease);
+          font-size: var(--font-size-md);
         }
 
         .edit-btn {
@@ -681,8 +591,8 @@ const editUserRule = (index: number) => {
 
           &:hover,
           &:focus {
-            color: #1890ff;
-            background-color: rgba(24, 144, 255, 0.1);
+            color: var(--primary-color);
+            background-color: color-mix(in srgb, var(--primary-color) 10%, transparent);
           }
         }
 
@@ -692,8 +602,8 @@ const editUserRule = (index: number) => {
 
           &:hover,
           &:focus {
-            color: #ff4d4f;
-            background-color: rgba(255, 77, 79, 0.1);
+            color: var(--error-color);
+            background-color: color-mix(in srgb, var(--error-color) 10%, transparent);
           }
         }
       }
@@ -705,7 +615,7 @@ const editUserRule = (index: number) => {
       gap: 4px;
 
       .cancel-btn {
-        font-size: 10px;
+        font-size: var(--font-size-3xs);
         margin-top: 4px;
         color: var(--text-color-secondary);
         border: 1px solid var(--border-color);
@@ -718,7 +628,7 @@ const editUserRule = (index: number) => {
       }
 
       .save-btn {
-        font-size: 10px;
+        font-size: var(--font-size-3xs);
         margin-top: 4px;
         background-color: var(--bg-color-secondary);
         color: var(--text-color-secondary);
@@ -731,19 +641,6 @@ const editUserRule = (index: number) => {
       }
     }
   }
-}
-
-// Force override switch styles
-:deep(.ant-switch) {
-  background-color: var(--bg-color-quaternary) !important;
-}
-
-:deep(.ant-switch.ant-switch-checked) {
-  background-color: #1890ff !important;
-}
-
-:deep(.ant-switch.ant-switch-checked:hover) {
-  background-color: #1890ff !important;
 }
 
 /* Override all possible elements inside button */

@@ -42,6 +42,7 @@ const i18n = createI18n({
         pleaseInputUsernameAndPassword: 'Please enter username and password',
         pleaseInputEmail: 'Please enter email',
         pleaseInputCode: 'Please enter code',
+        invalidEmail: 'Please enter a valid email',
         pleaseInputMobile: 'Please enter mobile number',
         pleaseInputMobileAndCode: 'Please enter mobile number and code',
         pleaseInputEmailAndCode: 'Please enter email and code',
@@ -775,6 +776,214 @@ describe('Login Component', () => {
         // This is acceptable as the function handles errors gracefully
         expect(true).toBe(true) // Test passes if error handling works
       }
+    })
+  })
+
+  // createWrapper replaces window with a plain object, which leaves trigger() without
+  // the event constructors it looks up there, so clicks are dispatched directly.
+  const click = async (target: { element: Element }) => {
+    target.element.dispatchEvent(new Event('click', { bubbles: true, cancelable: true }))
+    await nextTick()
+  }
+
+  describe('External Login', () => {
+    let onExternalLoginSuccess: (event: unknown, data: Record<string, unknown>) => Promise<boolean>
+
+    beforeEach(async () => {
+      wrapper = createWrapper()
+      ;(window as any).electron = {
+        ipcRenderer: {
+          on: vi.fn((_channel: string, handler: typeof onExternalLoginSuccess) => {
+            onExternalLoginSuccess = handler
+          }),
+          removeAllListeners: vi.fn()
+        }
+      }
+      await flushPromises()
+    })
+
+    it('should wait for the browser after opening it, and allow reopening or cancelling', async () => {
+      mockWindowApi.openExternalLogin.mockResolvedValue({ success: true })
+
+      await click(wrapper.find('.external-login-btn'))
+      await flushPromises()
+
+      expect(mockWindowApi.openExternalLogin).toHaveBeenCalledTimes(1)
+      expect(wrapper.find('.external-pending').exists()).toBe(true)
+      expect(wrapper.find('.external-login-btn').exists()).toBe(false)
+
+      await click(wrapper.find('.reopen-btn'))
+      await flushPromises()
+      expect(mockWindowApi.openExternalLogin).toHaveBeenCalledTimes(2)
+      expect(wrapper.find('.external-pending').exists()).toBe(true)
+
+      await click(wrapper.find('.cancel-btn'))
+      expect(wrapper.find('.external-pending').exists()).toBe(false)
+      expect(wrapper.find('.external-login-btn').exists()).toBe(true)
+    })
+
+    it('should report a failure to open the browser instead of waiting', async () => {
+      mockWindowApi.openExternalLogin.mockResolvedValue({ success: false })
+
+      await click(wrapper.find('.external-login-btn'))
+      await flushPromises()
+
+      expect(vi.mocked(message.error)).toHaveBeenCalledWith('External login failed')
+      expect(wrapper.find('.external-pending').exists()).toBe(false)
+    })
+
+    it('should leave the waiting state and report it when the database cannot be initialized', async () => {
+      mockWindowApi.openExternalLogin.mockResolvedValue({ success: true })
+      mockWindowApi.initUserDatabase.mockResolvedValueOnce({ success: false, error: 'disk full' })
+      await click(wrapper.find('.external-login-btn'))
+      await flushPromises()
+
+      const handled = await onExternalLoginSuccess({}, { userInfo: { uid: 1001, token: 'test-token' }, method: 'email' })
+      await nextTick()
+
+      expect(handled).toBe(false)
+      expect(vi.mocked(message.error)).toHaveBeenCalledWith('Database initialization failed')
+      expect(wrapper.find('.external-pending').exists()).toBe(false)
+      expect(mockRouter.push).not.toHaveBeenCalled()
+    })
+
+    it('should leave the waiting state when the callback is rejected', async () => {
+      mockWindowApi.openExternalLogin.mockResolvedValue({ success: true })
+      await click(wrapper.find('.external-login-btn'))
+      await flushPromises()
+
+      const handled = await onExternalLoginSuccess({}, { userInfo: { uid: 1001 }, method: 'email', timestamp: '1', sign: 'sign' })
+      await nextTick()
+
+      expect(handled).toBe(false)
+      expect(vi.mocked(message.error)).toHaveBeenCalledWith('Login process failed')
+      expect(wrapper.find('.external-pending').exists()).toBe(false)
+    })
+  })
+
+  describe('Login Form Experience', () => {
+    beforeEach(async () => {
+      wrapper = createWrapper()
+      await flushPromises()
+      ;(wrapper.vm as any).isDev = true
+      await nextTick()
+    })
+
+    it('should switch tabs by clicking and move the indicator', async () => {
+      const tabs = wrapper.findAll('.tab-item')
+      const lastIndex = tabs.length - 1
+      const indicator = wrapper.find('.tab-indicator').element as HTMLElement
+
+      expect((wrapper.vm as any).activeTab).toBe('account')
+      expect(tabs[0].attributes('aria-selected')).toBe('true')
+      expect(indicator.style.transform).toBe('translateX(0%)')
+
+      await click(tabs[lastIndex])
+
+      expect((wrapper.vm as any).activeTab).not.toBe('account')
+      expect(tabs[lastIndex].attributes('aria-selected')).toBe('true')
+      expect(tabs[0].attributes('aria-selected')).toBe('false')
+      expect(indicator.style.transform).toBe(`translateX(${lastIndex * 100}%)`)
+    })
+
+    it('should show the current language next to the language switch', () => {
+      const languageSwitch = wrapper.find('.ant-dropdown-link')
+
+      expect(languageSwitch.text()).toBe('English')
+      expect(languageSwitch.attributes('aria-label')).toBe('user.language')
+    })
+
+    it('should toggle password visibility', async () => {
+      const password = wrapper.find('input[autocomplete="current-password"]')
+      expect(password.attributes('type')).toBe('password')
+
+      await click(wrapper.find('.password-toggle'))
+      expect(password.attributes('type')).toBe('text')
+
+      await click(wrapper.find('.password-toggle'))
+      expect(password.attributes('type')).toBe('password')
+    })
+
+    it('should bind every field of each login method to its form', async () => {
+      const vm = wrapper.vm as any
+      const typed: Record<string, string[]> = {}
+
+      for (const tab of wrapper.findAll('.tab-item')) {
+        await click(tab)
+        typed[vm.activeTab] = wrapper.findAll('.form-input').map((input, index) => {
+          const element = input.element as HTMLInputElement
+          element.value = `${vm.activeTab}-${index}`
+          element.dispatchEvent(new Event('input', { bubbles: true }))
+          return element.value
+        })
+      }
+
+      expect([vm.emailForm.email, vm.emailForm.code]).toEqual(typed.email)
+      expect([vm.accountForm.username, vm.accountForm.password]).toEqual(typed.account)
+      if (typed.mobile) {
+        expect([vm.mobileForm.mobile, vm.mobileForm.code]).toEqual(typed.mobile)
+      }
+    })
+
+    it('should reject a malformed email before sending a code', async () => {
+      const vm = wrapper.vm as any
+      vm.activeTab = 'email'
+      vm.emailForm.email = 'not-an-email'
+
+      await vm.sendCode()
+
+      expect(vi.mocked(message.error)).toHaveBeenCalledWith('Please enter a valid email')
+      expect(vi.mocked(sendEmailCode)).not.toHaveBeenCalled()
+    })
+
+    it('should show the resend countdown as minutes and seconds until it runs out', async () => {
+      vi.useFakeTimers()
+      try {
+        const vm = wrapper.vm as any
+        vm.activeTab = 'email'
+        vm.emailForm.email = 'test@example.com'
+        await vm.sendCode()
+        await nextTick()
+
+        const codeButton = wrapper.find('.code-btn')
+        expect(codeButton.text()).toBe('5:00')
+        expect(codeButton.attributes('disabled')).toBeDefined()
+
+        vi.advanceTimersByTime(1000)
+        await nextTick()
+        expect(codeButton.text()).toBe('4:59')
+
+        vi.advanceTimersByTime(299 * 1000)
+        await nextTick()
+        expect(vm.countdown).toBe(0)
+        expect(codeButton.text()).toBe('login.getCode')
+        expect(vi.getTimerCount()).toBe(0)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('should stop a running countdown when the page is left', async () => {
+      vi.useFakeTimers()
+      try {
+        const vm = wrapper.vm as any
+        vm.activeTab = 'email'
+        vm.emailForm.email = 'test@example.com'
+        await vm.sendCode()
+        expect(vi.getTimerCount()).toBe(1)
+
+        wrapper.unmount()
+        expect(vi.getTimerCount()).toBe(0)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('should skip login from the skip button', async () => {
+      await click(wrapper.find('.skip-link'))
+      await flushPromises()
+
+      expect(vi.mocked(captureButtonClick)).toHaveBeenCalledWith(LoginFunnelEvents.SKIP_LOGIN, { method: LoginMethods.GUEST })
     })
   })
 })

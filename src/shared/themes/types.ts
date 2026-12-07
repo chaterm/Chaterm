@@ -19,6 +19,12 @@ export type ThemeId =
   | 'gruvbox-dark'
   | 'nord-frost'
 
+// localStorage key holding the last applied theme as `{ appearance, background }`.
+// index.html reads it before first paint and the main process reads it to color
+// the window, so startup does not flash the system theme. Keep the literal in
+// src/renderer/index.html in sync.
+export const BOOT_THEME_STORAGE_KEY = 'chaterm-boot-theme'
+
 export type ConcreteThemeId = Exclude<ThemeId, 'auto'>
 
 export type Appearance = 'dark' | 'light'

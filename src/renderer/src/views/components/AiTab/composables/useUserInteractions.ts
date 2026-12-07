@@ -1,16 +1,13 @@
 import { ref } from 'vue'
-import { notification } from 'ant-design-vue'
+import { message, notification } from 'ant-design-vue'
 import { useSessionState } from './useSessionState'
 import { appendTextToChatInput } from './useChatInputAppend'
 import type { ChatOption, DocOption } from '../types'
+import { isSupportedImageType } from '../utils'
 import type { ImageContentPart } from '@shared/WebviewMessage'
 import i18n from '@/locales'
 
 const logger = createRendererLogger('aitab.userInteractions')
-
-// Supported image types for upload
-const SUPPORTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const
-type SupportedImageType = (typeof SUPPORTED_IMAGE_TYPES)[number]
 
 // Maximum image size: 5MB
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024
@@ -84,31 +81,25 @@ export function useUserInteractions(options: UseUserInteractionsOptions) {
     logger.error('Voice transcription error', { error: error })
   }
 
-  const handleFileUpload = async () => {
+  // Stage files picked or dropped by the user and insert them as doc chips.
+  // `pickPaths` runs only once a session exists, so no dialog opens needlessly.
+  const attachFiles = async (pickPaths: () => Promise<string[]> | string[]) => {
     if (!insertChipAtCursor) return
 
     const taskId = getTaskId?.()?.trim()
     if (!taskId) {
-      notification.warning({
-        message: t('ai.chatAttachmentNeedSession'),
-        duration: 3
-      })
+      message.warning(t('ai.chatAttachmentNeedSession'), 3)
       return
     }
 
     try {
-      const result = await window.api.showOpenDialog({
-        properties: ['openFile'],
-        filters: CHAT_ATTACHMENT_FILTERS
-      })
-      if (!result || result.canceled || !result.filePaths?.length) return
+      for (const srcAbsPath of await pickPaths()) {
+        const staged = await window.api.stageChatAttachment({ taskId, srcAbsPath })
+        const refPath = staged.refPath
+        const displayName = srcAbsPath.split(/[/\\]/).pop() || refPath.split(/[/\\]/).pop() || 'file'
 
-      const srcAbsPath = result.filePaths[0]
-      const staged = await window.api.stageChatAttachment({ taskId, srcAbsPath })
-      const refPath = staged.refPath
-      const displayName = srcAbsPath.split(/[/\\]/).pop() || refPath.split(/[/\\]/).pop() || 'file'
-
-      insertChipAtCursor('doc', { absPath: refPath, name: displayName, type: 'file' }, displayName)
+        insertChipAtCursor('doc', { absPath: refPath, name: displayName, type: 'file' }, displayName)
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       logger.error('Chat file attachment error', { error })
@@ -120,13 +111,40 @@ export function useUserInteractions(options: UseUserInteractionsOptions) {
     }
   }
 
+  const handleFileUpload = () =>
+    attachFiles(async () => {
+      const result = await window.api.showOpenDialog({
+        properties: ['openFile'],
+        filters: CHAT_ATTACHMENT_FILTERS
+      })
+      return !result || result.canceled ? [] : (result.filePaths ?? []).slice(0, 1)
+    })
+
+  // Files dragged in from the operating system: images become image parts, other files become doc chips
+  const handleDroppedFiles = async (files: File[]) => {
+    const otherFiles: File[] = []
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) {
+        otherFiles.push(file)
+        continue
+      }
+      const imagePart = await processImageFile(file)
+      if (imagePart && insertImagePart) {
+        insertImagePart(imagePart)
+      }
+    }
+    if (otherFiles.length > 0) {
+      await attachFiles(() => otherFiles.map((file) => window.api.getPathForFile(file)).filter(Boolean))
+    }
+  }
+
   // Image upload handling
   const handleImageUpload = () => {
     imageInputRef.value?.click()
   }
 
   const validateImageFile = (file: File): { valid: boolean; error?: string } => {
-    if (!SUPPORTED_IMAGE_TYPES.includes(file.type as SupportedImageType)) {
+    if (!isSupportedImageType(file.type)) {
       return { valid: false, error: t('ai.unsupportedImageType') }
     }
     if (file.size > MAX_IMAGE_SIZE) {
@@ -164,7 +182,7 @@ export function useUserInteractions(options: UseUserInteractionsOptions) {
       const base64Data = await fileToBase64(file)
       return {
         type: 'image',
-        mediaType: file.type as SupportedImageType,
+        mediaType: file.type as ImageContentPart['mediaType'],
         data: base64Data
       }
     } catch (error) {
@@ -254,6 +272,7 @@ export function useUserInteractions(options: UseUserInteractionsOptions) {
     handleTranscriptionComplete,
     handleTranscriptionError,
     handleFileUpload,
+    handleDroppedFiles,
     handleImageUpload,
     handleImageSelected,
     hasClipboardImages,

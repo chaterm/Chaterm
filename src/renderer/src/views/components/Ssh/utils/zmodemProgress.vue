@@ -220,21 +220,21 @@ watch(
   margin-top: 5px;
   padding: 6px;
   background-color: var(--select-hover-bg);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 :deep(.ant-progress-text) {
-  font-size: 14px !important;
+  font-size: var(--font-size-md) !important;
   color: var(--text-color) !important;
 }
 
 .detail-label {
   color: var(--text-color);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 
 .detail-value {
   color: var(--text-color-secondary);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
 }
 

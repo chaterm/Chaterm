@@ -176,7 +176,9 @@ export function updateKeyChainLogic(db: Database.Database, params: any): any {
 export function getKeyChainListLogic(db: Database.Database): any {
   try {
     const stmt = db.prepare(`
-        SELECT key_chain_id, chain_name, chain_type
+        SELECT key_chain_id, chain_name, chain_type,
+               CASE WHEN chain_type = 'PASSWORD' THEN chain_public_key END AS username,
+               (SELECT COUNT(*) FROM t_assets a WHERE a.key_chain_id = t_asset_chains.key_chain_id) AS host_count
         FROM t_asset_chains
         ORDER BY created_at
       `)
@@ -187,7 +189,10 @@ export function getKeyChainListLogic(db: Database.Database): any {
         keyChain: results.map((item: any) => ({
           key_chain_id: item.key_chain_id,
           chain_name: item.chain_name,
-          chain_type: item.chain_type
+          chain_type: item.chain_type,
+          // A password credential keeps its login user in the public key column.
+          username: item.username || '',
+          host_count: item.host_count || 0
         }))
       }
     }

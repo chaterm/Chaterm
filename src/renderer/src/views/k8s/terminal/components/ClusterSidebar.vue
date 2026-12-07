@@ -52,7 +52,12 @@
       v-if="!collapsed"
       class="cluster-list"
     >
-      <a-spin :spinning="k8sStore.loading">
+      <SkeletonRows
+        v-if="k8sStore.loading && k8sStore.clusters.length === 0"
+        :label="t('ai.loading')"
+        :rows="4"
+      />
+      <template v-else>
         <template v-if="k8sStore.clusters.length > 0">
           <ClusterItem
             v-for="cluster in k8sStore.clusters"
@@ -82,7 +87,7 @@
             </a-empty>
           </div>
         </template>
-      </a-spin>
+      </template>
     </div>
 
     <!-- Edit Cluster Modal -->
@@ -96,6 +101,7 @@
 </template>
 
 <script setup lang="ts">
+import SkeletonRows from '@/components/global/skeleton/SkeletonRows.vue'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { message, Modal } from 'ant-design-vue'
@@ -204,7 +210,7 @@ const handleDeleteConfirm = async (id: string) => {
 
 .header-title {
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   color: var(--text-color);
 }
 

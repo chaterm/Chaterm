@@ -72,7 +72,8 @@ describe('useCommandInteraction', () => {
     lastStateChatermMessages: null,
     shouldStickToBottom: true,
     isCancelled: false,
-    messageQueue: []
+    messageQueue: [],
+    backgroundCommands: []
   })
 
   beforeEach(() => {

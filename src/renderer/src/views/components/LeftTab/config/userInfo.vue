@@ -6,6 +6,7 @@
     >
       <div
         class="user_avatar"
+        :class="{ 'is-vip': isVipUser }"
         :title="!unChange ? t('userInfo.clickToUploadAvatar') : ''"
         @click="handleAvatarClick"
       >
@@ -21,10 +22,11 @@
           <CameraOutlined class="camera-icon" />
         </div>
         <div
-          v-if="userInfo.subscription && (userInfo.subscription.toLowerCase() === 'pro' || userInfo.subscription.toLowerCase() === 'ultra')"
+          v-if="isVipUser"
           class="vip-badge"
         >
-          VIP/{{ userInfo.subscription }}
+          <CrownFilled class="vip-badge-icon" />
+          <span class="vip-badge-text">{{ userInfo.subscription }}</span>
         </div>
         <input
           ref="avatarInput"
@@ -306,17 +308,17 @@
           >
             <span
               v-if="strength === 0 || strength === 1"
-              style="color: red; font-size: 12px"
+              style="color: red; font-size: var(--font-size-xs)"
               >{{ t('userInfo.passwordStrengthWeak') }}</span
             >
             <span
               v-else-if="strength === 2"
-              style="color: #d46b08; font-size: 12px"
+              style="color: #d46b08; font-size: var(--font-size-xs)"
               >{{ t('userInfo.passwordStrengthMedium') }}</span
             >
             <span
               v-else-if="strength === 3 || strength === 4"
-              style="color: rgb(50, 100, 237); font-size: 12px"
+              style="color: rgb(50, 100, 237); font-size: var(--font-size-xs)"
               >{{ t('userInfo.passwordStrengthStrong') }}</span
             >
           </a-form-item>
@@ -473,7 +475,7 @@ import {
   verifyAndBindMobile,
   updateAvatar
 } from '@api/user/user'
-import { EditOutlined, CheckOutlined, CloseOutlined, FormOutlined, CameraOutlined } from '@ant-design/icons-vue'
+import { EditOutlined, CheckOutlined, CloseOutlined, FormOutlined, CameraOutlined, CrownFilled } from '@ant-design/icons-vue'
 import { useDeviceStore } from '@/store/useDeviceStore'
 import { setUserInfo } from '@/utils/permission'
 import { message } from 'ant-design-vue'
@@ -595,6 +597,11 @@ const isSubscriptionActive = computed(() => {
   }
   // fallback to legacy expires field for old backend
   return userInfo.value.expires && new Date() < new Date(userInfo.value.expires)
+})
+
+const isVipUser = computed(() => {
+  const sub = userInfo.value.subscription?.toLowerCase()
+  return (sub === 'pro' || sub === 'ultra') && !!isSubscriptionActive.value
 })
 
 const shouldShowSubscriptionTag = computed(() => {
@@ -1138,7 +1145,7 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   background-color: var(--bg-color);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   padding: 4px;
   box-shadow: none;
@@ -1170,7 +1177,7 @@ onBeforeUnmount(() => {
 }
 
 :deep(.ant-card-body)::-webkit-scrollbar {
-  width: 6px;
+  width: var(--scrollbar-size);
 }
 
 :deep(.ant-card-body)::-webkit-scrollbar-track {
@@ -1179,7 +1186,7 @@ onBeforeUnmount(() => {
 
 :deep(.ant-card-body)::-webkit-scrollbar-thumb {
   background-color: var(--scrollbar-thumb-color, rgba(0, 0, 0, 0.2));
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 
 .custom-form {
@@ -1206,7 +1213,7 @@ onBeforeUnmount(() => {
 .custom-input {
   background-color: var(--bg-color) !important;
   color: var(--text-color) !important;
-  border-radius: 4px !important;
+  border-radius: var(--radius-sm) !important;
   width: 250px !important;
 
   &::placeholder {
@@ -1227,11 +1234,11 @@ onBeforeUnmount(() => {
 }
 
 .custom-form :deep(.ant-form-item-explain-error) {
-  color: #ff4d4f;
+  color: var(--error-color);
 }
 
 .custom-form :deep(.ant-form-item-required::before) {
-  color: #ff4d4f;
+  color: var(--error-color);
 }
 
 .user_my-ant-form-item {
@@ -1264,10 +1271,34 @@ onBeforeUnmount(() => {
   position: relative;
   flex-shrink: 0;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: outline-color var(--motion-duration-slow) var(--motion-ease);
 
   &:hover .avatar-upload-overlay {
     opacity: 1;
+  }
+
+  // Active subscription: metallic ring with a soft glow, matching the sidebar
+  // avatar. The ring and the plan label sit outside the circle, so clipping
+  // moves from the container to the image and the upload overlay.
+  &.is-vip {
+    overflow: visible;
+
+    img,
+    .avatar-upload-overlay {
+      border-radius: 50%;
+    }
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+      background: var(--vip-gold-ring);
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+      mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+      filter: drop-shadow(0 0 6px rgba(210, 173, 98, 0.35));
+      pointer-events: none;
+    }
   }
 }
 
@@ -1292,7 +1323,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity var(--motion-duration-slow) var(--motion-ease);
   z-index: 5;
 }
 
@@ -1301,21 +1332,41 @@ onBeforeUnmount(() => {
   color: #fff;
 }
 
+// Plan label: dark glass pill straddling the ring, gold used only for the
+// hairline border, the crown and the lettering.
 .vip-badge {
   position: absolute;
-  bottom: 2%;
+  bottom: -12px;
   left: 50%;
   transform: translateX(-50%);
-  background: linear-gradient(135deg, #ffd700, #ff8f00);
-  color: #000;
-  font-size: 8px;
-  font-weight: bold;
-  text-transform: uppercase;
-  padding: 1px 6px;
-  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px 2px 7px;
+  border: 1px solid rgba(210, 173, 98, 0.5);
+  border-radius: var(--radius-full);
+  background: rgba(22, 19, 14, 0.86);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  font-size: var(--font-size-3xs);
+  line-height: 14px;
+  white-space: nowrap;
   z-index: 10;
-  letter-spacing: 0.8px;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
+}
+
+.vip-badge-icon {
+  font-size: var(--font-size-3xs);
+  color: #d2ad62;
+}
+
+.vip-badge-text {
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1.4px;
+  background: var(--vip-gold-fill);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .action-buttons-container {
@@ -1359,10 +1410,10 @@ onBeforeUnmount(() => {
 
 .subscription-tag {
   background-color: rgba(42, 130, 228, 0.15);
-  color: #1890ff;
+  color: var(--primary-color);
   border: 1px solid rgba(42, 130, 228, 0.3);
-  border-radius: 4px;
-  font-size: 12px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
   font-weight: 600;
   padding: 1px 6px;
   letter-spacing: 0.5px;
@@ -1388,16 +1439,18 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: 4px;
-  transition: all 0.2s;
+  border-radius: var(--radius-sm);
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease);
   margin-left: 8px;
   color: var(--text-color-tertiary);
   background-color: transparent;
 
   &:hover,
   &:focus {
-    color: #1890ff;
-    background-color: rgba(24, 144, 255, 0.1);
+    color: var(--primary-color);
+    background-color: color-mix(in srgb, var(--primary-color) 10%, transparent);
   }
 }
 
@@ -1416,7 +1469,7 @@ onBeforeUnmount(() => {
     padding-bottom: 6px;
 
     > label {
-      font-size: 13px;
+      font-size: var(--font-size-sm);
       height: auto;
       color: var(--text-color);
     }
@@ -1449,7 +1502,7 @@ onBeforeUnmount(() => {
   width: 200px;
   height: 200px;
   border: 2px solid var(--border-color, #d9d9d9);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   position: relative;
   background-color: var(--bg-color-secondary, #f5f5f5);
@@ -1486,7 +1539,9 @@ onBeforeUnmount(() => {
   justify-content: center;
   color: var(--text-color-secondary, #999);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease);
 
   &:hover {
     color: var(--text-color, #333);
@@ -1497,7 +1552,7 @@ onBeforeUnmount(() => {
     font-size: 48px;
     margin-bottom: 16px;
     opacity: 0.5;
-    transition: opacity 0.2s;
+    transition: opacity var(--motion-duration-base) var(--motion-ease);
   }
 
   &:hover .placeholder-icon {
@@ -1506,7 +1561,7 @@ onBeforeUnmount(() => {
 
   p {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--font-size-md);
   }
 }
 
@@ -1518,7 +1573,7 @@ onBeforeUnmount(() => {
   padding: 0 20px;
 
   .zoom-label {
-    font-size: 16px;
+    font-size: var(--font-size-lg);
     color: var(--text-color, #333);
     min-width: 20px;
     text-align: center;
@@ -1539,26 +1594,26 @@ onBeforeUnmount(() => {
     }
 
     .ant-slider-track {
-      background-color: #1890ff !important;
+      background-color: var(--primary-color) !important;
     }
 
     .ant-slider-handle {
-      border-color: #1890ff !important;
+      border-color: var(--primary-color) !important;
       background-color: #fff !important;
       box-shadow:
-        0 0 0 2px rgba(24, 144, 255, 0.2),
+        0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent),
         0 2px 4px rgba(0, 0, 0, 0.3) !important;
 
       &:hover,
       &:focus {
-        border-color: #40a9ff !important;
+        border-color: var(--primary-color-hover) !important;
         box-shadow:
-          0 0 0 4px rgba(24, 144, 255, 0.3),
+          0 0 0 4px color-mix(in srgb, var(--primary-color) 30%, transparent),
           0 2px 8px rgba(0, 0, 0, 0.4) !important;
       }
 
       &::after {
-        box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2) !important;
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent) !important;
       }
     }
 
@@ -1595,10 +1650,6 @@ onBeforeUnmount(() => {
     background-color: var(--bg-color-senary) !important;
   }
 
-  .ant-modal-title {
-    color: var(--text-color) !important;
-  }
-
   .ant-modal-close {
     color: var(--text-color-secondary) !important;
 
@@ -1619,18 +1670,14 @@ onBeforeUnmount(() => {
     height: 28px !important;
     line-height: 28px !important;
 
-    &::placeholder {
-      color: var(--text-color-tertiary) !important;
-    }
-
     &:hover {
       border-color: var(--text-color-secondary) !important;
     }
 
     &:focus,
     &.ant-input-focused {
-      border-color: #1890ff !important;
-      box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2) !important;
+      border-color: var(--primary-color) !important;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent) !important;
     }
   }
 
@@ -1663,7 +1710,6 @@ onBeforeUnmount(() => {
   .ant-input-password {
     background-color: var(--bg-color-quinary) !important;
     border-color: var(--border-color) !important;
-    color: var(--text-color) !important;
     width: 100% !important;
     min-height: 28px !important;
     height: auto !important;
@@ -1676,10 +1722,6 @@ onBeforeUnmount(() => {
       height: 28px !important;
       line-height: 28px !important;
       padding: 0 30px 0 0 !important;
-
-      &::placeholder {
-        color: var(--text-color-tertiary) !important;
-      }
 
       &:focus,
       &.ant-input-focused {
@@ -1694,8 +1736,8 @@ onBeforeUnmount(() => {
 
     &:focus-within,
     &.ant-input-affix-wrapper-focused {
-      border-color: #1890ff !important;
-      box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2) !important;
+      border-color: var(--primary-color) !important;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent) !important;
     }
 
     .anticon {
@@ -1720,10 +1762,6 @@ onBeforeUnmount(() => {
   .ant-modal-header {
     background-color: var(--bg-color-senary) !important;
     border-bottom: 1px solid var(--border-color-light) !important;
-  }
-
-  .ant-modal-title {
-    color: var(--text-color) !important;
   }
 
   .ant-modal-close {
@@ -1751,19 +1789,19 @@ onBeforeUnmount(() => {
   }
 
   .ant-btn-primary {
-    background-color: #1890ff !important;
-    border-color: #1890ff !important;
+    background-color: var(--primary-color) !important;
+    border-color: var(--primary-color) !important;
     color: #fff !important;
 
     &:hover {
-      background-color: #40a9ff !important;
-      border-color: #40a9ff !important;
+      background-color: var(--primary-color-hover) !important;
+      border-color: var(--primary-color-hover) !important;
       color: #fff !important;
     }
 
     &:focus {
-      background-color: #40a9ff !important;
-      border-color: #40a9ff !important;
+      background-color: var(--primary-color-hover) !important;
+      border-color: var(--primary-color-hover) !important;
       color: #fff !important;
     }
 
@@ -1793,26 +1831,26 @@ onBeforeUnmount(() => {
     }
 
     .ant-slider-track {
-      background-color: #1890ff !important;
+      background-color: var(--primary-color) !important;
     }
 
     .ant-slider-handle {
-      border-color: #1890ff !important;
+      border-color: var(--primary-color) !important;
       background-color: #fff !important;
       box-shadow:
-        0 0 0 2px rgba(24, 144, 255, 0.2),
+        0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent),
         0 2px 4px rgba(0, 0, 0, 0.3) !important;
 
       &:hover,
       &:focus {
-        border-color: #40a9ff !important;
+        border-color: var(--primary-color-hover) !important;
         box-shadow:
-          0 0 0 4px rgba(24, 144, 255, 0.3),
+          0 0 0 4px color-mix(in srgb, var(--primary-color) 30%, transparent),
           0 2px 8px rgba(0, 0, 0, 0.4) !important;
       }
 
       &::after {
-        box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2) !important;
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent) !important;
       }
     }
 

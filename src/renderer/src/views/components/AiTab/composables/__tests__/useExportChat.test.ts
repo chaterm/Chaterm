@@ -14,6 +14,11 @@ vi.mock('@/locales', () => ({
   }
 }))
 vi.mock('ant-design-vue', () => ({
+  message: {
+    error: vi.fn(),
+    warning: vi.fn(),
+    success: vi.fn()
+  },
   notification: {
     error: vi.fn(),
     warning: vi.fn(),
@@ -49,15 +54,12 @@ describe('useExportChat', () => {
 
   describe('exportChat', () => {
     it('should warn when chat history is empty', async () => {
-      const { notification } = await import('ant-design-vue')
+      const { message } = await import('ant-design-vue')
       const { exportChat } = useExportChat()
 
       await exportChat()
 
-      expect(notification.warning).toHaveBeenCalledWith({
-        message: 'ai.exportChatEmpty',
-        duration: 3
-      })
+      expect(message.warning).toHaveBeenCalledWith('ai.exportChatEmpty', 3)
       expect(mockOpenSaveDialog).not.toHaveBeenCalled()
     })
 
@@ -212,6 +214,31 @@ describe('useExportChat', () => {
       expect(mockWriteLocalFile).toHaveBeenCalledWith('/path/to/file.md', expect.stringContaining('[ ] No'))
     })
 
+    it('should check every chosen option of a multi-select followup', async () => {
+      chatHistory.value = [
+        {
+          id: 'msg-1',
+          role: 'assistant',
+          content: { question: 'Which hosts?', options: ['web', 'db', 'cache'], multiSelect: true },
+          type: 'ask',
+          ask: 'followup',
+          say: '',
+          ts: 100,
+          selectedOption: 'web\ncache'
+        }
+      ]
+
+      mockOpenSaveDialog.mockResolvedValue('/path/to/file.md')
+      mockWriteLocalFile.mockResolvedValue(undefined)
+
+      const { exportChat } = useExportChat()
+      await exportChat()
+
+      expect(mockWriteLocalFile).toHaveBeenCalledWith('/path/to/file.md', expect.stringContaining('[x] web'))
+      expect(mockWriteLocalFile).toHaveBeenCalledWith('/path/to/file.md', expect.stringContaining('[ ] db'))
+      expect(mockWriteLocalFile).toHaveBeenCalledWith('/path/to/file.md', expect.stringContaining('[x] cache'))
+    })
+
     it('should format approved/rejected actions', async () => {
       chatHistory.value = [
         { id: 'msg-1', role: 'user', content: '', type: 'message', ask: '', say: '', ts: 100, action: 'approved' },
@@ -263,7 +290,7 @@ describe('useExportChat', () => {
     })
 
     it('should show success notification after export', async () => {
-      const { notification } = await import('ant-design-vue')
+      const { message } = await import('ant-design-vue')
       chatHistory.value = [{ id: 'msg-1', role: 'user', content: 'test', type: 'message', ask: '', say: '', ts: 100 }]
 
       mockOpenSaveDialog.mockResolvedValue('/path/to/file.md')
@@ -272,10 +299,7 @@ describe('useExportChat', () => {
       const { exportChat } = useExportChat()
       await exportChat()
 
-      expect(notification.success).toHaveBeenCalledWith({
-        message: 'ai.exportChatSuccess',
-        duration: 3
-      })
+      expect(message.success).toHaveBeenCalledWith('ai.exportChatSuccess', 3)
     })
 
     it('should handle export errors', async () => {
@@ -313,6 +337,62 @@ describe('useExportChat', () => {
 
       expect(mockWriteLocalFile).toHaveBeenCalledWith('/path/to/file.md', expect.stringContaining('**Search Result**'))
       expect(mockWriteLocalFile).toHaveBeenCalledWith('/path/to/file.md', expect.stringContaining('Search results here'))
+    })
+
+    it('should format file change messages and skip malformed ones', async () => {
+      chatHistory.value = [
+        {
+          id: 'msg-1',
+          role: 'assistant',
+          content: JSON.stringify({ path: '/etc/app.conf', isNew: false, added: 2, removed: 1 }),
+          type: 'say',
+          ask: '',
+          say: 'file_changed',
+          ts: 100
+        },
+        {
+          id: 'msg-2',
+          role: 'assistant',
+          content: JSON.stringify({ path: 'big.log', isNew: false }),
+          type: 'say',
+          ask: '',
+          say: 'file_changed',
+          ts: 101
+        },
+        { id: 'msg-3', role: 'assistant', content: 'broken payload', type: 'say', ask: '', say: 'file_changed', ts: 102 }
+      ]
+
+      mockOpenSaveDialog.mockResolvedValue('/path/to/file.md')
+      mockWriteLocalFile.mockResolvedValue(undefined)
+
+      const { exportChat } = useExportChat()
+      await exportChat()
+
+      const exported = mockWriteLocalFile.mock.calls[0][1] as string
+      expect(exported).toContain('**File changed** `/etc/app.conf` (+2 -1)')
+      expect(exported).toContain('**File changed** `big.log`\n')
+      expect(exported).not.toContain('broken payload')
+    })
+
+    it('should list subagents and skip a malformed subagents message', async () => {
+      const agents = [
+        { taskId: 't1', host: '10.0.0.1', task: 'check disk', status: 'success', durationMs: 4000 },
+        { taskId: 't2', host: '10.0.0.2', task: 'check memory', status: 'failed' }
+      ]
+      chatHistory.value = [
+        { id: 'msg-1', role: 'assistant', content: JSON.stringify(agents), type: 'say', ask: '', say: 'subagents', ts: 100 },
+        { id: 'msg-2', role: 'assistant', content: 'broken payload', type: 'say', ask: '', say: 'subagents', ts: 101 }
+      ]
+
+      mockOpenSaveDialog.mockResolvedValue('/path/to/file.md')
+      mockWriteLocalFile.mockResolvedValue(undefined)
+
+      const { exportChat } = useExportChat()
+      await exportChat()
+
+      const exported = mockWriteLocalFile.mock.calls[0][1] as string
+      expect(exported).toContain('**Subagents**\n- 10.0.0.1 (success): check disk\n- 10.0.0.2 (failed): check memory\n')
+      expect(exported).not.toContain('broken payload')
     })
 
     it('should handle executed command in command messages', async () => {

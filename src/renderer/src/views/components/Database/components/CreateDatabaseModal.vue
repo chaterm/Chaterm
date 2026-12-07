@@ -149,7 +149,7 @@ defineExpose({ name, sql, canSubmit, userEditedSql })
   &__label {
     min-width: 60px;
     color: var(--text-color);
-    font-size: 13px;
+    font-size: var(--font-size-sm);
   }
 
   &__name-input {
@@ -158,7 +158,7 @@ defineExpose({ name, sql, canSubmit, userEditedSql })
 
   &__preview-header {
     color: var(--text-color-secondary);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     padding: 4px 0;
     border-top: 1px solid var(--border-color);
     margin-bottom: 6px;
@@ -166,7 +166,7 @@ defineExpose({ name, sql, canSubmit, userEditedSql })
 
   &__editor {
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     overflow: hidden;
     height: 220px;
   }

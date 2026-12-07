@@ -3,7 +3,7 @@ import type { Client } from 'ssh2'
 import type { JumpServerConnectionInfo, JumpServerNavigationPath } from './constants'
 import { jumpserverConnections, jumpserverShellStreams, jumpserverConnectionStatus, jumpserverLastCommand, jumpserverInputBuffer } from './state'
 import { createJumpServerExecStream, executeCommandOnJumpServerExec } from './streamManager'
-import { parseJumpServerUsers, hasUserSelectionPrompt } from './parser'
+import { parseJumpServerUsers, hasUserSelectionPrompt, pickJumpServerAssetId } from './parser'
 import { handleJumpServerUserSelectionWithEvent } from './userSelection'
 import { hasPasswordPrompt, hasPasswordError, detectDirectConnectionReason, hasNoAssetsPrompt, createNoAssetsError } from './navigator'
 import { JUMPSERVER_CONSTANTS } from './constants'
@@ -58,6 +58,7 @@ export const setupJumpServerInteraction = (
       stream,
       jumpserverUuid,
       targetIp: connectionInfo.targetIp,
+      targetHostname: connectionInfo.targetHostname,
       navigationPath
     })
     jumpserverShellStreams.set(connectionId, stream)
@@ -166,6 +167,14 @@ export const setupJumpServerInteraction = (
         }
 
         reject(createNoAssetsError())
+        return
+      }
+
+      const assetId = pickJumpServerAssetId(outputBuffer, connectionInfo.targetIp, connectionInfo.targetHostname)
+      if (assetId !== null) {
+        logger.debug('Multiple assets share the target IP, selecting by name', { event: 'jumpserver.asset.select', connectionId, assetId })
+        outputBuffer = ''
+        stream.write(assetId.toString() + '\r')
         return
       }
 

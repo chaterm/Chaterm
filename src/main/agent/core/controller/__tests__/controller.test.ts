@@ -123,6 +123,7 @@ vi.mock('@core/task', () => {
 
       taskId: string
       api: { createMessage: () => AsyncGenerator; getModel: () => { id: string } } = null!
+      apiRunOptionsKey = '|'
       hosts: unknown[] = []
       cwd: Map<string, string> = new Map()
       abandoned = false
@@ -168,6 +169,8 @@ vi.mock('@core/task', () => {
       reloadSecurityConfig = vi.fn(async () => undefined)
       handleWebviewAskResponse = vi.fn(async () => undefined)
       injectUserMessage = vi.fn(async () => undefined)
+      revertFileChange = vi.fn(async () => undefined)
+      stopBackgroundCommand = vi.fn()
     }
   }
 })
@@ -360,6 +363,91 @@ describe('Controller', () => {
 
     expect(clearTodosSpy).toHaveBeenCalledWith('new_user_input')
     expect(handleResponseSpy).toHaveBeenCalledWith('optionResponse', 'Plan A', undefined, undefined, undefined)
+  })
+
+  describe('subagent launcher', () => {
+    it('starts a subagent as an unattended task of its own and stops it again', async () => {
+      const controller = new Controller(
+        async () => true,
+        async () => '/tmp/mcp_settings.json'
+      )
+      await controller.initTask([createMockHost('1')], 'task 1', 'parent')
+      const parent = controller.getAllTasks().find((t) => t.taskId === 'parent')!
+      const handler = { allowWrites: false, onBlockedCommand: vi.fn(), onFinished: vi.fn() }
+
+      await parent.subagentLauncher!.start({ taskId: 'child', prompt: 'check disk', hosts: [createMockHost('2')], modelName: 'model-x', handler })
+
+      const child = controller.getAllTasks().find((t) => t.taskId === 'child')!
+      expect(child.unattendedRun).toBe(handler)
+      expect(controller.getAllTasks().map((t) => t.taskId)).toContain('parent')
+
+      await parent.subagentLauncher!.stop('child')
+
+      expect(controller.getAllTasks().map((t) => t.taskId)).toEqual(['parent'])
+    })
+  })
+
+  describe('handleWebviewMessage(stopBackgroundCommand)', () => {
+    const createController = () =>
+      new Controller(
+        async () => true,
+        async () => '/tmp/mcp_settings.json'
+      )
+
+    it('asks the task of the tab to stop that command', async () => {
+      const controller = createController()
+      await controller.initTask([createMockHost('1')], 'task 1', 'task-1')
+      const task = controller.getAllTasks().find((t) => t.taskId === 'task-1')!
+
+      await controller.handleWebviewMessage({ type: 'stopBackgroundCommand', taskId: 'task-1', backgroundCommandId: 'bg-1' } as WebviewMessage)
+      expect(task.stopBackgroundCommand).toHaveBeenCalledWith('bg-1')
+
+      // Nothing to do without a command id or for a tab without a task
+      await controller.handleWebviewMessage({ type: 'stopBackgroundCommand', taskId: 'task-1' } as WebviewMessage)
+      await controller.handleWebviewMessage({ type: 'stopBackgroundCommand', taskId: 'unknown', backgroundCommandId: 'bg-1' } as WebviewMessage)
+      expect(task.stopBackgroundCommand).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('handleWebviewMessage(revertFileChange)', () => {
+    const createController = () =>
+      new Controller(
+        async () => true,
+        async () => '/tmp/mcp_settings.json'
+      )
+
+    it('asks the task of the tab to undo the change', async () => {
+      const controller = createController()
+      await controller.initTask([createMockHost('1')], 'task 1', 'task-1')
+      const task = controller.getAllTasks().find((t) => t.taskId === 'task-1')!
+
+      await controller.handleWebviewMessage({ type: 'revertFileChange', taskId: 'task-1', messageTs: 42 } as WebviewMessage)
+
+      expect(task.revertFileChange).toHaveBeenCalledWith(42)
+    })
+
+    it('creates the task first for a chat opened from history', async () => {
+      const controller = createController()
+      const hosts = [createMockHost('1')]
+      const showSpy = vi.spyOn(controller, 'showTaskWithId').mockImplementation(async (id, taskHosts) => {
+        await controller.initTask(taskHosts, undefined, id)
+      })
+
+      await controller.handleWebviewMessage({ type: 'revertFileChange', taskId: 'task-9', messageTs: 42, hosts } as WebviewMessage)
+
+      expect(showSpy).toHaveBeenCalledWith('task-9', hosts)
+      expect(controller.getAllTasks().find((t) => t.taskId === 'task-9')!.revertFileChange).toHaveBeenCalledWith(42)
+    })
+
+    it('ignores the message without a message ts', async () => {
+      const controller = createController()
+      await controller.initTask([createMockHost('1')], 'task 1', 'task-1')
+      const task = controller.getAllTasks().find((t) => t.taskId === 'task-1')!
+
+      await controller.handleWebviewMessage({ type: 'revertFileChange', taskId: 'task-1' } as WebviewMessage)
+
+      expect(task.revertFileChange).not.toHaveBeenCalled()
+    })
   })
 
   describe('handleWebviewMessage(injectUserMessage)', () => {
@@ -666,8 +754,33 @@ describe('Controller', () => {
         modelName: 'model-A'
       } as WebviewMessage)
 
-      expect(mockGetAllExtensionState).not.toHaveBeenCalled()
       expect(mockBuildApiHandler).not.toHaveBeenCalled()
+    })
+
+    it('rebuilds the handler when reasoning effort or fast mode changed for the same model', async () => {
+      const controller = new Controller(
+        async () => true,
+        async () => '/tmp/mcp_settings.json'
+      )
+      await controller.initTask([createMockHost('1')], 'task 1', 'task-1')
+
+      const task = controller.getAllTasks().find((t) => t.taskId === 'task-1')!
+      getMockGetModel(task).mockReturnValue({ id: 'model-A' })
+
+      const newHandler = { createMessage: vi.fn(), getModel: vi.fn(() => ({ id: 'model-A' })) }
+      mockBuildApiHandler.mockClear()
+      mockBuildApiHandler.mockReturnValue(newHandler)
+      mockGetAllExtensionState.mockResolvedValueOnce({
+        apiConfiguration: { apiProvider: 'litellm', chatReasoningEffort: 'high', chatFastMode: true },
+        chatSettings: { mode: 'agent' }
+      } as never)
+
+      const message = { type: 'askResponse', taskId: 'task-1', askResponse: 'messageResponse', modelName: 'model-A' } as WebviewMessage
+      await controller.handleWebviewMessage(message)
+
+      expect(mockBuildApiHandler).toHaveBeenCalledWith(expect.objectContaining({ chatReasoningEffort: 'high', chatFastMode: true }))
+      expect(task.api).toBe(newHandler)
+      expect((task as unknown as { apiRunOptionsKey: string }).apiRunOptionsKey).toBe('high|fast')
     })
 
     it('should update only target task api when modelName changes in same task', async () => {

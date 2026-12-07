@@ -28,12 +28,6 @@ const createWrapper = (props: Record<string, any> = {}) => {
         BorderOutlined: {
           template: '<span class="border-icon" />'
         },
-        MinusOutlined: {
-          template: '<span class="minus-icon" />'
-        },
-        ThunderboltFilled: {
-          template: '<span class="thunderbolt-filled-icon" />'
-        },
         CheckOutlined: {
           template: '<span class="check-icon" />'
         }
@@ -199,7 +193,7 @@ describe('TodoCompactList', () => {
       expect(subtaskItems.length).toBe(1)
       expect(subtaskItems[0].text()).toContain('Subtask 1')
       expect(subtaskItems[0].text()).toContain('Subtask 1 desc')
-      expect(subtaskItems[0].find('.minus-icon').exists()).toBe(true)
+      expect(subtaskItems[0].find('[data-icon="minus"]').exists()).toBe(true)
     })
 
     it('does not render subtasks when showSubtasks is false', () => {

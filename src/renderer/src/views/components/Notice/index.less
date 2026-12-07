@@ -1,7 +1,7 @@
 .notification {
   background: var(--bg-color-quinary) !important;
-  border-radius: 4px !important;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-md) !important;
   width: auto !important;
   min-width: 200px !important;
   max-width: 420px !important;
@@ -16,7 +16,7 @@
 
 .notice-desc {
   color: var(--text-color);
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 1.4;
   padding-right: 16px;
 }
@@ -35,10 +35,10 @@
   background: #0e639c;
   color: #ffffff;
   border: none;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   padding: 4px 12px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   height: 30px;
   margin-left: 10px;
 }
@@ -51,10 +51,10 @@
   background: #5e5e5e;
   color: #ffffff;
   border: none;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   padding: 4px 12px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   height: 30px;
   margin-left: 10px;
 }
@@ -64,37 +64,6 @@
 
 .notice-progress {
   margin-top: 8px;
-}
-.ant-notification-notice {
-  padding: 15px !important;
-}
-
-.ant-notification-notice-icon {
-  font-size: 16px !important;
-}
-.ant-notification-notice-content {
-  padding-bottom: 6px;
-  padding-right: 24px;
-}
-
-.ant-notification-notice-description {
-  margin-inline-start: 30px !important;
-}
-
-.ant-notification-notice-close {
-  color: var(--text-color);
-  :hover {
-    color: var(--text-color);
-  }
-}
-.ant-notification-close-x {
-  color: var(--text-color);
-  :hover {
-    color: var(--text-color);
-  }
-}
-.ant-progress-inner {
-  background-color: var(--bg-color-tertiary) !important;
 }
 .no-closeIcon .ant-notification-notice-close {
   display: none !important;
