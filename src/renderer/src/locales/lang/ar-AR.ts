@@ -1886,6 +1886,23 @@ export default {
       aiApprovalRequired: 'مهمة الذكاء الاصطناعي بانتظار الموافقة'
     },
     noEvents: 'لم يتم اختيار أحداث',
+    guide: {
+      title: 'دليل الإعداد',
+      addRobotTitle: 'أضف روبوتًا إلى المجموعة',
+      addRobotDesc: 'أضف روبوتًا مخصصًا إلى المحادثة الجماعية التي ستستقبل الإشعارات. تجد مكانه في كل منصة أدناه.',
+      copyUrlTitle: 'انسخ عنوان Webhook',
+      copyUrlDesc: 'انسخ عنوان Webhook الخاص بالروبوت. إذا كان التوقيع مفعّلًا في روبوت DingTalk أو Feishu فانسخ المفتاح السري أيضًا.',
+      addChannelTitle: 'أضف قناة',
+      addChannelDesc: 'انقر على "إضافة قناة"، ثم الصق العنوان واختر الأحداث التي تريد استقبالها.',
+      testTitle: 'أرسل اختبارًا',
+      testDesc: 'انقر على "إرسال اختبار". تعمل القناة عند وصول الرسالة إلى المجموعة.',
+      path: {
+        wecom: '"..." أعلى يمين المحادثة الجماعية > Message Push > إضافة',
+        dingtalk: 'إعدادات المجموعة > الروبوتات > إضافة روبوت > مخصص',
+        feishu: 'إعدادات المجموعة > الروبوتات > إضافة بوت > بوت مخصص'
+      },
+      docs: 'الوثائق الرسمية'
+    },
     test: 'إرسال اختبار',
     testSent: 'تم إرسال رسالة الاختبار',
     deleteConfirm: 'هل تريد حذف قناة الإشعارات "{name}"؟',
@@ -1905,6 +1922,11 @@ export default {
     minute: 'الدقيقة',
     enabled: 'مفعّلة',
     runHistory: 'سجل التشغيل',
+    tabSettings: 'الإعدادات',
+    allStatuses: 'كل الحالات',
+    statusLabel: 'الحالة',
+    runTime: 'وقت التشغيل',
+    duration: 'المدة',
     noRuns: 'لا توجد تشغيلات بعد',
     model: 'النموذج',
     modelDefault: 'النموذج الافتراضي',
@@ -1924,6 +1946,11 @@ export default {
     lastRun: 'آخر تشغيل',
     neverRun: 'لم تُشغَّل بعد',
     blockedCommands: 'تم رفض {count} أمر',
+    notifyNone: 'لم يتم إعداد قناة إشعارات، لذلك تُسجَّل النتائج في سجل التشغيل فقط. أعدّ قناة لاستقبالها في مجموعة WeCom أو DingTalk أو Feishu.',
+    notifyTo: 'تُرسَل النتائج إلى: {names}',
+    notifySetup: 'إعداد الإشعارات',
+    showResult: 'عرض النتيجة',
+    hideResult: 'إخفاء النتيجة',
     runStarted: 'بدأ التشغيل',
     operationFailed: 'فشلت العملية',
     templates: {

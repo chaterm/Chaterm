@@ -1879,6 +1879,23 @@ export default {
       aiApprovalRequired: 'AI 작업 승인 대기'
     },
     noEvents: '선택된 이벤트 없음',
+    guide: {
+      title: '설정 가이드',
+      addRobotTitle: '그룹에 로봇 추가',
+      addRobotDesc: '알림을 받을 그룹 채팅에 사용자 지정 로봇을 추가합니다. 플랫폼별 위치는 아래를 참고하세요.',
+      copyUrlTitle: 'Webhook 주소 복사',
+      copyUrlDesc: '로봇의 Webhook 주소를 복사합니다. DingTalk 또는 Feishu 로봇에 서명을 켠 경우 시크릿도 함께 복사합니다.',
+      addChannelTitle: '알림 채널 추가',
+      addChannelDesc: '"알림 채널 추가"를 클릭하고 주소를 붙여넣은 다음 받을 이벤트를 선택합니다.',
+      testTitle: '테스트 전송',
+      testDesc: '"테스트 전송"을 클릭합니다. 그룹에 메시지가 도착하면 설정이 완료된 것입니다.',
+      path: {
+        wecom: '그룹 채팅 오른쪽 위 "…" > 메시지 푸시 > 추가',
+        dingtalk: '그룹 설정 > 로봇 > 로봇 추가 > 사용자 지정',
+        feishu: '그룹 설정 > 봇 > 봇 추가 > 사용자 지정 봇'
+      },
+      docs: '공식 문서'
+    },
     test: '테스트 전송',
     testSent: '테스트 메시지를 보냈습니다',
     deleteConfirm: '알림 채널 "{name}"을(를) 삭제하시겠습니까?',
@@ -1898,6 +1915,11 @@ export default {
     minute: '분',
     enabled: '사용',
     runHistory: '실행 기록',
+    tabSettings: '작업 설정',
+    allStatuses: '모든 상태',
+    statusLabel: '상태',
+    runTime: '실행 시간',
+    duration: '소요 시간',
     noRuns: '아직 실행 기록이 없습니다',
     model: '모델',
     modelDefault: '기본 모델',
@@ -1917,6 +1939,12 @@ export default {
     lastRun: '마지막 실행',
     neverRun: '아직 실행되지 않음',
     blockedCommands: '명령 {count}개 거부됨',
+    notifyNone:
+      '알림 채널이 설정되지 않아 실행 결과는 실행 기록에만 남습니다. 설정하면 WeCom, DingTalk 또는 Feishu 그룹에서 결과를 받을 수 있습니다.',
+    notifyTo: '실행 결과 전송 대상: {names}',
+    notifySetup: '알림 설정',
+    showResult: '결과 보기',
+    hideResult: '결과 숨기기',
     runStarted: '실행을 시작했습니다',
     operationFailed: '작업 실패',
     templates: {

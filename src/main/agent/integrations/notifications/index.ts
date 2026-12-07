@@ -7,6 +7,8 @@
 import { execa } from 'execa'
 import { platform } from 'os'
 import { app, BrowserWindow, Notification } from 'electron'
+import { getNotificationMessages } from './webhook'
+import type { NotificationTexts } from './texts'
 const logger = createLogger('agent')
 const activeMacOSNotifications = new Set<Notification>()
 
@@ -149,16 +151,26 @@ async function showLinuxNotification(options: NotificationOptions): Promise<void
   }
 }
 
-export async function showSystemNotification(options: NotificationOptions): Promise<void> {
-  try {
-    const { title = 'Chaterm', message, subtitle = '' } = options
+// A text given as a function is written in the language of the client.
+type LocalizedText = string | ((texts: NotificationTexts) => string)
 
-    if (!message) {
+export async function showSystemNotification(
+  options: Omit<NotificationOptions, 'subtitle' | 'message'> & { subtitle?: LocalizedText; message: LocalizedText }
+): Promise<void> {
+  try {
+    const { title = 'Chaterm' } = options
+
+    if (!options.message) {
       throw new Error('Message is required')
     }
     if (isChatermWindowActive()) {
       return
     }
+    const localized = typeof options.subtitle === 'function' || typeof options.message === 'function'
+    const texts = localized ? await getNotificationMessages() : undefined
+    const resolve = (text: LocalizedText): string => (typeof text === 'function' ? text(texts!) : text)
+    const subtitle = resolve(options.subtitle ?? '')
+    const message = resolve(options.message)
     switch (platform()) {
       case 'darwin':
         await showMacOSNotification({ title, subtitle, message, taskId: options.taskId })

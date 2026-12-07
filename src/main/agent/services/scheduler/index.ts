@@ -25,7 +25,7 @@ export interface ScheduledTaskStore {
   save(input: ScheduledTaskInput, id?: string): Promise<StoredScheduledTask>
   delete(id: string): Promise<void>
   startRun(scheduledTaskId: string, chatTaskId: string): Promise<ScheduledTaskRun>
-  finishRun(runId: string, outcome: { status: ScheduledRunStatus; error?: string; blockedCommands: string[] }): Promise<void>
+  finishRun(runId: string, outcome: { status: ScheduledRunStatus; error?: string; result?: string; blockedCommands: string[] }): Promise<void>
   listRuns(scheduledTaskId: string, limit?: number): Promise<ScheduledTaskRun[]>
   failInterruptedRuns(): Promise<void>
 }
@@ -177,7 +177,7 @@ export class ScheduledTaskRunner {
       clearTimeout(timeout)
       this.running.delete(task.id)
       logger.info('Scheduled run finished', { event: 'scheduler.run.finished', id: task.id, status, blockedCount: blockedCommands.length })
-      await this.deps.store.finishRun(run.id, { status, error, blockedCommands }).catch((storeError) => {
+      await this.deps.store.finishRun(run.id, { status, error, result, blockedCommands }).catch((storeError) => {
         logger.error('Failed to record scheduled run result', { event: 'scheduler.run.record_failed', message: String(storeError) })
       })
       this.deps.onRunFinished(task, status, status === 'success' ? result : error)

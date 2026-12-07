@@ -23,7 +23,8 @@ const api = {
   saveScheduledTask: vi.fn(),
   deleteScheduledTask: vi.fn(),
   runScheduledTaskNow: vi.fn(),
-  getUserHosts: vi.fn()
+  getUserHosts: vi.fn(),
+  listNotificationChannels: vi.fn()
 }
 
 const host = { host: 'web-01', uuid: 'asset-1', connection: 'personal', assetType: 'person' }
@@ -53,6 +54,7 @@ const run = (overrides: Record<string, unknown> = {}) => ({
   startedAt: 1_700_000_000_000,
   finishedAt: 1_700_000_042_000,
   error: null,
+  result: null,
   blockedCommands: [],
   ...overrides
 })
@@ -83,6 +85,11 @@ const mountDetail = async (taskId = 'task-1') => {
   return wrapper
 }
 
+const openRuns = async (wrapper: Awaited<ReturnType<typeof mountDetail>>) => {
+  await wrapper.find('.runs-tab').trigger('click')
+  return wrapper.findAll('.run-row')
+}
+
 describe('ScheduledTaskDetail', () => {
   const emitted: Array<[string, unknown]> = []
   const record = (type: string) => (payload: unknown) => emitted.push([type, payload])
@@ -100,6 +107,7 @@ describe('ScheduledTaskDetail', () => {
     ;(window as unknown as { api: typeof api }).api = api
     api.listScheduledTasks.mockResolvedValue([task()])
     api.listScheduledTaskRuns.mockResolvedValue([])
+    api.listNotificationChannels.mockResolvedValue([])
     api.getUserHosts.mockResolvedValue({
       data: {
         personal: [{ label: 'web-01', uuid: 'asset-1', connection: 'personal', assetType: 'person' }],
@@ -132,19 +140,116 @@ describe('ScheduledTaskDetail', () => {
     vi.useRealTimers()
   })
 
+  it('keeps the settings and the run history on separate tabs, starting with the settings', async () => {
+    api.listScheduledTaskRuns.mockResolvedValue([run()])
+    const wrapper = await mountDetail()
+
+    expect(wrapper.find('.settings-tab').classes()).toContain('active')
+    expect(wrapper.find('.task-settings').attributes('style') ?? '').not.toContain('display: none')
+    expect(wrapper.find('.run-history').exists()).toBe(false)
+
+    expect(await openRuns(wrapper)).toHaveLength(1)
+    expect(wrapper.find('.task-settings').attributes('style')).toContain('display: none')
+
+    await wrapper.find('.settings-tab').trigger('click')
+    expect(wrapper.find('.task-settings').attributes('style') ?? '').not.toContain('display: none')
+    expect(wrapper.find('.run-history').exists()).toBe(false)
+  })
+
+  it('narrows the run history to one status', async () => {
+    api.listScheduledTaskRuns.mockResolvedValue([run({ id: 'run-2', status: 'failed', error: 'boom' }), run({ result: 'Older report' })])
+    const wrapper = await mountDetail()
+    await openRuns(wrapper)
+    const filter = wrapper.findAllComponents({ name: 'SelectStub' }).find((select) => select.classes().includes('run-status-filter'))!
+
+    expect((filter.props('options') as Array<{ value: string }>).map((option) => option.value)).toEqual([
+      '',
+      'success',
+      'failed',
+      'timeout',
+      'running'
+    ])
+
+    await filter.vm.$emit('update:value', 'success')
+    expect(wrapper.findAll('.run-row')).toHaveLength(1)
+    // Only the newest run of the task opens its result by itself, whatever the filter shows.
+    expect(wrapper.find('.run-result-body').exists()).toBe(false)
+
+    await filter.vm.$emit('update:value', 'timeout')
+    expect(wrapper.findAll('.run-row')).toHaveLength(0)
+    expect(wrapper.find('.no-runs').exists()).toBe(true)
+  })
+
+  it('shows the report of each run as rendered markdown, with only the newest one open', async () => {
+    api.listScheduledTaskRuns.mockResolvedValue([
+      run({ id: 'run-3', result: '**Disk** is fine\n\n| Mount | Use |\n|---|---|\n| / | 81% |' }),
+      run({ id: 'run-2', result: 'Older report <script>alert(1)</script>' }),
+      run({ id: 'run-1' })
+    ])
+    const wrapper = await mountDetail()
+    const rows = await openRuns(wrapper)
+
+    expect(rows[0].find('.run-result-body strong').text()).toBe('Disk')
+    expect(rows[0].find('.run-result-body td').text()).toBe('/')
+    expect(rows[0].find('.run-result-toggle').text()).toBe('scheduledTask.hideResult')
+    expect(rows[1].find('.run-result-body').exists()).toBe(false)
+    expect(rows[1].find('.run-result-toggle').text()).toBe('scheduledTask.showResult')
+    expect(rows[2].find('.run-result-toggle').exists()).toBe(false)
+
+    await rows[1].find('.run-result-toggle').trigger('click')
+    await rows[0].find('.run-result-toggle').trigger('click')
+
+    expect(rows[1].find('.run-result-body').text()).toContain('Older report')
+    expect(rows[1].find('.run-result-body').html()).not.toContain('<script>')
+    expect(rows[0].find('.run-result-body').exists()).toBe(false)
+  })
+
+  it('asks for a notification channel when no enabled channel receives scheduled task results', async () => {
+    api.listNotificationChannels.mockResolvedValue([
+      { name: 'Off', enabled: false, events: ['scheduledTask'] },
+      { name: 'AI only', enabled: true, events: ['aiTaskCompleted'] }
+    ])
+    const wrapper = await mountDetail()
+
+    expect(wrapper.find('.notify-hint').text()).toContain('scheduledTask.notifyNone')
+    await wrapper.find('.notify-setup-link').trigger('click')
+    expect(emitted).toContainEqual(['openUserTab', 'notificationConfig'])
+  })
+
+  it('names the channels that receive the results and picks up changes, also on the new task form', async () => {
+    api.listNotificationChannels.mockResolvedValue([
+      { name: 'Ops group', enabled: true, events: ['scheduledTask'] },
+      { name: 'On call', enabled: true, events: ['scheduledTask', 'aiTaskCompleted'] }
+    ])
+    const wrapper = await mountDetail('')
+
+    expect(wrapper.find('.notify-hint').text()).toContain('scheduledTask.notifyTo:{"names":"Ops group, On call"}')
+
+    api.listNotificationChannels.mockResolvedValue([])
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(wrapper.find('.notify-hint').text()).toContain('scheduledTask.notifyNone')
+  })
+
+  it('shows no notification hint when the channels cannot be loaded', async () => {
+    api.listNotificationChannels.mockRejectedValue(new Error('db closed'))
+    const wrapper = await mountDetail()
+
+    expect(wrapper.find('.notify-hint').exists()).toBe(false)
+  })
+
   it('shows the run history with status, duration, error and refused commands, and keeps it fresh', async () => {
     api.listScheduledTaskRuns.mockResolvedValue([
       run({ id: 'run-2', status: 'failed', finishedAt: null, error: 'ssh_con_failed: refused', blockedCommands: ['rm -rf /tmp/x'] }),
       run()
     ])
     const wrapper = await mountDetail()
-    const rows = wrapper.findAll('.run-row')
+    const rows = await openRuns(wrapper)
 
     expect(wrapper.find('h3').text()).toBe('Disk check')
     expect(wrapper.find('.task-mode-tag').classes()).not.toContain('is-write')
     expect(rows).toHaveLength(2)
     expect(rows[0].find('.run-status').classes()).toContain('is-failed')
-    expect(rows[0].find('.run-duration').exists()).toBe(false)
+    expect(rows[0].find('.run-duration').text()).toBe('-')
     expect(rows[0].find('.run-error').text()).toBe('ssh_con_failed: refused')
     expect(rows[0].find('.run-blocked').text()).toContain('rm -rf /tmp/x')
     expect(rows[1].find('.run-duration').text()).toBe('42s')
@@ -161,6 +266,7 @@ describe('ScheduledTaskDetail', () => {
   it('says so when a task has not run, has no next run, or is running', async () => {
     api.listScheduledTasks.mockResolvedValue([task({ nextRunAt: null, allowWrites: true })])
     const wrapper = await mountDetail()
+    await openRuns(wrapper)
 
     expect(wrapper.find('.no-runs').exists()).toBe(true)
     expect(wrapper.find('.next-run').text()).toContain('-')
@@ -181,7 +287,7 @@ describe('ScheduledTaskDetail', () => {
 
     api.listScheduledTasks.mockResolvedValue([])
     const missing = await mountDetail('gone')
-    expect(missing.find('.run-row').exists()).toBe(false)
+    expect(await openRuns(missing)).toHaveLength(0)
   })
 
   it.each([
@@ -208,7 +314,8 @@ describe('ScheduledTaskDetail', () => {
     api.saveScheduledTask.mockResolvedValue('task-9')
     const wrapper = await mountDetail('')
     expect(wrapper.find('.run-now-btn').exists()).toBe(false)
-    expect(wrapper.find('.run-history').exists()).toBe(false)
+    expect(wrapper.find('.detail-tabs').exists()).toBe(false)
+    expect(wrapper.find('.task-settings').attributes('style') ?? '').not.toContain('display: none')
 
     await wrapper.find('.save-btn').trigger('click')
     await flushPromises()
@@ -345,6 +452,8 @@ describe('ScheduledTaskDetail', () => {
     expect(api.runScheduledTaskNow).toHaveBeenCalledWith('task-1')
     expect(message.success).toHaveBeenCalledWith('scheduledTask.runStarted', 3)
     expect(emitted).toEqual([['scheduledTasksChanged', undefined]])
+    expect(wrapper.find('.runs-tab').classes()).toContain('active')
+    expect(wrapper.find('.run-history').exists()).toBe(true)
 
     api.runScheduledTaskNow.mockRejectedValueOnce('This task is already running')
     await wrapper.find('.run-now-btn').trigger('click')

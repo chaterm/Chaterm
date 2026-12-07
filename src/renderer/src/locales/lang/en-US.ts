@@ -1897,6 +1897,23 @@ export default {
       aiApprovalRequired: 'AI task waiting for approval'
     },
     noEvents: 'No events selected',
+    guide: {
+      title: 'Setup guide',
+      addRobotTitle: 'Add a robot to the group',
+      addRobotDesc: 'Add a custom robot to the group chat that should receive the notifications. See below for where to find it on each platform.',
+      copyUrlTitle: 'Copy the webhook URL',
+      copyUrlDesc: 'Copy the webhook URL of the robot. If signing is on for a DingTalk or Feishu robot, copy the secret as well.',
+      addChannelTitle: 'Add a channel',
+      addChannelDesc: 'Click "Add channel", paste the URL and select the events to receive.',
+      testTitle: 'Send a test',
+      testDesc: 'Click "Send test". The channel works when the message arrives in the group.',
+      path: {
+        wecom: '"..." at the top right of the group chat > Message Push > Add',
+        dingtalk: 'Group Settings > Bots > Add Robot > Custom',
+        feishu: 'Group Settings > Bots > Add Bot > Custom Bot'
+      },
+      docs: 'Official docs'
+    },
     test: 'Send test',
     testSent: 'Test message sent',
     deleteConfirm: 'Delete the notification channel "{name}"?',
@@ -1916,6 +1933,11 @@ export default {
     minute: 'Minute',
     enabled: 'Enabled',
     runHistory: 'Run history',
+    tabSettings: 'Settings',
+    allStatuses: 'All statuses',
+    statusLabel: 'Status',
+    runTime: 'Started',
+    duration: 'Duration',
     noRuns: 'No runs yet',
     model: 'Model',
     modelDefault: 'Default model',
@@ -1935,6 +1957,12 @@ export default {
     lastRun: 'Last run',
     neverRun: 'not run yet',
     blockedCommands: '{count} command(s) refused',
+    notifyNone:
+      'No notification channel is set up, so results are only recorded in the run history. Set one up to receive them in a WeCom, DingTalk or Feishu group.',
+    notifyTo: 'Results are sent to: {names}',
+    notifySetup: 'Set up notifications',
+    showResult: 'Show result',
+    hideResult: 'Hide result',
     runStarted: 'Run started',
     operationFailed: 'Operation failed',
     templates: {

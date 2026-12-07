@@ -5,7 +5,8 @@ import { ipcMain } from 'electron'
 import type { ScheduledTaskInput } from '@shared/scheduled-task'
 import type { Controller } from '@core/controller'
 import { showSystemNotification } from '@integrations/notifications'
-import { notifyChannels } from '@integrations/notifications/webhook'
+import { getNotificationMessages, notifyChannels } from '@integrations/notifications/webhook'
+import { formatMessage } from '@core/task/messages'
 import { ChatermDatabaseService } from '../../../storage/database'
 import { ScheduledTaskRunner, type ScheduledTaskStore } from './index'
 
@@ -37,12 +38,14 @@ export function registerScheduledTasks(getController: () => Controller | undefin
     stopChatTask: async (chatTaskId) => {
       await getController()?.clearTask(chatTaskId)
     },
-    onRunFinished: (task, status, detail) => {
-      const outcome = status === 'success' ? 'succeeded' : status === 'timeout' ? 'timed out' : 'failed'
-      const title = `Scheduled task ${outcome}: ${task.name}`
-      void notifyChannels('scheduledTask', { title, message: detail })
+    onRunFinished: async (task, status, detail) => {
+      const messages = await getNotificationMessages()
+      const template =
+        status === 'success' ? messages.scheduledTaskSucceeded : status === 'timeout' ? messages.scheduledTaskTimedOut : messages.scheduledTaskFailed
+      const title = formatMessage(template, { name: task.name })
+      void notifyChannels('scheduledTask', { title, message: detail }, task.modelName)
       if (status !== 'success') {
-        void showSystemNotification({ subtitle: title, message: detail || 'See the scheduled task page for details.' })
+        void showSystemNotification({ subtitle: title, message: detail || messages.scheduledTaskDetails })
       }
     }
   })

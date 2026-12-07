@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { handlers, dbService, showSystemNotificationMock, notifyChannelsMock } = vi.hoisted(() => ({
+const { handlers, dbService, showSystemNotificationMock, notifyChannelsMock, getNotificationMessagesMock } = vi.hoisted(() => ({
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
   dbService: {
     listScheduledTasks: vi.fn(() => []),
@@ -13,7 +13,8 @@ const { handlers, dbService, showSystemNotificationMock, notifyChannelsMock } = 
     failInterruptedScheduledTaskRuns: vi.fn()
   },
   showSystemNotificationMock: vi.fn(async () => undefined),
-  notifyChannelsMock: vi.fn(async () => undefined)
+  notifyChannelsMock: vi.fn(async () => undefined),
+  getNotificationMessagesMock: vi.fn()
 }))
 
 vi.mock('electron', () => ({
@@ -21,9 +22,13 @@ vi.mock('electron', () => ({
 }))
 vi.mock('../../../../storage/database', () => ({ ChatermDatabaseService: { getInstance: vi.fn(async () => dbService) } }))
 vi.mock('@integrations/notifications', () => ({ showSystemNotification: showSystemNotificationMock }))
-vi.mock('@integrations/notifications/webhook', () => ({ notifyChannels: notifyChannelsMock }))
+vi.mock('@integrations/notifications/webhook', () => ({
+  notifyChannels: notifyChannelsMock,
+  getNotificationMessages: getNotificationMessagesMock
+}))
 
 import { registerScheduledTasks } from '../register'
+import { getNotificationTexts } from '@integrations/notifications/texts'
 
 const task = {
   id: 'task-1',
@@ -50,6 +55,7 @@ describe('registerScheduledTasks', () => {
     handlers.clear()
     controller = { initTask: vi.fn(async () => undefined), clearTask: vi.fn(async () => undefined) }
     dbService.getScheduledTask.mockReturnValue(task)
+    getNotificationMessagesMock.mockResolvedValue(getNotificationTexts('en-US'))
     runner = registerScheduledTasks(() => controller as never)
     runner.stop()
   })
@@ -79,10 +85,14 @@ describe('registerScheduledTasks', () => {
       expect.objectContaining({ status: 'failed', error: 'Agent controller is not ready' })
     )
     expect(showSystemNotificationMock).toHaveBeenCalledWith(expect.objectContaining({ subtitle: 'Scheduled task failed: Disk check' }))
-    expect(notifyChannelsMock).toHaveBeenCalledWith('scheduledTask', {
-      title: 'Scheduled task failed: Disk check',
-      message: 'Agent controller is not ready'
-    })
+    expect(notifyChannelsMock).toHaveBeenCalledWith(
+      'scheduledTask',
+      {
+        title: 'Scheduled task failed: Disk check',
+        message: 'Agent controller is not ready'
+      },
+      'my-model'
+    )
   })
 
   it('sends the report of a successful run to the notification channels only', async () => {
@@ -92,8 +102,27 @@ describe('registerScheduledTasks', () => {
     handler.onFinished({ status: 'success', result: 'Disk usage is fine' })
     await vi.waitFor(() => expect(notifyChannelsMock).toHaveBeenCalled())
 
-    expect(notifyChannelsMock).toHaveBeenCalledWith('scheduledTask', { title: 'Scheduled task succeeded: Disk check', message: 'Disk usage is fine' })
+    expect(notifyChannelsMock).toHaveBeenCalledWith(
+      'scheduledTask',
+      { title: 'Scheduled task succeeded: Disk check', message: 'Disk usage is fine' },
+      'my-model'
+    )
     expect(showSystemNotificationMock).not.toHaveBeenCalled()
+  })
+
+  it('writes the notification title in the language of the client', async () => {
+    getNotificationMessagesMock.mockResolvedValue(getNotificationTexts('ja-JP'))
+    await invoke('scheduled-tasks:run-now', 'task-1')
+    const handler = controller!.initTask.mock.calls[0][7]
+
+    handler.onFinished({ status: 'success', result: 'Disk usage is fine' })
+    await vi.waitFor(() => expect(notifyChannelsMock).toHaveBeenCalled())
+
+    expect(notifyChannelsMock).toHaveBeenCalledWith(
+      'scheduledTask',
+      { title: 'スケジュールタスクが成功しました：Disk check', message: 'Disk usage is fine' },
+      'my-model'
+    )
   })
 
   it('reports a timed out run', async () => {

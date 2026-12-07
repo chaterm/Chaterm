@@ -1902,6 +1902,24 @@ export default {
       aiApprovalRequired: 'Attività IA in attesa di approvazione'
     },
     noEvents: 'Nessun evento selezionato',
+    guide: {
+      title: 'Guida alla configurazione',
+      addRobotTitle: 'Aggiungi un robot al gruppo',
+      addRobotDesc:
+        'Aggiungi un robot personalizzato alla chat di gruppo che deve ricevere le notifiche. Di seguito trovi dove si trova su ogni piattaforma.',
+      copyUrlTitle: "Copia l'URL del webhook",
+      copyUrlDesc: "Copia l'URL del webhook del robot. Se la firma è attiva su un robot DingTalk o Feishu, copia anche il segreto.",
+      addChannelTitle: 'Aggiungi un canale',
+      addChannelDesc: 'Fai clic su "Aggiungi canale", incolla l\'URL e seleziona gli eventi da ricevere.',
+      testTitle: 'Invia un test',
+      testDesc: 'Fai clic su "Invia test". Il canale funziona quando il messaggio arriva nel gruppo.',
+      path: {
+        wecom: '"..." in alto a destra nella chat di gruppo > Message Push > Aggiungi',
+        dingtalk: 'Impostazioni gruppo > Bot > Aggiungi robot > Personalizzato',
+        feishu: 'Impostazioni gruppo > Bot > Aggiungi bot > Bot personalizzato'
+      },
+      docs: 'Documentazione ufficiale'
+    },
     test: 'Invia test',
     testSent: 'Messaggio di test inviato',
     deleteConfirm: 'Eliminare il canale di notifica "{name}"?',
@@ -1922,6 +1940,11 @@ export default {
     minute: 'Minuto',
     enabled: 'Attiva',
     runHistory: 'Cronologia esecuzioni',
+    tabSettings: 'Impostazioni',
+    allStatuses: 'Tutti gli stati',
+    statusLabel: 'Stato',
+    runTime: 'Avvio',
+    duration: 'Durata',
     noRuns: 'Nessuna esecuzione',
     model: 'Modello',
     modelDefault: 'Modello predefinito',
@@ -1941,6 +1964,12 @@ export default {
     lastRun: 'Ultima esecuzione',
     neverRun: 'non ancora eseguita',
     blockedCommands: '{count} comando/i rifiutato/i',
+    notifyNone:
+      'Nessun canale di notifica configurato: i risultati vengono registrati solo nella cronologia esecuzioni. Configurane uno per riceverli in un gruppo WeCom, DingTalk o Feishu.',
+    notifyTo: 'I risultati vengono inviati a: {names}',
+    notifySetup: 'Configura notifiche',
+    showResult: 'Mostra risultato',
+    hideResult: 'Nascondi risultato',
     runStarted: 'Esecuzione avviata',
     operationFailed: 'Operazione non riuscita',
     templates: {
