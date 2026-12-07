@@ -200,7 +200,13 @@ import { useZmodem } from './utils/chatermZmodem'
 import { shouldAutoScrollAfterTerminalStateUpdate, shouldAutoScrollAfterTerminalWrite } from './utils/terminalScroll'
 import { alignPromptRedraw, createPtyResizeSync, type CursorAnchor, fitAndClearStaleSelection, fitKeepingCursorInLine } from './utils/terminalResize'
 import { LocalEchoController } from './utils/localEcho'
-import { recheckSftpAvailable, resolveAliasExpansion, shouldSuppressCtrlVAfterNativePaste } from './utils/terminalInput'
+import {
+  buildLineReplacement,
+  preparePasteData,
+  recheckSftpAvailable,
+  resolveAliasExpansion,
+  shouldSuppressCtrlVAfterNativePaste
+} from './utils/terminalInput'
 import { shouldConfirmPaste } from './utils/terminalPaste'
 import type { ReconnectBannerState } from './utils/reconnectBanner'
 import {
@@ -432,6 +438,10 @@ export interface sshConnectData {
   forkFromConnectionId?: string
 }
 
+// Clipboard text the app reads itself never goes through xterm's paste handling,
+// so it is prepared here the way xterm prepares a native paste.
+const toPasteData = (text: string): string => preparePasteData(text, terminal.value?.modes.bracketedPasteMode === true)
+
 // A paste held back until the user confirms it in the dialog.
 const pendingPaste = ref<{ text: string; send: (text: string) => void } | null>(null)
 
@@ -454,7 +464,7 @@ const pasteWithConfirm = (text: string, send: (text: string) => void) => {
 // Used by the context menu and mouse-button pastes.
 const pasteToShell = (text: string) => {
   pasteFlag.value = true
-  sendDataAutoSwitchTerminal(text)
+  sendDataAutoSwitchTerminal(toPasteData(text))
   terminal.value?.focus()
 }
 
@@ -1266,6 +1276,8 @@ onMounted(async () => {
   // Entering or leaving the alternate screen changes the scroll position
   // without a scroll event.
   termInstance.buffer.onBufferChange(scheduleViewportScrollUpdate)
+  // A resize can bring the viewport back to the bottom without a scroll event.
+  termInstance.onResize(scheduleViewportScrollUpdate)
 
   perfMark('chaterm/terminal/willLoadAddons')
   fitAddon.value = new FitAddon()
@@ -1663,6 +1675,12 @@ onMounted(async () => {
     localEcho.setEnabled(enabled)
   }
 
+  // The alias switch is read from the config snapshot taken at mount, so a tab
+  // that is already open has to be told when the switch changes.
+  const handleAliasStatusChanged = (status: number) => {
+    dbConfigStash.aliasStatus = status
+  }
+
   const handleTerminalRuntimeConfigChanged = (updatedConfig: Partial<TerminalRuntimeConfig>) => {
     if (!updatedConfig || typeof updatedConfig !== 'object') return
 
@@ -1707,6 +1725,7 @@ onMounted(async () => {
   eventBus.on('sendOrToggleAiFromTerminalForTab', handleSendOrToggleAiForTab)
   eventBus.on('updateTheme', handleUpdateTheme)
   eventBus.on('localEchoSettingChanged', handleLocalEchoSettingChanged)
+  eventBus.on('aliasStatusChanged', handleAliasStatusChanged)
   eventBus.on(TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT, handleTerminalRuntimeConfigChanged)
   eventBus.on('openSearch', openSearch)
   eventBus.on('pinchZoomStatusChanged', handlePinchZoomStatusChanged)
@@ -1754,6 +1773,7 @@ onMounted(async () => {
     eventBus.off('openSearch', openSearch)
     eventBus.off('pinchZoomStatusChanged', handlePinchZoomStatusChanged)
     eventBus.off('localEchoSettingChanged', handleLocalEchoSettingChanged)
+    eventBus.off('aliasStatusChanged', handleAliasStatusChanged)
     eventBus.off(TERMINAL_RUNTIME_CONFIG_CHANGED_EVENT, handleTerminalRuntimeConfigChanged)
     eventBus.off('fontSizeIncrease')
     eventBus.off('fontSizeDecrease')
@@ -2900,8 +2920,7 @@ const connectLocalSSH = async () => {
           const aliasStore = aliasConfigStore()
           const newCommand = resolveAliasExpansion(command, dbConfigStash.aliasStatus, aliasStore.getCommand)
           if (newCommand) {
-            const delData = String.fromCharCode(127)
-            api.sendDataLocal(connectionId.value, delData.repeat(command.length) + newCommand + '\r')
+            api.sendDataLocal(connectionId.value, buildLineReplacement(command, terminalState.value.beforeCursor, newCommand) + '\r')
             return
           }
         }
@@ -3394,7 +3413,7 @@ const setupTerminalInput = () => {
           .readText()
           .then((text) => {
             pasteWithConfirm(text, (confirmedText) => {
-              sendData(confirmedText)
+              sendData(toPasteData(confirmedText))
               // Ensure scroll to bottom after paste
               scheduleScrollToBottomAndFocus()
             })
@@ -3453,7 +3472,7 @@ const setupTerminalInput = () => {
         const aliasStore = aliasConfigStore()
         const newCommand = resolveAliasExpansion(command, dbConfigStash.aliasStatus, aliasStore.getCommand)
         if (newCommand) {
-          sendData(delData.repeat(command.length) + newCommand + '\r')
+          sendData(buildLineReplacement(command, terminalState.value.beforeCursor, newCommand) + '\r')
         } else if (config.quickVimStatus === 1) {
           const vimMatch = command.match(/^\s*vim\s+(.+)$/i)
           if (vimMatch && !connectionSftpAvailable.value && !connectionId.value.includes('local-team')) {
@@ -6792,29 +6811,10 @@ const createCtrlLinkProvider = (term: Terminal): ILinkProvider => {
   background-color: transparent !important;
 }
 
-.terminal ::-webkit-scrollbar {
-  width: var(--scrollbar-size);
-}
-
-.terminal ::-webkit-scrollbar-track {
-  background: transparent;
-  border-radius: var(--radius-sm);
-}
-
-.terminal ::-webkit-scrollbar-thumb {
-  background-color: transparent;
-  border-radius: var(--radius-sm);
-}
-
-/* Firefox scrollbar styles */
-.terminal {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-}
-
+/* xterm 6 draws its own scrollbar, but the viewport element it leaves behind
+   still has overflow-y: scroll and would show the app-wide scrollbar track. */
 .terminal .xterm-viewport {
-  scrollbar-width: thin !important;
-  scrollbar-color: transparent transparent !important;
+  scrollbar-width: none;
 }
 
 .select-button {

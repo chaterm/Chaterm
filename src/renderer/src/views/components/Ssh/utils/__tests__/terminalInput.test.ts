@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { recheckSftpAvailable, resolveAliasExpansion, shouldSuppressCtrlVAfterNativePaste } from '../terminalInput'
+import {
+  buildLineReplacement,
+  preparePasteData,
+  recheckSftpAvailable,
+  resolveAliasExpansion,
+  shouldSuppressCtrlVAfterNativePaste
+} from '../terminalInput'
 
 describe('terminalInput helpers', () => {
   describe('shouldSuppressCtrlVAfterNativePaste', () => {
@@ -13,6 +19,34 @@ describe('terminalInput helpers', () => {
 
     it('does not suppress Ctrl+V when no native paste has happened', () => {
       expect(shouldSuppressCtrlVAfterNativePaste(0, 100)).toBe(false)
+    })
+  })
+
+  describe('preparePasteData', () => {
+    it('turns every line break into a carriage return', () => {
+      expect(preparePasteData('a\r\nb\nc', false)).toBe('a\rb\rc')
+    })
+
+    it('wraps the text in bracketed-paste markers when the program asked for them', () => {
+      expect(preparePasteData('  if x:\n    y()', true)).toBe('\x1b[200~  if x:\r    y()\x1b[201~')
+    })
+
+    it('leaves single-line text untouched outside bracketed-paste mode', () => {
+      expect(preparePasteData('ls -la', false)).toBe('ls -la')
+    })
+  })
+
+  describe('buildLineReplacement', () => {
+    it('erases the typed line and types the replacement when the cursor is at the end', () => {
+      expect(buildLineReplacement('ll', 'll', 'ls -la')).toBe('\x7f\x7fls -la')
+    })
+
+    it('moves the cursor to the end first so the text after it is erased too', () => {
+      expect(buildLineReplacement('gst', 'g', 'git status')).toBe('\x1b[C\x1b[C\x7f\x7f\x7fgit status')
+    })
+
+    it('sends no cursor movement when the recorded cursor text is longer than the line', () => {
+      expect(buildLineReplacement('ll', 'll -a', 'ls -la')).toBe('\x7f\x7fls -la')
     })
   })
 
