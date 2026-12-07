@@ -200,7 +200,13 @@ import { useZmodem } from './utils/chatermZmodem'
 import { shouldAutoScrollAfterTerminalStateUpdate, shouldAutoScrollAfterTerminalWrite } from './utils/terminalScroll'
 import { alignPromptRedraw, createPtyResizeSync, type CursorAnchor, fitAndClearStaleSelection, fitKeepingCursorInLine } from './utils/terminalResize'
 import { LocalEchoController } from './utils/localEcho'
-import { buildLineReplacement, preparePasteData, resolveAliasExpansion, shouldSuppressCtrlVAfterNativePaste } from './utils/terminalInput'
+import {
+  buildLineReplacement,
+  preparePasteData,
+  recheckSftpAvailable,
+  resolveAliasExpansion,
+  shouldSuppressCtrlVAfterNativePaste
+} from './utils/terminalInput'
 import { shouldConfirmPaste } from './utils/terminalPaste'
 import type { ReconnectBannerState } from './utils/reconnectBanner'
 import {
@@ -3468,8 +3474,10 @@ const setupTerminalInput = () => {
         if (newCommand) {
           sendData(buildLineReplacement(command, terminalState.value.beforeCursor, newCommand) + '\r')
         } else if (config.quickVimStatus === 1) {
-          // connectionSftpAvailable.value = await api.checkSftpConnAvailable(connectionId.value)
           const vimMatch = command.match(/^\s*vim\s+(.+)$/i)
+          if (vimMatch && !connectionSftpAvailable.value && !connectionId.value.includes('local-team')) {
+            connectionSftpAvailable.value = await recheckSftpAvailable(() => api.checkSftpConnAvailable(connectionId.value))
+          }
           // Trigger condition: Applies to non-local connections.
           // SFTP check reserved — vim editing will be implemented via SFTP.
           if (vimMatch && connectionSftpAvailable.value && !connectionId.value.includes('local-team')) {

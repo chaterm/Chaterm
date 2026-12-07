@@ -44,6 +44,7 @@ function createRunner(tasks: StoredScheduledTask[]) {
           startedAt: 1,
           finishedAt: null,
           error: null,
+          result: null,
           blockedCommands: []
         }
         runs.push(run)
@@ -158,7 +159,12 @@ describe('ScheduledTaskRunner', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(deps.store.finishRun).toHaveBeenCalledTimes(1)
-    expect(deps.store.finishRun).toHaveBeenCalledWith('run-1', { status: 'success', error: undefined, blockedCommands: ['rm -rf /tmp/x'] })
+    expect(deps.store.finishRun).toHaveBeenCalledWith('run-1', {
+      status: 'success',
+      error: undefined,
+      result: 'Disk usage is fine',
+      blockedCommands: ['rm -rf /tmp/x']
+    })
     expect(deps.stopChatTask).toHaveBeenCalledTimes(1)
     expect(deps.onRunFinished).toHaveBeenCalledTimes(1)
     expect(deps.onRunFinished).toHaveBeenCalledWith(expect.objectContaining({ id: 'task-1' }), 'success', 'Disk usage is fine')

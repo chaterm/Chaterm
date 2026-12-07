@@ -1909,6 +1909,25 @@ export default {
       aiApprovalRequired: 'KI-Aufgabe wartet auf Genehmigung'
     },
     noEvents: 'Keine Ereignisse ausgewählt',
+    guide: {
+      title: 'Einrichtungsanleitung',
+      addRobotTitle: 'Roboter zur Gruppe hinzufügen',
+      addRobotDesc:
+        'Fügen Sie dem Gruppenchat, der die Benachrichtigungen erhalten soll, einen benutzerdefinierten Roboter hinzu. Wo Sie ihn auf jeder Plattform finden, steht unten.',
+      copyUrlTitle: 'Webhook-URL kopieren',
+      copyUrlDesc:
+        'Kopieren Sie die Webhook-URL des Roboters. Ist bei einem DingTalk- oder Feishu-Roboter die Signierung aktiv, kopieren Sie auch das Secret.',
+      addChannelTitle: 'Kanal hinzufügen',
+      addChannelDesc: 'Klicken Sie auf „Kanal hinzufügen“, fügen Sie die URL ein und wählen Sie die gewünschten Ereignisse.',
+      testTitle: 'Test senden',
+      testDesc: 'Klicken Sie auf „Test senden“. Der Kanal funktioniert, wenn die Nachricht in der Gruppe ankommt.',
+      path: {
+        wecom: '„...“ oben rechts im Gruppenchat > Message Push > Hinzufügen',
+        dingtalk: 'Gruppeneinstellungen > Bots > Roboter hinzufügen > Benutzerdefiniert',
+        feishu: 'Gruppeneinstellungen > Bots > Bot hinzufügen > Benutzerdefinierter Bot'
+      },
+      docs: 'Offizielle Dokumentation'
+    },
     test: 'Test senden',
     testSent: 'Testnachricht gesendet',
     deleteConfirm: 'Benachrichtigungskanal "{name}" löschen?',
@@ -1929,6 +1948,11 @@ export default {
     minute: 'Minute',
     enabled: 'Aktiviert',
     runHistory: 'Ausführungsverlauf',
+    tabSettings: 'Einstellungen',
+    allStatuses: 'Alle Status',
+    statusLabel: 'Status',
+    runTime: 'Gestartet',
+    duration: 'Dauer',
     noRuns: 'Noch keine Ausführungen',
     model: 'Modell',
     modelDefault: 'Standardmodell',
@@ -1948,6 +1972,12 @@ export default {
     lastRun: 'Letzte Ausführung',
     neverRun: 'noch nicht ausgeführt',
     blockedCommands: '{count} Befehl(e) abgelehnt',
+    notifyNone:
+      'Es ist kein Benachrichtigungskanal eingerichtet, daher stehen Ergebnisse nur im Ausführungsverlauf. Richten Sie einen ein, um sie in einer WeCom-, DingTalk- oder Feishu-Gruppe zu erhalten.',
+    notifyTo: 'Ergebnisse werden gesendet an: {names}',
+    notifySetup: 'Benachrichtigungen einrichten',
+    showResult: 'Ergebnis anzeigen',
+    hideResult: 'Ergebnis ausblenden',
     runStarted: 'Ausführung gestartet',
     operationFailed: 'Vorgang fehlgeschlagen',
     templates: {

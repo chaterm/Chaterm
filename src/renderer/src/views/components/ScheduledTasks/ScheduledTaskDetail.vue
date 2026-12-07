@@ -36,6 +36,17 @@
       </a-button>
     </div>
     <p class="item-detail-hint task-description">{{ $t('scheduledTask.description') }}</p>
+    <p
+      v-if="notifyChannelNames !== null"
+      class="item-detail-hint notify-hint"
+    >
+      {{ notifyChannelNames ? $t('scheduledTask.notifyTo', { names: notifyChannelNames }) : $t('scheduledTask.notifyNone') }}
+      <a
+        class="notify-setup-link"
+        @click="openNotificationConfig"
+        >{{ $t('scheduledTask.notifySetup') }}</a
+      >
+    </p>
     <div
       v-if="isNew"
       class="task-templates"
@@ -52,7 +63,28 @@
       </a-button>
     </div>
 
-    <div class="item-detail-section">
+    <div
+      v-if="!isNew"
+      class="detail-tabs"
+    >
+      <a
+        class="detail-tab settings-tab"
+        :class="{ active: activeTab === 'settings' }"
+        @click="activeTab = 'settings'"
+        >{{ $t('scheduledTask.tabSettings') }}</a
+      >
+      <a
+        class="detail-tab runs-tab"
+        :class="{ active: activeTab === 'runs' }"
+        @click="activeTab = 'runs'"
+        >{{ $t('scheduledTask.runHistory') }}</a
+      >
+    </div>
+
+    <div
+      v-show="activeTab === 'settings'"
+      class="item-detail-section task-settings"
+    >
       <a-form layout="vertical">
         <a-form-item :label="$t('scheduledTask.name')">
           <a-input
@@ -158,29 +190,43 @@
     </div>
 
     <div
-      v-if="!isNew"
+      v-if="!isNew && activeTab === 'runs'"
       class="item-detail-section run-history"
     >
-      <div class="item-detail-section-title">{{ $t('scheduledTask.runHistory') }}</div>
-      <div class="item-detail-hint next-run">{{ $t('scheduledTask.nextRun') }}: {{ nextRunAt ? formatTime(nextRunAt) : '-' }}</div>
+      <div class="run-toolbar">
+        <span class="item-detail-hint next-run">{{ $t('scheduledTask.nextRun') }}: {{ nextRunAt ? formatTime(nextRunAt) : '-' }}</span>
+        <a-select
+          v-model:value="statusFilter"
+          class="run-status-filter"
+          :options="statusFilterOptions"
+        />
+      </div>
+      <div class="run-columns run-columns-head">
+        <span>{{ $t('scheduledTask.statusLabel') }}</span>
+        <span>{{ $t('scheduledTask.runTime') }}</span>
+        <span>{{ $t('scheduledTask.duration') }}</span>
+        <span />
+      </div>
       <div
-        v-if="runs.length === 0"
+        v-if="filteredRuns.length === 0"
         class="item-detail-hint no-runs"
       >
         {{ $t('scheduledTask.noRuns') }}
       </div>
       <div
-        v-for="run in runs"
+        v-for="run in filteredRuns"
         :key="run.id"
         class="run-row"
       >
-        <div class="run-row-head">
+        <div class="run-columns">
           <span :class="['run-status', `is-${run.status}`]">{{ $t(`scheduledTask.status.${run.status}`) }}</span>
           <span class="run-time">{{ formatTime(run.startedAt) }}</span>
-          <span
-            v-if="run.finishedAt"
-            class="run-duration"
-            >{{ Math.round((run.finishedAt - run.startedAt) / 1000) }}s</span
+          <span class="run-duration">{{ run.finishedAt ? `${Math.round((run.finishedAt - run.startedAt) / 1000)}s` : '-' }}</span>
+          <a
+            v-if="run.result"
+            class="run-result-toggle"
+            @click="toggleResult(run.id)"
+            >{{ isResultOpen(run.id) ? $t('scheduledTask.hideResult') : $t('scheduledTask.showResult') }}</a
           >
         </div>
         <div
@@ -200,6 +246,11 @@
             >{{ command }}</code
           >
         </div>
+        <div
+          v-if="run.result && isResultOpen(run.id)"
+          class="run-result-body"
+          v-html="renderResult(run.result)"
+        />
       </div>
     </div>
   </div>
@@ -209,17 +260,20 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Modal, message, notification } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
+import { marked } from 'marked'
 import type { Host } from '@shared/WebviewMessage'
 import {
   DEFAULT_RUN_TIMEOUT_MINUTES,
   MAX_RUN_TIMEOUT_MINUTES,
   type ScheduleSpec,
+  type ScheduledRunStatus,
   type ScheduledTask,
   type ScheduledTaskInput,
   type ScheduledTaskRun
 } from '@shared/scheduled-task'
 import { getGlobalState } from '@renderer/agent/storage/state'
 import eventBus from '@/utils/eventBus'
+import { sanitizeHtml } from '@/utils/sanitize'
 import { formatTime, ipcErrorMessage } from './scheduleText'
 
 // An empty taskId is the form for a new task.
@@ -280,7 +334,7 @@ const TASK_TEMPLATES: TaskTemplate[] = [
   { key: 'certExpiry', schedule: { kind: 'weekly', weekday: 1, time: '09:00' } }
 ]
 
-// How often the run history is reloaded so a running task shows its result.
+// How often the run history and the notification hint are reloaded, so a running task shows its result.
 const REFRESH_INTERVAL_MS = 15_000
 
 const isNew = computed(() => !props.taskId)
@@ -305,6 +359,14 @@ const hostChoices = ref<HostChoice[]>([])
 const modelNames = ref<string[]>([])
 const runs = ref<ScheduledTaskRun[]>([])
 const nextRunAt = ref<number | null>(null)
+// The settings form and the run history are two tabs; a new task has the form only.
+const activeTab = ref<'settings' | 'runs'>('settings')
+// Status the run history is narrowed to; empty shows every run.
+const statusFilter = ref<ScheduledRunStatus | ''>('')
+// Names of the channels that receive scheduled task results; null until they are loaded.
+const notifyChannelNames = ref<string | null>(null)
+// Results the user opened or closed by hand. Otherwise only the newest run shows its result.
+const resultToggles = ref<Record<string, boolean>>({})
 const saving = ref(false)
 let refreshTimer: ReturnType<typeof setInterval> | undefined
 
@@ -312,6 +374,11 @@ const kindOptions = computed(() =>
   (['once', 'hourly', 'daily', 'weekly', 'cron'] as const).map((kind) => ({ value: kind, label: t(`scheduledTask.kind.${kind}`) }))
 )
 const weekdayOptions = computed(() => [0, 1, 2, 3, 4, 5, 6].map((day) => ({ value: day, label: t(`scheduledTask.weekday.${day}`) })))
+const statusFilterOptions = computed(() => [
+  { value: '', label: t('scheduledTask.allStatuses') },
+  ...(['success', 'failed', 'timeout', 'running'] as const).map((status) => ({ value: status, label: t(`scheduledTask.status.${status}`) }))
+])
+const filteredRuns = computed(() => (statusFilter.value ? runs.value.filter((run) => run.status === statusFilter.value) : runs.value))
 const modelSelectOptions = computed(() => modelNames.value.map((name) => ({ value: name, label: name })))
 // Hosts saved earlier stay selectable even if they are no longer in the asset list.
 const allHostChoices = computed<HostChoice[]>(() => {
@@ -415,6 +482,29 @@ const loadHosts = async () => {
   }
 }
 
+const loadNotifyChannels = async () => {
+  try {
+    const channels = await window.api.listNotificationChannels()
+    notifyChannelNames.value = channels
+      .filter((channel) => channel.enabled && channel.events.includes('scheduledTask'))
+      .map((channel) => channel.name)
+      .join(', ')
+  } catch (error) {
+    logger.error('Failed to load notification channels for scheduled tasks', { error: error })
+  }
+}
+
+const openNotificationConfig = () => eventBus.emit('openUserTab', 'notificationConfig')
+
+const isResultOpen = (runId: string): boolean => resultToggles.value[runId] ?? runId === runs.value[0]?.id
+
+const toggleResult = (runId: string) => {
+  resultToggles.value[runId] = !isResultOpen(runId)
+}
+
+// The agent writes its report in markdown.
+const renderResult = (result: string): string => sanitizeHtml(marked.parse(result, { async: false }) as string)
+
 const loadModels = async () => {
   try {
     const options = ((await getGlobalState('modelOptions')) as Array<{ name: string; checked?: boolean }> | undefined) ?? []
@@ -493,6 +583,8 @@ const runNow = async () => {
     await window.api.runScheduledTaskNow(props.taskId)
     message.success(t('scheduledTask.runStarted'), 3)
     eventBus.emit('scheduledTasksChanged')
+    // Show the run that just started.
+    activeTab.value = 'runs'
     await loadTask(false)
   } catch (error) {
     showError(error)
@@ -521,7 +613,11 @@ onMounted(() => {
   void loadTask(true)
   void loadHosts()
   void loadModels()
-  if (!isNew.value) refreshTimer = setInterval(() => void loadTask(false), REFRESH_INTERVAL_MS)
+  void loadNotifyChannels()
+  refreshTimer = setInterval(() => {
+    void loadTask(false)
+    void loadNotifyChannels()
+  }, REFRESH_INTERVAL_MS)
 })
 
 onBeforeUnmount(() => {
@@ -534,6 +630,15 @@ onBeforeUnmount(() => {
 
 .task-description {
   margin: -8px 0 16px;
+}
+
+.notify-hint {
+  margin: -8px 0 16px;
+}
+
+.notify-setup-link {
+  margin-left: 4px;
+  color: var(--primary-color);
 }
 
 .task-templates {
@@ -601,22 +706,66 @@ onBeforeUnmount(() => {
   width: 100%;
 }
 
+.detail-tabs {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+
+.detail-tab {
+  padding: 6px 0;
+  border-bottom: 2px solid transparent;
+  color: var(--text-color-secondary);
+  font-size: var(--font-size-md);
+
+  &.active {
+    border-bottom-color: var(--primary-color);
+    color: var(--text-color);
+    font-weight: 600;
+  }
+}
+
+.run-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+
+  .item-detail-hint {
+    margin: 0;
+  }
+}
+
+.run-status-filter {
+  width: 140px;
+}
+
+// Status, start time, duration and the link that opens the result.
+.run-columns {
+  display: grid;
+  grid-template-columns: 120px minmax(160px, 1fr) 100px 100px;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-color-secondary);
+}
+
+.run-columns-head {
+  padding: 6px 0;
+  color: var(--text-color-secondary-light);
+  font-size: var(--font-size-xs);
+}
+
 .run-row {
   padding: 10px 0;
   border-top: 1px solid var(--card-border);
   font-size: var(--font-size-xs);
 }
 
-.next-run,
 .no-runs {
-  margin-bottom: 10px;
-}
-
-.run-row-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--text-color-secondary);
+  padding: 10px 0;
+  border-top: 1px solid var(--card-border);
 }
 
 .run-status {
@@ -659,6 +808,47 @@ onBeforeUnmount(() => {
     color: var(--text-color-secondary);
     white-space: pre-wrap;
     word-break: break-all;
+  }
+}
+
+.run-result-toggle {
+  color: var(--primary-color);
+  text-align: right;
+}
+
+.run-result-body {
+  margin-top: 6px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--command-output-bg);
+  color: var(--text-color);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+  word-break: break-word;
+
+  :deep(p) {
+    margin: 0 0 8px;
+  }
+
+  :deep(table) {
+    margin: 0 0 8px;
+    border-collapse: collapse;
+  }
+
+  :deep(th),
+  :deep(td) {
+    padding: 4px 10px;
+    border: 1px solid var(--card-border);
+    text-align: left;
+  }
+
+  :deep(pre) {
+    white-space: pre-wrap;
+  }
+
+  :deep(> :last-child) {
+    margin-bottom: 0;
   }
 }
 </style>

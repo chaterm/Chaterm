@@ -49,6 +49,17 @@ describe('scheduled task storage', () => {
     expect(getScheduledTaskLogic(old, 't1')).toMatchObject({ modelName: undefined, timeoutMinutes: 15 })
   })
 
+  it('migration adds the result column to a runs table created without it', () => {
+    const old = new Database(':memory:')
+    old.exec(`CREATE TABLE scheduled_task_runs (id TEXT PRIMARY KEY, scheduled_task_id TEXT NOT NULL, chat_task_id TEXT NOT NULL,
+      status TEXT NOT NULL, started_at INTEGER NOT NULL, finished_at INTEGER, error TEXT, blocked_commands TEXT NOT NULL DEFAULT '[]')`)
+    old.exec("INSERT INTO scheduled_task_runs (id, scheduled_task_id, chat_task_id, status, started_at) VALUES ('r1', 't1', 'c1', 'success', 1)")
+
+    upgradeScheduledTasksSupport(old)
+
+    expect(listScheduledTaskRunsLogic(old, 't1')).toMatchObject([{ id: 'r1', result: null }])
+  })
+
   it('creates, updates, lists and deletes tasks', () => {
     const created = saveScheduledTaskLogic(db, input, undefined, 1000)
     expect(created).toMatchObject({ ...input, createdAt: 1000, updatedAt: 1000 })
@@ -71,14 +82,14 @@ describe('scheduled task storage', () => {
   it('records a run from start to finish, newest first', () => {
     const task = saveScheduledTaskLogic(db, input)
     const first = startScheduledTaskRunLogic(db, task.id, 'chat-1', 1000)
-    expect(first).toMatchObject({ status: 'running', startedAt: 1000, finishedAt: null, error: null, blockedCommands: [] })
+    expect(first).toMatchObject({ status: 'running', startedAt: 1000, finishedAt: null, error: null, result: null, blockedCommands: [] })
 
     finishScheduledTaskRunLogic(db, first.id, { status: 'failed', error: 'boom', blockedCommands: ['rm x'] }, 1500)
     const second = startScheduledTaskRunLogic(db, task.id, 'chat-2', 2000)
-    finishScheduledTaskRunLogic(db, second.id, { status: 'success', blockedCommands: [] }, 2500)
+    finishScheduledTaskRunLogic(db, second.id, { status: 'success', result: 'All good', blockedCommands: [] }, 2500)
 
     expect(listScheduledTaskRunsLogic(db, task.id)).toEqual([
-      { ...second, status: 'success', finishedAt: 2500 },
+      { ...second, status: 'success', finishedAt: 2500, result: 'All good' },
       { ...first, status: 'failed', finishedAt: 1500, error: 'boom', blockedCommands: ['rm x'] }
     ])
   })

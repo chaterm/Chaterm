@@ -47,3 +47,13 @@ export const resolveAliasExpansion = (
 
   return replacement
 }
+
+// SFTP init can finish after the one-off post-connect check, so the cached flag may be stale.
+// A failed check counts as unavailable so the caller falls back to sending the raw input.
+export const recheckSftpAvailable = async (checkSftpAvailable: () => Promise<boolean>): Promise<boolean> => {
+  try {
+    return (await checkSftpAvailable()) === true
+  } catch {
+    return false
+  }
+}
