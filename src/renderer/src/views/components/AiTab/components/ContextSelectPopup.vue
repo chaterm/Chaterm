@@ -8,8 +8,9 @@
     >
       <!-- Header: Back button + Search -->
       <div class="popup-header">
-        <LeftOutlined
+        <ChatIcon
           v-if="currentMenuLevel !== 'main'"
+          name="chevronLeft"
           class="back-icon"
           @click.stop="goBack"
         />
@@ -40,10 +41,14 @@
             @click.stop="onHostClick(host)"
             @mouseover="handleMenuMouseOver(index)"
           >
-            <LaptopOutlined class="menu-icon" />
+            <ChatIcon
+              name="host"
+              class="menu-icon-svg"
+            />
             <span class="menu-label">{{ host.label }}</span>
-            <CheckOutlined
+            <ChatIcon
               v-if="isHostSelected(host)"
+              name="check"
               class="selected-icon"
             />
           </div>
@@ -60,19 +65,15 @@
           @click.stop="goToLevel2(item.key)"
           @mouseover="handleMenuMouseOver(displayedOpenedHosts.length + index)"
         >
-          <img
-            v-if="item.svgSrc"
-            :src="item.svgSrc"
-            alt=""
+          <ChatIcon
+            :name="item.icon"
             class="menu-icon-svg"
           />
-          <component
-            :is="item.icon"
-            v-else
-            class="menu-icon"
-          />
           <span class="menu-label">{{ $t(item.labelKey) }}</span>
-          <RightOutlined class="arrow-icon" />
+          <ChatIcon
+            name="chevronRight"
+            class="arrow-icon"
+          />
         </div>
       </div>
 
@@ -89,9 +90,9 @@
             v-for="(item, index) in filteredHostOptions"
             :key="item.value"
           >
-            <!-- Jumpserver parent node -->
+            <!-- Group node: a personal asset group or a bastion host -->
             <div
-              v-if="isBastionHostType(item.type)"
+              v-if="isHostGroupType(item.type)"
               class="select-item select-group"
               :class="{
                 hovered: hovered === item.value,
@@ -102,18 +103,45 @@
               @mouseleave="hovered = null"
               @click="toggleJumpserverExpand(item.key)"
             >
+              <ChatIcon
+                name="chevronRight"
+                class="toggle-icon"
+              />
+              <ChatIcon
+                :name="groupIcon(item)"
+                class="group-icon"
+              />
               <span class="item-label group-label">
-                {{ item.label }}
+                {{ item.title || item.label
+                }}<span
+                  v-if="item.title"
+                  class="host-item-remark"
+                >
+                  {{ ' ' }}{{ item.label }}
+                </span>
               </span>
-              <span class="group-badge">{{ item.childrenCount || 0 }}</span>
-              <span class="group-toggle">
-                <DownOutlined
-                  v-if="item.expanded"
-                  class="toggle-icon"
+              <span
+                class="group-count"
+                :class="{ 'has-selected': groupSelection(item).selected > 0 }"
+              >
+                <template v-if="groupSelection(item).selected > 0">{{ groupSelection(item).selected }}/</template>{{ item.childrenCount || 0 }}
+              </span>
+              <span
+                v-if="chatTypeValue === 'agent' && groupSelection(item).total > 0"
+                class="group-checkbox"
+                :class="groupCheckState(item)"
+                role="checkbox"
+                :aria-checked="groupAriaChecked(item)"
+                :title="$t('ai.toggleGroupSelection')"
+                @click.stop="toggleGroupSelection(item)"
+              >
+                <ChatIcon
+                  v-if="groupCheckState(item) === 'is-checked'"
+                  name="check"
                 />
-                <RightOutlined
-                  v-else
-                  class="toggle-icon"
+                <ChatIcon
+                  v-else-if="groupCheckState(item) === 'is-partial'"
+                  name="minus"
                 />
               </span>
             </div>
@@ -124,14 +152,18 @@
               :class="{
                 hovered: hovered === item.value,
                 'keyboard-selected': keyboardSelectedIndex === index,
-                'select-child': item.level === 1
+                'select-child': item.level === 1,
+                'is-selected': isHostSelected(item)
               }"
-              :style="{ paddingLeft: item.level === 1 ? '24px' : '6px' }"
               :data-onboarding-id="item.uuid === 'localhost' || item.label === '127.0.0.1' ? 'ai-localhost-option' : undefined"
               @mouseover="handleMouseOver(item.value, index)"
               @mouseleave="hovered = null"
               @click="onHostClick(item)"
             >
+              <ChatIcon
+                name="host"
+                class="item-icon-svg"
+              />
               <span class="item-label">
                 {{ item.label
                 }}<span
@@ -142,8 +174,9 @@
                 </span>
               </span>
               <!-- Show check icon for selected hosts -->
-              <CheckOutlined
+              <ChatIcon
                 v-if="isHostSelected(item)"
+                name="check"
                 class="selected-icon"
               />
             </div>
@@ -171,12 +204,14 @@
               class="batch-action-btn"
               @click.stop="allVisibleHostsSelected ? clearAllHosts() : selectAllHosts()"
             >
-              <CheckSquareOutlined
+              <ChatIcon
                 v-if="allVisibleHostsSelected"
+                name="checkSquare"
                 class="batch-icon"
               />
-              <MinusSquareOutlined
+              <ChatIcon
                 v-else
+                name="minusSquare"
                 class="batch-icon"
               />
               {{ allVisibleHostsSelected ? $t('ai.deselectAll') : $t('ai.selectAll') }}
@@ -189,6 +224,12 @@
               {{ $t('ai.clearSelection') }}
             </span>
           </div>
+          <span
+            v-if="hosts.length > 0"
+            class="batch-selected-count"
+          >
+            {{ $t('ai.selectedHostCount', { count: hosts.length }) }}
+          </span>
         </div>
       </div>
 
@@ -209,26 +250,21 @@
           @mouseleave="hovered = null"
           @click="onDocClick(doc)"
         >
-          <FolderOutlined
-            v-if="doc.type === 'dir'"
-            class="item-icon"
-          />
-          <FileTextOutlined
-            v-else
-            class="item-icon"
+          <ChatIcon
+            :name="doc.type === 'dir' ? 'folder' : 'file'"
+            class="item-icon-svg"
           />
           <span class="item-label">{{ doc.name }}</span>
-          <CheckOutlined
+          <ChatIcon
             v-if="isDocSelected(doc)"
+            name="check"
             class="selected-icon"
           />
         </div>
-        <div
+        <SkeletonRows
           v-if="docsOptionsLoading"
-          class="select-loading"
-        >
-          {{ $t('ai.loading') }}...
-        </div>
+          :label="$t('ai.loading')"
+        />
         <div
           v-if="filteredDocsOptions.length === 0 && !docsOptionsLoading"
           class="select-empty"
@@ -254,23 +290,21 @@
           @mouseleave="hovered = null"
           @click="onSkillClick(skill)"
         >
-          <img
-            :src="skillsIcon"
-            alt=""
+          <ChatIcon
+            name="skill"
             class="item-icon-svg"
           />
           <span class="item-label">{{ skill.name }}</span>
-          <CheckOutlined
+          <ChatIcon
             v-if="isSkillSelected(skill)"
+            name="check"
             class="selected-icon"
           />
         </div>
-        <div
+        <SkeletonRows
           v-if="skillsOptionsLoading"
-          class="select-loading"
-        >
-          {{ $t('ai.loading') }}...
-        </div>
+          :label="$t('ai.loading')"
+        />
         <div
           v-if="filteredSkillsOptions.length === 0 && !skillsOptionsLoading"
           class="select-empty"
@@ -296,19 +330,21 @@
           @mouseleave="hovered = null"
           @click="onChatClick(chat)"
         >
-          <MessageOutlined class="item-icon" />
+          <ChatIcon
+            name="message"
+            class="item-icon-svg"
+          />
           <span class="item-label">{{ chat.title }}</span>
-          <CheckOutlined
+          <ChatIcon
             v-if="isChatSelected(chat)"
+            name="check"
             class="selected-icon"
           />
         </div>
-        <div
+        <SkeletonRows
           v-if="chatsOptionsLoading"
-          class="select-loading"
-        >
-          {{ $t('ai.loading') }}...
-        </div>
+          :label="$t('ai.loading')"
+        />
         <div
           v-if="filteredChatsOptions.length === 0 && !chatsOptionsLoading"
           class="select-empty"
@@ -321,25 +357,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, type Component } from 'vue'
+import { computed, inject } from 'vue'
 import type { CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  LeftOutlined,
-  RightOutlined,
-  DownOutlined,
-  LaptopOutlined,
-  FileTextOutlined,
-  FolderOutlined,
-  MessageOutlined,
-  CheckOutlined,
-  CheckSquareOutlined,
-  MinusSquareOutlined
-} from '@ant-design/icons-vue'
-import skillsIcon from '@/assets/icons/skills.svg'
+import ChatIcon from './ChatIcon.vue'
+import SkeletonRows from '@/components/global/skeleton/SkeletonRows.vue'
+import type { ChatIconName } from '../chatIcons'
+// Outline icons shared with the left sidebar.
 import { contextInjectionKey } from '../composables/useContext'
-import type { ContextMenuLevel } from '../types'
-import { isBastionHostType } from '../types'
+import type { ContextMenuLevel, HostOption } from '../types'
+import { isBastionHostType, isHostGroupType } from '../types'
 
 interface Props {
   mode?: 'create' | 'edit'
@@ -377,6 +404,8 @@ const {
   isHostSelected,
   onHostClick,
   toggleJumpserverExpand,
+  groupSelection,
+  toggleGroupSelection,
   selectAllHosts,
   clearAllHosts,
   allVisibleHostsSelected,
@@ -413,6 +442,24 @@ const handleMenuMouseOver = (index: number) => {
   keyboardSelectedIndex.value = index
 }
 
+const groupIcon = (group: HostOption): ChatIconName => {
+  if (isBastionHostType(group.type)) return 'terminal'
+  return group.key.startsWith('favorites_') ? 'star' : 'folder'
+}
+
+// Tri-state of a group's checkbox: every host selected, some, or none
+const groupCheckState = (group: HostOption): 'is-checked' | 'is-partial' | '' => {
+  const { selected, total } = groupSelection(group)
+  if (selected === 0) return ''
+  return selected === total ? 'is-checked' : 'is-partial'
+}
+
+const groupAriaChecked = (group: HostOption): 'true' | 'false' | 'mixed' => {
+  const state = groupCheckState(group)
+  if (state === 'is-partial') return 'mixed'
+  return state === 'is-checked' ? 'true' : 'false'
+}
+
 const popupStyle = computed<CSSProperties>(() => {
   if (!popupPosition.value) {
     return {}
@@ -437,8 +484,7 @@ const popupClass = computed(() => ({
 interface MainMenuItem {
   key: Exclude<ContextMenuLevel, 'main'>
   labelKey: string
-  icon?: Component
-  svgSrc?: string
+  icon: ChatIconName
 }
 
 const showHostsMenuItem = computed(() => props.workspace !== 'database' && chatTypeValue.value === 'agent')
@@ -446,11 +492,11 @@ const showHostsMenuItem = computed(() => props.workspace !== 'database' && chatT
 const mainMenuItems = computed<MainMenuItem[]>(() => {
   const items: MainMenuItem[] = []
   if (showHostsMenuItem.value) {
-    items.push({ key: 'hosts', labelKey: 'ai.hosts', icon: LaptopOutlined })
+    items.push({ key: 'hosts', labelKey: 'ai.hosts', icon: 'host' })
   }
-  items.push({ key: 'docs', labelKey: 'ai.docs', icon: FileTextOutlined })
-  items.push({ key: 'skills', labelKey: 'ai.skills', svgSrc: skillsIcon })
-  items.push({ key: 'chats', labelKey: 'ai.pastChats', icon: MessageOutlined })
+  items.push({ key: 'docs', labelKey: 'ai.docs', icon: 'knowledge' })
+  items.push({ key: 'skills', labelKey: 'ai.skills', icon: 'skill' })
+  items.push({ key: 'chats', labelKey: 'ai.pastChats', icon: 'message' })
   return items
 })
 
@@ -478,20 +524,22 @@ void searchInputRef
 .context-select-popup {
   --popup-bg-color: var(--bg-color);
 
-  width: 260px;
-  border-radius: 6px;
+  width: 272px;
+  border-radius: var(--radius-md);
   box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.15);
   border: 1px solid var(--border-color);
-  max-height: 280px;
+  max-height: 320px;
   z-index: 1000;
   position: fixed;
   overflow: hidden;
   background: var(--popup-bg-color);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  // Fades in once positioned; .is-positioning switches the transition off while measuring.
+  transition: opacity var(--motion-duration-fast) var(--motion-ease);
 
   &.is-edit-mode {
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--shadow-md);
     transition: opacity 0.05s ease-in;
   }
 
@@ -505,17 +553,19 @@ void searchInputRef
 .popup-header {
   display: flex;
   align-items: center;
-  padding: 8px;
+  padding: 6px;
   border-bottom: 1px solid var(--border-color);
   gap: 6px;
 
   .back-icon {
     cursor: pointer;
     color: var(--text-color-secondary);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     padding: 4px;
-    border-radius: 4px;
-    transition: all 0.2s;
+    border-radius: var(--radius-sm);
+    transition:
+      color var(--motion-duration-base) var(--motion-ease),
+      background-color var(--motion-duration-base) var(--motion-ease);
     flex-shrink: 0;
 
     &:hover {
@@ -531,35 +581,35 @@ void searchInputRef
 
     :deep(.ant-input) {
       height: 24px !important;
-      font-size: 12px !important;
-      background-color: var(--bg-color-secondary) !important;
+      font-size: var(--font-size-xs) !important;
       color: var(--text-color-secondary) !important;
-
-      &::placeholder {
-        color: var(--text-color-tertiary) !important;
-      }
     }
   }
 }
 
 .main-menu-list {
-  padding: 4px 0;
+  padding: 3px 0;
 }
 
 .menu-divider {
   height: 1px;
   background: var(--border-color);
-  margin: 4px 8px;
+  margin: 3px 8px;
 }
 
 .menu-item {
   display: flex;
   align-items: center;
-  padding: 4px 8px;
+  padding: 3px 8px;
+  margin: 1px 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   color: var(--text-color);
-  font-size: 13px;
-  transition: all 0.15s;
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease),
+    outline-color var(--motion-duration-fast) var(--motion-ease);
 
   &:hover,
   &.keyboard-selected {
@@ -567,23 +617,14 @@ void searchInputRef
   }
 
   &.keyboard-selected {
-    outline: 2px solid rgba(24, 144, 255, 0.4);
+    outline: 2px solid color-mix(in srgb, var(--primary-color) 40%, transparent);
     outline-offset: -2px;
   }
 
-  .menu-icon {
-    font-size: 14px;
-    color: var(--text-color-secondary);
-    margin-right: 10px;
-  }
-
   .menu-icon-svg {
-    width: 14px;
-    height: 14px;
-    margin-right: 10px;
-    flex-shrink: 0;
-    // External SVG as img renders with black fill; match Ant icon tint via theme (see theme.less --icon-filter)
-    filter: var(--icon-filter);
+    margin-right: 8px;
+    font-size: var(--font-size-md);
+    opacity: 0.8;
   }
 
   .menu-label {
@@ -609,59 +650,53 @@ void searchInputRef
 .select-list {
   max-height: 220px;
   overflow-y: auto;
-  padding: 4px 0;
+  padding: 3px 0;
   scrollbar-width: thin;
   scrollbar-color: var(--bg-color-quinary) var(--bg-color-senary);
 
   &.has-footer {
-    max-height: 184px;
+    max-height: 224px;
   }
 
   &::-webkit-scrollbar {
-    width: 6px;
+    width: var(--scrollbar-size);
   }
 
   &::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-    border-radius: 3px;
+    background: var(--scrollbar-track-color);
+    border-radius: var(--radius-sm);
   }
 
   &::-webkit-scrollbar-thumb {
-    background-color: var(--scrollbar-thumb);
-    border-radius: 3px;
+    background-color: var(--scrollbar-thumb-color);
+    border-radius: var(--radius-sm);
 
     &:hover {
-      background-color: var(--scrollbar-thumb-hover);
+      background-color: var(--scrollbar-thumb-hover-color);
     }
   }
 }
 
 .select-item {
-  padding: 6px 12px;
+  padding: 3px 8px;
   cursor: pointer;
-  border-radius: 4px;
-  margin: 2px 4px;
+  border-radius: var(--radius-sm);
+  margin: 1px 4px;
   background: transparent;
   color: var(--text-color);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 18px;
-  transition: all 0.15s;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease),
+    border-color var(--motion-duration-fast) var(--motion-ease),
+    outline-color var(--motion-duration-fast) var(--motion-ease);
   display: flex;
   align-items: center;
 
-  .item-icon {
-    font-size: 12px;
-    color: var(--text-color-secondary);
-    margin-right: 8px;
-    flex-shrink: 0;
-  }
-
   .item-icon-svg {
-    width: 12px;
-    height: 12px;
     margin-right: 8px;
-    flex-shrink: 0;
-    filter: var(--icon-filter);
+    font-size: var(--font-size-sm);
+    opacity: 0.8;
   }
 
   .item-label {
@@ -691,55 +726,105 @@ void searchInputRef
 
   &.keyboard-selected {
     background: var(--hover-bg-color);
-    outline: 2px solid rgba(24, 144, 255, 0.4);
+    outline: 2px solid color-mix(in srgb, var(--primary-color) 40%, transparent);
     outline-offset: -2px;
   }
 
+  &.is-selected .item-icon-svg {
+    color: var(--primary-color);
+    opacity: 1;
+  }
+
   &.select-group {
-    background-color: var(--bg-color-secondary);
     font-weight: 500;
 
-    .group-label {
-      flex: 1;
-      color: var(--text-color);
-      margin-right: 6px;
+    .toggle-icon {
+      font-size: 10px;
+      margin-right: 4px;
+      color: var(--text-color-tertiary);
+      flex-shrink: 0;
+      transition: transform var(--motion-duration-base) var(--motion-ease);
     }
 
-    .group-badge {
-      font-size: 10px;
-      padding: 0 6px;
-      background-color: var(--bg-color-quaternary);
-      border-radius: 10px;
+    &.expanded .toggle-icon {
+      transform: rotate(90deg);
+    }
+
+    .group-icon {
+      margin-right: 6px;
+      font-size: var(--font-size-sm);
       color: var(--text-color-secondary);
+      flex-shrink: 0;
+    }
+
+    .group-label {
+      color: var(--text-color);
+    }
+
+    .group-count {
+      font-size: 10px;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+      padding: 0 6px;
       margin-left: 6px;
       line-height: 16px;
-      min-width: 24px;
-      text-align: center;
+      border-radius: var(--radius-full);
+      color: var(--text-color-tertiary);
+      background-color: var(--hover-bg-color);
+      flex-shrink: 0;
+      transition:
+        color var(--motion-duration-fast) var(--motion-ease),
+        background-color var(--motion-duration-fast) var(--motion-ease);
+
+      &.has-selected {
+        color: var(--primary-color);
+        background-color: color-mix(in srgb, var(--primary-color) 14%, transparent);
+      }
     }
 
-    .group-toggle {
-      width: 16px;
-      display: flex;
+    .group-checkbox {
+      width: 14px;
+      height: 14px;
+      margin-left: 8px;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      margin-left: 8px;
+      flex-shrink: 0;
+      font-size: 10px;
+      color: #fff;
+      border: 1px solid var(--text-color-tertiary);
+      border-radius: var(--radius-sm);
+      transition:
+        border-color var(--motion-duration-fast) var(--motion-ease),
+        background-color var(--motion-duration-fast) var(--motion-ease),
+        box-shadow var(--motion-duration-fast) var(--motion-ease);
 
-      .toggle-icon {
-        font-size: 10px;
-        color: var(--text-color-tertiary);
-        transition: transform 0.2s ease;
+      &:hover {
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-color) 18%, transparent);
+      }
+
+      &.is-checked,
+      &.is-partial {
+        border-color: var(--primary-color);
+        background-color: var(--primary-color);
       }
     }
   }
 
+  // Children hang off a guide line that runs under the group's chevron
   &.select-child {
-    border-left: 2px solid var(--border-color-light);
-    margin-left: 12px;
-    border-radius: 0 4px 4px 0;
+    position: relative;
+    padding-left: 26px;
 
-    &:hover,
-    &.hovered {
-      border-left-color: #1890ff;
+    &::before {
+      content: '';
+      position: absolute;
+      left: 13px;
+      top: -1px;
+      bottom: -1px;
+      width: 1px;
+      background: var(--border-color);
     }
   }
 }
@@ -749,7 +834,7 @@ void searchInputRef
   color: var(--text-color-tertiary);
   text-align: center;
   padding: 16px 12px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .hosts-container {
@@ -781,8 +866,10 @@ void searchInputRef
     color: var(--text-color-secondary);
     cursor: pointer;
     padding: 2px 4px;
-    border-radius: 3px;
-    transition: all 0.15s;
+    border-radius: var(--radius-sm);
+    transition:
+      color var(--motion-duration-fast) var(--motion-ease),
+      background-color var(--motion-duration-fast) var(--motion-ease);
 
     &:hover {
       color: var(--text-color);
@@ -790,8 +877,15 @@ void searchInputRef
     }
 
     .batch-icon {
-      font-size: 12px;
+      font-size: var(--font-size-xs);
     }
+  }
+
+  .batch-selected-count {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--primary-color);
+    flex-shrink: 0;
   }
 }
 </style>

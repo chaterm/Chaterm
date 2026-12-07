@@ -365,6 +365,18 @@ export function useInteractiveInput() {
   }
 
   /**
+   * Move a running command to the background; the main process then reports the command as no longer running
+   */
+  async function backgroundCommand(commandId: string): Promise<InteractionSubmitResult> {
+    try {
+      return await window.api.backgroundCommand(commandId)
+    } catch (error) {
+      logger.error('Background command error', { error: error })
+      return { success: false, error: String(error) }
+    }
+  }
+
+  /**
    * Dismiss interaction (close UI but continue detection)
    */
   async function dismissInteraction(commandId: string): Promise<InteractionSubmitResult> {
@@ -524,6 +536,7 @@ export function useInteractiveInput() {
     // Actions
     submitInteraction,
     cancelInteraction,
+    backgroundCommand,
     dismissInteraction,
     suppressInteraction,
     unsuppressInteraction,

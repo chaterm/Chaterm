@@ -1,5 +1,24 @@
 <template>
-  <div class="asset-list-container">
+  <div
+    class="asset-list-container"
+    @keydown="handleCardNavigation"
+  >
+    <div
+      v-if="assetGroups.length > 0"
+      class="view-filters"
+    >
+      <button
+        v-for="option in viewOptions"
+        :key="option.value"
+        type="button"
+        class="view-filter"
+        :class="{ active: viewFilter === option.value }"
+        :disabled="selectionMode"
+        @click="viewFilter = option.value"
+      >
+        {{ option.label }}
+      </button>
+    </div>
     <div
       v-if="selectionMode"
       class="selection-toolbar"
@@ -41,15 +60,26 @@
           :checked="isGroupSelected(group)"
           :indeterminate="isGroupPartiallySelected(group)"
           :disabled="selectionDisabled || getGroupUuids(group).length === 0"
+          :aria-label="group.title"
           @change="toggleGroupSelection(group)"
+        />
+        <button
+          type="button"
+          class="group-toggle"
+          :aria-expanded="!collapsedGroups.has(group.key)"
+          @click="toggleGroupCollapsed(group.key)"
         >
-          {{ group.title }}
-        </a-checkbox>
-        <template v-else>{{ group.title }}</template>
+          <RightOutlined
+            class="group-caret"
+            :class="{ expanded: !collapsedGroups.has(group.key) }"
+          />
+          <span class="group-name">{{ group.title }}</span>
+          <span class="group-count">{{ (group.children || []).length }}</span>
+        </button>
       </div>
       <div
+        v-if="!collapsedGroups.has(group.key)"
         class="host-cards"
-        :class="{ 'wide-layout': wideLayout }"
       >
         <assetCard
           v-for="host in group.children"
@@ -58,38 +88,31 @@
           :selection-mode="selectionMode"
           :selected="!!host.uuid && selectedUuidSet.has(host.uuid)"
           :selection-disabled="selectionDisabled"
+          :highlight="searchValue"
           @select="toggleAssetSelection"
           @click="handleAssetClick"
           @double-click="handleAssetDoubleClick"
           @edit="handleAssetEdit"
           @delete="handleAssetDelete"
+          @favorite="handleAssetFavorite"
           @context-menu="handleAssetContextMenu"
         />
       </div>
     </template>
 
-    <div
+    <EmptyState
       v-if="filteredAssetGroups.length === 0"
-      class="empty-state"
+      :title="isFiltered ? t('common.noSearchResults') : t('personal.noAssets')"
+      :description="isFiltered ? undefined : t('personal.emptyAssetsDescription')"
     >
-      <div class="empty-icon">
-        <LaptopOutlined class="empty-icon-svg" />
-      </div>
-      <div class="empty-title">
-        {{ searchValue ? t('common.noSearchResults') : t('personal.noAssets') }}
-      </div>
-      <div
-        v-if="!searchValue"
-        class="empty-description"
-      >
-        {{ t('personal.emptyAssetsDescription') }}
-      </div>
-      <div
-        v-if="!searchValue"
-        class="empty-actions"
+      <template #icon>
+        <LaptopOutlined />
+      </template>
+      <template
+        v-if="!isFiltered"
+        #default
       >
         <a-button
-          type="primary"
           size="small"
           @click="emit('empty-new-asset')"
         >
@@ -107,26 +130,26 @@
           </template>
           {{ t('personal.import') }}
         </a-button>
-      </div>
-    </div>
+      </template>
+    </EmptyState>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { DeleteOutlined, ImportOutlined, LaptopOutlined, PlusOutlined } from '@ant-design/icons-vue'
+import EmptyState from '@/components/global/empty-state/EmptyState.vue'
+import { computed, ref } from 'vue'
+import { DeleteOutlined, ImportOutlined, LaptopOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons-vue'
 import assetCard from './AssetCard.vue'
-import { deepClone } from '@/utils/util'
 import i18n from '@/locales'
 import type { AssetNode } from '../utils/types'
+import { filterAssetGroups, findCardInDirection } from '../utils/assetListView'
+import type { AssetViewFilter } from '../utils/assetListView'
 
 const { t } = i18n.global
-const logger = createRendererLogger('config.assetList')
 
 interface Props {
   assetGroups: AssetNode[]
   searchValue?: string
-  wideLayout?: boolean
   selectionMode?: boolean
   selectedUuids?: string[]
   selectionDisabled?: boolean
@@ -134,7 +157,6 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   searchValue: '',
-  wideLayout: false,
   selectionMode: false,
   selectedUuids: () => [],
   selectionDisabled: false
@@ -145,6 +167,7 @@ const emit = defineEmits<{
   'asset-double-click': [asset: AssetNode]
   'asset-edit': [asset: AssetNode]
   'asset-delete': [asset: AssetNode]
+  'asset-favorite': [asset: AssetNode]
   'asset-context-menu': [event: MouseEvent, asset: AssetNode]
   'empty-new-asset': []
   'empty-import-assets': []
@@ -152,44 +175,42 @@ const emit = defineEmits<{
   'batch-delete': []
 }>()
 
+const viewFilter = ref<AssetViewFilter>('all')
+const viewOptions = computed<Array<{ value: AssetViewFilter; label: string }>>(() => [
+  { value: 'all', label: t('common.all') },
+  { value: 'favorite', label: t('common.favoriteBar') },
+  { value: 'recent', label: t('common.recentConnections') }
+])
+
+const isFiltered = computed(() => !!props.searchValue || viewFilter.value !== 'all')
+
 const filteredAssetGroups = computed(() => {
-  try {
-    if (!props.searchValue.trim()) return props.assetGroups || []
-
-    const lowerCaseInput = props.searchValue.toLowerCase()
-
-    const filterNodes = (nodes: AssetNode[]): AssetNode[] => {
-      if (!Array.isArray(nodes)) return []
-
-      return nodes
-        .map((node) => {
-          if (!node || typeof node.title !== 'string') return null
-
-          if (node.title.toLowerCase().includes(lowerCaseInput)) {
-            return { ...node }
-          }
-
-          if (node.children && Array.isArray(node.children)) {
-            const filteredChildren = filterNodes(node.children)
-            if (filteredChildren.length > 0) {
-              return {
-                ...node,
-                children: filteredChildren
-              }
-            }
-          }
-
-          return null
-        })
-        .filter(Boolean) as AssetNode[]
-    }
-
-    return filterNodes(deepClone(props.assetGroups || []) as AssetNode[])
-  } catch (error) {
-    logger.error('Error filtering asset groups', { error: error })
-    return []
-  }
+  return filterAssetGroups(props.assetGroups, props.searchValue, viewFilter.value, t('common.recentConnections'))
 })
+
+const collapsedGroups = ref(new Set<string>())
+
+const toggleGroupCollapsed = (key: string) => {
+  const next = new Set(collapsedGroups.value)
+  if (!next.delete(key)) next.add(key)
+  collapsedGroups.value = next
+}
+
+// Arrow keys move focus between host cards, across group boundaries.
+const handleCardNavigation = (event: KeyboardEvent) => {
+  const target = event.target as HTMLElement
+  if (!event.key.startsWith('Arrow') || !target.classList.contains('asset-card')) return
+
+  const cards = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('.asset-card'))
+  const positions = cards.map((card) => {
+    const { top, left } = card.getBoundingClientRect()
+    return { top, left }
+  })
+  const next = findCardInDirection(positions, cards.indexOf(target), event.key)
+  if (next === -1) return
+  event.preventDefault()
+  cards[next].focus()
+}
 
 const selectedUuidSet = computed(() => new Set(props.selectedUuids))
 
@@ -252,6 +273,10 @@ const handleAssetDelete = (asset: AssetNode) => {
   emit('asset-delete', asset)
 }
 
+const handleAssetFavorite = (asset: AssetNode) => {
+  emit('asset-favorite', asset)
+}
+
 const handleAssetContextMenu = (event: MouseEvent, asset: AssetNode) => {
   emit('asset-context-menu', event, asset)
 }
@@ -259,6 +284,8 @@ const handleAssetContextMenu = (event: MouseEvent, asset: AssetNode) => {
 
 <style lang="less" scoped>
 .asset-list-container {
+  display: flex;
+  flex-direction: column;
   width: 100%;
 
   :deep(.ant-checkbox-wrapper) {
@@ -272,16 +299,16 @@ const handleAssetContextMenu = (event: MouseEvent, asset: AssetNode) => {
 
   :deep(.ant-checkbox-wrapper:not(.ant-checkbox-wrapper-disabled):hover .ant-checkbox-inner),
   :deep(.ant-checkbox-input:focus-visible + .ant-checkbox-inner) {
-    border-color: var(--primary-color, #1677ff);
+    border-color: var(--primary-color);
   }
 
   :deep(.ant-checkbox-checked:not(.ant-checkbox-disabled) .ant-checkbox-inner) {
-    background-color: var(--primary-color, #1677ff) !important;
-    border-color: var(--primary-color, #1677ff) !important;
+    background-color: var(--primary-color) !important;
+    border-color: var(--primary-color) !important;
   }
 
   :deep(.ant-checkbox-indeterminate .ant-checkbox-inner::after) {
-    background-color: var(--primary-color, #1677ff);
+    background-color: var(--primary-color);
   }
 
   :deep(.ant-checkbox-wrapper-disabled),
@@ -303,12 +330,61 @@ const handleAssetContextMenu = (event: MouseEvent, asset: AssetNode) => {
   }
 }
 
+.view-filters {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-color-secondary);
+}
+
+.view-filter {
+  padding: 2px 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  line-height: 20px;
+  color: var(--text-color-secondary);
+  background-color: transparent;
+  cursor: pointer;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease);
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    outline: none;
+    color: var(--text-color);
+  }
+
+  &.active {
+    color: var(--text-color);
+    background-color: var(--active-bg-color);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+// Floats over the bottom of the list while hosts are being selected.
 .selection-toolbar {
+  order: 1;
+  position: sticky;
+  bottom: 12px;
+  z-index: 1;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  padding: 8px 0;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-color-light);
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-color-secondary);
+  box-shadow: var(--shadow-md);
 
   :deep(.ant-btn) {
     color: var(--text-color);
@@ -319,9 +395,9 @@ const handleAssetContextMenu = (event: MouseEvent, asset: AssetNode) => {
 
   :deep(.ant-btn:not(:disabled):hover),
   :deep(.ant-btn:not(:disabled):focus-visible) {
-    color: var(--primary-color, #1677ff);
+    color: var(--primary-color);
     background-color: var(--hover-bg-color);
-    border-color: var(--primary-color, #1677ff);
+    border-color: var(--primary-color);
   }
 
   :deep(.ant-btn-dangerous:not(:disabled)),
@@ -342,79 +418,63 @@ const handleAssetContextMenu = (event: MouseEvent, asset: AssetNode) => {
 .selection-count {
   flex: 1;
   color: var(--text-color-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .group-title {
-  font-size: 14px;
-  font-weight: bold;
-  color: var(--text-color);
-  margin-bottom: 8px;
-  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 8px;
+}
+
+.group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 6px 2px 2px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-color-secondary);
+  background-color: transparent;
+  cursor: pointer;
+  transition: color var(--motion-duration-base) var(--motion-ease);
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    color: var(--text-color);
+  }
+}
+
+.group-caret {
+  font-size: var(--font-size-3xs);
+  transition: transform var(--motion-duration-base) var(--motion-ease);
+
+  &.expanded {
+    transform: rotate(90deg);
+  }
+}
+
+.group-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.group-count {
+  font-weight: 400;
+  color: var(--text-color-tertiary);
 }
 
 .host-cards {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 8px;
-  margin-bottom: 16px;
-}
-
-.host-cards.wide-layout {
-  :deep(.card-wrapper) {
-    width: calc(33.33% - 8px);
-  }
-}
-
-.host-cards:not(.wide-layout) {
-  :deep(.card-wrapper) {
-    width: calc(50% - 6px);
-  }
-}
-
-@media (max-width: 768px) {
-  .host-cards {
-    :deep(.card-wrapper) {
-      width: 100% !important;
-    }
-  }
-}
-
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 60px 20px;
-  text-align: center;
-}
-
-.empty-icon {
-  margin-bottom: 16px;
-
-  .empty-icon-svg {
-    font-size: 48px;
-    color: var(--text-color-tertiary);
-    opacity: 0.6;
-  }
-}
-
-.empty-title {
-  font-size: 14px;
-  color: var(--text-color-secondary);
-}
-
-.empty-description {
-  max-width: 320px;
-  margin-top: 8px;
-  color: var(--text-color-tertiary);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.empty-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 16px;
+  margin-bottom: 8px;
 }
 </style>

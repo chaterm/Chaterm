@@ -3,6 +3,7 @@ import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
 import { getBrandingConfig } from './config/branding'
 import { mark } from '@perf'
+import { applyStoredWindowBackground, getDefaultWindowBackground } from './themeManager'
 import { shouldPreventReloadShortcut, shouldRequestFileEditorReplaceShortcut } from './windowShortcutGuards'
 /**
  * Result of creating the main window.
@@ -43,6 +44,7 @@ export async function createMainWindow(onCookieUrlChange?: (url: string) => void
         }
       : {}),
     show: false,
+    backgroundColor: getDefaultWindowBackground(),
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon: windowIconPath } : {}),
     webPreferences: {
@@ -109,6 +111,7 @@ export async function createMainWindow(onCookieUrlChange?: (url: string) => void
 
   mainWindow.webContents.once('dom-ready', () => {
     mark('chaterm/main/windowDomReady')
+    void applyStoredWindowBackground(mainWindow)
   })
 
   mark('chaterm/main/willLoadRenderer')

@@ -21,13 +21,16 @@ import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import ModelComponent from '../model.vue'
-import { notification } from 'ant-design-vue'
+import { message, notification } from 'ant-design-vue'
 import eventBus from '@/utils/eventBus'
 import { updateGlobalState, getGlobalState, getSecret, storeSecret, getAllExtensionState } from '@renderer/agent/storage/state'
 import { getUser } from '@api/user/user'
 
 // Mock ant-design-vue components
 vi.mock('ant-design-vue', () => ({
+  message: {
+    success: vi.fn()
+  },
   notification: {
     success: vi.fn(),
     error: vi.fn()
@@ -1071,7 +1074,40 @@ describe('Model Component', () => {
       expect(mockWindowApi.fetchProviderModels).toHaveBeenCalledWith({ apiProvider: p.provider, ...p.payload })
       expect(vm[p.modelsRef]).toEqual(['model-a', 'model-b'])
       expect(vm[p.loadingRef]).toBe(false)
-      expect(notification.success).toHaveBeenCalledWith({ message: 'user.fetchModelsSuccessMessage', duration: 3 })
+      expect(message.success).toHaveBeenCalledWith('user.fetchModelsSuccessMessage', 3)
+    })
+
+    it('lists installed Ollama models with their size and the memory used by loaded ones', async () => {
+      const vm = wrapper.vm as any
+      vm.addModelSwitch = true
+      mockWindowApi.fetchProviderModels.mockResolvedValue({
+        models: ['llama3.1:8b', 'qwen2.5:7b'],
+        details: [
+          { name: 'llama3.1:8b', sizeBytes: 500 * 1024 ** 2 },
+          { name: 'qwen2.5:7b', sizeBytes: 4.5 * 1024 ** 3, parameterSize: '7.6B', quantization: 'Q4_K_M', loadedBytes: 6 * 1024 ** 3 }
+        ]
+      })
+
+      await vm.handleFetchModels('ollama')
+      await nextTick()
+
+      const rows = wrapper.findAll('.local-model-detail-row')
+      expect(rows).toHaveLength(2)
+      expect(rows[0].find('.local-model-meta').text()).toBe('500 MB')
+      expect(rows[0].find('.local-model-loaded').exists()).toBe(false)
+      expect(rows[1].find('.local-model-meta').text()).toBe('7.6B · Q4_K_M · 4.5 GB')
+      expect(rows[1].find('.local-model-loaded').exists()).toBe(true)
+    })
+
+    it('hides the installed model list when the provider returns no details', async () => {
+      const vm = wrapper.vm as any
+      vm.addModelSwitch = true
+      mockWindowApi.fetchProviderModels.mockResolvedValue({ models: ['llama3.1:8b'] })
+
+      await vm.handleFetchModels('ollama')
+      await nextTick()
+
+      expect(wrapper.find('.local-model-details').exists()).toBe(false)
     })
 
     it('shows the provider error and keeps the previous list', async () => {
@@ -1088,6 +1124,52 @@ describe('Model Component', () => {
       })
       expect(vm.anthropicModels).toEqual(['kept'])
       expect(vm.fetchLoadingAnthropic).toBe(false)
+    })
+
+    it('strips invisible characters from a pasted API key', async () => {
+      const vm = wrapper.vm as any
+
+      vm.openAiApiKey = '\uFEFFsk-test\u200B'
+      await nextTick()
+
+      expect(vm.openAiApiKey).toBe('sk-test')
+    })
+
+    it('lists models after the API key changed and reports why a rejected key failed', async () => {
+      const vm = wrapper.vm as any
+      vm.anthropicApiKey = 'sk-new'
+      mockWindowApi.fetchProviderModels.mockResolvedValue({ models: [], error: '401 invalid x-api-key' })
+
+      await vm.refreshModelsForKey('anthropic')
+
+      expect(mockWindowApi.fetchProviderModels).toHaveBeenCalledWith(expect.objectContaining({ apiProvider: 'anthropic', anthropicApiKey: 'sk-new' }))
+      expect(notification.error).toHaveBeenCalledWith(expect.objectContaining({ description: '401 invalid x-api-key' }))
+
+      // A successful refresh fills the list without a toast
+      vi.mocked(message.success).mockClear()
+      mockWindowApi.fetchProviderModels.mockResolvedValue({ models: ['claude-a'] })
+      await vm.refreshModelsForKey('anthropic')
+      expect(vm.anthropicModels).toEqual(['claude-a'])
+      expect(message.success).not.toHaveBeenCalled()
+    })
+
+    it('does not list models when the key is unchanged, empty or the base URL is missing', async () => {
+      const vm = wrapper.vm as any
+      mockWindowApi.fetchProviderModels.mockClear()
+
+      vm.deepSeekApiKey = 'sk-same'
+      vm.keyAtFocus = 'sk-same'
+      await vm.refreshModelsForKey('deepseek')
+
+      vm.keyAtFocus = ''
+      vm.anthropicApiKey = ''
+      await vm.refreshModelsForKey('anthropic')
+
+      vm.liteLlmApiKey = 'sk-new'
+      vm.liteLlmBaseUrl = ''
+      await vm.refreshModelsForKey('litellm')
+
+      expect(mockWindowApi.fetchProviderModels).not.toHaveBeenCalled()
     })
 
     it('reports an IPC rejection and resets loading', async () => {

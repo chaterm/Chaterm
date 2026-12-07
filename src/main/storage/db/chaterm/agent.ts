@@ -558,38 +558,19 @@ export async function saveTaskFavoriteLogic(db: Database.Database, taskId: strin
 // Task list query - replaces global_taskHistory as data source
 export async function getTaskListLogic(db: Database.Database, workspace?: 'server' | 'database'): Promise<TaskListItem[]> {
   try {
+    // A chat started by a scheduled task has a row in scheduled_task_runs.
+    const select = `
+      SELECT m.task_id, m.title, m.favorite, m.created_at, m.updated_at, m.hosts, m.workspace, m.db_context,
+             r.scheduled_task_id, s.name AS scheduled_task_name
+      FROM agent_task_metadata_v1 m
+      LEFT JOIN scheduled_task_runs r ON r.chat_task_id = m.task_id
+      LEFT JOIN scheduled_tasks s ON s.id = r.scheduled_task_id`
     const rows = (
       workspace === 'database'
-        ? db
-            .prepare(
-              `
-      SELECT task_id, title, favorite, created_at, updated_at, hosts, workspace, db_context
-      FROM agent_task_metadata_v1
-      WHERE workspace = ?
-      ORDER BY updated_at DESC
-    `
-            )
-            .all('database')
+        ? db.prepare(`${select} WHERE workspace = ? ORDER BY m.updated_at DESC`).all('database')
         : workspace === 'server'
-          ? db
-              .prepare(
-                `
-      SELECT task_id, title, favorite, created_at, updated_at, hosts, workspace, db_context
-      FROM agent_task_metadata_v1
-      WHERE workspace IS NULL OR workspace != 'database'
-      ORDER BY updated_at DESC
-    `
-              )
-              .all()
-          : db
-              .prepare(
-                `
-      SELECT task_id, title, favorite, created_at, updated_at, hosts, workspace, db_context
-      FROM agent_task_metadata_v1
-      ORDER BY updated_at DESC
-    `
-              )
-              .all()
+          ? db.prepare(`${select} WHERE workspace IS NULL OR workspace != 'database' ORDER BY m.updated_at DESC`).all()
+          : db.prepare(`${select} ORDER BY m.updated_at DESC`).all()
     ) as Array<{
       task_id: string
       title: string | null
@@ -599,6 +580,8 @@ export async function getTaskListLogic(db: Database.Database, workspace?: 'serve
       hosts: string | null
       workspace: string | null
       db_context: string | null
+      scheduled_task_id?: string | null
+      scheduled_task_name?: string | null
     }>
 
     return rows.map((row) => {
@@ -639,13 +622,47 @@ export async function getTaskListLogic(db: Database.Database, workspace?: 'serve
         updatedAt: row.updated_at * 1000,
         hosts,
         workspace,
-        dbContext
+        dbContext,
+        source: row.scheduled_task_id ? 'scheduled' : 'manual',
+        scheduledTaskId: row.scheduled_task_id || undefined,
+        scheduledTaskName: row.scheduled_task_name || undefined
       }
     })
   } catch (error) {
     logger.error('Failed to get task list', { error })
     return []
   }
+}
+
+const SEARCH_SNIPPET_RADIUS = 40
+const SEARCH_MAX_TASKS = 200
+
+/**
+ * Find the tasks whose conversation text contains the query (case-insensitive).
+ * Returns one snippet per task, taken around the earliest match.
+ */
+export function searchTaskMessagesLogic(db: Database.Database, query: string): Array<{ taskId: string; snippet: string }> {
+  const needle = query.trim()
+  if (!needle) return []
+  const pattern = `%${needle.replace(/[\\%_]/g, (char) => `\\${char}`)}%`
+  const rows = db
+    .prepare(
+      `SELECT task_id, text, MIN(ts) AS ts
+       FROM agent_ui_messages_v1
+       WHERE type = 'say' AND say_type IN ('text', 'user_feedback', 'completion_result') AND text LIKE ? ESCAPE '\\'
+       GROUP BY task_id
+       ORDER BY ts DESC
+       LIMIT ?`
+    )
+    .all(pattern, SEARCH_MAX_TASKS) as Array<{ task_id: string; text: string }>
+
+  return rows.map((row) => {
+    const index = Math.max(0, row.text.toLowerCase().indexOf(needle.toLowerCase()))
+    const start = Math.max(0, index - SEARCH_SNIPPET_RADIUS)
+    const end = Math.min(row.text.length, index + needle.length + SEARCH_SNIPPET_RADIUS)
+    const snippet = `${start > 0 ? '...' : ''}${row.text.slice(start, end).replace(/\s+/g, ' ')}${end < row.text.length ? '...' : ''}`
+    return { taskId: row.task_id, snippet }
+  })
 }
 
 // Ensure metadata row exists on task creation with initial title.

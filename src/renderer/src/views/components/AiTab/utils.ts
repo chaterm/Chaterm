@@ -82,44 +82,105 @@ export const hostLabelOrTitleMatches = (item: { label?: string; title?: string }
   return label.includes(term) || title.includes(term)
 }
 
-// Format tree structure data from backend to flat host options
-export const formatHosts = (data: { personal?: TreeHostOption[]; jumpservers?: TreeHostOption[] }): HostOption[] => {
-  const result: HostOption[] = []
+// Convert a tree node from the backend into a host list row
+export const treeHostToOption = (item: TreeHostOption, level: number): HostOption => ({
+  key: item.key,
+  label: item.label || '',
+  title: item.title,
+  value: item.key,
+  uuid: item.uuid,
+  connect: item.connection,
+  type: item.type as HostItemType,
+  selectable: item.selectable !== false,
+  organizationUuid: item.organizationUuid,
+  assetType: item.assetType,
+  level
+})
 
-  // Format personal assets (level 0)
-  if (data.personal) {
-    data.personal.forEach((item) => {
-      result.push({
-        key: item.key,
-        label: item.label || '',
-        title: item.title,
-        value: item.key,
-        uuid: item.uuid,
-        connect: item.connection,
-        type: item.type as HostItemType,
-        selectable: item.selectable !== false,
-        level: 0,
-        assetType: item.assetType
-      })
+// Format tree structure data from backend to host options.
+// Order: personal hosts without a group, favorites of each workspace, personal asset groups,
+// folders and categories of bastion assets, bastion hosts.
+export const formatHosts = (
+  data: { personal?: TreeHostOption[]; jumpservers?: TreeHostOption[]; favorites?: TreeHostOption[]; folders?: TreeHostOption[] },
+  labels: { favorites: string; personal: string; bastion: string } = { favorites: '', personal: '', bastion: '' }
+): HostOption[] => {
+  const result: HostOption[] = []
+  const groups = new Map<string, TreeHostOption[]>()
+
+  for (const item of data.personal ?? []) {
+    if (!item.groupName) {
+      result.push(treeHostToOption(item, 0))
+      continue
+    }
+    const members = groups.get(item.groupName)
+    if (members) {
+      members.push(item)
+    } else {
+      groups.set(item.groupName, [item])
+    }
+  }
+
+  // Personal hosts and bastion assets keep their favorites apart, as the two workspaces do.
+  // Shown like a bastion row: the title first, the label (the workspace) as the remark.
+  const favorites = data.favorites ?? []
+  const favoriteGroups: Array<[string, string, TreeHostOption[]]> = [
+    ['favorites_personal', labels.personal, favorites.filter((item) => item.type === 'personal')],
+    ['favorites_bastion', labels.bastion, favorites.filter((item) => item.type !== 'personal')]
+  ]
+  for (const [key, workspace, members] of favoriteGroups) {
+    if (members.length === 0) continue
+    result.push({
+      key,
+      label: workspace,
+      title: labels.favorites,
+      value: key,
+      uuid: key,
+      connect: '',
+      type: 'group',
+      selectable: false,
+      level: 0,
+      children: members,
+      childrenCount: members.length
+    })
+  }
+
+  for (const [name, members] of groups) {
+    result.push({
+      key: `group_${name}`,
+      label: name,
+      value: `group_${name}`,
+      uuid: `group_${name}`,
+      connect: '',
+      type: 'group',
+      selectable: false,
+      level: 0,
+      children: members,
+      childrenCount: members.length
+    })
+  }
+
+  for (const folder of data.folders ?? []) {
+    result.push({
+      ...treeHostToOption(folder, 0),
+      children: folder.children,
+      childrenCount: folder.children?.length || 0
     })
   }
 
   // Format bastion host nodes with children
-  if (data.jumpservers) {
-    data.jumpservers.forEach((js) => {
-      result.push({
-        key: js.key,
-        label: js.label || '',
-        title: js.title,
-        value: js.key,
-        uuid: js.uuid,
-        connect: js.connection,
-        type: 'bastion' as HostItemType,
-        selectable: false,
-        level: 0,
-        children: js.children,
-        childrenCount: js.children?.length || 0
-      })
+  for (const js of data.jumpservers ?? []) {
+    result.push({
+      key: js.key,
+      label: js.label || '',
+      title: js.title,
+      value: js.key,
+      uuid: js.uuid,
+      connect: js.connection,
+      type: 'bastion',
+      selectable: false,
+      level: 0,
+      children: js.children,
+      childrenCount: js.children?.length || 0
     })
   }
 
@@ -190,6 +251,62 @@ export const getImageMediaType = (relPath: string): 'image/jpeg' | 'image/png' |
     default:
       return 'image/png'
   }
+}
+
+// Image formats the model providers accept as input
+const SUPPORTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const
+
+export const isSupportedImageType = (mediaType: string): mediaType is (typeof SUPPORTED_IMAGE_TYPES)[number] =>
+  (SUPPORTED_IMAGE_TYPES as readonly string[]).includes(mediaType)
+
+// Models known to reject image input. Chaterm has no capability data for user-configured
+// models, so this lists only well-known text-only families; unknown models get no warning.
+// Each entry excludes the vision variants of the same family (e.g. glm-4.6v, grok-2-vision).
+const TEXT_ONLY_MODEL_PATTERNS = [
+  // OpenAI: legacy chat models, the small o-series and the open-weight models
+  /gpt-3\.5/,
+  /(^|[/:])gpt-4(-0\d{3}|-32k(-0\d{3})?)?$/,
+  /o1-mini|o1-preview|o3-mini/,
+  /gpt-oss/,
+  // Anthropic: only the models before Claude 3
+  /claude-(instant|2)/,
+  // DeepSeek: the legacy chat/reasoner/coder names, the V2/V3/R1 open models and V4-Flash.
+  // V4-Flash-Vision and V4.1 (API name deepseek-flash) accept images.
+  /deepseek-(chat|reasoner|coder|r1|v[23](\.\d)?(?![.\d]))/,
+  /deepseek-v4-flash(?!.*vision)/,
+  // Zhipu: GLM-4.x and GLM-5 up to 5.2. Vision models carry a trailing "v" on the version
+  // (glm-4v, glm-4.6v, glm-5v-turbo), and the series accepts images from GLM-5.3 on.
+  /glm-(4(\.\d+)?|5(\.[12])?)(?![.\d]|v)/,
+  // Moonshot: moonshot-v1 without "vision", and Kimi K2 (K2.5 accepts images)
+  /moonshot-v1(?!.*vision)/,
+  /kimi-k2(?!\.\d)/,
+  // Alibaba: coder models up to Qwen3 and the QwQ reasoning models. Qwen3.5 and later accept
+  // images, and the qwen-plus/max/turbo aliases move between versions, so they are not listed.
+  /qwen(2\.5|3)?-coder|qwq/,
+  // Tencent Hunyuan and MiniMax: text-only unless the name says "vision"
+  /hunyuan(?!.*vision)/,
+  /minimax-m[12](?![.\d])|abab/,
+  // Baidu ERNIE before 4.5, StepFun step-1/step-2 (step-1v, step-1o and step-3 accept images)
+  /ernie-(3\.5|4\.0|speed|lite|tiny)/,
+  /step-[12]-(\d+k|mini|flash)/,
+  // Doubao pro/lite; the vision models have "vision" in the name
+  /doubao-(1[.-]5-)?(pro|lite)(?!.*vision)/,
+  // Mistral: Codestral and the older open models (Devstral 2 accepts images)
+  /codestral|mixtral|mistral-nemo|mistral-7b/,
+  // xAI: Grok 2 and 3 without "vision", and the code model
+  /grok-[23](?!.*vision)|grok-code/,
+  // Open models commonly served through Ollama or LiteLLM
+  /codellama|llama-?[23](?!.*vision)/,
+  /phi-?[34](?!.*(vision|multimodal))/,
+  /gemma-?2/,
+  // Amazon Nova Micro and Cohere Command
+  /nova-micro/,
+  /command-(r|a)(?!.*vision)/
+]
+
+export const isKnownTextOnlyModel = (modelName: string): boolean => {
+  const name = modelName.toLowerCase()
+  return TEXT_ONLY_MODEL_PATTERNS.some((pattern) => pattern.test(name))
 }
 
 const decodeImageToPngBlob = (dataUrl: string): Promise<Blob> => {

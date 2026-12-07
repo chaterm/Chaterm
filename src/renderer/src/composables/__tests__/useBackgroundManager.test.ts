@@ -92,11 +92,32 @@ describe('useBackgroundManager', () => {
       mode: 'image',
       image: 'system-bg:2',
       opacity: 0.3,
-      brightness: 0.8
+      brightness: 0.8,
+      blur: 0
     })
     const style = (wrapper.vm as unknown as { backgroundStyle: Record<string, string> }).backgroundStyle
     expect(style.filter).toBe('brightness(0.8)')
     expect(style.backgroundImage).toContain('wall-2.jpg')
+    // Without blur the layer keeps its stylesheet size.
+    expect(style.top).toBeUndefined()
+  })
+
+  it('blurs the background image and grows the layer past the window edges', async () => {
+    mockGetConfig.mockResolvedValue({
+      background: { mode: 'image', image: 'system-bg:2', opacity: 0.3, brightness: 0.8, blur: 6 }
+    })
+    const wrapper = mountManager()
+
+    await reload()
+    await flushPromises()
+
+    expect(userConfigStore().getUserConfig.background.blur).toBe(6)
+    const style = (wrapper.vm as unknown as { backgroundStyle: Record<string, string> }).backgroundStyle
+    expect(style.filter).toBe('brightness(0.8) blur(6px)')
+    expect(style.top).toBe('-12px')
+    expect(style.left).toBe('-12px')
+    expect(style.width).toBe('calc(100% + 24px)')
+    expect(style.height).toBe('calc(100% + 24px)')
   })
 
   it('clears the previous background when the loaded config has none', async () => {

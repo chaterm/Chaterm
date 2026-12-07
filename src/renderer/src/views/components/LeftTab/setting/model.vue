@@ -25,6 +25,10 @@
                   v-if="isLockedModel(model.name)"
                   class="locked-model-icon"
                 />
+                <ModelLogo
+                  :model-name="model.name"
+                  :api-provider="model.apiProvider"
+                />
                 <img
                   v-if="model.name.endsWith('-Thinking')"
                   src="@/assets/icons/thinking.svg"
@@ -149,6 +153,8 @@
               <a-input-password
                 v-model:value="liteLlmApiKey"
                 :placeholder="$t('user.liteLlmApiKeyPh')"
+                @focus="keyAtFocus = liteLlmApiKey"
+                @blur="refreshModelsForKey('litellm')"
               />
               <p class="setting-description-no-padding">
                 {{ $t('user.liteLlmApiKeyDescribe') }}
@@ -273,6 +279,8 @@
               <a-input-password
                 v-model:value="openAiApiKey"
                 :placeholder="$t('user.openAiApiKeyPh')"
+                @focus="keyAtFocus = openAiApiKey"
+                @blur="refreshModelsForKey('openai')"
               />
               <p class="setting-description-no-padding">
                 {{ $t('user.openAiApiKeyDescribe') }}
@@ -495,6 +503,8 @@
               <a-input-password
                 v-model:value="deepSeekApiKey"
                 :placeholder="$t('user.deepSeekApiKeyPh')"
+                @focus="keyAtFocus = deepSeekApiKey"
+                @blur="refreshModelsForKey('deepseek')"
               />
               <p class="setting-description-no-padding">
                 {{ $t('user.deepSeekApiKeyDescribe') }}
@@ -581,6 +591,8 @@
               <a-input-password
                 v-model:value="anthropicApiKey"
                 :placeholder="$t('user.anthropicApiKeyPh')"
+                @focus="keyAtFocus = anthropicApiKey"
+                @blur="refreshModelsForKey('anthropic')"
               />
               <p class="setting-description-no-padding">
                 {{ $t('user.anthropicApiKeyDescribe') }}
@@ -717,6 +729,26 @@
               </div>
             </a-form-item>
           </div>
+
+          <div
+            v-if="ollamaModelDetails.length > 0"
+            class="setting-item local-model-details"
+          >
+            <div class="local-model-details-title">{{ $t('user.ollamaInstalledModels') }}</div>
+            <div
+              v-for="detail in ollamaModelDetails"
+              :key="detail.name"
+              class="local-model-detail-row"
+            >
+              <span class="local-model-name">{{ detail.name }}</span>
+              <span class="local-model-meta">{{ formatLocalModelMeta(detail) }}</span>
+              <span
+                v-if="detail.loadedBytes !== undefined"
+                class="local-model-loaded"
+                >{{ $t('user.ollamaModelLoaded', { size: formatBytes(detail.loadedBytes) }) }}</span
+              >
+            </div>
+          </div>
         </a-card>
       </div>
     </div>
@@ -724,13 +756,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
-import { notification } from 'ant-design-vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { message, notification } from 'ant-design-vue'
 import { LockOutlined, SettingOutlined } from '@ant-design/icons-vue'
 import { updateGlobalState, getGlobalState, getSecret, storeSecret, getAllExtensionState } from '@renderer/agent/storage/state'
+import { sanitizeSecret } from '@renderer/agent/storage/sanitize-secret'
 import { parseModelEndpointConfigs, type OpenAiApiFormat, type OpenAiModelConfig } from '@renderer/agent/storage/shared'
 import type { SecretKey } from '@renderer/agent/storage/state-keys'
+import type { LocalModelDetail } from '@shared/api'
 import eventBus from '@/utils/eventBus'
+import ModelLogo from '@views/components/AiTab/components/ModelLogo.vue'
 import i18n from '@/locales'
 import { getUser } from '@api/user/user'
 import {
@@ -846,6 +881,7 @@ const fetchLoadingBedrock = ref(false)
 const liteLlmModels = ref<string[]>([])
 const openAiModels = ref<string[]>([])
 const ollamaModels = ref<string[]>([])
+const ollamaModelDetails = ref<LocalModelDetail[]>([])
 const anthropicModels = ref<string[]>([])
 const deepSeekModels = ref<string[]>([])
 const bedrockModels = ref<string[]>([])
@@ -1379,7 +1415,39 @@ const handleCheck = async (provider: string): Promise<void> => {
   }
 }
 
-const handleFetchModels = async (provider: string) => {
+const formatBytes = (bytes: number): string => {
+  const gigabytes = bytes / 1024 ** 3
+  return gigabytes >= 1 ? `${gigabytes.toFixed(1)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`
+}
+
+// Parameter count, quantization and size on disk, skipping whatever the server did not report.
+const formatLocalModelMeta = (detail: LocalModelDetail): string => {
+  return [detail.parameterSize, detail.quantization, detail.sizeBytes > 0 ? formatBytes(detail.sizeBytes) : undefined].filter(Boolean).join(' · ')
+}
+
+// Credential fields: drop invisible characters as soon as they are typed or pasted,
+// so checking, listing models and saving all use the same clean value.
+const credentialRefs = [liteLlmApiKey, deepSeekApiKey, anthropicApiKey, openAiApiKey, awsAccessKey, awsSecretKey, awsSessionToken]
+credentialRefs.forEach((credential) =>
+  watch(credential, (value) => {
+    const clean = sanitizeSecret(value ?? '')
+    if (clean !== value) credential.value = clean
+  })
+)
+
+// Value of the API key field when it received focus
+const keyAtFocus = ref('')
+
+// After the user changes an API key, list the provider's models with it. A rejected key
+// is reported right away with the provider's reason instead of on the first chat request.
+const refreshModelsForKey = async (provider: 'litellm' | 'openai' | 'deepseek' | 'anthropic') => {
+  const key = { litellm: liteLlmApiKey, openai: openAiApiKey, deepseek: deepSeekApiKey, anthropic: anthropicApiKey }[provider].value
+  if (!key || key === keyAtFocus.value) return
+  if ((provider === 'litellm' && !liteLlmBaseUrl.value) || (provider === 'openai' && !openAiBaseUrl.value)) return
+  await handleFetchModels(provider, true)
+}
+
+const handleFetchModels = async (provider: string, quietOnSuccess = false) => {
   let fetchOptions: Record<string, unknown> = {}
 
   switch (provider) {
@@ -1441,7 +1509,7 @@ const handleFetchModels = async (provider: string) => {
   try {
     const result = await (
       window.api as unknown as {
-        fetchProviderModels: (config: unknown) => Promise<{ models: string[]; error?: string }>
+        fetchProviderModels: (config: unknown) => Promise<{ models: string[]; error?: string; details?: LocalModelDetail[] }>
       }
     ).fetchProviderModels(fetchOptions)
 
@@ -1454,14 +1522,15 @@ const handleFetchModels = async (provider: string) => {
     } else {
       if (provider === 'litellm') liteLlmModels.value = result.models
       else if (provider === 'openai') openAiModels.value = result.models
-      else if (provider === 'ollama') ollamaModels.value = result.models
-      else if (provider === 'anthropic') anthropicModels.value = result.models
+      else if (provider === 'ollama') {
+        ollamaModels.value = result.models
+        ollamaModelDetails.value = result.details ?? []
+      } else if (provider === 'anthropic') anthropicModels.value = result.models
       else if (provider === 'deepseek') deepSeekModels.value = result.models
       else if (provider === 'bedrock') bedrockModels.value = result.models
-      notification.success({
-        message: t('user.fetchModelsSuccessMessage', { count: result.models.length }),
-        duration: 3
-      })
+      if (!quietOnSuccess) {
+        message.success(t('user.fetchModelsSuccessMessage', { count: result.models.length }), 3)
+      }
     }
   } catch (error) {
     notification.error({
@@ -1901,7 +1970,7 @@ const handleSave = async (provider) => {
   margin: 30px 16px 16px 28px;
 
   h3 {
-    font-size: 20px;
+    font-size: var(--font-size-xl);
     font-weight: bold;
     line-height: 1.3;
     margin: 0;
@@ -1912,7 +1981,7 @@ const handleSave = async (provider) => {
 .model-limits-hint {
   margin: 6px 0 0;
   color: var(--text-color-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   font-weight: normal;
 }
 
@@ -1926,14 +1995,43 @@ const handleSave = async (provider) => {
 
 .setting-description {
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
   padding-left: 22px;
 }
 
+.local-model-details {
+  .local-model-details-title {
+    margin-bottom: 4px;
+    color: var(--text-color-secondary);
+    font-size: var(--font-size-xs);
+  }
+
+  .local-model-detail-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 0;
+    font-size: var(--font-size-xs);
+  }
+
+  .local-model-name {
+    color: var(--text-color);
+  }
+
+  .local-model-meta,
+  .local-model-loaded {
+    color: var(--text-color-secondary);
+  }
+
+  .local-model-loaded {
+    margin-left: auto;
+  }
+}
+
 .setting-description-no-padding {
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
 }
 
@@ -1961,7 +2059,7 @@ const handleSave = async (provider) => {
 
   &:hover,
   &:focus {
-    border-color: #1890ff;
+    border-color: var(--primary-color);
   }
 
   &::placeholder {
@@ -1998,36 +2096,14 @@ const handleSave = async (provider) => {
   &.ant-select-focused {
     .ant-select-selector {
       background-color: var(--bg-color-octonary) !important;
-      border-color: #1890ff !important;
+      border-color: var(--primary-color) !important;
     }
   }
 }
 
 :deep(.ant-checkbox-checked .ant-checkbox-inner) {
-  background-color: #1890ff !important;
-  border-color: #1890ff !important;
-}
-
-// Dropdown menu styles
-:deep(.ant-select-dropdown) {
-  background-color: var(--bg-color-octonary);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-
-  .ant-select-item {
-    color: var(--text-color-secondary);
-    background-color: var(--bg-color-octonary);
-
-    &-option-active,
-    &-option-selected {
-      color: var(--text-color-secondary) !important; // Add selected item text color
-      background-color: rgba(24, 144, 255, 0.2);
-    }
-
-    &-option:hover {
-      color: var(--text-color-secondary);
-      background-color: rgba(255, 255, 255, 0.08);
-    }
-  }
+  background-color: var(--primary-color) !important;
+  border-color: var(--primary-color) !important;
 }
 
 // Color of selected items in select box
@@ -2063,7 +2139,7 @@ const handleSave = async (provider) => {
 
     // Styles for selected portion of track
     .ant-slider-track {
-      background-color: #1890ff;
+      background-color: var(--primary-color);
     }
 
     // Slider handle styles
@@ -2090,8 +2166,8 @@ const handleSave = async (provider) => {
 }
 
 .error-message {
-  color: #ff4d4f;
-  font-size: 12px;
+  color: var(--error-color);
+  font-size: var(--font-size-xs);
   margin-top: 4px;
 }
 
@@ -2122,8 +2198,8 @@ const handleSave = async (provider) => {
   .message {
     width: 100%;
     padding: 8px 12px;
-    border-radius: 12px;
-    font-size: 12px;
+    border-radius: var(--radius-xl);
+    font-size: var(--font-size-xs);
     line-height: 1.5;
 
     &.user {
@@ -2151,7 +2227,7 @@ const handleSave = async (provider) => {
   color: var(--text-color) !important;
   border: none !important;
   box-shadow: none !important;
-  transition: background 0.2s;
+  transition: background var(--motion-duration-base) var(--motion-ease);
 }
 
 .fetch-btn:hover,
@@ -2167,7 +2243,7 @@ const handleSave = async (provider) => {
   color: var(--text-color) !important;
   border: none !important;
   box-shadow: none !important;
-  transition: background 0.2s;
+  transition: background var(--motion-duration-base) var(--motion-ease);
 }
 
 .check-btn:hover,
@@ -2192,7 +2268,7 @@ const handleSave = async (provider) => {
   height: 16px;
   margin-right: 6px;
   filter: var(--icon-filter, invert(0.25));
-  transition: filter 0.2s ease;
+  transition: filter var(--motion-duration-base) var(--motion-ease);
 }
 
 .model-list {
@@ -2206,8 +2282,8 @@ const handleSave = async (provider) => {
   flex-direction: column;
   align-items: stretch;
   padding: 4px 8px;
-  border-radius: 4px;
-  transition: background-color 0.2s;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--motion-duration-base) var(--motion-ease);
   min-height: 28px;
   box-sizing: border-box;
 }
@@ -2242,7 +2318,7 @@ const handleSave = async (provider) => {
   margin: 8px 0 4px 24px;
   padding: 10px;
   border: 1px solid var(--text-color-quaternary);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--bg-color-secondary);
 }
 
@@ -2260,17 +2336,20 @@ const handleSave = async (provider) => {
   width: 100%;
   background-color: var(--input-number-bg) !important;
   border: 1px solid var(--border-color) !important;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   color: var(--text-color) !important;
-  transition: all 0.3s;
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
 }
 
 .model-limits-fields :deep(.ant-input-number:hover),
 .model-limits-fields :deep(.ant-input-number:focus),
 .model-limits-fields :deep(.ant-input-number-focused) {
   background-color: var(--input-number-hover-bg) !important;
-  border-color: #1890ff !important;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+  border-color: var(--primary-color) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent);
 }
 
 .model-limits-fields :deep(.ant-input-number-input) {
@@ -2311,7 +2390,7 @@ const handleSave = async (provider) => {
 
 .locked-model-icon {
   margin-right: 6px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color-tertiary);
 }
 
@@ -2333,7 +2412,7 @@ const handleSave = async (provider) => {
 }
 
 .remove-icon {
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: bold;
   line-height: 1;
 }
@@ -2358,8 +2437,8 @@ const handleSave = async (provider) => {
 }
 
 :deep(.ant-checkbox-checked .ant-checkbox-inner) {
-  background-color: #1890ff !important;
-  border-color: #1890ff !important;
+  background-color: var(--primary-color) !important;
+  border-color: var(--primary-color) !important;
 }
 
 .add-model-switch {
@@ -2371,23 +2450,6 @@ const handleSave = async (provider) => {
     margin-right: 16px;
     color: var(--text-color-secondary);
   }
-
-  :deep(.ant-switch) {
-    background-color: var(--bg-color-octonary);
-    transition: background-color 0.1s ease !important; // Reduce transition time
-
-    &.ant-switch-checked {
-      background-color: #1890ff;
-
-      &:hover:not(.ant-switch-disabled) {
-        background-color: #1890ff; // Keep blue when hovered in selected state
-      }
-    }
-
-    &:hover:not(.ant-switch-disabled):not(.ant-switch-checked) {
-      background-color: var(--bg-color-octonary); // Keep gray when hovered in unselected state
-    }
-  }
 }
 
 .save-btn {
@@ -2396,7 +2458,7 @@ const handleSave = async (provider) => {
   color: var(--text-color) !important;
   border: none !important;
   box-shadow: none !important;
-  transition: background 0.2s;
+  transition: background var(--motion-duration-base) var(--motion-ease);
 }
 
 .save-btn:hover,
@@ -2432,8 +2494,8 @@ const handleSave = async (provider) => {
 
   h4 {
     margin: 0;
-    font-size: 16px;
-    color: #1890ff;
+    font-size: var(--font-size-lg);
+    color: var(--primary-color);
   }
 }
 </style>

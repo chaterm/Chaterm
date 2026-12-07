@@ -190,6 +190,50 @@ describe('useMessageOptions', () => {
     })
   })
 
+  describe('multi-select', () => {
+    const makeMultiMessage = () => makeMessage({ content: { question: 'Test', options: ['Option 1', 'Option 2', 'Option 3'], multiSelect: true } })
+
+    it('should toggle options and report whether there is an answer to submit', () => {
+      const { isMultiSelect, handleOptionToggle, isOptionSelected, hasAnswer } = useMessageOptions()
+      const message = makeMultiMessage()
+
+      expect(isMultiSelect(message)).toBe(true)
+      expect(isMultiSelect(makeMessage())).toBe(false)
+      expect(isMultiSelect(makeMessage({ content: 'plain text' }))).toBe(false)
+      expect(hasAnswer(message)).toBe(false)
+
+      handleOptionToggle(message, 'Option 2')
+      expect(isOptionSelected(message, 'Option 2')).toBe(true)
+      expect(hasAnswer(message)).toBe(true)
+
+      handleOptionToggle(message, 'Option 2')
+      expect(isOptionSelected(message, 'Option 2')).toBe(false)
+      expect(hasAnswer(message)).toBe(false)
+    })
+
+    it('should send the chosen options in listed order followed by the custom input', async () => {
+      const { handleOptionToggle, handleCustomInputChange, handleOptionSubmit } = useMessageOptions()
+      const message = makeMultiMessage()
+      mockSendToMain.mockResolvedValue({ success: true })
+
+      handleOptionToggle(message, 'Option 3')
+      handleOptionToggle(message, 'Option 1')
+      handleCustomInputChange(message, ' and more ')
+      await handleOptionSubmit(message)
+
+      expect(mockSendToMain).toHaveBeenCalledWith(expect.objectContaining({ askResponse: 'optionResponse', text: 'Option 1\nOption 3\nand more' }))
+      expect(message.selectedOption).toBe('Option 1\nOption 3\nand more')
+    })
+
+    it('should not send when nothing is chosen or typed', async () => {
+      const { handleOptionSubmit } = useMessageOptions()
+
+      await handleOptionSubmit(makeMultiMessage())
+
+      expect(mockSendToMain).not.toHaveBeenCalled()
+    })
+  })
+
   describe('handleOptionSkip', () => {
     it('should send a no-button response and mark the message skipped', async () => {
       const { handleOptionSkip } = useMessageOptions()

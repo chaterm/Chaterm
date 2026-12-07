@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 // NOTE: adjust path if your repo layout differs
@@ -112,7 +113,6 @@ const antdStubs = {
   'a-radio-group': { template: '<div class="a-radio-group"><slot /></div>' },
   'a-radio-button': { template: '<button class="a-radio-button"><slot /></button>' },
   'a-select': { template: '<select class="a-select"><slot /></select>' },
-  'a-spin': { template: '<div class="a-spin"><slot /></div>' },
   'a-modal': { template: '<div class="a-modal"><slot /></div>' },
   'a-tree': { template: '<div class="a-tree"><slot /></div>' }
 }
@@ -553,6 +553,35 @@ describe('index.vue', () => {
     expect((wrapper.vm as any).sideDropClass('left')['panel-drop-hover']).toBe(false)
     expect((wrapper.vm as any).sideDropClass('left')['panel-drop-forbidden']).toBe(false)
 
+    wrapper.unmount()
+  })
+
+  it.each(['left', 'right'] as const)('%s panel shows placeholder rows while a connection is pending', async (side) => {
+    const wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    await vm.onModeChange('transfer')
+    await flushPromises()
+    const panel = () => wrapper.findAll('.transfer-side')[side === 'left' ? 0 : 1]
+    const selected = side === 'left' ? 'selectedLeftUuid' : 'selectedRightUuid'
+
+    // No session selected: the empty placeholder gives way to the rows.
+    vm[selected] = ''
+    vm.sideLoading[side] = true
+    await nextTick()
+    expect(panel().find('.right-empty .skeleton-rows').exists()).toBe(true)
+    expect(panel().find('.right-empty-inner').exists()).toBe(false)
+
+    // A session is selected: its file panel stays mounted but hidden behind the rows.
+    vm[selected] = 'localhost@127.0.0.1:local:files'
+    await nextTick()
+    expect(panel().find('.panel-content .skeleton-rows').exists()).toBe(true)
+    expect((panel().find('.session-body').element as HTMLElement).style.display).toBe('none')
+
+    vm.sideLoading[side] = false
+    await nextTick()
+    expect(panel().find('.skeleton-rows').exists()).toBe(false)
+    expect((panel().find('.session-body').element as HTMLElement).style.display).not.toBe('none')
     wrapper.unmount()
   })
 

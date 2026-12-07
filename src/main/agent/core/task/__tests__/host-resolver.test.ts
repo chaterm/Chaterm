@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import type { McpTarget } from '../../../../../shared/external-mcp'
-import { HostResolutionError, formatManagedHosts, parseBoundedInt, pickManagedTarget, targetToHost } from '../host-resolver'
+import type { Host } from '@shared/WebviewMessage'
+import {
+  HostResolutionError,
+  formatManagedHosts,
+  hostLabel,
+  parseBoundedInt,
+  pickManagedTarget,
+  pickSelectedHost,
+  sharesAddress,
+  splitUserHost,
+  targetToHost
+} from '../host-resolver'
 
-const target = (overrides: Partial<McpTarget> = {}): McpTarget => ({
+const target = (overrides: Partial<McpTarget & { username?: string }> = {}): McpTarget & { username?: string } => ({
   target_id: 't1',
   name: 'api',
   host: '10.0.0.1',
@@ -10,6 +21,67 @@ const target = (overrides: Partial<McpTarget> = {}): McpTarget => ({
   connection_type: 'ssh',
   group: null,
   ...overrides
+})
+
+const selected = (uuid: string, username?: string, host = '10.0.0.1'): Host => ({ host, uuid, connection: 'ssh', username })
+
+describe('sharesAddress', () => {
+  it('is true only when another entry uses the same address', () => {
+    const hosts = [selected('a'), selected('b'), selected('c', undefined, '10.0.0.2')]
+    expect(sharesAddress(hosts[0], hosts)).toBe(true)
+    expect(sharesAddress(hosts[2], hosts)).toBe(false)
+  })
+})
+
+describe('splitUserHost', () => {
+  it('splits user@host and leaves a bare address alone', () => {
+    expect(splitUserHost('alice@10.0.0.1')).toEqual({ username: 'alice', address: '10.0.0.1' })
+    expect(splitUserHost('10.0.0.1')).toEqual({ address: '10.0.0.1' })
+    expect(splitUserHost('@10.0.0.1')).toEqual({ address: '@10.0.0.1' })
+  })
+})
+
+describe('hostLabel', () => {
+  it('uses the bare address for a host that is alone on it', () => {
+    const hosts = [selected('a', 'alice'), selected('b', 'bob', '10.0.0.2')]
+    expect(hosts.map((h) => hostLabel(h, hosts))).toEqual(['10.0.0.1', '10.0.0.2'])
+  })
+
+  it('uses user@host for accounts sharing an address', () => {
+    const hosts = [selected('a', 'alice'), selected('b', 'bob')]
+    expect(hosts.map((h) => hostLabel(h, hosts))).toEqual(['alice@10.0.0.1', 'bob@10.0.0.1'])
+  })
+
+  it('keeps the bare address when the account is unknown or not distinct', () => {
+    const hosts = [selected('a', 'alice'), selected('b'), selected('c', 'bob'), selected('d', 'bob')]
+    expect(hosts.map((h) => hostLabel(h, hosts))).toEqual(['alice@10.0.0.1', '10.0.0.1', '10.0.0.1', '10.0.0.1'])
+  })
+})
+
+describe('pickSelectedHost', () => {
+  const alice = selected('a', 'alice')
+  const bob = selected('b', 'bob')
+  const other = selected('c', 'carol', '10.0.0.2')
+  const hosts = [alice, bob, other]
+
+  it('picks the account that user@host names', () => {
+    expect(pickSelectedHost('bob@10.0.0.1', hosts)).toBe(bob)
+    expect(pickSelectedHost('10.0.0.2', hosts)).toBe(other)
+  })
+
+  it('rejects a bare address that several accounts share, listing them', () => {
+    expect(() => pickSelectedHost('10.0.0.1', hosts)).toThrow(HostResolutionError)
+    expect(() => pickSelectedHost('10.0.0.1', hosts)).toThrow(/Pass one of these as ip: alice@10\.0\.0\.1, bob@10\.0\.0\.1\./)
+  })
+
+  it('accepts user@host for a host that is alone on its address, only when the account matches', () => {
+    expect(pickSelectedHost('carol@10.0.0.2', hosts)).toBe(other)
+    expect(pickSelectedHost('root@10.0.0.2', hosts)).toBeUndefined()
+  })
+
+  it('returns nothing for a host that is not selected', () => {
+    expect(pickSelectedHost('10.0.0.9', hosts)).toBeUndefined()
+  })
 })
 
 describe('pickManagedTarget', () => {
@@ -32,7 +104,18 @@ describe('pickManagedTarget', () => {
   })
 })
 
+describe('pickManagedTarget with accounts', () => {
+  it('names the account of each candidate', () => {
+    const candidates = [target({ target_id: 'a', username: 'alice' }), target({ target_id: 'b', username: 'bob' })]
+    expect(() => pickManagedTarget('10.0.0.1', candidates)).toThrow(/api \(user: alice, port 22\); api \(user: bob, port 22\)/)
+  })
+})
+
 describe('targetToHost', () => {
+  it('carries the account of the managed target', () => {
+    expect(targetToHost(target({ username: 'alice' }))).toMatchObject({ uuid: 't1', username: 'alice' })
+  })
+
   it('maps a managed target to the Host the task connects with', () => {
     expect(targetToHost(target({ target_id: 'u1', host: '10.0.0.2', connection_type: 'jumpserver' }))).toEqual({
       host: '10.0.0.2',
@@ -71,6 +154,12 @@ describe('formatManagedHosts', () => {
     expect(text).toContain('- host: 10.0.0.2 | name: db | port: 2222 | type: jumpserver | group: prod')
     expect(text).not.toContain('target_id')
     expect(text).not.toContain('Results may continue')
+  })
+
+  it('lists a host as user@host when its account is known', () => {
+    const text = formatManagedHosts([target({ username: 'alice' }), target({ username: 'bob' })], 50, 0)
+    expect(text).toContain('- host: alice@10.0.0.1 | name: api')
+    expect(text).toContain('- host: bob@10.0.0.1 | name: api')
   })
 
   it('points to the next offset when the page is full', () => {

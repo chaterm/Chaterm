@@ -24,3 +24,14 @@ export function decodeNativeParam(value: string): string {
     return value
   }
 }
+
+const ENCODED_NATIVE_PARAM = new RegExp(`${NATIVE_PARAM_PREFIX}[A-Za-z0-9+/=]*`, 'g')
+
+/**
+ * Turn bridged tool-call XML back into readable text. Used before a turn is
+ * stored in the conversation history, so the model reads its earlier calls as
+ * plain parameters instead of base64.
+ */
+export function decodeNativeParamsInText(text: string): string {
+  return text.replace(ENCODED_NATIVE_PARAM, decodeNativeParam)
+}

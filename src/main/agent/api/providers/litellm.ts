@@ -8,9 +8,16 @@ import { Anthropic } from '@anthropic-ai/sdk'
 import OpenAI, { type ClientOptions } from 'openai'
 import { fetch as undiciFetch } from 'undici'
 import type { Dispatcher } from 'undici'
-import { ApiHandlerOptions, liteLlmDefaultModelId, liteLlmModelInfoSaneDefaults, type ModelInfo } from '@shared/api'
+import {
+  ApiHandlerOptions,
+  liteLlmDefaultModelId,
+  liteLlmModelInfoSaneDefaults,
+  openAiCompatibleFastModeParams,
+  resolveChatReasoningEffort,
+  type ModelInfo
+} from '@shared/api'
 import { ApiHandler } from '..'
-import { ApiStream } from '../transform/stream'
+import { ApiStream, yieldFinishReason } from '../transform/stream'
 import { convertToOpenAiMessages } from '../transform/openai-format'
 import { convertToGlmMessages } from '../transform/glm-format'
 import { checkProxyConnectivity, resolveSystemProxy, getSharedDispatcher, getSharedDispatcherFromString, shouldUseProxy } from './proxy/index'
@@ -196,6 +203,13 @@ export class LiteLlmHandler implements ApiHandler {
       })
     }
 
+    // -Thinking models already carry a fixed thinking budget, which the effort would conflict with.
+    const chatEffort = resolveChatReasoningEffort(this.options.chatReasoningEffort)
+    if (chatEffort && !reasoningOn) {
+      params.reasoning_effort = chatEffort
+    }
+    Object.assign(params, openAiCompatibleFastModeParams(modelId, this.options.chatFastMode))
+
     const stream = await this.client.chat.completions.create(params)
 
     let usageInfo: OpenAI.CompletionUsage | undefined | null = undefined
@@ -242,6 +256,8 @@ export class LiteLlmHandler implements ApiHandler {
       }
 
       // Handle token usage information
+      yield* yieldFinishReason(chunk.choices[0]?.finish_reason)
+
       if (chunk.usage) {
         usageInfo = chunk.usage
       }

@@ -3,7 +3,6 @@
  *
  * Tests for the Assets component including:
  * - Component mounting and rendering
- * - Search functionality
  * - Menu item selection
  * - Theme switching
  * - handleExplorerActive method
@@ -53,14 +52,6 @@ const mockT = vi.fn((key: string) => {
   }
   return translations[key] || key
 })
-
-// Mock Ant Design Vue components
-vi.mock('@ant-design/icons-vue', () => ({
-  SearchOutlined: {
-    name: 'SearchOutlined',
-    template: '<span class="search-icon">Search</span>'
-  }
-}))
 
 // Mock themeUtils
 vi.mock('@/utils/themeUtils', () => {
@@ -113,19 +104,6 @@ describe('Assets Component', () => {
       global: {
         plugins: [pinia],
         stubs: {
-          'a-input': {
-            template: `
-              <input
-                :value="modelValue"
-                @input="$emit('update:value', $event.target.value)"
-                :placeholder="placeholder"
-                class="a-input"
-                data-testid="search-input"
-              />
-            `,
-            props: ['modelValue', 'placeholder', 'allowClear'],
-            emits: ['update:value']
-          },
           'a-menu': {
             template: '<div class="a-menu" @select="$emit(\'select\', $event)"><slot /></div>',
             props: ['selectedKeys', 'mode', 'theme'],
@@ -200,14 +178,6 @@ describe('Assets Component', () => {
       expect(header.find('.panel_title').text()).toBe('Asset Management')
     })
 
-    it('should render search box', () => {
-      wrapper = createWrapper()
-      const searchBox = wrapper.find('.search_box')
-      expect(searchBox.exists()).toBe(true)
-      const input = searchBox.find('[data-testid="search-input"]')
-      expect(input.exists()).toBe(true)
-    })
-
     it('should render list container with menu items', async () => {
       wrapper = createWrapper()
       await nextTick()
@@ -239,69 +209,6 @@ describe('Assets Component', () => {
       const firstIcon = firstItem.find('.item_icon img')
       expect(firstIcon.exists()).toBe(true)
       expect(firstItem.find('.item_name').text()).toContain('Host Management')
-    })
-  })
-
-  describe('Search Functionality', () => {
-    beforeEach(async () => {
-      wrapper = createWrapper()
-      await nextTick()
-    })
-
-    it('should display all items when search is empty', async () => {
-      const input = wrapper.find('[data-testid="search-input"]')
-      await input.setValue('')
-      await nextTick()
-
-      const menuItems = wrapper.findAll('.assets_item')
-      expect(menuItems.length).toBe(2)
-    })
-
-    it('should filter items by name', async () => {
-      const input = wrapper.find('[data-testid="search-input"]')
-      await input.setValue('Host')
-      await nextTick()
-
-      const menuItems = wrapper.findAll('.assets_item')
-      expect(menuItems.length).toBe(1)
-      expect(menuItems[0].find('.item_name').text()).toContain('Host Management')
-    })
-
-    it('should filter items by description', async () => {
-      const input = wrapper.find('[data-testid="search-input"]')
-      await input.setValue('keys')
-      await nextTick()
-
-      const menuItems = wrapper.findAll('.assets_item')
-      expect(menuItems.length).toBe(1)
-      expect(menuItems[0].find('.item_name').text()).toContain('Key Management')
-    })
-
-    it('should be case insensitive', async () => {
-      const input = wrapper.find('[data-testid="search-input"]')
-      await input.setValue('HOST')
-      await nextTick()
-
-      const menuItems = wrapper.findAll('.assets_item')
-      expect(menuItems.length).toBe(1)
-    })
-
-    it('should trim search query', async () => {
-      const input = wrapper.find('[data-testid="search-input"]')
-      await input.setValue('  Host  ')
-      await nextTick()
-
-      const menuItems = wrapper.findAll('.assets_item')
-      expect(menuItems.length).toBe(1)
-    })
-
-    it('should return no results for non-matching search', async () => {
-      const input = wrapper.find('[data-testid="search-input"]')
-      await input.setValue('NonExistentItem')
-      await nextTick()
-
-      const menuItems = wrapper.findAll('.assets_item')
-      expect(menuItems.length).toBe(0)
     })
   })
 
@@ -541,7 +448,6 @@ describe('Assets Component', () => {
     it('should have correct CSS classes', () => {
       expect(wrapper.find('.assets_panel').exists()).toBe(true)
       expect(wrapper.find('.panel_header').exists()).toBe(true)
-      expect(wrapper.find('.search_box').exists()).toBe(true)
       expect(wrapper.find('.list_container').exists()).toBe(true)
     })
 
@@ -567,44 +473,6 @@ describe('Assets Component', () => {
   })
 
   describe('Edge Cases', () => {
-    it('should handle empty search gracefully', async () => {
-      wrapper = createWrapper()
-      await nextTick()
-
-      const input = wrapper.find('[data-testid="search-input"]')
-      await input.setValue('')
-      await nextTick()
-
-      const menuItems = wrapper.findAll('.assets_item')
-      expect(menuItems.length).toBe(2)
-    })
-
-    it('should handle special characters in search', async () => {
-      wrapper = createWrapper()
-      await nextTick()
-
-      const input = wrapper.find('[data-testid="search-input"]')
-      await input.setValue('@#$%')
-      await nextTick()
-
-      const menuItems = wrapper.findAll('.assets_item')
-      expect(menuItems.length).toBe(0)
-    })
-
-    it('should handle rapid search changes', async () => {
-      wrapper = createWrapper()
-      await nextTick()
-
-      const input = wrapper.find('[data-testid="search-input"]')
-      await input.setValue('Host')
-      await input.setValue('Key')
-      await nextTick()
-
-      const menuItems = wrapper.findAll('.assets_item')
-      expect(menuItems.length).toBe(1)
-      expect(menuItems[0].find('.item_name').text()).toContain('Key Management')
-    })
-
     it('should handle theme changes during component lifecycle', async () => {
       mockUserConfig.theme = 'dark'
       wrapper = createWrapper()

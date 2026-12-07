@@ -22,7 +22,7 @@
               class="settings-tab-label"
               data-onboarding-id="settings-general-tab"
             >
-              <SettingFilled class="settings-tab-icon" />
+              <SettingsNavIcon name="general" />
               <span>{{ $t('user.general') }}</span>
             </span>
           </template>
@@ -38,7 +38,7 @@
               class="settings-tab-label"
               data-onboarding-id="settings-terminal-tab"
             >
-              <CodeFilled class="settings-tab-icon" />
+              <SettingsNavIcon name="terminal" />
               <span>{{ $t('user.terminal') }}</span>
             </span>
           </template>
@@ -50,7 +50,7 @@
         >
           <template #tab>
             <span class="settings-tab-label">
-              <AppstoreFilled class="settings-tab-icon" />
+              <SettingsNavIcon name="extensions" />
               <span>{{ $t('user.extensions') }}</span>
             </span>
           </template>
@@ -62,7 +62,7 @@
         >
           <template #tab>
             <span class="settings-tab-label">
-              <CodeSandboxSquareFilled class="settings-tab-icon" />
+              <SettingsNavIcon name="models" />
               <span>{{ $t('user.models') }}</span>
             </span>
           </template>
@@ -75,7 +75,7 @@
         >
           <template #tab>
             <span class="settings-tab-label">
-              <CreditCardFilled class="settings-tab-icon" />
+              <SettingsNavIcon name="billing" />
               <span>{{ $t('user.billing') }}</span>
             </span>
           </template>
@@ -90,7 +90,7 @@
               class="settings-tab-label"
               data-onboarding-id="settings-ai-preferences-tab"
             >
-              <ControlFilled class="settings-tab-icon" />
+              <SettingsNavIcon name="aiPreferences" />
               <span>{{ $t('user.aiPreferences') }}</span>
             </span>
           </template>
@@ -102,23 +102,11 @@
         >
           <template #tab>
             <span class="settings-tab-label">
-              <ApiFilled class="settings-tab-icon" />
+              <SettingsNavIcon name="mcp" />
               <span>{{ $t('mcp.title') }}</span>
             </span>
           </template>
           <Mcp />
-        </a-tab-pane>
-        <a-tab-pane
-          key="7"
-          type="card"
-        >
-          <template #tab>
-            <span class="settings-tab-label">
-              <ThunderboltFilled class="settings-tab-icon" />
-              <span>{{ $t('skills.title') }}</span>
-            </span>
-          </template>
-          <Skills />
         </a-tab-pane>
         <a-tab-pane
           key="8"
@@ -126,7 +114,7 @@
         >
           <template #tab>
             <span class="settings-tab-label">
-              <SafetyCertificateFilled class="settings-tab-icon" />
+              <SettingsNavIcon name="rules" />
               <span>{{ $t('user.rules') }}</span>
             </span>
           </template>
@@ -138,7 +126,7 @@
         >
           <template #tab>
             <span class="settings-tab-label">
-              <GoldFilled class="settings-tab-icon" />
+              <SettingsNavIcon name="shortcuts" />
               <span>{{ $t('user.shortcuts') }}</span>
             </span>
           </template>
@@ -150,7 +138,7 @@
         >
           <template #tab>
             <span class="settings-tab-label">
-              <MobileFilled class="settings-tab-icon" />
+              <SettingsNavIcon name="trustedDevices" />
               <span>{{ $t('user.trustedDevices') }}</span>
             </span>
           </template>
@@ -162,7 +150,7 @@
         >
           <template #tab>
             <span class="settings-tab-label">
-              <LockFilled class="settings-tab-icon" />
+              <SettingsNavIcon name="privacy" />
               <span>{{ $t('user.privacy') }}</span>
             </span>
           </template>
@@ -174,7 +162,7 @@
         >
           <template #tab>
             <span class="settings-tab-label">
-              <InfoCircleFilled class="settings-tab-icon" />
+              <SettingsNavIcon name="about" />
               <span>{{ $t('user.about') }}</span>
             </span>
           </template>
@@ -186,7 +174,7 @@
         >
           <template #tab>
             <span class="documentation-tab-label">
-              <BookFilled class="settings-tab-icon" />
+              <SettingsNavIcon name="documentation" />
               {{ $t('user.documentation') }}
               <ExportOutlined class="export-outlined-icon" />
             </span>
@@ -212,24 +200,8 @@ import TrustedDevices from '@/views/components/LeftTab/setting/trustedDevices.vu
 import Rules from '@/views/components/LeftTab/setting/rules.vue'
 import About from '@/views/components/LeftTab/setting/about.vue'
 import Mcp from '@/views/components/LeftTab/setting/mcp.vue'
-import Skills from '@/views/components/LeftTab/setting/skills.vue'
-import {
-  ApiFilled,
-  AppstoreFilled,
-  BookFilled,
-  CodeFilled,
-  CreditCardFilled,
-  CodeSandboxSquareFilled,
-  ExportOutlined,
-  InfoCircleFilled,
-  LockFilled,
-  MobileFilled,
-  ControlFilled,
-  SafetyCertificateFilled,
-  SettingFilled,
-  ThunderboltFilled,
-  GoldFilled
-} from '@ant-design/icons-vue'
+import { ExportOutlined } from '@ant-design/icons-vue'
+import SettingsNavIcon from '@/views/components/LeftTab/setting/SettingsNavIcon.vue'
 import eventBus from '@/utils/eventBus'
 import { getDeployStatus, getDocsBaseUrl } from '@/utils/edition'
 
@@ -289,7 +261,7 @@ onBeforeUnmount(() => {
 
 .user-config-title {
   line-height: 30px;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: 600;
   margin-left: 10px;
   flex-shrink: 0;
@@ -366,12 +338,12 @@ onBeforeUnmount(() => {
   }
 
   :deep(.ant-tabs-tab) {
-    padding: 8px 12px !important;
+    padding: 4px 10px !important;
     margin: 0 !important;
     min-height: 30px;
-    font-size: 14px;
+    font-size: var(--font-size-sm);
     color: var(--text-color-secondary);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
 
     &:hover {
       background-color: var(--hover-bg-color);
@@ -381,7 +353,7 @@ onBeforeUnmount(() => {
   :deep(.ant-tabs-tab-active) {
     background-color: var(--hover-bg-color);
     .ant-tabs-tab-btn {
-      color: #1890ff !important;
+      color: var(--primary-color) !important;
     }
   }
 
@@ -395,6 +367,184 @@ onBeforeUnmount(() => {
   }
 }
 
+// Compact density shared by every settings page. The pages keep their own layout;
+// this only tightens titles, row spacing and control heights so they all match.
+.user-config-tab :deep(.ant-tabs-tabpane) {
+  font-size: var(--font-size-sm);
+
+  // Page and section titles
+  .label-text,
+  .section-header h3 {
+    font-size: 15px;
+    font-weight: bold;
+  }
+
+  // Same offset as the first .label-text of the form-based pages, so the title
+  // does not move when switching between settings pages.
+  .section-header {
+    margin-top: 16px;
+    margin-bottom: 8px;
+    margin-left: 20px;
+  }
+
+  .section-header .section-description {
+    margin-top: 2px;
+    font-size: var(--font-size-xs);
+  }
+
+  .ant-card-body {
+    padding: 8px 16px;
+  }
+
+  // Form rows
+  .ant-form-item,
+  .custom-form .ant-form-item {
+    margin-bottom: 4px !important;
+  }
+
+  .ant-form-item-label > label {
+    height: 28px;
+    font-size: var(--font-size-sm);
+  }
+
+  .ant-form-item-control-input {
+    min-height: 28px;
+  }
+
+  // Descriptions sit right under the row they explain.
+  .custom-form .description-item,
+  .custom-form .telemetry-description-item {
+    margin-top: -6px;
+    margin-bottom: 6px !important;
+  }
+
+  .editor-settings-section {
+    margin-top: 16px;
+  }
+
+  // Controls
+  .ant-select-single:not(.ant-select-customize-input) .ant-select-selector {
+    height: 26px;
+  }
+
+  .ant-select-single .ant-select-selector .ant-select-selection-item,
+  .ant-select-single .ant-select-selector .ant-select-selection-placeholder {
+    font-size: var(--font-size-sm);
+    line-height: 24px;
+  }
+
+  .ant-select-single {
+    height: 26px;
+    font-size: var(--font-size-sm);
+  }
+
+  .ant-select-single .ant-select-selector .ant-select-selection-search-input {
+    height: 24px;
+    font-size: var(--font-size-sm);
+  }
+
+  .ant-input-number {
+    font-size: var(--font-size-sm);
+  }
+
+  .ant-input-number .ant-input-number-input {
+    height: 24px;
+    padding: 0 8px;
+  }
+
+  .ant-input,
+  .ant-input-affix-wrapper,
+  .ant-radio-wrapper,
+  .ant-checkbox-wrapper {
+    font-size: var(--font-size-sm);
+  }
+
+  .ant-input:not(textarea),
+  .ant-input-affix-wrapper {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
+  .ant-btn:not(.ant-btn-sm):not(.ant-btn-icon-only):not(.ant-btn-circle):not(.ant-btn-text):not(.ant-btn-link) {
+    height: 26px;
+    padding: 0 12px;
+    font-size: var(--font-size-sm);
+    line-height: 24px;
+  }
+
+  // AI preferences, models, rules
+  .setting-item {
+    margin-bottom: 4px;
+  }
+
+  .setting-description,
+  .setting-description-no-padding {
+    margin-top: 2px;
+  }
+
+  .model-list {
+    gap: 2px;
+  }
+
+  .add-model-switch {
+    margin-top: 8px;
+    margin-bottom: 8px;
+  }
+
+  // Shortcuts
+  .shortcuts-container .table-row {
+    padding: 2px 6px;
+  }
+
+  .shortcuts-container .shortcut-display {
+    min-height: 24px;
+  }
+
+  .shortcuts-container .key-chip {
+    height: 20px;
+  }
+
+  .shortcuts-container .action-name {
+    font-size: var(--font-size-sm);
+  }
+
+  // MCP
+  .mcp-container .mcp-toolbar-card {
+    margin-bottom: 8px;
+  }
+
+  .mcp-container .toolbar-title {
+    font-size: var(--font-size-md);
+  }
+
+  .mcp-container .server-list {
+    gap: 8px;
+  }
+
+  .mcp-container .server-list .ant-collapse-header {
+    padding: 8px 12px !important;
+  }
+
+  // About
+  .about-container .about-update-btn-wrapper {
+    margin-top: 16px;
+  }
+
+  .about-container .about-update-btn {
+    height: 30px;
+    font-size: var(--font-size-sm);
+  }
+
+  .about-container .log-diagnostics {
+    margin-top: 16px;
+  }
+
+  .about-container .log-diagnostics,
+  .about-container .feedback-section {
+    padding: 12px;
+  }
+}
+
 .documentation-tab-label {
   display: flex;
   align-items: center;
@@ -405,13 +555,8 @@ onBeforeUnmount(() => {
   align-items: center;
 }
 
-.settings-tab-icon {
-  font-size: 16px;
-  opacity: 0.85;
-}
-
 .export-outlined-icon {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   opacity: 0.4;
   color: var(--text-color-secondary);
 }

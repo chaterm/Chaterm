@@ -110,7 +110,7 @@ onMounted(() => {
   p {
     margin: 0;
     color: var(--text-color-secondary);
-    font-size: 14px;
+    font-size: var(--font-size-md);
     line-height: 1.6;
   }
 }
@@ -118,7 +118,7 @@ onMounted(() => {
 .progress-line {
   margin: 20px 0 14px;
   color: var(--text-color-tertiary);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 
 .module-grid {
@@ -137,13 +137,13 @@ onMounted(() => {
   align-items: flex-start;
   text-align: left;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   color: var(--text-color);
   background: var(--bg-color-secondary);
   cursor: pointer;
   transition:
-    border-color 0.18s ease,
-    background 0.18s ease;
+    border-color var(--motion-duration-fast) var(--motion-ease),
+    background var(--motion-duration-fast) var(--motion-ease);
 
   &:hover {
     border-color: var(--button-bg-color);
@@ -151,7 +151,7 @@ onMounted(() => {
   }
 
   &.complete {
-    border-color: rgba(82, 196, 26, 0.45);
+    border-color: color-mix(in srgb, var(--success-color) 45%, transparent);
   }
 }
 
@@ -162,7 +162,7 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   color: var(--text-color);
   background: var(--bg-color);
   font-size: 18px;
@@ -176,13 +176,13 @@ onMounted(() => {
 
   strong {
     color: var(--text-color);
-    font-size: 16px;
+    font-size: var(--font-size-lg);
     line-height: 1.35;
   }
 
   span {
     color: var(--text-color-secondary);
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     line-height: 1.55;
   }
 }
@@ -191,7 +191,7 @@ onMounted(() => {
   position: absolute;
   top: 14px;
   right: 14px;
-  color: #52c41a;
+  color: var(--success-color);
 }
 
 @media (max-width: 820px) {

@@ -1,7 +1,7 @@
 // jumpserver-client.ts
 import { Client, ConnectConfig } from 'ssh2'
 // import * as fs from 'fs'
-import { Asset, parseJumpserverOutput } from './parser'
+import { Asset, getJumpServerAssetKey, parseJumpserverOutput } from './parser'
 
 import { getPackageInfo } from './connectionManager'
 import { jumpserverConnections } from './state'
@@ -324,7 +324,7 @@ class JumpServerClient {
     }
 
     const allAssets: Asset[] = []
-    const seenAssetAddresses = new Set<string>()
+    const seenAssetKeys = new Set<string>()
 
     logger.debug('Fetching first page of assets', { event: 'jumpserver.asset.fetch.page', page: 1 })
     // Get first page
@@ -339,9 +339,9 @@ class JumpServerClient {
     })
 
     pageAssets.forEach((asset) => {
-      if (!seenAssetAddresses.has(asset.address)) {
+      if (!seenAssetKeys.has(getJumpServerAssetKey(asset))) {
         allAssets.push(asset)
-        seenAssetAddresses.add(asset.address)
+        seenAssetKeys.add(getJumpServerAssetKey(asset))
       }
     })
 
@@ -439,9 +439,9 @@ class JumpServerClient {
 
       let newAssetsAdded = false
       newPageAssets.forEach((asset) => {
-        if (!seenAssetAddresses.has(asset.address)) {
+        if (!seenAssetKeys.has(getJumpServerAssetKey(asset))) {
           allAssets.push(asset)
-          seenAssetAddresses.add(asset.address)
+          seenAssetKeys.add(getJumpServerAssetKey(asset))
           newAssetsAdded = true
         }
       })

@@ -14,6 +14,7 @@
       >
         <div class="context-menu-icon"><ApiOutlined /></div>
         <div>{{ t('common.connect') }}</div>
+        <kbd class="context-menu-shortcut">Enter</kbd>
       </div>
 
       <div
@@ -34,6 +35,36 @@
       </div>
 
       <div
+        class="context-menu-item"
+        @click.stop="emit('favorite')"
+      >
+        <div class="context-menu-icon">
+          <StarFilled v-if="asset?.favorite" />
+          <StarOutlined v-else />
+        </div>
+        <div>{{ asset?.favorite ? t('personal.removeFromFavorites') : t('personal.addToFavorites') }}</div>
+      </div>
+
+      <template v-if="asset?.ip">
+        <div class="context-menu-divider"></div>
+        <div
+          class="context-menu-item"
+          @click.stop="emit('copyIp')"
+        >
+          <div class="context-menu-icon"><CopyOutlined /></div>
+          <div>{{ t('personal.copyIp') }}</div>
+        </div>
+        <div
+          v-if="!isOrganizationAsset(asset.asset_type)"
+          class="context-menu-item"
+          @click.stop="emit('copySshCommand')"
+        >
+          <div class="context-menu-icon"><CodeOutlined /></div>
+          <div>{{ t('personal.copySshCommand') }}</div>
+        </div>
+      </template>
+
+      <div
         v-if="isOrganizationAsset(asset?.asset_type)"
         class="context-menu-item"
         @click.stop="handleRefresh"
@@ -51,6 +82,7 @@
         <div>{{ t('personal.manageAssets') }}</div>
       </div>
 
+      <div class="context-menu-divider"></div>
       <div
         class="context-menu-item delete"
         @click.stop="handleRemove"
@@ -64,7 +96,17 @@
 
 <script setup lang="ts">
 import { ref, computed, nextTick, watch, onMounted } from 'vue'
-import { ApiOutlined, EditOutlined, ReloadOutlined, DeleteOutlined, CopyOutlined, DatabaseOutlined } from '@ant-design/icons-vue'
+import {
+  ApiOutlined,
+  CodeOutlined,
+  CopyOutlined,
+  DatabaseOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  ReloadOutlined,
+  StarFilled,
+  StarOutlined
+} from '@ant-design/icons-vue'
 import i18n from '@/locales'
 import type { AssetNode, Position } from '../utils/types'
 import { isOrganizationAsset } from '../utils/types'
@@ -130,6 +172,9 @@ const emit = defineEmits<{
   connect: []
   edit: []
   clone: []
+  favorite: []
+  copyIp: []
+  copySshCommand: []
   refresh: []
   remove: []
   manageAssets: []
@@ -201,31 +246,47 @@ watch(
   position: fixed;
   z-index: 1000;
   background-color: var(--bg-color);
-  border-radius: 4px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  min-width: 150px;
-  padding: 5px 0;
+  border: 1px solid var(--border-color-light);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  min-width: 180px;
+  padding: 4px;
 }
 
 .context-menu-item {
   display: flex;
   align-items: center;
-  padding: 8px 16px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   color: var(--text-color);
-  transition: background-color 0.2s;
+  transition: background-color var(--motion-duration-base) var(--motion-ease);
 
   &:hover {
     background-color: var(--hover-bg-color);
   }
 
   &.delete {
-    color: #ff4d4f;
+    color: var(--error-color);
 
     &:hover {
-      background-color: rgba(255, 77, 79, 0.15);
+      background-color: color-mix(in srgb, var(--error-color) 15%, transparent);
     }
   }
+}
+
+.context-menu-divider {
+  height: 1px;
+  margin: 4px 0;
+  background-color: var(--border-color-light);
+}
+
+.context-menu-shortcut {
+  margin-left: auto;
+  padding-left: 16px;
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  color: var(--text-color-tertiary);
 }
 
 .context-menu-icon {

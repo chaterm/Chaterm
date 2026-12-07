@@ -73,8 +73,8 @@
                 @click="selectDefaultBackground"
               >
                 <div class="default-bg-placeholder">
-                  <desktop-outlined style="font-size: 20px; margin-bottom: 4px" />
-                  <span style="font-size: 10px">{{ $t('user.backgroundDefault') }}</span>
+                  <desktop-outlined style="font-size: var(--font-size-xl); margin-bottom: 4px" />
+                  <span style="font-size: var(--font-size-3xs)">{{ $t('user.backgroundDefault') }}</span>
                 </div>
               </div>
 
@@ -123,7 +123,7 @@
                   @click="selectBackgroundImage"
                 >
                   <div class="upload-placeholder">
-                    <upload-outlined style="font-size: 20px" />
+                    <upload-outlined style="font-size: var(--font-size-xl)" />
                   </div>
                 </div>
               </div>
@@ -152,6 +152,16 @@
                   :max="1"
                   :step="0.05"
                   @change="changeBackgroundBrightness"
+                />
+              </div>
+              <div class="slider-item">
+                <span class="slider-label">{{ $t('user.backgroundBlur') }}</span>
+                <a-slider
+                  v-model:value="userConfig.background.blur"
+                  :min="0"
+                  :max="20"
+                  :step="1"
+                  @change="changeBackgroundBlur"
                 />
               </div>
             </div>
@@ -341,14 +351,14 @@ import { userConfigStore, remoteApplyGuard } from '@/services/userConfigStoreSer
 import { userConfigStore as configStore } from '@/store/userConfigStore'
 import { useEditorConfigStore, type EditorConfig, FONT_FAMILY_OPTIONS } from '@/store/editorConfig'
 import eventBus from '@/utils/eventBus'
-import { getActualTheme, getSystemTheme, addSystemThemeListener } from '@/utils/themeUtils'
+import { getSystemTheme } from '@/utils/themeUtils'
 import { resolveThemePreset } from '../../../../../../shared/themes/resolve'
 import { THEME_PRESETS } from '../../../../../../shared/themes/presets'
 import { applyThemeToDocument } from '@/themes/applyTheme'
 import type { ThemeId } from '../../../../../../shared/themes/types'
 import { useI18n } from 'vue-i18n'
 import { convertFileLocalResourceSrc } from '@/utils/convertFileLocalResourceSrc'
-import { getSystemBackgroundIndex, getSystemBackgroundKey } from '@/utils/systemBackground'
+import { getSystemBackgroundIndex, getSystemBackgroundKey, getSystemBackgroundTuning } from '@/utils/systemBackground'
 import { resolveAppliedLanguage } from '@/utils/languageUtils'
 
 const logger = createRendererLogger('settings.general')
@@ -366,6 +376,7 @@ const userConfig = ref({
     image: '',
     opacity: 0.05,
     brightness: 0.9,
+    blur: 0,
     mode: 'none'
   }
 })
@@ -498,6 +509,7 @@ const loadSavedConfig = async () => {
           image: '',
           opacity: 0.8,
           brightness: 1.0,
+          blur: 0,
           mode: 'none'
         },
         watermark: (savedConfig.watermark || 'open') as 'open' | 'close'
@@ -596,7 +608,11 @@ const reloadEditorConfigOnSync = async () => {
   }
 }
 
-let systemThemeListener: (() => void) | null = null
+// App.vue applies the theme when the system appearance changes in auto mode;
+// keep this page's copy of the built-in background tuning in step with it.
+const retuneOnSystemAppearanceChange = (appearance: 'dark' | 'light') => {
+  applySystemBackgroundTuning(appearance)
+}
 
 onMounted(async () => {
   await loadSavedConfig()
@@ -604,8 +620,7 @@ onMounted(async () => {
   eventBus.on('userConfigSyncApplied', reloadConfigOnSync)
   eventBus.on('editorConfigSyncApplied', reloadEditorConfigOnSync)
 
-  // Add system theme change listener
-  setupSystemThemeListener()
+  eventBus.on('systemAppearanceChanged', retuneOnSystemAppearanceChange)
 
   // Listen for default layout changes from header
   eventBus.on('defaultLayoutChanged', (mode) => {
@@ -619,12 +634,7 @@ onBeforeUnmount(() => {
   eventBus.off('defaultLayoutChanged')
   eventBus.off('userConfigSyncApplied', reloadConfigOnSync)
   eventBus.off('editorConfigSyncApplied', reloadEditorConfigOnSync)
-
-  // Remove system theme listener
-  if (systemThemeListener) {
-    systemThemeListener()
-    systemThemeListener = null
-  }
+  eventBus.off('systemAppearanceChanged', retuneOnSystemAppearanceChange)
 })
 
 const changeLanguage = async () => {
@@ -638,55 +648,11 @@ const changeLanguage = async () => {
   eventBus.emit('languageChanged', stored)
 }
 
-// Setup system theme change listener
-const setupSystemThemeListener = () => {
-  const listener = addSystemThemeListener(async (_newSystemTheme: string) => {
-    // Only update theme if user has selected 'auto' mode
-    if (userConfig.value.theme === 'auto') {
-      const actualTheme = getActualTheme(userConfig.value.theme)
-      const currentTheme = document.documentElement.className.replace('theme-', '')
-
-      if (currentTheme !== actualTheme) {
-        // System theme changed, update application theme
-        const preset = resolveThemePreset('auto' as ThemeId, getSystemTheme() as 'dark' | 'light')
-        applyThemeToDocument(preset)
-        eventBus.emit('updateTheme', {
-          themeId: 'auto',
-          appearance: preset.appearance,
-          preset
-        })
-        // Update main process window controls
-        await api.updateTheme(userConfig.value.theme)
-        logger.info(`System theme changed, updating application theme to ${actualTheme}`)
-      }
-    }
-  })
-  systemThemeListener = listener as () => void
-
-  // Listen for system theme changes from main process (Windows)
-  if (window.api && window.api.onSystemThemeChanged) {
-    window.api.onSystemThemeChanged((newSystemTheme) => {
-      if (userConfig.value.theme === 'auto') {
-        const currentTheme = document.documentElement.className.replace('theme-', '')
-        if (currentTheme !== newSystemTheme) {
-          const preset = resolveThemePreset('auto' as ThemeId, newSystemTheme as 'dark' | 'light')
-          applyThemeToDocument(preset)
-          eventBus.emit('updateTheme', {
-            themeId: 'auto',
-            appearance: preset.appearance,
-            preset
-          })
-          logger.info(`System theme changed to ${newSystemTheme} (from main process)`)
-        }
-      }
-    })
-  }
-}
-
 const changeTheme = async () => {
   try {
     const preset = resolveThemePreset(userConfig.value.theme as ThemeId, getSystemTheme() as 'dark' | 'light')
     applyThemeToDocument(preset)
+    applySystemBackgroundTuning(preset.appearance)
     eventBus.emit('updateTheme', {
       themeId: userConfig.value.theme,
       appearance: preset.appearance,
@@ -737,12 +703,25 @@ const getSystemBgUrl = (index: number): string => {
   return new URL(`../../../../assets/backgroup/wall-${index}.jpg`, import.meta.url).href
 }
 
+// Built-in backgrounds get an opacity and brightness tuned for the image and the
+// theme appearance. Custom images keep whatever the user set.
+const applySystemBackgroundTuning = (appearance: 'dark' | 'light') => {
+  const index = getSystemBackgroundIndex(userConfig.value.background.image)
+  if (userConfig.value.background.mode !== 'image' || index === null) return
+  const tuning = getSystemBackgroundTuning(index, appearance)
+  userConfig.value.background.opacity = tuning.opacity
+  userConfig.value.background.brightness = tuning.brightness
+  configStore().updateBackgroundOpacity(tuning.opacity)
+  configStore().updateBackgroundBrightness(tuning.brightness)
+}
+
 const selectSystemBackground = async (index: number) => {
   userConfig.value.background.mode = 'image'
   // Store the stable key, not the asset URL: the URL depends on the install path and build hash.
   userConfig.value.background.image = getSystemBackgroundKey(index)
   configStore().updateBackgroundMode('image')
   configStore().updateBackgroundImage(userConfig.value.background.image)
+  applySystemBackgroundTuning(resolveThemePreset(userConfig.value.theme as ThemeId, getSystemTheme() as 'dark' | 'light').appearance)
   await saveConfig()
 }
 
@@ -819,6 +798,11 @@ const changeBackgroundBrightness = async () => {
   await saveConfig()
 }
 
+const changeBackgroundBlur = async () => {
+  configStore().updateBackgroundBlur(userConfig.value.background.blur)
+  await saveConfig()
+}
+
 const openOnboardingGuide = () => {
   eventBus.emit('open-user-tab', 'onboardingGuide')
 }
@@ -845,9 +829,9 @@ const saveEditorConfig = async () => {
 .userInfo-container {
   width: 100%;
   background-color: var(--bg-color) !important;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   padding: 4px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+  box-shadow: none;
   color: var(--text-color);
 }
 
@@ -882,8 +866,11 @@ const saveEditorConfig = async () => {
 .custom-form :deep(.ant-input-number) {
   background-color: var(--input-number-bg);
   border: 1px solid var(--border-color);
-  border-radius: 6px;
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   width: 100px !important;
 }
 
@@ -891,8 +878,8 @@ const saveEditorConfig = async () => {
 .custom-form :deep(.ant-input-number:focus),
 .custom-form :deep(.ant-input-number-focused) {
   background-color: var(--input-number-hover-bg);
-  border-color: #1890ff;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent);
 }
 
 .custom-form :deep(.ant-input-number-input) {
@@ -903,7 +890,7 @@ const saveEditorConfig = async () => {
 }
 
 .label-text {
-  font-size: 20px;
+  font-size: var(--font-size-xl);
   font-weight: bold;
   line-height: 1.3;
 }
@@ -935,67 +922,49 @@ const saveEditorConfig = async () => {
   width: 240px !important;
 }
 
+/* Secondary action, same neutral fill as the setting buttons on the terminal and billing pages. */
 .setting-button {
   min-width: 120px;
   color: var(--text-color);
-  background-color: var(--button-bg-color);
-  border-color: var(--button-bg-color);
+  background-color: var(--bg-color-octonary);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .setting-button:hover,
 .setting-button:focus {
-  background-color: var(--button-hover-bg);
-  border-color: var(--button-hover-bg);
+  color: var(--text-color);
+  background-color: var(--bg-color-novenary);
+  border-color: transparent;
 }
 
 .theme-light .setting-button {
   background-color: #e2e8f0;
-  border-color: #e2e8f0;
-  color: #0f172a;
+  border-color: var(--border-color);
+  color: var(--text-color);
 }
 
 .theme-light .setting-button:hover,
 .theme-light .setting-button:focus {
   background-color: #cbd5e1;
   border-color: #cbd5e1;
-  color: #0f172a;
+  color: var(--text-color);
 }
 
 .language-select :deep(.ant-select-selector),
 .theme-select :deep(.ant-select-selector) {
-  background-color: var(--select-bg);
-  border: 1px solid var(--select-border);
-  border-radius: 6px;
-  color: var(--text-color);
-  transition: all 0.3s;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--motion-duration-slow) var(--motion-ease),
+    box-shadow var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease);
   height: 32px;
-}
-
-.language-select :deep(.ant-select-selector:hover),
-.theme-select :deep(.ant-select-selector:hover) {
-  border-color: #1890ff;
-  background-color: var(--select-hover-bg);
-}
-
-.language-select :deep(.ant-select-focused .ant-select-selector),
-.language-select :deep(.ant-select-selector:focus),
-.theme-select :deep(.ant-select-focused .ant-select-selector),
-.theme-select :deep(.ant-select-selector:focus) {
-  border-color: #1890ff;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
-  background-color: var(--select-hover-bg);
 }
 
 .language-select :deep(.ant-select-selection-item),
 .theme-select :deep(.ant-select-selection-item) {
-  color: var(--text-color);
-  font-size: 14px;
+  font-size: var(--font-size-md);
   line-height: 32px;
-}
-
-.theme-select :deep(.ant-select-item-option-content) {
-  display: flex;
-  align-items: center;
 }
 
 .language-select :deep(.ant-select-arrow),
@@ -1017,7 +986,7 @@ const saveEditorConfig = async () => {
   flex: 0 0 auto;
   overflow: hidden;
   border: 1px solid var(--theme-preview-border);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--theme-preview-bg);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
@@ -1028,7 +997,7 @@ const saveEditorConfig = async () => {
   left: 4px;
   width: 14px;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--theme-preview-surface);
 }
 
@@ -1038,7 +1007,7 @@ const saveEditorConfig = async () => {
   bottom: 4px;
   width: 10px;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: linear-gradient(90deg, var(--theme-preview-accent) 0%, var(--theme-preview-accent-alt) 100%);
 }
 
@@ -1081,11 +1050,13 @@ const saveEditorConfig = async () => {
 .bg-grid-item {
   width: 123.2px;
   height: 69.3px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   cursor: pointer;
   border: 2px solid transparent;
-  transition: all 0.2s;
+  transition:
+    border-color var(--motion-duration-base) var(--motion-ease),
+    transform var(--motion-duration-base) var(--motion-ease);
   position: relative;
 }
 
@@ -1095,7 +1066,7 @@ const saveEditorConfig = async () => {
 }
 
 .bg-grid-item.active {
-  border-color: var(--primary-color, #1890ff);
+  border-color: var(--primary-color);
 }
 
 .bg-grid-item img {
@@ -1109,7 +1080,7 @@ const saveEditorConfig = async () => {
   width: 100%;
   height: 100%;
   border: 2px dashed var(--text-color-tertiary);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--bg-color-tertiary);
   display: flex;
   flex-direction: column;
@@ -1117,14 +1088,18 @@ const saveEditorConfig = async () => {
   justify-content: center;
   color: var(--text-color);
   opacity: 0.9;
-  transition: all 0.2s;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    border-color var(--motion-duration-base) var(--motion-ease),
+    opacity var(--motion-duration-base) var(--motion-ease);
 }
 
 .bg-grid-item:hover .upload-placeholder {
-  border-color: var(--primary-color, #1890ff);
-  background: rgba(24, 144, 255, 0.1);
+  border-color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 10%, transparent);
   opacity: 1;
-  color: var(--primary-color, #1890ff);
+  color: var(--primary-color);
 }
 
 /* Delete Button for Custom Image */
@@ -1138,7 +1113,7 @@ const saveEditorConfig = async () => {
   border-radius: 0 0 0 4px;
   line-height: 1;
   opacity: 0;
-  transition: opacity 0.2s;
+  transition: opacity var(--motion-duration-base) var(--motion-ease);
 }
 
 .bg-grid-item:hover .delete-btn {
@@ -1163,7 +1138,7 @@ const saveEditorConfig = async () => {
 }
 
 .slider-label {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
   width: 60px;
   flex-shrink: 0;
@@ -1171,6 +1146,20 @@ const saveEditorConfig = async () => {
 
 .slider-item .ant-slider {
   flex: 1;
+}
+
+/* Ant Design's default rail is nearly invisible over a background image. Derive it from the
+   text color so it keeps contrast on any surface, and use the theme accent for the filled part. */
+.slider-item :deep(.ant-slider-rail) {
+  background-color: color-mix(in srgb, var(--text-color) 22%, transparent) !important;
+}
+
+.slider-item :deep(.ant-slider-track) {
+  background-color: var(--primary-color) !important;
+}
+
+.slider-item :deep(.ant-slider-handle::after) {
+  box-shadow: 0 0 0 2px var(--primary-color) !important;
 }
 
 .mt-2 {
@@ -1182,7 +1171,7 @@ const saveEditorConfig = async () => {
   width: 100%;
   height: 100%;
   border: 2px dashed rgba(255, 255, 255, 0.3);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.05);
   display: flex;
   flex-direction: column;
@@ -1190,19 +1179,23 @@ const saveEditorConfig = async () => {
   justify-content: center;
   color: var(--text-color);
   opacity: 0.9;
-  transition: all 0.2s;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease),
+    border-color var(--motion-duration-base) var(--motion-ease),
+    opacity var(--motion-duration-base) var(--motion-ease);
 }
 
 .default-bg-item:hover .default-bg-placeholder {
-  border-color: var(--primary-color, #1890ff);
-  background: rgba(24, 144, 255, 0.1);
+  border-color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 10%, transparent);
   opacity: 1;
-  color: var(--primary-color, #1890ff);
+  color: var(--primary-color);
 }
 
 .default-bg-item.active .default-bg-placeholder {
   border-color: transparent;
-  color: var(--primary-color, #1890ff);
+  color: var(--primary-color);
 }
 
 /* Custom Upload Section */
@@ -1211,7 +1204,7 @@ const saveEditorConfig = async () => {
 }
 
 .custom-upload-label {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
   opacity: 0.7;
   margin-bottom: 8px;

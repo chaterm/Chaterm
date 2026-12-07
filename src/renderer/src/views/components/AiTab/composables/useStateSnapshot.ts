@@ -33,7 +33,8 @@ export function useStateSnapshot(emit: (event: 'state-changed', ...args: any[]) 
           isExecutingCommand: tab.session.isExecutingCommand,
           showRetryButton: tab.session.showRetryButton,
           shouldStickToBottom: tab.session.shouldStickToBottom,
-          messageQueue: [...tab.session.messageQueue]
+          messageQueue: [...tab.session.messageQueue],
+          backgroundCommands: [...tab.session.backgroundCommands]
         }
       }))
     }
@@ -74,7 +75,8 @@ export function useStateSnapshot(emit: (event: 'state-changed', ...args: any[]) 
             lastPartialMessage: null,
             lastStateChatermMessages: null,
             shouldStickToBottom: savedTab.session.shouldStickToBottom ?? true,
-            messageQueue: savedTab.session.messageQueue ? [...savedTab.session.messageQueue] : []
+            messageQueue: savedTab.session.messageQueue ? [...savedTab.session.messageQueue] : [],
+            backgroundCommands: savedTab.session.backgroundCommands ? [...savedTab.session.backgroundCommands] : []
           }
         }))
       }

@@ -14,6 +14,7 @@ import { isEnterpriseDeployEnabled as isEnterpriseDeployEnabledFromEdition } fro
 interface ModelSelectOption {
   label: string
   value: string
+  apiProvider?: string
 }
 
 export interface ModelOption {
@@ -526,7 +527,8 @@ export const useModelConfiguration = createGlobalState(() => {
         .filter((item) => item.checked && item.type !== 'rerank' && !lockedSet.has(item.name))
         .map((item) => ({
           label: item.name,
-          value: item.name
+          value: item.name,
+          apiProvider: item.apiProvider
         }))
 
       const availableModelNames = AgentAiModelsOptions.value.map((option) => option.value)

@@ -181,7 +181,7 @@ onUnmounted(() => {
 .user-username {
   color: var(--text-color-secondary);
   font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 
 .footer-section {
@@ -197,7 +197,7 @@ onUnmounted(() => {
 
 .timer-text {
   color: var(--text-color-secondary-light);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .action-section {
@@ -212,7 +212,7 @@ onUnmounted(() => {
   max-width: 120px;
   min-width: 100px;
   height: 36px;
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: 500;
 }
 
@@ -225,7 +225,7 @@ onUnmounted(() => {
 
 .error-text {
   color: var(--color-error, #ff4d4f);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 /* Mobile responsive */
@@ -235,7 +235,7 @@ onUnmounted(() => {
   }
 
   .timer-text {
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
   }
 }
 </style>
@@ -244,7 +244,6 @@ onUnmounted(() => {
 /* Global styles for AntD modal theming */
 .user-selection-modal .ant-modal-content {
   background-color: var(--bg-color-secondary) !important;
-  color: var(--text-color) !important;
   border: 1px solid var(--border-color-light) !important;
 }
 
@@ -255,7 +254,6 @@ onUnmounted(() => {
 }
 
 .user-selection-modal .ant-modal-title {
-  color: var(--text-color) !important;
   font-size: 15px;
   font-weight: 500;
 }
@@ -275,7 +273,7 @@ onUnmounted(() => {
   color: var(--text-color) !important;
   border-bottom: 1px solid var(--border-color-light) !important;
   font-weight: 500;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   padding: 10px 12px;
 }
 
@@ -284,7 +282,7 @@ onUnmounted(() => {
   color: var(--text-color) !important;
   border-bottom: 1px solid var(--border-color-light) !important;
   padding: 10px 12px;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 
 .user-selection-modal .user-table .ant-table-tbody > tr:hover > td {
@@ -292,11 +290,11 @@ onUnmounted(() => {
 }
 
 .user-selection-modal .user-table .ant-table-tbody > tr.ant-table-row-selected > td {
-  background-color: var(--bg-color-active, rgba(24, 144, 255, 0.08)) !important;
+  background-color: var(--bg-color-active, color-mix(in srgb, var(--primary-color) 8%, transparent)) !important;
 }
 
 .user-selection-modal .user-table .ant-table-tbody > tr.ant-table-row-selected:hover > td {
-  background-color: var(--bg-color-active-hover, rgba(24, 144, 255, 0.12)) !important;
+  background-color: var(--bg-color-active-hover, color-mix(in srgb, var(--primary-color) 12%, transparent)) !important;
 }
 
 .user-selection-modal .user-table .ant-radio-wrapper {
@@ -309,17 +307,20 @@ onUnmounted(() => {
 }
 
 .user-selection-modal .user-table .ant-radio-checked .ant-radio-inner {
-  border-color: var(--color-primary, #1890ff) !important;
+  border-color: var(--color-primary, var(--primary-color)) !important;
 }
 
 .user-selection-modal .user-table .ant-radio-inner::after {
-  background-color: var(--color-primary, #1890ff) !important;
+  background-color: var(--color-primary, var(--primary-color)) !important;
 }
 
 /* Button theming */
 .user-selection-modal .ant-btn {
-  border-radius: 6px;
-  transition: all 0.3s ease;
+  border-radius: var(--radius-md);
+  transition:
+    color var(--motion-duration-slow) var(--motion-ease),
+    background-color var(--motion-duration-slow) var(--motion-ease),
+    border-color var(--motion-duration-slow) var(--motion-ease);
 }
 
 .user-selection-modal .ant-btn-default {
@@ -330,8 +331,8 @@ onUnmounted(() => {
 
 .user-selection-modal .ant-btn-default:hover {
   background-color: rgba(0, 0, 0, 0.06) !important;
-  border-color: var(--color-primary, #1890ff) !important;
-  color: var(--color-primary, #1890ff) !important;
+  border-color: var(--color-primary, var(--primary-color)) !important;
+  color: var(--color-primary, var(--primary-color)) !important;
 }
 
 /* Dark theme support for cancel button */
@@ -344,13 +345,13 @@ onUnmounted(() => {
 
 .theme-dark .user-selection-modal .ant-btn-default:hover {
   background-color: #5a5a5a !important;
-  border-color: var(--color-primary, #40a9ff) !important;
+  border-color: var(--color-primary, var(--primary-color-hover)) !important;
   color: var(--color-primary, #69c0ff) !important;
 }
 
 .user-selection-modal .ant-btn-primary {
-  background-color: var(--color-primary, #1890ff) !important;
-  border-color: var(--color-primary, #1890ff) !important;
+  background-color: var(--color-primary, var(--primary-color)) !important;
+  border-color: var(--color-primary, var(--primary-color)) !important;
 }
 
 .user-selection-modal .ant-btn-primary:hover:not(:disabled) {

@@ -4,19 +4,6 @@
       <span class="panel_title">{{ t('common.management') }}</span>
     </div>
 
-    <div class="search_box">
-      <a-input
-        v-model:value="searchValue"
-        class="transparent-Input"
-        :placeholder="$t('common.search')"
-        allow-clear
-      >
-        <template #suffix>
-          <search-outlined />
-        </template>
-      </a-input>
-    </div>
-
     <div class="list_container">
       <a-menu
         v-model:selected-keys="selectedKeys"
@@ -26,7 +13,7 @@
         @select="handleSelect"
       >
         <a-menu-item
-          v-for="item in filteredList"
+          v-for="item in list"
           :key="item.key"
           class="assets_item"
         >
@@ -67,7 +54,6 @@
 </template>
 
 <script setup lang="ts">
-import { SearchOutlined } from '@ant-design/icons-vue'
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import i18n from '@/locales'
 import keyIcon from '@/assets/menu/key.svg'
@@ -77,7 +63,6 @@ import { getActualTheme, addSystemThemeListener } from '@/utils/themeUtils'
 
 const { t } = i18n.global
 const emit = defineEmits(['open-user-tab'])
-const searchValue = ref('')
 const selectedKeys = ref<string[]>([])
 const configStore = userConfigStore()
 const updateActualTheme = () => {
@@ -136,12 +121,6 @@ const list = computed<AssetsMenuItem[]>(() => {
   ]
 })
 
-const filteredList = computed(() => {
-  if (!searchValue.value) return list.value
-  const query = searchValue.value.toLowerCase().trim()
-  return list.value.filter((item) => item.name.toLowerCase().includes(query) || item.description.toLowerCase().includes(query))
-})
-
 const handleSelect = (item: { key: string }) => {
   const menuItem = list.value.find((i) => i.key === item.key)
   if (menuItem) {
@@ -194,31 +173,9 @@ onBeforeUnmount(() => {
 }
 
 .panel_title {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: 600;
   color: var(--text-color);
-}
-
-.search_box {
-  padding: 0 12px 10px 12px;
-  flex-shrink: 0;
-}
-
-.transparent-Input {
-  background-color: var(--bg-color-secondary) !important;
-  border: 1px solid var(--border-color) !important;
-
-  :deep(.ant-input) {
-    background-color: var(--bg-color-secondary) !important;
-    color: var(--text-color) !important;
-    &::placeholder {
-      color: var(--text-color-tertiary) !important;
-    }
-  }
-
-  :deep(.ant-input-suffix) {
-    color: var(--text-color-tertiary) !important;
-  }
 }
 
 .list_container {
@@ -236,8 +193,10 @@ onBeforeUnmount(() => {
     padding: 0 !important;
     height: auto;
     line-height: normal;
-    border-radius: 8px;
-    transition: all 0.2s ease;
+    border-radius: var(--radius-lg);
+    transition:
+      color var(--motion-duration-base) var(--motion-ease),
+      background-color var(--motion-duration-base) var(--motion-ease);
 
     &:hover {
       background-color: var(--hover-bg-color);
@@ -269,7 +228,7 @@ onBeforeUnmount(() => {
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background-color: var(--bg-color-secondary);
 
     img {
@@ -294,7 +253,7 @@ onBeforeUnmount(() => {
   }
 
   .item_name {
-    font-size: 14px;
+    font-size: var(--font-size-md);
     font-weight: 500;
     color: var(--text-color);
     white-space: nowrap;
@@ -303,7 +262,7 @@ onBeforeUnmount(() => {
   }
 
   .item_desc {
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color-tertiary);
     white-space: nowrap;
     overflow: hidden;

@@ -396,7 +396,7 @@ onUnmounted(() => {
     flex-shrink: 0;
     overflow: hidden;
     .vs-title {
-      font-size: 14px;
+      font-size: var(--font-size-md);
       font-weight: 600;
       color: var(--ant-text-color);
     }
@@ -409,17 +409,6 @@ onUnmounted(() => {
     padding: 4px;
 
     .transparent-Input {
-      background-color: var(--bg-color-secondary) !important;
-      border: 1px solid var(--border-color) !important;
-
-      :deep(.ant-input) {
-        background-color: var(--bg-color-secondary) !important;
-        color: var(--text-color) !important;
-        &::placeholder {
-          color: var(--text-color-tertiary) !important;
-        }
-      }
-
       :deep(.ant-input-suffix) {
         color: var(--text-color-tertiary) !important;
       }
@@ -431,8 +420,8 @@ onUnmounted(() => {
       color: var(--text-color) !important;
 
       &:hover {
-        color: #1890ff !important;
-        border-color: #1890ff !important;
+        color: var(--primary-color) !important;
+        border-color: var(--primary-color) !important;
       }
     }
   }
@@ -451,7 +440,7 @@ onUnmounted(() => {
   align-items: center;
 }
 .vs-title {
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   font-weight: bold;
   text-transform: uppercase;
 }
@@ -466,7 +455,7 @@ onUnmounted(() => {
 
   /* Scrollbar styles */
   &::-webkit-scrollbar {
-    width: 6px;
+    width: var(--scrollbar-size);
   }
 
   &::-webkit-scrollbar-track {
@@ -475,7 +464,7 @@ onUnmounted(() => {
 
   &::-webkit-scrollbar-thumb {
     background-color: var(--border-color-light);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
   }
 
   &::-webkit-scrollbar-thumb:hover {
@@ -511,8 +500,8 @@ onUnmounted(() => {
 
   // Enhanced selection state for right-clicked hosts
   .ant-tree-node-selected .title-with-icon {
-    border: 1px solid #1890ff !important;
-    // border-radius: 4px !important;
+    border: 1px solid var(--primary-color) !important;
+    // border-radius: var(--radius-sm) !important;
     // box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2) !important;
   }
 
@@ -546,9 +535,12 @@ onUnmounted(() => {
     min-width: 0;
     overflow: hidden;
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     padding: 2px 4px;
-    transition: all 0.2s ease;
+    transition:
+      color var(--motion-duration-base) var(--motion-ease),
+      background-color var(--motion-duration-base) var(--motion-ease),
+      border-color var(--motion-duration-base) var(--motion-ease);
     border: 1px solid transparent;
 
     &:hover {
@@ -559,12 +551,12 @@ onUnmounted(() => {
     &.selected {
       // border: 1px solid #1890ff !important;
       // box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2) !important;
-      color: #1890ff !important;
+      color: var(--primary-color) !important;
     }
 
     .computer-icon {
       margin-right: 6px;
-      font-size: 14px;
+      font-size: var(--font-size-md);
       color: var(--text-color);
       flex-shrink: 0;
     }
@@ -592,9 +584,9 @@ onUnmounted(() => {
     display: none;
     cursor: pointer;
     color: var(--text-color-tertiary);
-    font-size: 14px;
+    font-size: var(--font-size-md);
     &:hover {
-      color: #1890ff;
+      color: var(--primary-color);
     }
   }
 
@@ -606,30 +598,33 @@ onUnmounted(() => {
     background-color: var(--bg-color) !important;
     border-color: var(--bg-color) !important;
     color: var(--text-color-tertiary) !important;
-    transition: all 0.2s ease !important;
+    transition:
+      color var(--motion-duration-base) var(--motion-ease),
+      background-color var(--motion-duration-base) var(--motion-ease),
+      border-color var(--motion-duration-base) var(--motion-ease) !important;
 
     &:hover {
-      background-color: #1890ff !important;
-      border-color: #1890ff !important;
+      background-color: var(--primary-color) !important;
+      border-color: var(--primary-color) !important;
       color: #ffffff !important;
     }
 
     &:focus {
-      background-color: #1890ff !important;
-      border-color: #1890ff !important;
+      background-color: var(--primary-color) !important;
+      border-color: var(--primary-color) !important;
       color: #ffffff !important;
     }
 
     &:active {
-      background-color: #096dd9 !important;
-      border-color: #096dd9 !important;
+      background-color: var(--primary-color-active) !important;
+      border-color: var(--primary-color-active) !important;
       color: #ffffff !important;
     }
   }
 
   .comment-text {
     color: var(--text-color-tertiary);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     opacity: 0.8;
     flex: 0 1 auto;
     min-width: 0;
@@ -649,19 +644,12 @@ onUnmounted(() => {
     max-width: 200px;
 
     .ant-input {
-      background-color: var(--bg-color-secondary);
-      border-color: var(--border-color);
-      color: var(--text-color);
       flex: 1;
       min-width: 60px;
       max-width: 120px;
       height: 24px;
       padding: 0 4px;
-      font-size: 12px;
-
-      &::placeholder {
-        color: var(--text-color-tertiary) !important;
-      }
+      font-size: var(--font-size-xs);
     }
 
     .confirm-icon {
@@ -670,12 +658,12 @@ onUnmounted(() => {
       justify-content: center;
       margin-left: 2px;
       cursor: pointer;
-      color: #52c41a;
+      color: var(--success-color);
       min-width: 14px;
       height: 24px;
       flex-shrink: 0;
       &:hover {
-        color: #73d13d;
+        color: color-mix(in srgb, var(--success-color) 80%, white);
       }
     }
 
@@ -685,12 +673,12 @@ onUnmounted(() => {
       justify-content: center;
       margin-left: 2px;
       cursor: pointer;
-      color: #ff4d4f;
+      color: var(--error-color);
       min-width: 14px;
       height: 24px;
       flex-shrink: 0;
       &:hover {
-        color: #ff7875;
+        color: color-mix(in srgb, var(--error-color) 80%, white);
       }
     }
   }
@@ -698,7 +686,7 @@ onUnmounted(() => {
 
 .child-count {
   color: var(--text-color-tertiary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   margin-left: 4px;
   opacity: 0.8;
 }
@@ -710,17 +698,10 @@ onUnmounted(() => {
   width: 100%;
 
   .ant-input {
-    background-color: var(--bg-color-secondary);
-    border-color: var(--border-color);
-    color: var(--text-color);
     flex: 1;
     min-width: 50px;
     height: 24px;
     padding: 0 4px;
-
-    &::placeholder {
-      color: var(--text-color-tertiary) !important;
-    }
   }
 
   .confirm-icon {
@@ -729,17 +710,17 @@ onUnmounted(() => {
     justify-content: center;
     margin-left: 10px;
     cursor: pointer;
-    color: #1890ff;
+    color: var(--primary-color);
     min-width: 10px;
     height: 24px;
     flex-shrink: 0;
     &:hover {
-      color: #40a9ff;
+      color: var(--primary-color-hover);
     }
   }
 }
 .workspace-button {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   height: 30px;
   display: flex;
   align-items: center;
@@ -767,8 +748,8 @@ onUnmounted(() => {
 }
 .top-icon {
   &:hover {
-    color: #52c41a;
-    transition: color 0.3s;
+    color: var(--success-color);
+    transition: color var(--motion-duration-slow) var(--motion-ease);
   }
 }
 :deep(.ant-card) {
@@ -776,42 +757,10 @@ onUnmounted(() => {
   border: 1px solid var(--border-color);
 }
 
-:global(.ant-select-dropdown) {
-  background-color: var(--bg-color-secondary) !important;
-  border-color: var(--border-color) !important;
-}
-:global(.ant-select-dropdown .ant-select-item) {
-  color: var(--text-color-secondary) !important;
-}
-:global(.ant-select-item-option-selected:not(.ant-select-item-option-disabled)) {
-  background-color: var(--hover-bg-color) !important;
-  color: var(--text-color) !important;
-}
-:global(.ant-select-item-option-active:not(.ant-select-item-option-disabled)) {
-  background-color: var(--hover-bg-color) !important;
-}
 .manage {
   display: flex;
   gap: 10px;
-  :deep(.ant-input-affix-wrapper) {
-    background-color: transparent;
-    border-color: var(--border-color);
-    box-shadow: none;
-  }
 }
-.transparent-Input {
-  background-color: transparent;
-  color: var(--text-color);
-
-  :deep(.ant-input) {
-    background-color: transparent;
-    color: var(--text-color);
-    &::placeholder {
-      color: var(--text-color-tertiary);
-    }
-  }
-}
-
 :deep(.css-dev-only-do-not-override-1p3hq3p.ant-btn-primary.ant-btn-background-ghost) {
   border-color: transparent !important;
 }
@@ -854,13 +803,16 @@ onUnmounted(() => {
     flex: 1;
     background-color: var(--bg-color);
     border: none;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     margin: 0 2px;
     padding: 6px 16px;
     color: var(--text-color-secondary);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition:
+      color var(--motion-duration-slow) var(--motion-ease),
+      background-color var(--motion-duration-slow) var(--motion-ease),
+      border-color var(--motion-duration-slow) var(--motion-ease);
     text-align: center;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     font-weight: 400;
     position: relative;
     overflow: hidden;
@@ -880,14 +832,14 @@ onUnmounted(() => {
   }
 
   :deep(.ant-tabs-tab-active) {
-    background-color: rgba(24, 144, 255, 0.1);
+    background-color: color-mix(in srgb, var(--primary-color) 10%, transparent);
     border: none;
-    color: #1890ff;
+    color: var(--primary-color);
     font-weight: 500;
 
     &:hover {
-      background-color: rgba(24, 144, 255, 0.15);
-      color: #1890ff;
+      background-color: color-mix(in srgb, var(--primary-color) 15%, transparent);
+      color: var(--primary-color);
     }
   }
 
@@ -909,8 +861,8 @@ onUnmounted(() => {
 .context-menu {
   background: var(--bg-color-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 4px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
   padding: 2px 0;
   min-width: 140px;
   z-index: 9999;
@@ -921,8 +873,8 @@ onUnmounted(() => {
     padding: 4px 8px;
     cursor: pointer;
     color: var(--text-color);
-    font-size: 12px;
-    transition: background-color 0.15s;
+    font-size: var(--font-size-xs);
+    transition: background-color var(--motion-duration-fast) var(--motion-ease);
     line-height: 1.4;
 
     &:hover {
@@ -931,7 +883,7 @@ onUnmounted(() => {
 
     .menu-icon {
       margin-right: 6px;
-      font-size: 12px;
+      font-size: var(--font-size-xs);
       width: 14px;
       text-align: center;
       flex-shrink: 0;
@@ -992,7 +944,7 @@ onUnmounted(() => {
   justify-content: center;
 }
 .vs-node-icon {
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   flex-shrink: 0;
 }
 .vs-toolbar-btn {
