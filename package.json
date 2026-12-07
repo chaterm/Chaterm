@@ -116,15 +116,30 @@
     "v-contextmenu": "^3.2.0",
     "vue-i18n": "^11.4.10",
     "zmodem.js": "^0.1.10",
-    "zod": "^3.24.2",
+    "zod": "^4.6.7",
     "zxcvbn": "^4.4.2"
   },
   "overrides": {
     "@babel/core": "^7.29.6",
+    "@electron/universal": {
+      "minimatch": "^11.0.10"
+    },
     "@xmldom/xmldom": "^0.8.13",
+    "app-builder-lib": {
+      "minimatch": "^11.0.10"
+    },
+    "editorconfig": {
+      "minimatch": "^11.0.10"
+    },
     "esbuild": "^0.28.1",
     "fast-xml-parser": "^5.7.0",
+    "filelist": {
+      "minimatch": "^5.1.9"
+    },
     "form-data": "^4.0.6",
+    "js-beautify": {
+      "glob": "^14.0.7"
+    },
     "js-cookie": "^3.0.7",
     "js-yaml": "^4.2.0",
     "qs": "^6.15.2",
@@ -149,10 +164,10 @@
     "@types/ssh2": "^1.15.6",
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-vue": "^6.0.10",
-    "@vitest/browser": "^4.1.11",
-    "@vitest/browser-playwright": "^4.1.2",
-    "@vitest/coverage-v8": "^4.1.2",
-    "@vitest/ui": "^4.0.15",
+    "@vitest/browser": "^4.1.12",
+    "@vitest/browser-playwright": "^4.1.12",
+    "@vitest/coverage-v8": "^4.1.12",
+    "@vitest/ui": "^4.1.12",
     "@vue/eslint-config-prettier": "^10.2.0",
     "@vue/eslint-config-typescript": "^14.9.0",
     "@vue/test-utils": "^2.5.1",
@@ -176,7 +191,7 @@
     "unplugin-vue-components": "^32.1.0",
     "uuid": "^14.0.0",
     "vite": "^7.3.5",
-    "vitest": "^4.0.16",
+    "vitest": "^4.1.12",
     "vitest-browser-vue": "^3.1.0",
     "vue": "^3.5.44",
     "vue-eslint-parser": "^10.4.1",
