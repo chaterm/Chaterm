@@ -2,12 +2,14 @@
   <div class="term_login">
     <div class="connetus">
       <a-dropdown overlay-class-name="app-region-no-drag">
-        <a
+        <button
           class="ant-dropdown-link"
-          @click.prevent
+          type="button"
+          :aria-label="$t('user.language')"
         >
           <GlobalOutlined />
-        </a>
+          <span>{{ currentLangName }}</span>
+        </button>
         <template #overlay>
           <a-menu @click="configLang">
             <a-menu-item
@@ -21,240 +23,231 @@
       <TitleBar variant="login" />
     </div>
     <div class="term_login_content">
-      <div>
-        <img
-          :src="brandingConfig.logoUrl"
-          class="logo"
-          alt=""
-        />
-      </div>
-      <div class="term_login_welcome">
+      <img
+        :src="brandingConfig.logoUrl"
+        class="logo"
+        alt=""
+      />
+      <h1 class="term_login_welcome">
         <span>{{ $t('login.welcome') }}</span>
-        <span style="color: #2a82e4; margin-left: 12px">{{ brandingConfig.displayName }}</span>
-      </div>
+        <span class="brand-name">{{ brandingConfig.displayName }}</span>
+      </h1>
       <div class="term_login_input">
         <template v-if="isDev">
           <!-- Login method switch -->
-          <div class="login-tabs">
-            <div
+          <div
+            class="login-tabs"
+            role="tablist"
+          >
+            <span
+              class="tab-indicator"
+              :style="tabIndicatorStyle"
+            ></span>
+            <button
+              v-for="tab in loginTabs"
+              :key="tab.key"
+              type="button"
+              role="tab"
               class="tab-item"
-              :class="{ active: activeTab === 'email' }"
-              @click="activeTab = 'email'"
+              :class="{ active: activeTab === tab.key }"
+              :aria-selected="activeTab === tab.key"
+              @click="activeTab = tab.key"
             >
-              {{ $t('login.emailLogin') }}
-            </div>
-            <div
-              v-if="isChineseEdition()"
-              class="tab-item"
-              :class="{ active: activeTab === 'mobile' }"
-              @click="activeTab = 'mobile'"
-            >
-              {{ $t('login.mobileLogin') }}
-            </div>
-            <div
-              class="tab-item"
-              :class="{ active: activeTab === 'account' }"
-              @click="activeTab = 'account'"
-            >
-              {{ $t('login.accountLogin') }}
-            </div>
+              {{ $t(tab.label) }}
+            </button>
           </div>
 
           <!-- Login form -->
           <form
+            ref="loginFormRef"
             class="login-form"
             @submit.prevent="handleLoginSubmit"
           >
             <!-- Account password login -->
             <div
               v-if="activeTab === 'account'"
-              class="form-content"
+              class="input-group"
             >
-              <div class="input-group">
-                <div class="input-field">
-                  <span class="input-icon">
-                    <UserOutlined />
-                  </span>
-                  <input
-                    v-model="accountForm.username"
-                    type="text"
-                    :placeholder="$t('login.pleaseInputUsername')"
-                    class="form-input"
-                  />
-                </div>
-                <div class="input-divider"></div>
-                <div class="input-field">
-                  <span class="input-icon">
-                    <LockOutlined />
-                  </span>
-                  <input
-                    v-model="accountForm.password"
-                    type="password"
-                    :placeholder="$t('login.pleaseInputPassword')"
-                    class="form-input"
-                  />
-                </div>
-                <div class="input-divider"></div>
+              <div class="input-field">
+                <span class="input-icon">
+                  <UserOutlined />
+                </span>
+                <input
+                  v-model="accountForm.username"
+                  type="text"
+                  autocomplete="username"
+                  :placeholder="$t('login.pleaseInputUsername')"
+                  class="form-input"
+                />
               </div>
-
-              <button
-                class="login-btn primary"
-                type="submit"
-                :disabled="loading"
-              >
-                <span
-                  v-if="loading"
-                  class="loading-spinner"
-                ></span>
-                {{ loading ? $t('login.loggingIn') : $t('login.login') }}
-              </button>
+              <div class="input-field">
+                <span class="input-icon">
+                  <LockOutlined />
+                </span>
+                <input
+                  v-model="accountForm.password"
+                  :type="showPassword ? 'text' : 'password'"
+                  autocomplete="current-password"
+                  :placeholder="$t('login.pleaseInputPassword')"
+                  class="form-input"
+                />
+                <button
+                  class="password-toggle"
+                  type="button"
+                  :aria-label="showPassword ? $t('login.hidePassword') : $t('login.showPassword')"
+                  @click="showPassword = !showPassword"
+                >
+                  <EyeOutlined v-if="showPassword" />
+                  <EyeInvisibleOutlined v-else />
+                </button>
+              </div>
             </div>
 
             <!-- Email verification code login -->
             <div
               v-if="activeTab === 'email'"
-              class="form-content"
+              class="input-group"
             >
-              <div class="input-group">
-                <div class="input-field">
-                  <span class="input-icon">
-                    <MailOutlined />
-                  </span>
-                  <input
-                    v-model="emailForm.email"
-                    type="email"
-                    :placeholder="$t('login.pleaseInputEmail')"
-                    class="form-input"
-                  />
-                </div>
-                <div class="input-divider"></div>
-                <div class="input-field">
-                  <span class="input-icon">
-                    <SafetyOutlined />
-                  </span>
-                  <input
-                    v-model="emailForm.code"
-                    type="text"
-                    :placeholder="$t('login.pleaseInputCode')"
-                    class="form-input"
-                  />
-                  <button
-                    class="code-btn"
-                    type="button"
-                    :disabled="codeSending || countdown > 0"
-                    @click="sendCode"
-                  >
-                    {{ countdown > 0 ? `${countdown}s` : $t('login.getCode') }}
-                  </button>
-                </div>
-                <div class="input-divider"></div>
+              <div class="input-field">
+                <span class="input-icon">
+                  <MailOutlined />
+                </span>
+                <input
+                  v-model="emailForm.email"
+                  type="email"
+                  autocomplete="email"
+                  :placeholder="$t('login.pleaseInputEmail')"
+                  class="form-input"
+                />
               </div>
-
-              <button
-                class="login-btn primary"
-                type="submit"
-                :disabled="loading"
-              >
-                <span
-                  v-if="loading"
-                  class="loading-spinner"
-                ></span>
-                {{ loading ? $t('login.loggingIn') : $t('login.login') }}
-              </button>
+              <div class="input-field">
+                <span class="input-icon">
+                  <SafetyOutlined />
+                </span>
+                <input
+                  v-model="emailForm.code"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  :placeholder="$t('login.pleaseInputCode')"
+                  class="form-input"
+                />
+                <button
+                  class="code-btn"
+                  type="button"
+                  :disabled="codeSending || countdown > 0"
+                  @click="sendCode"
+                >
+                  {{ countdown > 0 ? formatCountdown(countdown) : $t('login.getCode') }}
+                </button>
+              </div>
             </div>
 
             <!-- Mobile verification code login -->
             <div
               v-if="isChineseEdition() && activeTab === 'mobile'"
-              class="form-content"
+              class="input-group"
             >
-              <div class="input-group">
-                <div class="input-field">
-                  <span class="input-icon">
-                    <MobileOutlined />
-                  </span>
-                  <span class="mobile-prefix">+86</span>
-                  <input
-                    v-model="mobileForm.mobile"
-                    type="tel"
-                    :placeholder="$t('login.pleaseInputMobile')"
-                    class="form-input mobile-input"
-                  />
-                </div>
-                <div class="input-divider"></div>
-                <div class="input-field">
-                  <span class="input-icon">
-                    <SafetyOutlined />
-                  </span>
-                  <input
-                    v-model="mobileForm.code"
-                    type="text"
-                    :placeholder="$t('login.pleaseInputCode')"
-                    class="form-input"
-                  />
-                  <button
-                    class="code-btn"
-                    type="button"
-                    :disabled="mobileCodeSending || mobileCountdown > 0"
-                    @click="sendMobileCode"
-                  >
-                    {{ mobileCountdown > 0 ? `${mobileCountdown}s` : $t('login.getCode') }}
-                  </button>
-                </div>
-                <div class="input-divider"></div>
+              <div class="input-field">
+                <span class="input-icon">
+                  <MobileOutlined />
+                </span>
+                <span class="mobile-prefix">+86</span>
+                <input
+                  v-model="mobileForm.mobile"
+                  type="tel"
+                  autocomplete="tel-national"
+                  :placeholder="$t('login.pleaseInputMobile')"
+                  class="form-input"
+                />
               </div>
-
-              <button
-                class="login-btn primary"
-                type="submit"
-                :disabled="loading"
-              >
-                <span
-                  v-if="loading"
-                  class="loading-spinner"
-                ></span>
-                {{ loading ? $t('login.loggingIn') : $t('login.login') }}
-              </button>
+              <div class="input-field">
+                <span class="input-icon">
+                  <SafetyOutlined />
+                </span>
+                <input
+                  v-model="mobileForm.code"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  :placeholder="$t('login.pleaseInputCode')"
+                  class="form-input"
+                />
+                <button
+                  class="code-btn"
+                  type="button"
+                  :disabled="mobileCodeSending || mobileCountdown > 0"
+                  @click="sendMobileCode"
+                >
+                  {{ mobileCountdown > 0 ? formatCountdown(mobileCountdown) : $t('login.getCode') }}
+                </button>
+              </div>
             </div>
 
-            <div class="skip-login">
-              {{ $t('login.skip') }}
-              <a
-                class="skip-link"
-                @click="skipLogin"
-                >{{ $t('login.skipLogin') }}</a
-              >
-            </div>
+            <button
+              class="login-btn"
+              type="submit"
+              :disabled="loading"
+            >
+              <span
+                v-if="loading"
+                class="loading-spinner"
+              ></span>
+              {{ loading ? $t('login.loggingIn') : $t('login.login') }}
+            </button>
           </form>
         </template>
         <template v-else>
-          <a-form
-            name="login"
-            :label-col="{ span: 0 }"
-            :wrapper-col="{ span: 24 }"
-            autocomplete="off"
+          <!-- The browser has the login page open; wait for its callback -->
+          <div
+            v-if="externalLoginPending"
+            class="external-pending"
           >
-            <a-form-item>
-              <a-button
-                class="login-button"
-                type="primary"
-                html-type="submit"
-                :loading="externalLoginLoading"
+            <span class="loading-spinner"></span>
+            <div class="pending-title">{{ $t('login.waitingForBrowser') }}</div>
+            <div class="pending-hint">{{ $t('login.waitingForBrowserHint') }}</div>
+            <div class="pending-actions">
+              <button
+                class="text-btn reopen-btn"
+                type="button"
+                :disabled="externalLoginLoading"
                 @click="handleExternalLogin"
               >
-                {{ $t('login.login') }}
-              </a-button>
-            </a-form-item>
-            <div class="skip-login">
-              {{ $t('login.skip') }}
-              <a
-                class="skip-link"
-                @click="skipLogin"
-                >{{ $t('login.skipLogin') }}</a
+                {{ $t('login.reopenBrowser') }}
+              </button>
+              <button
+                class="text-btn cancel-btn"
+                type="button"
+                @click="externalLoginPending = false"
               >
+                {{ $t('login.cancelLogin') }}
+              </button>
             </div>
-          </a-form>
+          </div>
+          <button
+            v-else
+            class="login-btn external-login-btn"
+            type="button"
+            :disabled="externalLoginLoading"
+            @click="handleExternalLogin"
+          >
+            <span
+              v-if="externalLoginLoading"
+              class="loading-spinner"
+            ></span>
+            {{ $t('login.login') }}
+          </button>
         </template>
+        <div class="skip-login">
+          {{ $t('login.skip') }}
+          <button
+            class="skip-link"
+            type="button"
+            @click="skipLogin"
+          >
+            {{ $t('login.skipLogin') }}
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -263,8 +256,17 @@
 <script setup lang="ts">
 import { removeToken } from '@/utils/permission'
 import { useRouter } from 'vue-router'
-import { ref, onMounted, nextTick, onBeforeUnmount, reactive } from 'vue'
-import { GlobalOutlined, MailOutlined, SafetyOutlined, UserOutlined, LockOutlined, MobileOutlined } from '@ant-design/icons-vue'
+import { ref, computed, watch, onMounted, nextTick, onBeforeUnmount, reactive } from 'vue'
+import {
+  GlobalOutlined,
+  MailOutlined,
+  SafetyOutlined,
+  UserOutlined,
+  LockOutlined,
+  MobileOutlined,
+  EyeOutlined,
+  EyeInvisibleOutlined
+} from '@ant-design/icons-vue'
 import type { MenuProps } from 'ant-design-vue'
 import { setUserInfo } from '@/utils/permission'
 import { message } from 'ant-design-vue'
@@ -286,6 +288,10 @@ const brandingConfig = ref(getDefaultBrandingConfig())
 const isDev = ref(false)
 const loading = ref(false)
 const externalLoginLoading = ref(false)
+// True from the moment the browser is opened until its callback arrives or the user cancels.
+const externalLoginPending = ref(false)
+const showPassword = ref(false)
+const loginFormRef = ref<HTMLFormElement | null>(null)
 const codeSending = ref(false)
 const countdown = ref(0)
 const activeTab = ref('account') // default
@@ -305,6 +311,53 @@ const accountForm = reactive({
 const mobileCodeSending = ref(false)
 const mobileCountdown = ref(0)
 const EXTERNAL_LOGIN_TIMESTAMP_TTL_MS = 5 * 60 * 1000
+const CODE_RESEND_SECONDS = 300
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const currentLangName = computed(() => config.LANG.find((item) => item.value === locale.value)?.name)
+
+// The default tab comes first.
+const loginTabs = computed(() => [
+  { key: 'account', label: 'login.accountLogin' },
+  { key: 'email', label: 'login.emailLogin' },
+  ...(isChineseEdition() ? [{ key: 'mobile', label: 'login.mobileLogin' }] : [])
+])
+
+const tabIndicatorStyle = computed(() => {
+  const tabs = loginTabs.value
+  const index = Math.max(
+    0,
+    tabs.findIndex((tab) => tab.key === activeTab.value)
+  )
+  return {
+    width: `calc((100% - 6px) / ${tabs.length})`,
+    transform: `translateX(${index * 100}%)`
+  }
+})
+
+const focusFormInput = async (selector: string) => {
+  await nextTick()
+  loginFormRef.value?.querySelector<HTMLInputElement>(selector)?.focus()
+}
+
+// Put the caret in the first field whenever a form appears.
+watch([isDev, activeTab], () => focusFormInput('input'))
+
+const countdownTimers = new Set<ReturnType<typeof setInterval>>()
+
+const startCountdown = (remaining: { value: number }) => {
+  remaining.value = CODE_RESEND_SECONDS
+  const timer = setInterval(() => {
+    remaining.value--
+    if (remaining.value <= 0) {
+      clearInterval(timer)
+      countdownTimers.delete(timer)
+    }
+  }, 1000)
+  countdownTimers.add(timer)
+}
+
+const formatCountdown = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 
 const normalizeExternalLoginTimestamp = (value: unknown): number | null => {
   if (typeof value !== 'string' && typeof value !== 'number') {
@@ -393,17 +446,16 @@ const sendCode = async () => {
     message.error(t('login.pleaseInputEmail'))
     return
   }
+  if (!EMAIL_PATTERN.test(emailForm.email)) {
+    message.error(t('login.invalidEmail'))
+    return
+  }
   try {
     codeSending.value = true
     await sendEmailCode({ email: emailForm.email })
     message.success(t('login.codeSent'))
-    countdown.value = 300
-    const timer = setInterval(() => {
-      countdown.value--
-      if (countdown.value <= 0) {
-        clearInterval(timer)
-      }
-    }, 1000)
+    startCountdown(countdown)
+    focusFormInput('input[autocomplete="one-time-code"]')
   } catch (err) {
     message.error(t('login.codeSendFailed'))
   } finally {
@@ -514,13 +566,8 @@ const sendMobileCode = async () => {
     mobileCodeSending.value = true
     await sendMobileCodeApi({ mobile: mobileForm.mobile })
     message.success(t('login.codeSent'))
-    mobileCountdown.value = 300
-    const timer = setInterval(() => {
-      mobileCountdown.value--
-      if (mobileCountdown.value <= 0) {
-        clearInterval(timer)
-      }
-    }, 1000)
+    startCountdown(mobileCountdown)
+    focusFormInput('input[autocomplete="one-time-code"]')
   } catch (err: any) {
     message.error(err?.response?.data?.message || err?.message || t('login.loginFailed'))
   } finally {
@@ -630,7 +677,11 @@ const handleExternalLogin = async () => {
   try {
     externalLoginLoading.value = true
     const api = window.api as any
-    await api.openExternalLogin()
+    const result = await api.openExternalLogin()
+    if (result?.success === false) {
+      throw new Error(result.error || 'Failed to open external login page')
+    }
+    externalLoginPending.value = true
   } catch (err) {
     logger.error('Start external login failed', { error: err })
     message.error(t('login.externalLoginFailed'))
@@ -680,6 +731,8 @@ onMounted(async () => {
           const dbResult = await api.initUserDatabase({ uid: userInfo.uid })
           if (!dbResult.success) {
             logger.error('Database initialization failed', { error: dbResult.error })
+            externalLoginPending.value = false
+            message.error(t('login.databaseInitFailed'))
             await captureButtonClick(LoginFunnelEvents.LOGIN_FAILED, {
               method: method,
               failure_reason: LoginFailureReasons.DATABASE_ERROR,
@@ -709,6 +762,7 @@ onMounted(async () => {
           hasTimestamp: Boolean(timestamp),
           hasSign: Boolean(sign)
         })
+        externalLoginPending.value = false
         message.error(t('login.loginProcessFailed'))
         await captureButtonClick(LoginFunnelEvents.LOGIN_FAILED, {
           method: method,
@@ -728,6 +782,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  countdownTimers.forEach((timer) => clearInterval(timer))
   if (!isDev.value) {
     const ipcRenderer = (window as any).electron?.ipcRenderer
     ipcRenderer?.removeAllListeners('external-login-success')
@@ -741,62 +796,74 @@ onBeforeUnmount(() => {
 
 <style lang="less" scoped>
 .term_login {
+  // The login page always sits on the dark background image, whatever theme is
+  // active, so its text and surface colors are fixed here instead of following
+  // the theme. Only the accent comes from the theme.
+  --login-text: rgba(255, 255, 255, 0.92);
+  --login-text-secondary: rgba(255, 255, 255, 0.64);
+  --login-text-tertiary: rgba(255, 255, 255, 0.4);
+  --login-border: rgba(255, 255, 255, 0.1);
+  --login-field-bg: rgba(255, 255, 255, 0.06);
+  --login-field-hover-bg: rgba(255, 255, 255, 0.1);
+  --login-accent-ring: color-mix(in srgb, var(--primary-color) 28%, transparent);
+
   position: relative;
   width: 100%;
   height: 100%;
-  background: url(@/assets/img/loginBg.png);
-  background-repeat: no-repeat;
-  background-position: center;
-  background-attachment: fixed;
-  background-size: cover;
+  // Average color of the image, shown until the image has decoded.
+  background: #040822 url(@/assets/img/loginBg.webp) no-repeat center / cover;
   display: flex;
   align-items: center;
   justify-content: center;
   -webkit-app-region: drag;
 
   .term_login_content {
-    width: 430px;
-    height: 480px;
-    background: transparent;
+    width: 400px;
+    padding: 40px 40px 28px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    background: rgba(12, 16, 32, 0.55);
+    border: 1px solid var(--login-border);
+    border-radius: var(--radius-xl);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(24px) saturate(140%);
+    animation: login-enter 0.4s var(--motion-ease) both;
     -webkit-app-region: no-drag;
   }
 
-  .logo {
-    width: 100px;
-    height: 100px;
+  // The card's children follow the card in, one after another.
+  .logo,
+  .term_login_welcome,
+  .term_login_input {
+    animation: login-enter 0.4s var(--motion-ease) both;
+  }
 
-    &:hover {
-      transform: scale(1.05);
-      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.3));
+  .logo {
+    width: 72px;
+    height: 72px;
+    animation-delay: 0.08s;
+  }
+
+  .term_login_welcome {
+    margin: 20px 0 0;
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 32px;
+    white-space: nowrap;
+    color: var(--login-text-secondary);
+    animation-delay: 0.14s;
+
+    .brand-name {
+      margin-left: 8px;
+      color: var(--login-text);
     }
   }
 
-  .login-button {
-    margin-top: 20px;
-    margin-left: 50%;
-    transform: translateX(-50%);
-    border-radius: 6px;
-    width: 220px;
-    height: 36px;
-    font-size: 16px;
-    border: none;
-    transition: all 0.3s ease;
-    box-shadow: 0 2px 8px rgba(42, 130, 228, 0.3);
-
-    &:hover {
-      background-color: #1677ff;
-      transform: translateX(-50%) translateY(-2px);
-      box-shadow: 0 4px 12px rgba(42, 130, 228, 0.4);
-    }
-
-    &:active {
-      transform: translateX(-50%) translateY(0);
-      box-shadow: 0 2px 4px rgba(42, 130, 228, 0.3);
-    }
+  .term_login_input {
+    margin-top: 28px;
+    width: 100%;
+    animation-delay: 0.2s;
   }
 
   .connetus {
@@ -805,487 +872,309 @@ onBeforeUnmount(() => {
     top: 5px;
     right: 0px;
     height: 20px;
-    color: #dddddd;
-    font-size: 16px;
     -webkit-app-region: no-drag;
 
     .ant-dropdown-link {
       display: flex;
       align-items: center;
-      justify-content: center;
-      width: 40px;
+      gap: 6px;
       height: 100%;
+      padding: 0 10px;
+      background: transparent;
+      border: none;
+      border-radius: var(--radius-sm);
+      color: var(--login-text-secondary);
+      font-size: var(--font-size-sm);
+      cursor: pointer;
+      transition: color var(--motion-duration-fast) var(--motion-ease);
+
+      &:hover {
+        color: var(--login-text);
+      }
 
       .anticon {
-        font-size: 18px;
-        color: #dddddd;
-        transition: all 0.3s ease;
-
-        &:hover {
-          color: #ffffff;
-          transform: scale(1.1);
-        }
+        font-size: var(--font-size-lg);
       }
     }
   }
 
-  .term_login_type {
-    margin-top: 8px;
+  // Segmented control; the indicator slides under the active tab.
+  .login-tabs {
+    position: relative;
+    display: flex;
+    margin-bottom: 16px;
+    padding: 3px;
+    background: var(--login-field-bg);
+    border-radius: var(--radius-lg);
   }
 
-  .term_login_welcome {
-    font-size: 32px;
-    font-weight: bolder;
-    letter-spacing: 1px;
+  .tab-indicator {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    transition: transform var(--motion-duration-base) var(--motion-ease);
+  }
+
+  .tab-item {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    padding: 0 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
-    background: linear-gradient(135deg, #00eaff 0%, #1677ff 50%, #2a82e4 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-md);
+    color: var(--login-text-secondary);
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+    transition: color var(--motion-duration-fast) var(--motion-ease);
+
+    &:hover,
+    &.active {
+      color: var(--login-text);
+    }
+
+    &.active {
+      font-weight: 500;
+    }
   }
 
-  .term_login_input {
-    margin-top: 20px;
-    width: 100%;
-  }
-
-  .email-login-form {
-    width: 100%;
+  .input-group {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
+    gap: 12px;
   }
 
-  .email-form-item {
-    width: 100%;
-    margin-bottom: 18px;
-    display: flex;
-    justify-content: center;
-  }
-
-  .input-row {
-    width: 300px;
-    border-bottom: 1px solid #6b6b6b;
-    margin-bottom: 2px;
+  .input-field {
     display: flex;
     align-items: center;
+    height: 40px;
+    padding: 0 4px 0 12px;
+    background: var(--login-field-bg);
+    border: 1px solid var(--login-border);
+    border-radius: var(--radius-md);
+    transition:
+      background-color var(--motion-duration-fast) var(--motion-ease),
+      border-color var(--motion-duration-fast) var(--motion-ease),
+      box-shadow var(--motion-duration-fast) var(--motion-ease);
+
+    &:hover {
+      background: var(--login-field-hover-bg);
+    }
+
+    &:focus-within {
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 3px var(--login-accent-ring);
+    }
+  }
+
+  .input-icon {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    margin-right: 10px;
+    color: var(--login-text-tertiary);
+    font-size: var(--font-size-lg);
+    transition: color var(--motion-duration-fast) var(--motion-ease);
+  }
+
+  .input-field:focus-within .input-icon {
+    color: var(--login-text);
+  }
+
+  .mobile-prefix {
+    flex-shrink: 0;
+    margin-right: 10px;
+    color: var(--login-text-secondary);
+    font-size: var(--font-size-md);
+    user-select: none;
   }
 
   .form-input {
-    width: 100%;
-    height: 40px;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
     background: transparent;
-    color: #fff;
-    border: none !important;
-    border-radius: 0;
-    font-size: 16px;
-    box-shadow: none !important;
-    transition: border-color 0.3s;
+    border: none;
+    outline: none;
+    color: var(--login-text);
+    font-size: var(--font-size-md);
 
     &::placeholder {
-      color: #999;
-      font-size: 13px;
+      color: var(--login-text-tertiary);
     }
   }
 
-  .code-row {
-    display: flex;
-    align-items: center;
-    width: 300px;
-    border-bottom: 1px solid #6b6b6b;
-    margin-bottom: 2px;
-  }
-
-  .code-input {
-    flex: 1;
-    min-width: 0;
-    border: none !important;
-    box-shadow: none !important;
-    background: transparent;
-  }
-
-  .code-btn {
-    margin-left: 12px;
-    min-width: 90px;
-    height: 40px;
-    font-size: 14px;
-    color: #2a82e4;
+  .code-btn,
+  .password-toggle,
+  .text-btn {
+    flex-shrink: 0;
+    height: 30px;
+    padding: 0 10px;
     background: transparent;
     border: none;
-    border-radius: 4px;
-    transition: all 0.3s;
-    box-shadow: none;
-    align-self: stretch;
-    display: flex;
-    align-items: center;
+    border-radius: var(--radius-sm);
+    color: var(--login-text-secondary);
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      color var(--motion-duration-fast) var(--motion-ease),
+      background-color var(--motion-duration-fast) var(--motion-ease);
 
     &:hover:not(:disabled) {
-      color: #40a9ff;
-      background: rgba(64, 156, 255, 0.08);
+      color: var(--login-text);
+      background: var(--login-field-hover-bg);
     }
 
     &:disabled {
-      color: #999;
-      background: transparent;
+      color: var(--login-text-tertiary);
       cursor: not-allowed;
     }
   }
 
-  .login-btn {
-    width: 320px;
-    height: 36px;
-    font-size: 16px;
-    background-color: #2a82e4;
-    border-radius: 6px;
-    margin-left: 50%;
-    transform: translateX(-50%);
-    font-weight: 500;
-    letter-spacing: 1px;
+  .code-btn {
+    color: var(--login-text);
+    // Keeps the button from changing width as the countdown ticks.
+    font-variant-numeric: tabular-nums;
   }
 
-  // Base styles
-
-  :deep(.ant-input-affix-wrapper) {
-    border: none !important;
-    border-bottom: 1px solid #6b6b6b !important;
-    border-radius: 0;
-    background-color: transparent;
-    transition: border-color 0.3s;
-    color: #fff;
-
-    .ant-input {
-      border: none !important;
-      border-bottom: 1px solid #d9d9d9;
-      border-radius: 0;
-      background-color: transparent;
-      transition: border-color 0.3s;
-      color: #fff;
-
-      &:focus {
-        border-bottom: 1px solid #1890ff;
-        box-shadow: none;
-        outline: none;
-      }
-
-      &:hover {
-        border-bottom-color: #1890ff;
-      }
-
-      &::placeholder {
-        color: #999;
-      }
-    }
-  }
-
-  .ant-input-affix-wrapper-focused {
-    box-shadow: none !important;
-  }
-
-  &.ant-input[disabled] {
-    background-color: transparent;
-    border-bottom-color: #d9d9d9;
-    color: rgba(0, 0, 0, 0.25);
-  }
-
-  .ant-form-item-has-error :not(.ant-input-disabled):not(.ant-input-borderless).ant-input,
-  .ant-form-item-has-error :not(.ant-input-affix-wrapper-disabled):not(.ant-input-affix-wrapper-borderless).ant-input-affix-wrapper,
-  .ant-form-item-has-error
-    :not(.ant-input-number-affix-wrapper-disabled):not(.ant-input-number-affix-wrapper-borderless).ant-input-number-affix-wrapper,
-  .ant-form-item-has-error :not(.ant-input-disabled):not(.ant-input-borderless).ant-input:hover,
-  .ant-form-item-has-error :not(.ant-input-affix-wrapper-disabled):not(.ant-input-affix-wrapper-borderless).ant-input-affix-wrapper:hover,
-  .ant-form-item-has-error
-    :not(.ant-input-number-affix-wrapper-disabled):not(.ant-input-number-affix-wrapper-borderless).ant-input-number-affix-wrapper:hover {
-    background-color: transparent !important;
-  }
-
-  :deep(input) {
-    background-color: transparent !important;
-    margin-left: 8px;
-    letter-spacing: 1px;
-  }
-
-  :deep(.ant-input-password-icon) {
-    color: #fff !important;
-  }
-
-  .term_login_type_radio {
-    background-color: #40a9ff;
-    border-radius: 6px;
-
-    :deep(.ant-radio-button-wrapper) {
-      width: 100px;
-      text-align: center;
-      border-radius: 6px;
-    }
-  }
-
-  .term_login_type_radio {
-    width: 200px;
-    height: 36px;
-    background-color: #4c5ee0;
-    color: #fff;
-    border-radius: 6px;
-    border: 1px solid #88a5fc;
+  .password-toggle {
     display: flex;
-    padding: 1px;
+    align-items: center;
+    font-size: var(--font-size-lg);
+  }
 
-    .term_login_type_radio_type {
-      display: inline-block;
-      width: 50%;
-      border: none;
-      background-color: #4c5ee0;
-      border-radius: 8px;
-      text-align: center;
-      line-height: 34px;
+  .login-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 40px;
+    background: var(--primary-color);
+    border: none;
+    border-radius: var(--radius-md);
+    color: #ffffff;
+    font-size: var(--font-size-md);
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background-color var(--motion-duration-fast) var(--motion-ease),
+      transform var(--motion-duration-fast) var(--motion-ease);
+
+    &:hover:not(:disabled) {
+      background: var(--primary-color-hover);
     }
 
-    .radio_active {
-      background-color: #fff;
-      color: #4c5ee0;
+    &:active:not(:disabled) {
+      background: var(--primary-color-active);
+      transform: scale(0.98);
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
     }
   }
 
-  .logo_des {
-    width: 20px;
-    height: 15px;
-    color: #fff;
+  .login-form .login-btn {
+    margin-top: 20px;
+  }
+
+  .loading-spinner {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin-right: 8px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: login-spin 0.8s linear infinite;
+  }
+
+  .external-pending {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    animation: login-enter var(--motion-duration-slow) var(--motion-ease) both;
+
+    .loading-spinner {
+      width: 24px;
+      height: 24px;
+      margin-right: 0;
+    }
+  }
+
+  .pending-title {
+    margin-top: 16px;
+    color: var(--login-text);
+    font-size: var(--font-size-md);
+    font-weight: 500;
+  }
+
+  .pending-hint {
+    margin-top: 4px;
+    color: var(--login-text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: 20px;
+  }
+
+  .pending-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
   }
 
   .skip-login {
+    margin-top: 20px;
     text-align: center;
-    margin-top: 16px;
-    color: #949494;
+    color: var(--login-text-tertiary);
+    font-size: var(--font-size-sm);
+  }
 
-    .skip-link {
-      color: #48688e;
-      text-decoration: none;
-      margin-left: 4px;
+  .skip-link {
+    padding: 2px 4px;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-sm);
+    color: var(--login-text-secondary);
+    font-size: inherit;
+    cursor: pointer;
+    transition: color var(--motion-duration-fast) var(--motion-ease);
 
-      &:hover {
-        text-decoration: underline;
-      }
+    &:hover {
+      color: var(--login-text);
+      text-decoration: underline;
     }
   }
 }
 
-:deep(.ant-tabs) {
-  .ant-tabs-nav {
-    margin-bottom: 24px;
-
-    &::before {
-      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-    }
-
-    .ant-tabs-tab {
-      color: #e0ebff;
-
-      &:hover {
-        color: #2a82e4;
-      }
-
-      &.ant-tabs-tab-active .ant-tabs-tab-btn {
-        color: #2a82e4;
-      }
-    }
-
-    .ant-tabs-ink-bar {
-      background: #2a82e4;
-    }
+@keyframes login-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
 }
 
-:deep(.ant-input-affix-wrapper) {
-  .ant-input-suffix {
-    .ant-btn-link {
-      color: #2a82e4;
-
-      &:hover {
-        color: #40a9ff;
-      }
-
-      &:disabled {
-        color: rgba(255, 255, 255, 0.3);
-      }
-    }
-  }
-}
-
-.input-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  width: 320px;
-  margin: 0 auto;
-}
-
-.input-field {
-  position: relative;
-  display: flex;
-  align-items: center;
-  padding: 0 8px;
-  height: 44px;
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-  transition: all 0.3s ease;
-}
-
-.input-field:focus-within {
-  border-bottom-color: #409cff;
-}
-
-.input-icon {
-  font-size: 16px;
-  color: rgba(255, 255, 255, 0.6);
-  margin-right: 12px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-}
-
-.mobile-prefix {
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 14px;
-  margin-right: 16px;
-  flex-shrink: 0;
-  user-select: none;
-}
-
-.mobile-input {
-  padding-left: 0;
-}
-
-.form-input {
-  flex: 1;
-  background: transparent !important;
-  border: none !important;
-  outline: none;
-  color: #ffffff;
-  font-size: 14px;
-  height: 100%;
-  box-shadow: none !important;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-}
-
-.form-input::placeholder {
-  color: rgba(255, 255, 255, 0.4);
-}
-
-.code-btn {
-  background: transparent;
-  border: none;
-  color: #409cff;
-  font-size: 14px;
-  cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 4px;
-  transition: all 0.3s ease;
-  white-space: nowrap;
-}
-
-.code-btn:hover:not(:disabled) {
-  background: rgba(64, 156, 255, 0.1);
-}
-
-.code-btn:disabled {
-  color: rgba(255, 255, 255, 0.3);
-  cursor: not-allowed;
-}
-
-.input-divider {
-  height: 1px;
-  background: rgba(255, 255, 255, 0.2);
-  margin: 0;
-}
-
-.login-btn {
-  width: 320px;
-  height: 38px;
-  border-radius: 8px;
-  font-size: 16px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  border: none;
-  outline: none;
-  margin: 24px auto 0 auto;
-  display: block;
-}
-
-.login-btn.primary {
-  background: #409cff;
-  color: #ffffff;
-  border-radius: 6px;
-}
-
-.login-btn.primary:hover:not(:disabled) {
-  background: #337ecc;
-}
-
-.login-btn.primary:disabled {
-  background: rgba(64, 156, 255, 0.5);
-  cursor: not-allowed;
-}
-
-// Loading spinner styles
-.loading-spinner {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-radius: 50%;
-  border-top-color: #ffffff;
-  animation: spin 1s ease-in-out infinite;
-  margin-right: 8px;
-}
-
-@keyframes spin {
+@keyframes login-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
-.login-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-// Tab switch styles - reference design styles
-.login-tabs {
-  display: flex;
-  width: 320px;
-  margin: 0 auto 20px auto;
-  background: transparent;
-  border-radius: 0;
-  padding: 0;
-  position: relative;
-}
-
-.tab-item {
-  flex: 1;
-  text-align: center;
-  padding: 12px 12px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  color: rgba(255, 255, 255, 0.6);
-  font-size: 16px;
-  font-weight: 400;
-  user-select: none;
-  position: relative;
-  border-bottom: 2px solid transparent;
-
-  &:hover {
-    color: rgba(255, 255, 255, 0.8);
-  }
-
-  &.active {
-    color: #409cff;
-    font-weight: 500;
-    border-bottom-color: #409cff;
+// The global reduced-motion rule shortens animations but keeps their delays.
+@media (prefers-reduced-motion: reduce) {
+  .term_login * {
+    animation-delay: 0s !important;
   }
 }
 </style>

@@ -7,7 +7,7 @@ import { getUserConfigFromRenderer } from '../../../index'
 import { createProxySocket } from '../../../ssh/proxy'
 import type { ProxyConfig } from '../../../ssh/proxy'
 import { createJumpHostTunnelByUuid } from '../../../ssh/jumpHostResolver'
-import { parseJumpServerUsers, hasUserSelectionPrompt } from '../../../ssh/jumpserver/parser'
+import { parseJumpServerUsers, hasUserSelectionPrompt, pickJumpServerAssetId } from '../../../ssh/jumpserver/parser'
 import { hasNoAssetsPrompt, createNoAssetsError } from '../../../ssh/jumpserver/navigator'
 import { handleJumpServerUserSelectionWithWindow } from '../../../ssh/jumpserver/userSelection'
 import { jumpserverConnections as globalJumpserverConnections } from '../../../ssh/jumpserverHandle'
@@ -185,6 +185,18 @@ const initializeJumpServerShell = (
         return
       }
 
+      const assetId = pickJumpServerAssetId(outputBuffer, connectionInfo.targetIp, connectionInfo.targetHostname)
+      if (assetId !== null) {
+        logger.debug('Multiple assets share the target IP, selecting by name', {
+          event: 'remote-terminal.jumpserver.asset.select',
+          connectionId,
+          assetId
+        })
+        outputBuffer = ''
+        stream.write(assetId.toString() + '\r')
+        return
+      }
+
       // Check if user selection is required
       if (hasUserSelectionPrompt(outputBuffer)) {
         if (connectionInfo.headless) {
@@ -357,6 +369,7 @@ export const handleJumpServerConnection = async (connectionInfo: {
   privateKey?: string
   passphrase?: string
   targetIp: string
+  targetHostname?: string
   needProxy: boolean
   proxyName: string
   jumpHostUuid?: string

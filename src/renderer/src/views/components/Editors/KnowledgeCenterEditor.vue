@@ -712,13 +712,13 @@ onBeforeUnmount(() => {
     background: rgba(110, 118, 129, 0.4);
     color: #e8912d;
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-size: 0.9em;
   }
   :deep(pre) {
     background: rgba(30, 30, 30, 0.6);
     padding: 12px 16px;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     overflow-x: auto;
     margin: 1em 0;
     border: 1px solid var(--border-color);
@@ -802,8 +802,8 @@ onBeforeUnmount(() => {
   max-width: 100%;
   max-height: calc(100vh - 150px);
   object-fit: contain;
-  border-radius: 4px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
   pointer-events: none;
 }
 
@@ -831,8 +831,8 @@ onBeforeUnmount(() => {
   background: transparent;
   color: #fff;
   cursor: pointer;
-  border-radius: 4px;
-  transition: background 0.2s;
+  border-radius: var(--radius-sm);
+  transition: background var(--motion-duration-base) var(--motion-ease);
 
   &:hover {
     background: rgba(255, 255, 255, 0.15);
@@ -849,14 +849,14 @@ onBeforeUnmount(() => {
 
 .kb-zoom-level {
   color: #fff;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   min-width: 45px;
   text-align: center;
 }
 
 .kb-image-loading {
   color: var(--text-color-secondary);
-  font-size: 14px;
+  font-size: var(--font-size-md);
 }
 
 .kb-empty {
@@ -869,12 +869,12 @@ onBeforeUnmount(() => {
 }
 
 .kb-empty-title {
-  font-size: 14px;
+  font-size: var(--font-size-md);
   font-weight: 600;
   margin-bottom: 6px;
 }
 
 .kb-empty-desc {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 </style>

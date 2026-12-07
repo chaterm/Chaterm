@@ -38,6 +38,9 @@ export default {
     saved: 'Salvato',
     create: 'Crea',
     cancel: 'Annulla',
+    discard: 'Ignora',
+    unsavedChangesTitle: 'Ignorare le modifiche non salvate?',
+    unsavedChangesContent: 'I dati inseriti non verranno salvati.',
     done: 'Fatto',
     remove: 'Rimuovi',
     noData: 'Nessun dato',
@@ -141,7 +144,33 @@ export default {
     welcome: 'Benvenuto a usare Chaterm',
     searchPlaceholder: 'Cerca contenuto terminal...',
     searchPrevious: 'Precedente (Shift+Enter)',
-    searchNext: 'Successivo (Enter)'
+    searchNext: 'Successivo (Enter)',
+    searchCaseSensitive: 'Maiuscole/minuscole',
+    searchWholeWord: 'Parola intera',
+    searchRegex: 'Usa espressione regolare',
+    selectAll: 'Seleziona tutto',
+    explainSelection: "Spiega la selezione con l'IA",
+    explainSelectionPrompt: 'Spiega il seguente output del terminale:',
+    saveSelectionAsSnippet: 'Salva la selezione come comando rapido',
+    downloadSelectedPath: 'Scarica il percorso selezionato',
+    exportScrollback: 'Esporta lo scrollback su file',
+    exportScrollbackSuccess: 'Scrollback esportato',
+    exportScrollbackFailed: 'Esportazione dello scrollback non riuscita',
+    startSessionLog: 'Avvia il log di sessione',
+    stopSessionLog: 'Interrompi il log di sessione',
+    sessionLogStarted: 'Log di sessione avviato: {path}',
+    sessionLogStopped: 'Log di sessione salvato: {path}',
+    sessionLogFailed: 'Impossibile avviare il log di sessione',
+    snippetSaved: 'Salvato come comando rapido',
+    snippetSaveFailed: 'Salvataggio del comando rapido non riuscito',
+    statusConnected: 'Connesso',
+    statusDisconnected: 'Disconnesso',
+    statusRecording: 'Registrazione',
+    statusLatency: 'Latenza della connessione',
+    statusEncoding: 'Codifica',
+    statusSize: 'Dimensioni del terminale (colonne x righe)',
+    bellReceived: 'Campanello del terminale',
+    commandFinished: 'Comando terminato in {duration}: {command}'
   },
   login: {
     enterprise: 'Azienda',
@@ -179,6 +208,12 @@ export default {
     deviceVerificationRequired: 'Login su un dispositivo sconosciuto, per favore usa il login con codice di verifica',
     loginFailed: 'Login fallito',
     externalLoginFailed: 'Avvio login esterno fallito',
+    waitingForBrowser: 'In attesa del login nel browser',
+    waitingForBrowserHint: 'La pagina di login è aperta nel browser. Al termine tornerai qui automaticamente.',
+    reopenBrowser: 'Apri di nuovo',
+    cancelLogin: 'Annulla',
+    showPassword: 'Mostra password',
+    hidePassword: 'Nascondi password',
     loginProcessFailed: 'Processo di login fallito',
     accountLoginNotImplemented: 'Funzionalità di login con account non ancora implementata',
     databaseInitFailed: 'Inizializzazione database fallita',
@@ -260,7 +295,19 @@ export default {
     cursorStyleUnderline: 'Sottolineato',
     cursorBlink: 'Lampeggio del cursore',
     lineHeight: 'Altezza riga',
+    terminalPadding: 'Spaziatura interna del terminale',
+    terminalColorScheme: 'Schema colori del terminale',
+    terminalColorSchemeFollowApp: "Segui il tema dell'app",
+    terminalColorSchemeImport: 'Importa colori iTerm2',
+    terminalColorSchemeRemove: 'Rimuovi questo schema',
+    terminalColorSchemeImportFailed: 'Importazione non riuscita: file di colori iTerm2 non valido',
+    contrastProtection: 'Protezione del contrasto',
     localEcho: 'Abilita eco locale',
+    terminalStatusBar: 'Mostra la barra di stato del terminale',
+    terminalNotification: 'Notifica il campanello e la fine dei comandi lunghi',
+    sessionLogAuto: 'Registra automaticamente i log di sessione',
+    copyOnSelect: 'Copia automatica alla selezione',
+    multilinePasteConfirm: 'Conferma prima di incollare più righe',
     mouseEvent: 'Evento mouse',
     middleMouseEvent: 'Evento mouse centrale',
     rightMouseEvent: 'Evento mouse destro',
@@ -508,6 +555,8 @@ export default {
     ollamaBaseUrl: 'URL base Ollama',
     ollamaBaseUrlPh: 'Inserisci URL base',
     ollamaBaseUrlDescribe: 'URL base per il servizio Ollama, predefinito http://localhost:11434',
+    ollamaInstalledModels: 'Modelli installati',
+    ollamaModelLoaded: 'In memoria: {size}',
     checkModelConfigFailMessage: 'Parametri configurazione mancanti',
     checkModelConfigFailDescription:
       'Per favore compila la configurazione modello necessaria, Impostazioni -> Modelli -> Aggiungi Modello -> Configurazione API',
@@ -583,6 +632,7 @@ export default {
     backgroundCustomUpload: 'Caricamento personalizzato (JPG, PNG, WebP, GIF)',
     backgroundOpacity: 'Opacità',
     backgroundBrightness: 'Luminosità',
+    backgroundBlur: 'Sfocatura',
     saveBackgroundFailed: 'Salvataggio immagine di sfondo fallito'
   },
   extensions: {
@@ -692,7 +742,9 @@ export default {
   quickJump: {
     placeholder: 'Cerca host, tab, snippets, base di conoscenza',
     hosts: 'Host',
-    tabs: 'Tab'
+    tabs: 'Tab',
+    navigate: 'Naviga',
+    open: 'Apri'
   },
   shortcuts: {
     actions: {
@@ -913,6 +965,7 @@ export default {
     password: 'Password',
     copyPassword: 'Copia password',
     copyIp: 'Copia IP',
+    copySshCommand: 'Copia comando SSH',
     copyHostname: 'Copia nome host',
     copyPasswordSuccess: 'Password copiata',
     copySuccess: 'Copiato',
@@ -933,6 +986,8 @@ export default {
     validationPasswordCredentialRequired: 'La credenziale password non può essere vuota',
     validationPasswordCredentialUsernameRequired: 'La credenziale password non ha un nome utente. Aggiornala nella gestione credenziali.',
     pleaseInputAlias: 'es. DB Produzione',
+    colorTag: 'Etichetta colore',
+    colorTagNone: 'Nessuna',
     pleaseSelectGroup: 'Seleziona o crea un gruppo',
     newGroup: 'Nuovo gruppo',
     newGroupPlaceholder: 'Inserisci il nome del gruppo e premi Invio',
@@ -1002,6 +1057,12 @@ export default {
     selectAllMatchingHosts: 'Seleziona tutti i risultati',
     validationRemoteHostRequired: 'Host remoto non può essere vuoto',
     validationPortRequired: 'Porta non può essere vuota',
+    validationPortRange: 'La porta deve essere un numero intero compreso tra 1 e 65535',
+    testConnection: 'Verifica connessione',
+    testConnectionSuccess: 'Connessione riuscita',
+    testConnectionBastionSuccess: 'Accesso all’host bastion riuscito',
+    testConnectionFailed: 'Connessione non riuscita: {error}',
+    testConnectionTimeout: "Connessione scaduta. Controlla l'indirizzo, la porta e la rete.",
     validationUsernameRequired: 'Username non può essere vuoto',
     validationPasswordRequired: 'Password non può essere vuota',
     validationKeychainRequired: 'Keychain non può essere vuota',
@@ -1114,6 +1175,9 @@ export default {
     importSuccessNeedPassword: 'Importazione con successo {count} sessioni, per favore impostare le password per le sessioni come necessario'
   },
   ai: {
+    reasoningEffort: 'Ragionamento',
+    outputSpeed: 'Velocità',
+    fastMode: 'Veloce',
     today: 'Oggi',
     yesterday: 'Ieri',
     favorite: 'Preferiti',
@@ -1163,12 +1227,22 @@ export default {
     addHost: 'Aggiungi Host',
     processing: 'In lavorazione...',
     queuedMessages: 'In coda · {count}',
+    backgroundCommands: 'Comandi in background · {count}',
+    backgroundCommandStop: 'Interrompi',
     queueSendNow: 'Invia ora',
     queueRemove: 'Rimuovi messaggio in coda',
     queueMore: 'Altre azioni',
     queueEdit: 'Modifica',
     queueDragHandle: 'Trascina per riordinare',
-    searchHistoryPH: 'Inserisci',
+    searchHistoryPH: 'Cerca in titoli e messaggi',
+    historySource: {
+      all: 'Tutte',
+      manual: 'Manuali',
+      scheduled: 'Pianificate'
+    },
+    historyRunCount: '{count} esecuzioni',
+    toolResultImage: 'Immagine restituita dallo strumento',
+    modelNoImageSupport: 'Il modello selezionato potrebbe non accettare immagini; potrebbero essere ignorate o la richiesta potrebbe non riuscire',
     loading: 'Caricamento...',
     loadMore: 'Carica di più',
     historyLoadHint: "Sono disponibili messaggi più vecchi. Scorri verso l'alto per caricarli.",
@@ -1181,6 +1255,10 @@ export default {
     forkConversationFailed: 'Impossibile creare il ramo della conversazione',
     retry: 'Riprova',
     taskCompleted: 'Task Completato',
+    runSummary: 'Durata {duration} · {count} chiamate di strumenti',
+    runDurationMinutes: '{minutes} min {seconds} s',
+    runDurationSeconds: '{seconds} s',
+    sessionCost: 'Costo totale: {cost}',
     kbSearchProgressRunning: 'Ricerca nella base di conoscenza · {seconds}s',
     kbSearchProgressCompleted: 'Ricerca nella base di conoscenza completata · {seconds}s',
     kbSearchProgressFailed: 'Ricerca nella base di conoscenza non riuscita · {seconds}s',
@@ -1314,10 +1392,37 @@ export default {
     selectAll: 'Seleziona tutto',
     deselectAll: 'Deseleziona tutto',
     clearSelection: 'Cancella',
+    selectedHostCount: '{count} selezionati',
+    toggleGroupSelection: 'Seleziona o deseleziona tutti gli host di questo gruppo',
     addSelected: 'Aggiungi selezionati({count})',
     switchNotSupportAgent: 'Dispositivi di rete non supportano modalità Agent, automaticamente cambiato a modalità Comando',
     contextTruncating: 'Compressione automatica delle informazioni di contesto in corso',
-    contextTruncated: 'Le informazioni di contesto sono state compresse automaticamente'
+    contextTruncated: 'Le informazioni di contesto sono state compresse automaticamente',
+    fileChangeNew: 'nuovo',
+    fileChangeNoDiff: 'Diff non disponibile',
+    fileChangesSummary: '{count} modifiche ai file',
+    fileChangeRevert: 'Annulla',
+    fileChangeRevertConfirm: 'Ripristinare questo file al contenuto precedente alla scrittura?',
+    fileChangeReverted: 'annullato',
+    fileChangeRevertError: {
+      conflict: 'Il file è stato modificato dopo la scrittura, quindi non è stato ripristinato.',
+      failed: 'Impossibile ripristinare il file.',
+      busy: 'Attendi che l’agente abbia finito, quindi riprova.',
+      unavailable: 'Questa modifica non può più essere annullata.'
+    },
+    subagentsTitle: '{count} sottoagenti',
+    subagentStatus: {
+      queued: 'In coda',
+      running: 'in esecuzione',
+      success: 'completato',
+      failed: 'non riuscito',
+      timeout: 'tempo scaduto',
+      cancelled: 'interrotto'
+    },
+    subagentLoading: 'Caricamento...',
+    subagentNoSteps: 'Ancora niente da mostrare',
+    subagentLoadFailed: 'Impossibile caricare i passaggi',
+    subagentOpenConversation: 'Apri la conversazione completa'
   },
   keyChain: {
     keyChain: 'Keychain',
@@ -1343,6 +1448,12 @@ export default {
     alias: 'Alias',
     key: 'Chiave',
     pleaseInput: 'Inserisci',
+    namePlaceholder: 'es. prod-root',
+    usernamePlaceholder: 'es. root',
+    privateKeyPlaceholder: 'Incolla la chiave privata o importa un file di chiave qui sotto',
+    passwordCredentialHint: 'Salva nome utente e password, da selezionare quando aggiungi un host e da condividere tra più host.',
+    keyCredentialHint: 'Salva una chiave privata SSH, da selezionare quando aggiungi un host e da condividere tra più host.',
+    optional: 'Facoltativo',
     name: 'Nome',
     type: 'Tipo: ',
     deleteSuccess: 'Credenziale {name} eliminata con successo',
@@ -1363,6 +1474,9 @@ export default {
     publicKeyContainsSpace: 'Chiave pubblica non può contenere spazi',
     passphraseContainsSpace: 'Passphrase non può contenere spazi',
     noKeys: 'Nessuna chiave',
+    hostCount: 'Host: {count}',
+    unused: 'Non utilizzata',
+    deleteInUseWarning: '{count} host utilizzano attualmente questa credenziale.',
     noCredentials: 'Nessuna credenziale'
   },
   userInfo: {
@@ -1613,6 +1727,13 @@ export default {
     connectingTo: 'Connessione a {ip}',
     welcomeMessage: '{username}, Benvenuto in Chaterm',
     reconnecting: 'Riconnessione...',
+    scrollToBottom: 'Vai in fondo',
+    pasteConfirm: {
+      title: 'Incollare più righe?',
+      description: 'Stai per incollare {count} righe. Gli a capo possono eseguire subito i comandi.',
+      truncated: 'Sono mostrate solo le prime {max} righe',
+      dontAskAgain: 'Non chiedere più'
+    },
     terminalConnectionError: 'Errore connessione. Per favore controlla se il server terminale è in esecuzione.',
     autoReconnect: {
       tag: 'RiconnessioneAuto',
@@ -1747,6 +1868,128 @@ export default {
     seconds: 'secondi',
     milliseconds: 'millisecondi'
   },
+  notification: {
+    title: 'Notifiche',
+    description:
+      'Ricevi le notifiche delle attività pianificate e delle attività IA tramite il webhook di un robot di gruppo WeCom, DingTalk o Feishu. Se il robot verifica una parola chiave, imposta Chaterm come parola chiave.',
+    add: 'Aggiungi canale',
+    edit: 'Modifica canale',
+    empty: 'Nessun canale di notifica',
+    type: 'Tipo',
+    types: {
+      wecom: 'WeCom',
+      dingtalk: 'DingTalk',
+      feishu: 'Feishu'
+    },
+    name: 'Nome',
+    namePlaceholder: 'es. Gruppo avvisi Ops',
+    webhookUrl: 'URL del webhook',
+    secret: 'Segreto di firma',
+    secretPlaceholder: 'Lascia vuoto se il robot non usa la firma',
+    events: 'Eventi',
+    event: {
+      scheduledTask: 'Attività pianificata terminata',
+      aiTaskCompleted: 'Attività IA completata',
+      aiApprovalRequired: 'Attività IA in attesa di approvazione'
+    },
+    noEvents: 'Nessun evento selezionato',
+    test: 'Invia test',
+    testSent: 'Messaggio di test inviato',
+    deleteConfirm: 'Eliminare il canale di notifica "{name}"?',
+    operationFailed: 'Operazione non riuscita'
+  },
+  scheduledTask: {
+    title: 'Attività pianificate',
+    description:
+      "Esegue un'attività Agent secondo una pianificazione. Le attività vengono eseguite solo mentre Chaterm è aperto; le esecuzioni perse non vengono recuperate.",
+    add: 'Nuova attività',
+    empty: 'Nessuna attività pianificata',
+    name: 'Nome',
+    prompt: 'Prompt',
+    promptPlaceholder: "Cosa deve fare l'Agent, ad esempio: controllare l'uso dei dischi e segnalare ciò che supera l'80%",
+    hosts: 'Host',
+    hostsPlaceholder: 'Seleziona host',
+    schedule: 'Pianificazione',
+    minute: 'Minuto',
+    enabled: 'Attiva',
+    runHistory: 'Cronologia esecuzioni',
+    noRuns: 'Nessuna esecuzione',
+    model: 'Modello',
+    modelDefault: 'Modello predefinito',
+    timeout: 'Limite di tempo (minuti)',
+    cronPlaceholder: 'minuto ora giorno mese giorno-settimana, ad esempio 0 8 * * 1-5',
+    allowWrites: 'Consenti operazioni di scrittura',
+    allowWritesDescription: 'Disattivato: vengono eseguiti solo comandi di sola lettura. Tutto il resto viene rifiutato ed elencato nel risultato.',
+    allowWritesConfirmTitle: 'Consentire a questa attività di modificare i tuoi host?',
+    allowWritesConfirmContent:
+      'Con la scrittura consentita, questa attività esegue comandi che modificano gli host selezionati senza che nessuno li approvi. I comandi che la policy di sicurezza considera pericolosi vengono comunque rifiutati. Attiva questa opzione solo per un prompt di cui ti fidi completamente.',
+    allowWritesConfirmOk: 'Consenti scrittura',
+    writesAllowedTag: 'Scrittura consentita',
+    readOnlyTag: 'Sola lettura',
+    runNow: 'Esegui ora',
+    deleteConfirm: 'Eliminare l\'attività pianificata "{name}"?',
+    nextRun: 'Prossima esecuzione',
+    lastRun: 'Ultima esecuzione',
+    neverRun: 'non ancora eseguita',
+    blockedCommands: '{count} comando/i rifiutato/i',
+    runStarted: 'Esecuzione avviata',
+    operationFailed: 'Operazione non riuscita',
+    templates: {
+      title: 'Inizia da un modello',
+      systemHealth: {
+        name: 'Controllo dello stato del sistema',
+        prompt:
+          "Controlla il carico della CPU, l'utilizzo di memoria e swap, l'utilizzo dei dischi e il tempo di attività. Fornisci un breve riepilogo e segnala ogni valore anomalo, ad esempio un carico superiore al numero di core della CPU, un utilizzo della memoria oltre il 90% o un utilizzo del disco oltre l'80%."
+      },
+      diskUsage: {
+        name: 'Controllo dello spazio su disco',
+        prompt:
+          "Controlla lo spazio su disco e l'utilizzo degli inode di ogni file system montato. Per ogni file system oltre l'80%, elenca le directory e i file più grandi per chiarire che cosa occupa lo spazio."
+      },
+      serviceStatus: {
+        name: 'Controllo dello stato dei servizi',
+        prompt:
+          'Elenca le unità systemd in stato failed e verifica che i servizi principali di questo host siano in esecuzione e che le loro porte siano in ascolto. Per ogni servizio non attivo, includi le ultime righe del suo log.'
+      },
+      securityAudit: {
+        name: 'Audit degli accessi',
+        prompt:
+          'Esamina gli accessi delle ultime 24 ore: tentativi di accesso SSH falliti raggruppati per IP di origine, accessi riusciti da indirizzi insoliti, uso di sudo e account utente creati o modificati. Segnala tutto ciò che appare sospetto.'
+      },
+      logErrors: {
+        name: 'Controllo dei log di sistema',
+        prompt:
+          'Cerca gli errori nei log di sistema e del kernel delle ultime 24 ore: processi terminati per memoria esaurita (OOM), errori del disco o del file system, arresti anomali e riavvii dei servizi. Riassumi ogni tipo di problema con il numero di occorrenze e una riga di esempio.'
+      },
+      certExpiry: {
+        name: 'Controllo della scadenza dei certificati',
+        prompt:
+          'Trova i certificati TLS usati dai servizi web di questo host e controlla la loro data di scadenza. Elenca ogni certificato che scade entro 30 giorni, con percorso, dominio e giorni rimanenti.'
+      }
+    },
+    kind: {
+      once: 'Una sola volta',
+      hourly: 'Ogni ora',
+      daily: 'Ogni giorno',
+      weekly: 'Ogni settimana',
+      cron: 'Espressione cron'
+    },
+    weekday: {
+      0: 'Domenica',
+      1: 'Lunedì',
+      2: 'Martedì',
+      3: 'Mercoledì',
+      4: 'Giovedì',
+      5: 'Venerdì',
+      6: 'Sabato'
+    },
+    status: {
+      running: 'In esecuzione',
+      success: 'Riuscita',
+      failed: 'Non riuscita',
+      timeout: 'Tempo scaduto'
+    }
+  },
   mcp: {
     installInstructions: 'Istruzioni di installazione',
     copyInstallInstructions: 'Copia istruzioni di installazione',
@@ -1796,6 +2039,7 @@ export default {
     restartSuccess: 'Riavvio con successo',
     restartFailed: 'Riavvio fallito',
     noTools: 'Nessun strumento',
+    readOnly: 'sola lettura',
     noResources: 'Nessun risorsa',
     toolDescription: 'Descrizione strumento',
     autoApproveHelp: 'Strumenti auto-approvati eseguiranno senza conferma utente'
@@ -1945,6 +2189,8 @@ export default {
     sending: 'Invio in corso...',
     tuiNoticeNoAutoCancel: 'Programma a schermo intero rilevato, interagisci direttamente nel terminale',
     cancelTip: 'Invia Ctrl+C',
+    background: 'Esegui in background',
+    backgroundTip: "Smetti di attendere questo comando. Continua a essere eseguito e l'IA prosegue",
     exitKeyTip: 'Invia tasto di uscita: {key}'
   },
   k8s: {

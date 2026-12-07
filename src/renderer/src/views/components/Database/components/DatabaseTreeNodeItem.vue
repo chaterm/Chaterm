@@ -378,11 +378,11 @@ const handleContextMenu = (event: MouseEvent) => {
     // edges so the pill doesn't run full-bleed across the sidebar. Combined
     // with border-radius this matches a modern tree-node aesthetic.
     margin: 0 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     height: 24px;
     cursor: pointer;
     color: var(--text-color);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
 
     &:hover {
       background: var(--hover-bg-color);
@@ -403,7 +403,7 @@ const handleContextMenu = (event: MouseEvent) => {
     width: 12px;
     height: 12px;
     color: var(--text-color-secondary, #8a94a6);
-    font-size: 10px;
+    font-size: var(--font-size-3xs);
 
     &--placeholder {
       visibility: hidden;
@@ -414,21 +414,21 @@ const handleContextMenu = (event: MouseEvent) => {
     display: inline-flex;
     align-items: center;
     color: var(--text-color-secondary, #8a94a6);
-    font-size: 13px;
+    font-size: var(--font-size-sm);
 
     // Per-node-type colorization so tree levels are visually distinguishable.
     // Connection additionally gets a per-DBMS accent via the db-<dbType> class.
     &--group {
-      color: #f59e0b; // amber (same as folder)
+      color: var(--warning-color); // amber (same as folder)
     }
     &--database {
-      color: #f59e0b; // amber
+      color: var(--warning-color); // amber
     }
     &--folder {
-      color: #f59e0b; // amber
+      color: var(--warning-color); // amber
     }
     &--table {
-      color: #22c55e; // green
+      color: var(--success-color); // green
     }
     &--column {
       color: #3b82f6; // blue
@@ -483,13 +483,13 @@ const handleContextMenu = (event: MouseEvent) => {
     padding: 0 6px;
     color: var(--text-color);
     background: var(--bg-color);
-    border: 1px solid var(--primary-color, #3b82f6);
-    border-radius: 3px;
+    border: 1px solid var(--primary-color);
+    border-radius: var(--radius-sm);
     font: inherit;
     outline: none;
 
     &:focus {
-      border-color: var(--primary-color, #3b82f6);
+      border-color: var(--primary-color);
     }
   }
 
@@ -502,7 +502,7 @@ const handleContextMenu = (event: MouseEvent) => {
     flex-shrink: 0;
 
     &--connected {
-      background: #22c55e;
+      background: var(--success-color);
     }
 
     &--testing {
@@ -510,7 +510,7 @@ const handleContextMenu = (event: MouseEvent) => {
     }
 
     &--failed {
-      background: #ef4444;
+      background: var(--error-color);
     }
   }
 
@@ -519,7 +519,7 @@ const handleContextMenu = (event: MouseEvent) => {
     align-items: center;
     gap: 2px;
     opacity: 0;
-    transition: opacity 0.15s ease;
+    transition: opacity var(--motion-duration-fast) var(--motion-ease);
   }
 
   &__action-btn {
@@ -529,11 +529,11 @@ const handleContextMenu = (event: MouseEvent) => {
     width: 18px;
     height: 18px;
     padding: 0;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color-secondary, #8a94a6);
     background: transparent;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
 
     &:hover {

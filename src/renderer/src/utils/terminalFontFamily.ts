@@ -1,10 +1,22 @@
 /** The fallback chain Chaterm shipped before the font became configurable. */
 const FALLBACK_FAMILIES = ['Menlo', 'Monaco', 'Courier New', 'Consolas', 'Courier']
 
+/**
+ * CJK families from the app's UI font stack (base.css). Monospace fonts carry no
+ * CJK glyphs, so listing these before the generic keyword makes Chinese text in
+ * the terminal use the same typeface as the rest of the UI.
+ */
+const CJK_FAMILIES = ['PingFang SC', 'Microsoft YaHei']
+
 const cssQuote = (family: string): string =>
   /^[A-Za-z][A-Za-z0-9-]*$/.test(family) ? family : `"${family.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
 
-const buildStack = (families: string[]): string => [...families.map(cssQuote), 'monospace'].join(', ')
+const withCjk = (families: string[]): string[] => [
+  ...families,
+  ...CJK_FAMILIES.filter((cjk) => !families.some((family) => family.toLowerCase() === cjk.toLowerCase()))
+]
+
+const buildStack = (families: string[], generic = 'monospace'): string => [...withCjk(families).map(cssQuote), generic].join(', ')
 
 /** The stack to use when the user has expressed no font preference. */
 export const DEFAULT_TERMINAL_FONT_STACK = buildStack(FALLBACK_FAMILIES)
@@ -31,9 +43,9 @@ export const resolveTerminalFontFamily = (fontFamily: unknown): string => {
       .filter(Boolean)
     if (!families.length) return DEFAULT_TERMINAL_FONT_STACK
 
-    const stack = families.map(cssQuote).join(', ')
-    const hasGeneric = /(^|,)\s*(monospace|ui-monospace)\s*$/i.test(stack)
-    return hasGeneric ? stack : `${stack}, monospace`
+    const last = families[families.length - 1]
+    const generic = /^(monospace|ui-monospace)$/i.test(last) ? (families.pop() as string) : 'monospace'
+    return buildStack(families, generic)
   }
 
   const primary = raw.replace(/^["']|["']$/g, '').trim()

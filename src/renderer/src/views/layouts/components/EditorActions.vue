@@ -109,9 +109,11 @@ const openPreview = () => {
   height: 24px;
   flex-shrink: 0;
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   color: var(--text-color-secondary);
-  transition: all 0.2s;
+  transition:
+    color var(--motion-duration-base) var(--motion-ease),
+    background-color var(--motion-duration-base) var(--motion-ease);
 
   &:hover {
     color: var(--text-color);
@@ -119,7 +121,7 @@ const openPreview = () => {
   }
 
   span {
-    font-size: 16px;
+    font-size: var(--font-size-lg);
   }
 }
 </style>

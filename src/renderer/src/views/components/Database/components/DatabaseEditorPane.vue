@@ -84,11 +84,11 @@ const handleInput = (event: Event) => {
     align-items: center;
     gap: 4px;
     padding: 2px 8px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color);
     background: transparent;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
 
     &:hover:not(:disabled) {
@@ -111,7 +111,7 @@ const handleInput = (event: Event) => {
     padding: 12px 14px;
     margin: 0;
     font-family: 'JetBrains Mono', Menlo, Consolas, monospace;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
     line-height: 1.6;
     color: var(--text-color);
     background: var(--bg-color);

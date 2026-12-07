@@ -124,8 +124,43 @@ describe('fetchModels', () => {
       })
       const handler = buildApiHandler({ apiProvider: 'ollama', ollamaBaseUrl: baseUrl })
 
-      await expect(handler.fetchModels!()).resolves.toEqual({ models: ['llama3.1:8b', 'qwen2.5:7b'] })
+      await expect(handler.fetchModels!()).resolves.toMatchObject({ models: ['llama3.1:8b', 'qwen2.5:7b'] })
       expect(paths[0]).toBe('/api/tags')
+    })
+
+    it('reports size on disk for every model and memory in use for loaded ones', async () => {
+      const handler = buildApiHandler({ apiProvider: 'ollama', ollamaBaseUrl: 'http://127.0.0.1:1' })
+      stubClient(handler, {
+        list: async () => ({
+          models: [
+            { name: 'qwen2.5:7b', size: 4_700_000_000, details: { parameter_size: '7.6B', quantization_level: 'Q4_K_M' } },
+            { name: 'llama3.1:8b', size: 4_900_000_000 }
+          ]
+        }),
+        ps: async () => ({ models: [{ name: 'qwen2.5:7b', size: 6_100_000_000 }] })
+      })
+
+      await expect(handler.fetchModels!()).resolves.toEqual({
+        models: ['llama3.1:8b', 'qwen2.5:7b'],
+        details: [
+          { name: 'llama3.1:8b', sizeBytes: 4_900_000_000, parameterSize: undefined, quantization: undefined, loadedBytes: undefined },
+          { name: 'qwen2.5:7b', sizeBytes: 4_700_000_000, parameterSize: '7.6B', quantization: 'Q4_K_M', loadedBytes: 6_100_000_000 }
+        ]
+      })
+    })
+
+    it('still lists models when the server cannot report loaded models', async () => {
+      const handler = buildApiHandler({ apiProvider: 'ollama', ollamaBaseUrl: 'http://127.0.0.1:1' })
+      stubClient(handler, {
+        list: async () => ({ models: [{ name: 'llama3.1:8b' }] }),
+        ps: async () => {
+          throw new Error('404 page not found')
+        }
+      })
+
+      const result = await handler.fetchModels!()
+      expect(result.models).toEqual(['llama3.1:8b'])
+      expect(result.details).toEqual([expect.objectContaining({ name: 'llama3.1:8b', sizeBytes: 0, loadedBytes: undefined })])
     })
 
     it('returns the error instead of throwing when the request fails', async () => {

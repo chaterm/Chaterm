@@ -52,7 +52,7 @@
                       v-for="item in subDirMap[i] || []"
                       :key="item.name"
                     >
-                      <FolderFilled style="margin-right: 8px; color: #1890ff" />
+                      <FolderFilled style="margin-right: 8px; color: var(--primary-color)" />
                       {{ item.name }}
                     </a-menu-item>
                   </template>
@@ -71,7 +71,15 @@
 
         <span
           class="edit-trigger"
-          style="margin-left: 8px; color: #1890ff; cursor: pointer; white-space: nowrap; display: flex; align-items: center; height: 32px"
+          style="
+            margin-left: 8px;
+            color: var(--primary-color);
+            cursor: pointer;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            height: 32px;
+          "
           @click="editPath()"
         >
           {{ $t('files.dirEdit') }}
@@ -298,7 +306,7 @@ const handleOk = async () => {
   flex: 1;
   padding: 4px 8px;
   border: 1px solid var(--border-color-light);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background-color: var(--bg-color);
   margin-bottom: 8px;
   color: var(--text-color);
@@ -306,18 +314,18 @@ const handleOk = async () => {
 
 .ant-scrollbar {
   &::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: var(--scrollbar-size);
+    height: var(--scrollbar-size);
   }
 
   &::-webkit-scrollbar-track {
     background: var(--bg-color);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
   }
 
   &::-webkit-scrollbar-thumb {
     background: rgba(0, 0, 0, 0.12);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
   }
 
   &::-webkit-scrollbar-thumb:hover {
@@ -335,10 +343,8 @@ const handleOk = async () => {
 }
 
 :deep(.target-path-input.ant-input) {
-  background-color: var(--bg-color-secondary);
-  color: var(--text-color);
   border: 1px solid var(--border-color-light);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   box-shadow: none;
   outline: none;
   padding: 4px 8px;
@@ -346,8 +352,8 @@ const handleOk = async () => {
   margin-bottom: 20px;
   box-sizing: border-box;
   transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
+    border-color var(--motion-duration-base) var(--motion-ease),
+    box-shadow var(--motion-duration-base) var(--motion-ease);
 }
 
 :deep(.target-path-input.ant-input:hover) {
@@ -356,8 +362,8 @@ const handleOk = async () => {
 
 :deep(.target-path-input.ant-input:focus),
 :deep(.target-path-input.ant-input-focused) {
-  border-color: var(--border-color-light);
-  box-shadow: 0 0 0 1px var(--border-color-light);
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 1px var(--primary-color);
   outline: none;
 }
 </style>

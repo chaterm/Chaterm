@@ -113,7 +113,8 @@ describe('useCommandSelect', () => {
       searchValue.value = ''
       await nextTick()
 
-      expect(filteredCommandOptions.value).toHaveLength(2)
+      // The built-in /compact command is listed ahead of the knowledge base commands.
+      expect(filteredCommandOptions.value.map((c) => c.name)).toEqual(['compact', 'cmd1', 'cmd2'])
     })
 
     it('should be case-insensitive when filtering', async () => {
@@ -130,6 +131,16 @@ describe('useCommandSelect', () => {
   })
 
   describe('onCommandClick', () => {
+    it('should insert the built-in compact command without a file path', () => {
+      const mockInsertHandler = vi.fn()
+      const { filteredCommandOptions, onCommandClick, setCommandChipInsertHandler } = useCommandSelect()
+
+      setCommandChipInsertHandler(mockInsertHandler)
+      onCommandClick(filteredCommandOptions.value[0])
+
+      expect(mockInsertHandler).toHaveBeenCalledWith('/compact', '/compact', '')
+    })
+
     it('should call chip insert handler with correct parameters', async () => {
       mockKbListDir.mockResolvedValue([{ name: 'my-command.md', relPath: 'commands/my-command.md', type: 'file' }])
 

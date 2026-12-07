@@ -277,6 +277,36 @@ describe('UserInfo Component', () => {
       expect(editButton.exists()).toBe(false)
     })
 
+    it('should show the ring and plan label only for an active pro or ultra subscription', async () => {
+      wrapper = createWrapper()
+      await nextTick()
+      await nextTick()
+      expect(wrapper.find('.user_avatar').classes()).not.toContain('is-vip')
+      expect(wrapper.find('.vip-badge').exists()).toBe(false)
+      wrapper.unmount()
+
+      vi.mocked(getUser).mockResolvedValue({
+        code: 200,
+        data: { uid: 1001, name: 'Pro User', username: 'prouser', subscription: 'Pro', subscriptionExpiresAt: '2099-12-31 23:59:59' }
+      } as any)
+      wrapper = createWrapper()
+      await nextTick()
+      await nextTick()
+      expect(wrapper.find('.user_avatar').classes()).toContain('is-vip')
+      expect(wrapper.find('.vip-badge').text()).toBe('Pro')
+      wrapper.unmount()
+
+      vi.mocked(getUser).mockResolvedValue({
+        code: 200,
+        data: { uid: 1001, name: 'Expired User', username: 'expireduser', subscription: 'pro', subscriptionExpiresAt: '2000-01-01 00:00:00' }
+      } as any)
+      wrapper = createWrapper()
+      await nextTick()
+      await nextTick()
+      expect(wrapper.find('.user_avatar').classes()).not.toContain('is-vip')
+      expect(wrapper.find('.vip-badge').exists()).toBe(false)
+    })
+
     it('should hide subscription tags in enterprise deployment', async () => {
       vi.mocked(isEnterpriseDeployEnabled).mockReturnValue(true)
       vi.mocked(getUser).mockResolvedValue({

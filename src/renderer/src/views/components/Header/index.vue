@@ -5,17 +5,30 @@
         class="mode-switcher"
         :class="{ 'mode-switcher-mac': platform.includes('darwin') }"
       >
-        <a-tooltip :title="modeToggleTooltip">
-          <a-button
-            type="text"
-            class="mode-button mode-icon-button"
-            :class="`mode-icon-button-${currentMode}`"
-            @click="handleModeToggle"
+        <div
+          class="mode-segmented"
+          :class="`mode-segmented-${currentMode}`"
+          role="tablist"
+        >
+          <span class="mode-segmented-thumb"></span>
+          <a-tooltip
+            v-for="mode in modeOptions"
+            :key="mode.key"
+            :title="t(mode.labelKey)"
           >
-            <CodeOutlined v-if="currentMode === 'terminal'" />
-            <RobotOutlined v-else />
-          </a-button>
-        </a-tooltip>
+            <button
+              type="button"
+              role="tab"
+              class="mode-button"
+              :class="{ active: currentMode === mode.key }"
+              :aria-selected="currentMode === mode.key"
+              :aria-label="t(mode.labelKey)"
+              @click="handleModeSelect(mode.key)"
+            >
+              <component :is="mode.icon" />
+            </button>
+          </a-tooltip>
+        </div>
       </div>
     </div>
     <div class="term_tab_Info">
@@ -92,7 +105,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { ref, onMounted, getCurrentInstance, computed } from 'vue'
+import { ref, onMounted, getCurrentInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowDownOutlined, RightOutlined, RobotOutlined, CodeOutlined } from '@ant-design/icons-vue'
 import { useDeviceStore } from '@/store/useDeviceStore'
@@ -119,8 +132,10 @@ const isAgentsLeftSidebarCollapsed = ref(true)
 const currentMode = ref<'terminal' | 'agents'>('terminal')
 const emit = defineEmits(['toggle-sidebar', 'mode-change'])
 const enterpriseUpdateDisabled = isEnterpriseDeployEnabled()
-const nextMode = computed<'terminal' | 'agents'>(() => (currentMode.value === 'terminal' ? 'agents' : 'terminal'))
-const modeToggleTooltip = computed(() => (nextMode.value === 'terminal' ? t('common.agentsMode') : t('common.terminalMode')))
+const modeOptions: { key: 'terminal' | 'agents'; labelKey: string; icon: typeof CodeOutlined }[] = [
+  { key: 'terminal', labelKey: 'common.terminalMode', icon: CodeOutlined },
+  { key: 'agents', labelKey: 'common.agentsMode', icon: RobotOutlined }
+]
 const toggleSidebarRight = (params) => {
   emit('toggle-sidebar', params)
   isRightSidebarCollapsed.value = !isRightSidebarCollapsed.value
@@ -157,8 +172,9 @@ const handleModeChange = async (mode: 'terminal' | 'agents') => {
   }
 }
 
-const handleModeToggle = async () => {
-  await handleModeChange(nextMode.value)
+const handleModeSelect = async (mode: 'terminal' | 'agents') => {
+  if (mode === currentMode.value) return
+  await handleModeChange(mode)
 }
 
 defineExpose({
@@ -197,7 +213,7 @@ onMounted(async () => {
   width: 100%;
   display: flex;
   align-items: center;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--splitter-color);
   justify-content: space-between;
   -webkit-app-region: drag;
   .term_logo_content {
@@ -223,42 +239,57 @@ onMounted(async () => {
     display: flex;
     align-items: center;
 
-    .mode-icon-button {
-      width: 28px;
-      height: 22px;
-      border: none;
-      border-radius: 6px;
-      margin: 0 2px;
+    // Two-segment control: the thumb slides under the selected mode. Kept
+    // monochrome so the title bar carries no accent color.
+    .mode-segmented {
+      position: relative;
+      display: flex;
+      align-items: center;
+      height: 20px;
+      padding: 2px;
+      margin: 0 4px;
+      border-radius: var(--radius-md);
+      background-color: var(--hover-bg-color);
+    }
+
+    .mode-segmented-thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 26px;
+      height: 16px;
+      border-radius: var(--radius-sm);
+      background-color: var(--active-bg-color);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+      transition: transform var(--motion-duration-base) var(--motion-ease);
+    }
+
+    .mode-segmented-agents .mode-segmented-thumb {
+      transform: translateX(26px);
+    }
+
+    .mode-button {
+      position: relative;
+      width: 26px;
+      height: 16px;
       padding: 0;
-      line-height: 1;
-      color: var(--text-color-secondary);
-      background-color: transparent;
-      transition: all 0.2s ease;
+      border: none;
+      background: transparent;
+      cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      color: var(--text-color-tertiary);
+      transition: color var(--motion-duration-base) var(--motion-ease);
 
       .anticon {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 15px;
+        font-size: var(--font-size-xs);
         line-height: 1;
-        vertical-align: middle;
-        transform: translateY(2px);
       }
 
-      &:hover {
+      &:hover,
+      &.active {
         color: var(--text-color);
-        background-color: var(--hover-bg-color);
-      }
-
-      &.mode-icon-button-terminal {
-        color: #2f54eb;
-      }
-
-      &.mode-icon-button-agents {
-        color: #52c41a;
       }
     }
 
@@ -281,8 +312,8 @@ onMounted(async () => {
     margin-right: 20px;
     padding: 2px 5px;
     background: var(--hover-bg-color);
-    border-radius: 9px;
-    font-size: 10px;
+    border-radius: var(--radius-lg);
+    font-size: var(--font-size-3xs);
     font-weight: 500;
     color: var(--text-color);
     display: flex;
@@ -297,13 +328,13 @@ onMounted(async () => {
       width: 15px;
       height: 15px;
       border-radius: 50%;
-      border: 2px solid #1890ff;
+      border: 2px solid var(--primary-color);
       font-size: 7px;
       flex-shrink: 0;
     }
 
     .update-text {
-      font-size: 11px;
+      font-size: var(--font-size-2xs);
       white-space: nowrap;
     }
 
@@ -311,7 +342,7 @@ onMounted(async () => {
       display: flex;
       align-items: center;
       color: #999999;
-      font-size: 10px;
+      font-size: var(--font-size-3xs);
     }
   }
   .toggle-right-btn {
@@ -321,9 +352,9 @@ onMounted(async () => {
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color var(--motion-duration-base) var(--motion-ease);
     background: transparent;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     margin-right: 4px;
     -webkit-app-region: no-drag;
     &:hover {
@@ -341,7 +372,7 @@ onMounted(async () => {
     height: 16px;
     display: block;
     opacity: 0.45;
-    transition: opacity 0.2s ease;
+    transition: opacity var(--motion-duration-base) var(--motion-ease);
     filter: var(--icon-filter);
   }
 

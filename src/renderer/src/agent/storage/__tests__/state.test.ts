@@ -112,6 +112,18 @@ describe('State Management', () => {
       expect(storageContext.secrets.store).toHaveBeenCalledWith('apiKey', 'testKey')
     })
 
+    test('storeSecret should strip invisible characters from the stored value', async () => {
+      const storeSpy = vi.spyOn(storageContext.secrets, 'store').mockResolvedValue(undefined)
+      const deleteSpy = vi.spyOn(storageContext.secrets, 'delete').mockResolvedValue(undefined)
+
+      await storeSecret('openAiApiKey', '\uFEFFsk-test\u200B ')
+      expect(storeSpy).toHaveBeenCalledWith('openAiApiKey', 'sk-test')
+
+      // A value made only of invisible characters counts as empty
+      await storeSecret('openAiApiKey', '\uFEFF\u200B')
+      expect(deleteSpy).toHaveBeenCalledWith('openAiApiKey')
+    })
+
     test('storeSecret should call storageContext.secrets.delete when value is not provided', async () => {
       // Get data before change
       const beforeValue = 'existingApiKey'

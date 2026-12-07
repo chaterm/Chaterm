@@ -55,19 +55,29 @@
               v-if="part.chipType === 'doc' || part.chipType === 'chat' || part.chipType === 'skill'"
               class="mention-icon"
             >
-              <img
+              <ChatIcon
                 v-if="part.chipType === 'skill'"
-                :src="skillsIcon"
-                alt=""
+                name="skill"
                 class="mention-icon-svg"
               />
-              <FileTextOutlined v-else-if="part.chipType === 'doc'" />
-              <MessageOutlined v-else />
+              <ChatIcon
+                v-else-if="part.chipType === 'doc'"
+                name="file"
+              />
+              <ChatIcon
+                v-else
+                name="message"
+              />
             </span>
             <span class="mention-label">{{ getChipLabel(part) }}</span>
           </span>
         </template>
       </div>
+      <!-- Shown on hover: clicking the message opens it for editing -->
+      <ChatIcon
+        name="edit"
+        class="user-message-edit-hint"
+      />
     </div>
   </div>
 </template>
@@ -78,10 +88,9 @@ import { isElementInAiTab } from '@/utils/domUtils'
 import type { ChatMessage, Host } from '../../types'
 import type { ContentPart } from '@shared/WebviewMessage'
 import InputSendContainer from '../InputSendContainer.vue'
-import { FileTextOutlined, MessageOutlined } from '@ant-design/icons-vue'
+import ChatIcon from '../ChatIcon.vue'
 import { getChipLabel } from '../../utils'
 import { useSessionState } from '../../composables/useSessionState'
-import skillsIcon from '@/assets/icons/skills.svg'
 
 interface Props {
   message: ChatMessage
@@ -279,7 +288,7 @@ onUnmounted(() => {
   right: 0;
   bottom: 0;
   background-color: var(--user-message-sticky-bg);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   z-index: 1;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
@@ -293,8 +302,7 @@ onUnmounted(() => {
   width: 100%;
   max-height: 84px;
   overflow: hidden;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-lg);
   background-color: var(--hover-bg-color);
 
   // Position relative to allow backdrop to be behind
@@ -309,29 +317,33 @@ onUnmounted(() => {
 
   // Editable style
   cursor: pointer;
-  transition: opacity 0.2s;
 
-  &:hover {
-    opacity: 0.85;
-
-    .user-message {
-      background-color: var(--hover-bg-color);
-    }
+  &:hover .user-message-edit-hint {
+    opacity: 1;
   }
+}
+
+.user-message-edit-hint {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: var(--font-size-sm);
+  color: var(--text-color-tertiary);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease);
 }
 
 .user-message {
   // Layout - full width
   width: 100%;
   box-sizing: border-box;
-  padding: 8px 12px;
+  // Right padding leaves room for the edit hint.
+  padding: 8px 32px 8px 12px;
 
-  // Visual styles - distinct background to differentiate from AI messages
-  background-color: var(--hover-bg-color);
   color: var(--text-color);
-  border-radius: 4px;
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
 
   // Text handling
   white-space: pre-wrap;
@@ -348,12 +360,12 @@ onUnmounted(() => {
   line-height: 18px;
   padding: 0 6px;
   margin: 0 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background-color: var(--hover-bg-color);
   background-image: linear-gradient(135deg, rgba(59, 130, 246, 0.32), rgba(59, 130, 246, 0.12));
   border: 1px solid transparent;
   color: var(--text-color);
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   user-select: none;
   vertical-align: middle;
   transform: translateY(-1px);
@@ -373,23 +385,21 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 1;
   color: var(--vscode-charts-blue);
 
   .mention-icon-svg {
-    width: 12px;
-    height: 12px;
-    filter: var(--icon-filter);
+    color: var(--text-color);
   }
 }
 
 .mention-chip-doc .mention-icon {
-  color: #52c41a;
+  color: var(--success-color);
 }
 
 .mention-chip-chat .mention-icon {
-  color: #52c41a;
+  color: var(--success-color);
 }
 
 .mention-label {
@@ -408,11 +418,11 @@ onUnmounted(() => {
 .user-message-image-thumbnail {
   max-width: 200px;
   max-height: 150px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   object-fit: cover;
   border: 1px solid var(--border-color);
   cursor: pointer;
-  transition: transform 0.2s ease;
+  transition: transform var(--motion-duration-base) var(--motion-ease);
 
   &:hover {
     transform: scale(1.02);
@@ -425,6 +435,6 @@ onUnmounted(() => {
   width: 100%;
   background-color: var(--hover-bg-color);
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 </style>

@@ -93,10 +93,6 @@ describe('Header Component', () => {
       global: {
         plugins: [pinia],
         stubs: {
-          'a-button': {
-            template: '<button class="a-button mode-button" :class="$attrs.class" @click="$emit(\'click\')"><slot /></button>',
-            props: ['type', 'size']
-          },
           'a-tooltip': {
             template: '<div class="a-tooltip"><slot /></div>',
             props: ['title']
@@ -241,31 +237,39 @@ describe('Header Component', () => {
       await new Promise((resolve) => setTimeout(resolve, 100))
     })
 
-    it('should render a single mode toggle button', () => {
+    const agentsButton = () => wrapper.findAll('.mode-button')[1]
+    const terminalButton = () => wrapper.findAll('.mode-button')[0]
+
+    it('should render one segment per mode', () => {
       const buttons = wrapper.findAll('.mode-button')
-      expect(buttons.length).toBe(1)
+      expect(buttons.length).toBe(2)
+      expect(buttons[0].text()).toContain('CodeOutlined')
+      expect(buttons[1].text()).toContain('RobotOutlined')
     })
 
-    it('should switch to agents mode when toggle button is clicked in terminal mode', async () => {
-      const modeToggleButton = wrapper.find('.mode-button')
-      await modeToggleButton.trigger('click')
+    it('should switch to agents mode when the agents segment is clicked', async () => {
+      await agentsButton().trigger('click')
 
       expect(wrapper.emitted('mode-change')).toBeTruthy()
       expect(wrapper.emitted('mode-change')?.[0]).toEqual(['agents'])
     })
 
-    it('should switch back to terminal mode when toggle button is clicked twice', async () => {
-      const modeToggleButton = wrapper.find('.mode-button')
-      await modeToggleButton.trigger('click')
-      await modeToggleButton.trigger('click')
+    it('should switch back to terminal mode when the terminal segment is clicked', async () => {
+      await agentsButton().trigger('click')
+      await terminalButton().trigger('click')
 
-      expect(wrapper.emitted('mode-change')).toBeTruthy()
       expect(wrapper.emitted('mode-change')?.[1]).toEqual(['terminal'])
     })
 
+    it('should do nothing when the selected segment is clicked', async () => {
+      await terminalButton().trigger('click')
+
+      expect(wrapper.emitted('mode-change')).toBeFalsy()
+      expect(userConfigStore.saveConfig).not.toHaveBeenCalled()
+    })
+
     it('should save default layout when mode changes', async () => {
-      const modeToggleButton = wrapper.find('.mode-button')
-      await modeToggleButton.trigger('click')
+      await agentsButton().trigger('click')
       await new Promise((resolve) => setTimeout(resolve, 0))
 
       expect(userConfigStore.saveConfig).toHaveBeenCalledWith({
@@ -274,22 +278,25 @@ describe('Header Component', () => {
     })
 
     it('should emit defaultLayoutChanged event when mode changes', async () => {
-      const modeToggleButton = wrapper.find('.mode-button')
-      await modeToggleButton.trigger('click')
+      await agentsButton().trigger('click')
       await new Promise((resolve) => setTimeout(resolve, 0))
 
       expect(eventBus.emit).toHaveBeenCalledWith('defaultLayoutChanged', 'agents')
     })
 
-    it('should show code icon in terminal mode', async () => {
-      const modeToggleButton = wrapper.find('.mode-button')
-      expect(modeToggleButton.text()).toContain('CodeOutlined')
+    it('should mark the terminal segment as selected in terminal mode', async () => {
+      expect(terminalButton().classes()).toContain('active')
+      expect(agentsButton().classes()).not.toContain('active')
+      expect(wrapper.find('.mode-segmented').classes()).toContain('mode-segmented-terminal')
     })
 
-    it('should keep a single toggle button after switching mode', async () => {
-      await wrapper.find('.mode-button').trigger('click')
+    it('should move the selection after switching mode', async () => {
+      await agentsButton().trigger('click')
       await wrapper.vm.$nextTick()
-      expect(wrapper.findAll('.mode-button')).toHaveLength(1)
+
+      expect(agentsButton().classes()).toContain('active')
+      expect(agentsButton().attributes('aria-selected')).toBe('true')
+      expect(wrapper.find('.mode-segmented').classes()).toContain('mode-segmented-agents')
     })
   })
 
@@ -319,8 +326,7 @@ describe('Header Component', () => {
 
     it('should emit toggle-sidebar event for agents left sidebar in agents mode', async () => {
       // Switch to agents mode first
-      const modeToggleButton = wrapper.find('.mode-button')
-      await modeToggleButton.trigger('click')
+      await wrapper.findAll('.mode-button')[1].trigger('click')
       await wrapper.vm.$nextTick()
 
       const leftToggle = wrapper.find('.toggle-right-btn')
@@ -451,8 +457,7 @@ describe('Header Component', () => {
       wrapper.vm.setMode('agents')
       await wrapper.vm.$nextTick()
 
-      const modeToggleButton = wrapper.find('.mode-button')
-      expect(modeToggleButton.text()).toContain('RobotOutlined')
+      expect(wrapper.findAll('.mode-button')[1].classes()).toContain('active')
     })
   })
 
@@ -470,8 +475,7 @@ describe('Header Component', () => {
     })
 
     it('should show agents sidebar toggle in agents mode', async () => {
-      const modeToggleButton = wrapper.find('.mode-button')
-      await modeToggleButton.trigger('click')
+      await wrapper.findAll('.mode-button')[1].trigger('click')
       await wrapper.vm.$nextTick()
 
       const toggleButtons = wrapper.findAll('.toggle-right-btn')

@@ -96,9 +96,21 @@ const toolMetadataInternal = [
     category: 'server'
   },
   {
+    name: 'spawn_agents',
+    allowedIn: ['server'],
+    paramNames: ['agents'],
+    category: 'server'
+  },
+  {
+    name: 'create_scheduled_task',
+    allowedIn: ['server'],
+    paramNames: ['name', 'prompt', 'ip', 'schedule', 'allow_writes'],
+    category: 'server'
+  },
+  {
     name: 'ask_followup_question',
     allowedIn: ['server', 'database'],
-    paramNames: ['title', 'question', 'options', 'response'],
+    paramNames: ['title', 'question', 'options', 'multi_select', 'response'],
     category: 'common'
   },
   {

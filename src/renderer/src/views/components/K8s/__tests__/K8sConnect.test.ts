@@ -101,19 +101,24 @@ vi.mock('uuid', () => ({
   v4: vi.fn(() => 'mock-uuid-123')
 }))
 
-// Mock userConfigStore
-vi.mock('@/store/userConfigStore', () => {
+// Mock userConfigStore; the background is reactive so tests can change it
+// and trigger the component's watchers.
+const { mockBackground } = vi.hoisted(() => ({
+  mockBackground: { current: null as { image: string | null; opacity?: number } | null }
+}))
+vi.mock('@/store/userConfigStore', async () => {
+  const { reactive } = await import('vue')
+  mockBackground.current = reactive({ image: null as string | null, opacity: undefined as number | undefined })
+  const getUserConfig = {
+    background: mockBackground.current,
+    theme: 'dark',
+    fontSize: 13,
+    fontFamily: 'Menlo, Monaco, "Courier New", monospace',
+    scrollBack: 5000,
+    cursorStyle: 'block'
+  }
   return {
-    userConfigStore: () => ({
-      getUserConfig: {
-        background: { image: null },
-        theme: 'dark',
-        fontSize: 13,
-        fontFamily: 'Menlo, Monaco, "Courier New", monospace',
-        scrollBack: 5000,
-        cursorStyle: 'block'
-      }
-    })
+    userConfigStore: () => ({ getUserConfig })
   }
 })
 
@@ -218,6 +223,8 @@ describe('K8s Connect Component', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    mockBackground.current!.image = null
+    mockBackground.current!.opacity = undefined
     // Rebind eventBus after clearAllMocks wipes implementations
     rebindEventBus()
     vi.mocked(getActualTheme).mockImplementation((t: unknown) => (t as string) || 'dark')
@@ -398,10 +405,25 @@ describe('K8s Connect Component', () => {
       expect(mockTerminalInstance.options.theme).toBeDefined()
     })
 
+    it('should repaint the terminal background when the background opacity changes', async () => {
+      mockBackground.current!.image = 'wall.jpg'
+      mockBackground.current!.opacity = 0.6
+      wrapper = createWrapper()
+      await flushPromises()
+
+      mockBackground.current!.opacity = 0.4
+      await nextTick()
+
+      const container = wrapper.find('.k8s-terminal-container').element as HTMLElement
+      expect(container.style.backgroundColor).toMatch(/^rgba\(\d+, \d+, \d+, 0\.4\)$/)
+      expect((mockTerminalInstance.options.theme as { background?: string }).background).toMatch(/^rgba\(\d+, \d+, \d+, 0\)$/)
+    })
+
     it('should not have transparent-bg when no background image', async () => {
       wrapper = createWrapper()
       await flushPromises()
       expect(wrapper.find('.k8s-terminal-container').classes()).not.toContain('transparent-bg')
+      expect((wrapper.find('.k8s-terminal-container').element as HTMLElement).style.backgroundColor).toBe('')
     })
 
     it('should not have theme-light when theme is dark', async () => {

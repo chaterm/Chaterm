@@ -21,6 +21,8 @@ export interface JumpServerConnectionData {
   stream: any
   jumpserverUuid: string
   targetIp: string
+  // Asset name, used to tell apart assets sharing targetIp.
+  targetHostname?: string
   navigationPath: JumpServerNavigationPath
 }
 
@@ -52,6 +54,8 @@ export interface JumpServerConnectionInfo {
   privateKey?: string
   passphrase?: string
   targetIp: string
+  // Asset name, used to tell apart assets sharing targetIp.
+  targetHostname?: string
   terminalType?: string
   needProxy: boolean
   connIdentToken: string

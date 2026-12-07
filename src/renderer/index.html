@@ -17,7 +17,20 @@
           return 'light'
         }
 
-        const actualTheme = getSystemTheme()
+        // Prefer the theme applied on the last run (written by applyThemeToDocument)
+        // so a saved theme that differs from the system one does not flash.
+        let actualTheme = getSystemTheme()
+        try {
+          const saved = JSON.parse(localStorage.getItem('chaterm-boot-theme'))
+          if (saved && (saved.appearance === 'dark' || saved.appearance === 'light')) {
+            actualTheme = saved.appearance
+            if (/^#[0-9a-fA-F]{6}$/.test(saved.background)) {
+              document.documentElement.style.backgroundColor = saved.background
+            }
+          }
+        } catch {
+          // Corrupt cache: keep the system theme.
+        }
         document.documentElement.className = `theme-${actualTheme}`
       })()
     </script>

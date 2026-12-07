@@ -8,7 +8,7 @@ import AnthropicBedrock from '@anthropic-ai/bedrock-sdk'
 import { Anthropic } from '@anthropic-ai/sdk'
 import { withRetry } from '../retry'
 import type { ApiHandler } from '../'
-import type { ApiStream } from '../transform/stream'
+import { yieldFinishReason, type ApiStream } from '../transform/stream'
 import { convertToR1Format } from '../transform/r1-format'
 import { ApiHandlerOptions, BedrockModelId, bedrockModels, ModelInfo } from '../../shared/api'
 import { calculateApiCostOpenAI } from '../../utils/cost'
@@ -126,6 +126,7 @@ export class AwsBedrockHandler implements ApiHandler {
             inputTokens: 0,
             outputTokens: chunk.usage.output_tokens || 0
           }
+          yield* yieldFinishReason(chunk.delta.stop_reason)
           break
         }
         case 'content_block_start': {
@@ -571,6 +572,8 @@ ${combinedContent}
             }
             // hasReportedInputTokens = true
           }
+
+          yield* yieldFinishReason(chunk.messageStop?.stopReason)
 
           // Handle content delta (text generation)
           if (chunk.contentBlockDelta?.delta?.text) {

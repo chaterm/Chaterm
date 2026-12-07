@@ -20,7 +20,8 @@ import { useModelConfiguration } from '../composables/useModelConfiguration'
 // Mock heavy dependencies
 vi.mock('@xterm/xterm')
 // Mock domUtils to always return true for focus check in tests
-vi.mock('@/utils/domUtils', () => ({
+vi.mock('@/utils/domUtils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/domUtils')>()),
   isFocusInAiTab: vi.fn(() => true),
   isElementInAiTab: vi.fn(() => true)
 }))
@@ -113,6 +114,7 @@ if (typeof window !== 'undefined') {
     onInteractionSuppressed: vi.fn().mockReturnValue(() => {}),
     onTuiDetected: vi.fn().mockReturnValue(() => {}),
     onAlternateScreenEntered: vi.fn().mockReturnValue(() => {}),
+    onCommandActivity: vi.fn().mockReturnValue(() => {}),
     getLocalWorkingDirectory: vi.fn().mockResolvedValue('/test'),
     cancelTask: vi.fn().mockResolvedValue({ success: true }),
     kvMutate: vi.fn(async (params: { action: string; key: string; value?: string }) => {

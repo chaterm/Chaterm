@@ -249,4 +249,9 @@ describe('THEME_PRESETS', () => {
       expect(THEME_PRESETS[id as keyof typeof THEME_PRESETS].name).toBe(expected)
     }
   })
+
+  it('paints the default light terminal with the surrounding panel background', () => {
+    const light = THEME_PRESETS.light
+    expect(light.terminalTheme.background).toBe(light.uiTokens['--bg-color'])
+  })
 })

@@ -279,7 +279,7 @@ const onSave = () => {
   padding: 4px 8px;
   border-bottom: 1px solid var(--border-color);
   background: var(--bg-color-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
 
   &__group {
@@ -299,11 +299,11 @@ const onSave = () => {
     min-width: 24px;
     height: 24px;
     padding: 0 6px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color);
     background: transparent;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
 
     &:hover:not(:disabled) {
@@ -320,7 +320,7 @@ const onSave = () => {
     }
 
     &--save:not(:disabled) {
-      color: #1890ff;
+      color: var(--primary-color);
     }
   }
 

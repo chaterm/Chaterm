@@ -5,14 +5,24 @@
       :key="`option-${optionIndex}-${option}`"
       type="button"
       class="followup-option"
+      :class="{ 'is-selected': isOptionSelected(message, option) }"
       :disabled="message.partial"
-      @click="handleOptionChoose(message, option)"
+      @click="isMultiSelect(message) ? handleOptionToggle(message, option) : handleOptionChoose(message, option)"
     >
-      <span class="followup-option-index">{{ optionIndex + 1 }}</span>
+      <span class="followup-option-index">
+        <ChatIcon
+          v-if="isOptionSelected(message, option)"
+          name="check"
+        />
+        <template v-else>{{ optionIndex + 1 }}</template>
+      </span>
       <span class="followup-option-label">{{ option }}</span>
     </button>
     <div class="followup-custom">
-      <EditOutlined class="followup-custom-icon" />
+      <ChatIcon
+        name="edit"
+        class="followup-custom-icon"
+      />
       <a-textarea
         :value="getCustomInput(message)"
         :placeholder="$t('ai.enterCustomOption')"
@@ -23,7 +33,7 @@
         @keydown="(e: KeyboardEvent) => handleCustomInputKeydown(message, e)"
       />
       <a-button
-        v-if="hasCustomInput(message)"
+        v-if="hasAnswer(message)"
         type="primary"
         size="small"
         class="followup-action-btn"
@@ -48,7 +58,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { EditOutlined } from '@ant-design/icons-vue'
+import ChatIcon from './ChatIcon.vue'
 import type { ChatMessage, MessageContent } from '../types'
 import { useMessageOptions } from '../composables/useMessageOptions'
 
@@ -61,7 +71,10 @@ const options = computed(() => (props.message.content as MessageContent).options
 const {
   handleCustomInputChange,
   getCustomInput,
-  hasCustomInput,
+  isMultiSelect,
+  isOptionSelected,
+  handleOptionToggle,
+  hasAnswer,
   handleOptionChoose,
   handleOptionSubmit,
   handleOptionSkip,
@@ -76,7 +89,7 @@ const {
   // Same surface as the input box below so the card follows the theme and any custom background.
   background-color: var(--bg-color-secondary);
   border: 1px solid var(--border-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   width: calc(100% - 16px);
   margin: 4px 8px 0 8px;
   overflow: hidden;
@@ -91,11 +104,11 @@ const {
     border-bottom: 1px solid var(--border-color-light);
     background: transparent;
     color: var(--text-color);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     line-height: 1.5;
     text-align: left;
     cursor: pointer;
-    transition: background-color 0.15s ease;
+    transition: background-color var(--motion-duration-fast) var(--motion-ease);
 
     &:hover:not(:disabled) {
       background-color: var(--hover-bg-color);
@@ -110,11 +123,16 @@ const {
       min-width: 18px;
       height: 18px;
       line-height: 18px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       background-color: var(--bg-color-quaternary);
       color: var(--text-color-tertiary);
-      font-size: 11px;
+      font-size: var(--font-size-2xs);
       text-align: center;
+    }
+
+    &.is-selected .followup-option-index {
+      background-color: var(--button-bg-color);
+      color: #fff;
     }
 
     .followup-option-label {
@@ -145,7 +163,7 @@ const {
       background-color: transparent;
       box-shadow: none;
       color: var(--text-color);
-      font-size: 12px;
+      font-size: var(--font-size-xs);
       line-height: 1.5;
       resize: none;
 
@@ -161,8 +179,8 @@ const {
 
     .followup-action-btn {
       flex-shrink: 0;
-      font-size: 12px;
-      border-radius: 6px;
+      font-size: var(--font-size-xs);
+      border-radius: var(--radius-md);
 
       &.ant-btn-primary {
         background-color: var(--button-bg-color);

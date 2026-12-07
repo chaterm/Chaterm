@@ -70,7 +70,7 @@ const onRowClick = (id: string | null) => {
 .sql-overview {
   height: 100%;
   overflow: auto;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .sql-overview__empty {
@@ -124,10 +124,10 @@ const onRowClick = (id: string | null) => {
 }
 
 .sql-overview__msg-ok {
-  color: #22c55e;
+  color: var(--success-color);
 }
 
 .sql-overview__msg-err {
-  color: #ef4444;
+  color: var(--error-color);
 }
 </style>

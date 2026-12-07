@@ -1,101 +1,91 @@
 <template>
   <div class="tabs-panel">
-    <template v-if="localTab && localTab.id !== ''">
-      <draggable
-        v-model="localTab"
-        class="tabs-bar"
-        :class="{ 'transparent-bg': isTransparent }"
-        :animation="150"
-        handle=".tab-title"
-        item-key="id"
-        :group="{ name: 'tabs', pull: true, put: true }"
-      >
-        <template #item="{ element: tab }">
-          <div
-            :class="{ 'tab-item': true, active: isActive }"
-            @contextmenu.prevent="showContextMenu($event, tab)"
-          >
-            <span
-              class="tab-title"
-              @click="emit('change-tab', tab.id)"
-              >{{ tab.ip ? tab.title : $t(`common.${tab.title}`) }}</span
-            >
-            <button
-              class="close-btn"
-              @click.stop="emit('close-tab', tab.id)"
-              >&times;</button
-            >
-          </div>
-        </template>
-      </draggable>
-      <div
-        class="tabs-content"
-        :class="{ 'transparent-bg': isTransparent }"
-      >
-        <template v-if="localTab.organizationId && localTab.organizationId !== ''">
-          <sshConnect
-            :key="`main-terminal-${localTab.id}`"
-            :ref="(el) => setSshConnectRef(el, localTab.id)"
-            :server-info="localTab"
-            :connect-data="localTab.data"
-            :active-tab-id="localTab.id"
-            :current-connection-id="localTab.id"
-            :is-active="isActive"
-            @close-tab-in-term="closeTab"
-            @create-new-term="createNewTerm"
-          />
-        </template>
-        <template v-else-if="localTab.type === 'k8s'">
-          <K8sConnect
-            :key="`k8s-terminal-${localTab.id}`"
-            :ref="(el) => setK8sConnectRef(el, localTab.id)"
-            :server-info="localTab"
-            :active-tab-id="localTab.id"
-            :is-active="isActive"
-            @close-tab-in-term="closeTab"
-          />
-        </template>
-        <template v-else>
-          <UserInfo v-if="localTab.content === 'userInfo'" />
-          <UserConfig v-if="localTab.content === 'userConfig'" />
-          <Files v-if="localTab.content === 'files'" />
-          <KnowledgeCenterEditor
-            v-if="localTab.content === 'KnowledgeCenterEditor' && localTab.props"
-            :rel-path="localTab.props.relPath || ''"
-            :start-line="localTab.props.startLine"
-            :end-line="localTab.props.endLine"
-            :jump-token="localTab.props.jumpToken"
-            :mode="localTab.mode"
-          />
-          <Kubernetes v-if="localTab.content === 'kubernetes'" />
-          <K8sClusterConfig v-if="localTab.content === 'k8sClusterConfig'" />
-          <AliasConfig v-if="localTab.content === 'aliasConfig'" />
-          <jumpserverSupport v-if="localTab.content === 'jumpserverSupport'" />
-          <AssetConfig v-if="localTab.content === 'assetConfig'" />
-          <OnboardingGuide v-if="localTab.content === 'onboardingGuide'" />
-          <KeyManagement v-if="localTab.content === 'keyManagement'" />
-          <McpConfigEditor v-if="localTab.content === 'mcpConfigEditor'" />
-          <CommonConfigEditor
-            v-if="localTab.content === 'CommonConfigEditor' && localTab.props"
-            :file-path="localTab.props.filePath || ''"
-            :plugin-id="localTab.props.pluginId || ''"
-            :initial-content="localTab.props.initialContent || ''"
-          />
-          <AssetManagement
-            v-if="localTab.content === 'assetManagement' && localTab.props"
-            :organization-uuid="localTab.props.organizationUuid || ''"
-          />
-          <SecurityConfigEditor v-if="localTab.content === 'securityConfigEditor'" />
-          <KeywordHighlightEditor v-if="localTab.content === 'keywordHighlightEditor'" />
-          <!-- prettier-ignore -->
-          <PluginDetail
-            v-if="localTab.content.startsWith('plugins:') && localTab.props"
-            :plugin-info="(localTab as any)"
-            @uninstall-plugin="uninstallPlugin"
-          />
-        </template>
-      </div>
-    </template>
+    <!-- dockview-vue mounts each panel outside the app's provide chain, so the Ant Design
+         config from App.vue does not reach it. Repeat it here. -->
+    <a-config-provider
+      :theme="antdTheme"
+      :auto-insert-space-in-button="false"
+    >
+      <template v-if="localTab && localTab.id !== ''">
+        <div
+          class="tabs-content"
+          :class="{ 'transparent-bg': isTransparent }"
+        >
+          <template v-if="localTab.organizationId && localTab.organizationId !== ''">
+            <sshConnect
+              :key="`main-terminal-${localTab.id}`"
+              :ref="(el) => setSshConnectRef(el, localTab.id)"
+              :server-info="localTab"
+              :connect-data="localTab.data"
+              :active-tab-id="localTab.id"
+              :current-connection-id="localTab.id"
+              :is-active="isActive"
+              @close-tab-in-term="closeTab"
+              @create-new-term="createNewTerm"
+              @terminal-activity="handleTerminalActivity"
+            />
+          </template>
+          <template v-else-if="localTab.type === 'k8s'">
+            <K8sConnect
+              :key="`k8s-terminal-${localTab.id}`"
+              :ref="(el) => setK8sConnectRef(el, localTab.id)"
+              :server-info="localTab"
+              :active-tab-id="localTab.id"
+              :is-active="isActive"
+              @close-tab-in-term="closeTab"
+            />
+          </template>
+          <template v-else>
+            <UserInfo v-if="localTab.content === 'userInfo'" />
+            <UserConfig v-if="localTab.content === 'userConfig'" />
+            <NotificationConfig v-if="localTab.content === 'notificationConfig'" />
+            <Files v-if="localTab.content === 'files'" />
+            <KnowledgeCenterEditor
+              v-if="localTab.content === 'KnowledgeCenterEditor' && localTab.props"
+              :rel-path="localTab.props.relPath || ''"
+              :start-line="localTab.props.startLine"
+              :end-line="localTab.props.endLine"
+              :jump-token="localTab.props.jumpToken"
+              :mode="localTab.mode"
+            />
+            <SkillDetail
+              v-if="localTab.content === 'skillDetail' && localTab.props"
+              :skill-name="localTab.props.itemId || ''"
+            />
+            <ScheduledTaskDetail
+              v-if="localTab.content === 'scheduledTaskDetail' && localTab.props"
+              :task-id="localTab.props.itemId || ''"
+            />
+            <Kubernetes v-if="localTab.content === 'kubernetes'" />
+            <K8sClusterConfig v-if="localTab.content === 'k8sClusterConfig'" />
+            <AliasConfig v-if="localTab.content === 'aliasConfig'" />
+            <jumpserverSupport v-if="localTab.content === 'jumpserverSupport'" />
+            <AssetConfig v-if="localTab.content === 'assetConfig'" />
+            <OnboardingGuide v-if="localTab.content === 'onboardingGuide'" />
+            <KeyManagement v-if="localTab.content === 'keyManagement'" />
+            <McpConfigEditor v-if="localTab.content === 'mcpConfigEditor'" />
+            <CommonConfigEditor
+              v-if="localTab.content === 'CommonConfigEditor' && localTab.props"
+              :file-path="localTab.props.filePath || ''"
+              :plugin-id="localTab.props.pluginId || ''"
+              :initial-content="localTab.props.initialContent || ''"
+            />
+            <AssetManagement
+              v-if="localTab.content === 'assetManagement' && localTab.props"
+              :organization-uuid="localTab.props.organizationUuid || ''"
+            />
+            <SecurityConfigEditor v-if="localTab.content === 'securityConfigEditor'" />
+            <KeywordHighlightEditor v-if="localTab.content === 'keywordHighlightEditor'" />
+            <!-- prettier-ignore -->
+            <PluginDetail
+              v-if="localTab.content.startsWith('plugins:') && localTab.props"
+              :plugin-info="(localTab as any)"
+              @uninstall-plugin="uninstallPlugin"
+            />
+          </template>
+        </div>
+      </template>
+    </a-config-provider>
   </div>
 </template>
 <script setup lang="ts">
@@ -104,6 +94,7 @@ import { userConfigStore } from '@/store/userConfigStore'
 import 'splitpanes/dist/splitpanes.css'
 import UserInfo from '@views/components/LeftTab/config/userInfo.vue'
 import UserConfig from '@views/components/LeftTab/config/userConfig.vue'
+import NotificationConfig from '@views/components/Notification/NotificationConfig.vue'
 import AssetConfig from '@views/components/LeftTab/config/assetConfig.vue'
 import AliasConfig from '@views/components/Extensions/aliasConfig.vue'
 import jumpserverSupport from '@views/components/Extensions/jumpserverSupport.vue'
@@ -112,6 +103,8 @@ import SshConnect from '@views/components/Ssh/sshConnect.vue'
 import K8sConnect from '@views/components/K8s/K8sConnect.vue'
 import Files from '@views/components/Files/index.vue'
 import KnowledgeCenterEditor from '@views/components/Editors/KnowledgeCenterEditor.vue'
+import SkillDetail from '@views/components/Skills/SkillDetail.vue'
+import ScheduledTaskDetail from '@views/components/ScheduledTasks/ScheduledTaskDetail.vue'
 import Kubernetes from '@views/components/Kubernetes/index.vue'
 import K8sClusterConfig from '@views/components/K8s/K8sClusterConfig.vue'
 import McpConfigEditor from '@views/components/Editors/McpConfigEditor.vue'
@@ -122,6 +115,10 @@ import PluginDetail from '@views/components/Extensions/pluginDetail.vue'
 import AssetManagement from '@views/components/LeftTab/config/assetManagement.vue'
 import OnboardingGuide from '@/components/global/onboarding/OnboardingGuide.vue'
 import type { IDockviewPanelProps } from 'dockview-vue'
+import { useI18n } from 'vue-i18n'
+import { activeThemePreset } from '@/themes/applyTheme'
+import { buildAntdTheme } from '@/themes/antdTheme'
+import { createTabActivityIndicator, formatDuration, type TerminalActivity } from '@views/components/Ssh/utils/terminalActivity'
 
 interface TabItem {
   id: string
@@ -141,19 +138,18 @@ interface TabItem {
     endLine?: number
     jumpToken?: number | string
     organizationUuid?: string
+    // Skill name or scheduled task id shown by a detail tab; empty for a new item
+    itemId?: string
   }
   mode?: 'editor' | 'preview'
   closeCurrentPanel?: (panelId?: string) => void
   createNewPanel?: (isClone: boolean, direction: string, panelId?: string) => void
 }
 
+const antdTheme = computed(() => buildAntdTheme(activeThemePreset.value))
+
 const props = defineProps<{
   params: IDockviewPanelProps
-}>()
-
-const emit = defineEmits<{
-  'change-tab': [tabId: string]
-  'close-tab': [tabId: string]
 }>()
 
 const localTab = computed(() => props.params.params as TabItem)
@@ -259,44 +255,26 @@ async function getTerminalOutputContent(tabId: string): Promise<string | null> {
 
 const isActive = ref(!!props.params?.api?.isActive)
 
-const contextMenu = ref({
-  visible: false,
-  x: 0,
-  y: 0,
-  targetTab: null as TabItem | null
+let dimensionsDisposable: { dispose: () => void } | null = null
+let visibilityDisposable: { dispose: () => void } | null = null
+
+const { t } = useI18n()
+
+// Bell and long-command hints for a terminal the user is not looking at.
+const tabActivity = createTabActivityIndicator({
+  getTabElement: () => props.params?.containerApi?.getPanel(props.params.api.id)?.view?.tab?.element,
+  isPanelVisible: () => props.params?.api?.isVisible !== false
 })
 
-const showContextMenu = (event: MouseEvent, tab: TabItem) => {
-  event.preventDefault()
-  const menuWidth = 120
-  const menuHeight = 200
-  const screenWidth = window.innerWidth
-  const screenHeight = window.innerHeight
-
-  let x = event.clientX
-  let y = event.clientY
-  if (x + menuWidth > screenWidth) {
-    x = screenWidth - menuWidth - 10
-  }
-  if (y + menuHeight > screenHeight) {
-    y = screenHeight - menuHeight - 10
-  }
-
-  contextMenu.value.visible = true
-  contextMenu.value.x = x
-  contextMenu.value.y = y
-  contextMenu.value.targetTab = tab
-
-  setTimeout(() => {
-    document.addEventListener('click', hideContextMenu, { once: true })
-  }, 0)
+const handleTerminalActivity = (activity: TerminalActivity) => {
+  const body =
+    activity.kind === 'bell'
+      ? t('term.bellReceived')
+      : t('term.commandFinished', { command: activity.command.slice(0, 80), duration: formatDuration(activity.durationMs) })
+  tabActivity.report(localTab.value?.title || '', body)
 }
 
-const hideContextMenu = () => {
-  contextMenu.value.visible = false
-}
-
-let dimensionsDisposable: { dispose: () => void } | null = null
+const clearTabActivity = () => tabActivity.clear()
 
 watch(
   () => [isActive.value, localTab.value?.id],
@@ -332,11 +310,17 @@ onMounted(() => {
   if (disposable && typeof disposable.dispose === 'function') {
     dimensionsDisposable = disposable
   }
+
+  visibilityDisposable = props.params?.api?.onDidVisibilityChange?.(clearTabActivity) ?? null
+  window.addEventListener('focus', clearTabActivity)
 })
 
 onBeforeUnmount(() => {
   dimensionsDisposable?.dispose()
   dimensionsDisposable = null
+  visibilityDisposable?.dispose()
+  visibilityDisposable = null
+  window.removeEventListener('focus', clearTabActivity)
 })
 
 defineExpose({
@@ -353,103 +337,6 @@ defineExpose({
   overflow: hidden;
 }
 
-.tabs-bar {
-  display: flex;
-  background-color: var(--bg-color);
-  border-bottom: 1px solid var(--border-color);
-  overflow-x: auto;
-  user-select: none;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-color-light) transparent;
-
-  &.transparent-bg {
-    background-color: transparent !important;
-    border-bottom-color: var(--border-color);
-
-    .tab-item {
-      background-color: var(--bg-color-secondary);
-      color: var(--text-color);
-      border-right-color: var(--border-color);
-
-      &.active {
-        background-color: var(--bg-color-tertiary);
-        color: var(--text-color);
-        border-top-color: #007acc;
-      }
-
-      .tab-title {
-        color: inherit;
-      }
-
-      .close-btn {
-        color: var(--text-color-tertiary);
-        &:hover {
-          color: var(--text-color);
-          background-color: var(--hover-bg-color);
-        }
-      }
-    }
-  }
-}
-
-.tabs-bar::-webkit-scrollbar {
-  height: 3px;
-}
-
-.tabs-bar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.tabs-bar::-webkit-scrollbar-thumb {
-  background-color: var(--border-color-light);
-  border-radius: 3px;
-}
-
-.tabs-bar::-webkit-scrollbar-thumb:hover {
-  background-color: var(--text-color-tertiary);
-}
-
-.tab-item {
-  display: flex;
-  align-items: center;
-  padding: 0 4px;
-  border-right: 1px solid var(--border-color);
-  background-color: var(--bg-color);
-  width: 120px;
-  color: var(--text-color);
-}
-
-.tab-item.active {
-  background-color: var(--bg-color-secondary);
-  border-top: 2px solid #007acc;
-}
-
-.tab-title {
-  flex: 1;
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  color: var(--text-color);
-}
-
-.close-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 12px;
-  margin-left: 8px;
-  padding: 0 4px;
-  color: var(--text-color-tertiary);
-}
-
-.close-btn:hover {
-  background-color: var(--hover-bg-color);
-  border-radius: 4px;
-  color: var(--text-color);
-}
-
 .tabs-content {
   flex: 1;
   overflow: auto;
@@ -459,21 +346,18 @@ defineExpose({
     background-color: transparent !important;
   }
 }
+</style>
 
-.tab-title-input {
-  flex: 1;
-  font-size: 12px;
-  border: 1px solid #007acc;
-  border-radius: 2px;
-  padding: 2px 4px;
-  background-color: var(--bg-color);
-  color: var(--text-color);
-  outline: none;
-  min-width: 0;
-}
-
-.tab-title-input:focus {
-  border-color: #007acc;
-  box-shadow: 0 0 0 1px #007acc;
+<style>
+/* Dot on a Dockview tab header whose terminal rang the bell or finished a long command in the background. */
+.dv-default-tab.has-terminal-activity .dv-default-tab-content::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--warning-color);
+  vertical-align: middle;
 }
 </style>

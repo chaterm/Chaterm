@@ -3,9 +3,9 @@ import type { InjectionKey } from 'vue'
 import debounce from 'lodash/debounce'
 
 const logger = createRendererLogger('ai.context')
-import type { Host, HostOption, HostItemType, ContextMenuLevel, DocOption, ChatOption, SkillOption } from '../types'
-import { formatHosts, hostLabelOrTitleMatches, isSwitchAssetType } from '../utils'
-import { isBastionHostType } from '../types'
+import type { Host, HostOption, ContextMenuLevel, DocOption, ChatOption, SkillOption } from '../types'
+import { formatHosts, hostLabelOrTitleMatches, isSwitchAssetType, treeHostToOption } from '../utils'
+import { isHostGroupType } from '../types'
 import { useSessionState } from './useSessionState'
 import { useHostState } from './useHostState'
 import { focusChatInput } from './useTabManagement'
@@ -76,8 +76,11 @@ export const useContext = (options: UseContextOptions = {}) => {
   // ========== Hosts State ==========
   const hostOptions = ref<HostOption[]>([])
   const hostOptionsLoading = ref(false)
-  const hostOptionsLimit = 50
-  // Track expanded jumpserver nodes (all expanded by default)
+  // High enough that selecting a group picks up every host in it, not just a first page
+  const hostOptionsLimit = 500
+  // Groups open by default only while the whole list stays this short
+  const AUTO_EXPAND_MAX_ROWS = 12
+  // Track expanded group nodes (bastion hosts and personal asset groups)
   const expandedJumpservers = ref<Set<string>>(new Set())
 
   // ========== Docs State ==========
@@ -127,22 +130,10 @@ export const useContext = (options: UseContextOptions = {}) => {
         expanded: isExpanded
       })
 
-      // If it's a bastion host and expanded, add its children
-      if (isBastionHostType(item.type) && isExpanded && item.children) {
+      // If it's a group node and expanded, add its children
+      if (isHostGroupType(item.type) && isExpanded && item.children) {
         for (const child of item.children) {
-          result.push({
-            key: child.key,
-            label: child.label,
-            title: child.title,
-            value: child.key,
-            uuid: child.uuid,
-            connect: child.connection,
-            type: child.type as HostItemType,
-            selectable: child.selectable,
-            organizationUuid: child.organizationUuid,
-            assetType: child.assetType,
-            level: 1
-          })
+          result.push(treeHostToOption(child, 1))
         }
       }
     }
@@ -167,31 +158,22 @@ export const useContext = (options: UseContextOptions = {}) => {
     for (const item of hostOptions.value) {
       const labelMatches = hostLabelOrTitleMatches(item, searchTerm)
 
-      if (isBastionHostType(item.type)) {
+      if (isHostGroupType(item.type)) {
         // Check if any children match (IP or bastion remark / title)
         const matchingChildren = item.children?.filter((child) => hostLabelOrTitleMatches(child, searchTerm)) || []
 
         if (labelMatches || matchingChildren.length > 0) {
-          // Add bastion host node
+          // Add all matching children (or all children if the group label matches)
+          const childrenToShow = labelMatches ? item.children || [] : matchingChildren
+          // The group node carries only the children shown, so selecting it matches what is visible
           result.push({
             ...item,
-            expanded: true
+            expanded: true,
+            children: childrenToShow,
+            childrenCount: childrenToShow.length
           })
-          // Add all matching children (or all children if bastion host label matches)
-          const childrenToShow = labelMatches ? item.children || [] : matchingChildren
           for (const child of childrenToShow) {
-            result.push({
-              key: child.key,
-              label: child.label,
-              title: child.title,
-              value: child.key,
-              uuid: child.uuid,
-              connect: child.connection,
-              type: child.type as HostItemType,
-              selectable: child.selectable,
-              organizationUuid: child.organizationUuid,
-              level: 1
-            })
+            result.push(treeHostToOption(child, 1))
           }
         }
       } else if (labelMatches) {
@@ -274,8 +256,8 @@ export const useContext = (options: UseContextOptions = {}) => {
   }
 
   const onHostClick = (item: HostOption) => {
-    // Handle bastion host parent node click - toggle expand/collapse
-    if (isBastionHostType(item.type) && !item.selectable) {
+    // Handle group node click - toggle expand/collapse
+    if (isHostGroupType(item.type) && !item.selectable) {
       toggleJumpserverExpand(item.key)
       return
     }
@@ -317,8 +299,56 @@ export const useContext = (options: UseContextOptions = {}) => {
   }
 
   // ========== Direct Host Selection Operations (agent mode) ==========
+  // Hosts a group selection covers. Switches are left out: they only work in Command mode with a single host.
+  const groupMembers = (group: HostOption): HostOption[] =>
+    (group.children ?? [])
+      .filter((child) => child.selectable !== false && !isSwitchAssetType(child.assetType))
+      .map((child) => treeHostToOption(child, 1))
+
+  const selectedHostUuids = computed(() => new Set(hosts.value.map((h) => h.uuid)))
+
+  const groupSelection = (group: HostOption): { selected: number; total: number } => {
+    const members = groupMembers(group)
+    return {
+      selected: members.filter((member) => selectedHostUuids.value.has(member.uuid)).length,
+      total: members.length
+    }
+  }
+
+  // Select every host of a group, or deselect them when all are already selected
+  const toggleGroupSelection = (group: HostOption) => {
+    if (chatTypeValue.value !== 'agent') return
+    const members = groupMembers(group)
+    if (members.length === 0) return
+
+    const missing = members.filter((member) => !selectedHostUuids.value.has(member.uuid))
+    if (missing.length === 0) {
+      const memberUuids = new Set(members.map((member) => member.uuid))
+      hosts.value = hosts.value.filter((h) => !memberUuids.has(h.uuid))
+    } else {
+      // Remote hosts replace localhost, as in onHostClick
+      hosts.value = [...hosts.value.filter((h) => h.host !== '127.0.0.1'), ...missing.map(hostOptionToHost)]
+    }
+
+    autoUpdateHost.value = false
+    removeTrailingAtFromInputParts()
+  }
+
+  // Every host the list offers, including those inside collapsed groups.
+  // A bastion asset can sit in a custom folder and under its bastion, so hosts are counted once.
+  const visibleSelectableHosts = computed(() => {
+    const byUuid = new Map<string, HostOption>()
+    for (const opt of filteredHostOptions.value) {
+      const candidates = isHostGroupType(opt.type) ? groupMembers(opt) : opt.level === 0 ? [opt] : []
+      for (const candidate of candidates) {
+        if (!byUuid.has(candidate.uuid)) byUuid.set(candidate.uuid, candidate)
+      }
+    }
+    return [...byUuid.values()]
+  })
+
   const selectAllHosts = () => {
-    const selectable = filteredHostOptions.value.filter((opt) => !isBastionHostType(opt.type))
+    const selectable = visibleSelectableHosts.value
     const newHosts: Host[] = []
 
     // Remove localhost if adding remote hosts
@@ -346,7 +376,7 @@ export const useContext = (options: UseContextOptions = {}) => {
   }
 
   const allVisibleHostsSelected = computed(() => {
-    const selectable = filteredHostOptions.value.filter((opt) => !isBastionHostType(opt.type))
+    const selectable = visibleSelectableHosts.value
     if (selectable.length === 0) return false
 
     // Check if all visible selectable hosts are in the selected hosts
@@ -687,7 +717,9 @@ export const useContext = (options: UseContextOptions = {}) => {
     try {
       const result = await window.api.getUserHosts(search, hostOptionsLimit)
 
-      const formatted = result?.data ? formatHosts(result.data || {}) : []
+      const formatted = result?.data
+        ? formatHosts(result.data || {}, { favorites: t('common.favoriteBar'), personal: t('personal.personal'), bastion: t('personal.enterprise') })
+        : []
 
       const localHostOption: HostOption = {
         key: 'localhost',
@@ -711,9 +743,10 @@ export const useContext = (options: UseContextOptions = {}) => {
         hostOptions.value = formatted
       }
 
-      // Initialize all bastion hosts as expanded by default
-      const bastionKeys = formatted.filter((h) => isBastionHostType(h.type)).map((h) => h.key)
-      expandedJumpservers.value = new Set(bastionKeys)
+      // Open every group while the list is short; otherwise start collapsed so groups can be scanned and picked whole
+      const groupNodes = formatted.filter((h) => isHostGroupType(h.type))
+      const totalRows = hostOptions.value.length + groupNodes.reduce((sum, h) => sum + (h.childrenCount || 0), 0)
+      expandedJumpservers.value = new Set(totalRows <= AUTO_EXPAND_MAX_ROWS ? groupNodes.map((h) => h.key) : [])
     } catch (error) {
       logger.error('Failed to fetch host options', { error: error })
       hostOptions.value = []
@@ -1167,6 +1200,8 @@ export const useContext = (options: UseContextOptions = {}) => {
     onHostClick,
     removeHost,
     toggleJumpserverExpand,
+    groupSelection,
+    toggleGroupSelection,
     fetchHostOptions,
     fetchHostOptionsForCommandMode,
 

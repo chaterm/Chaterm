@@ -1,5 +1,8 @@
 <template>
-  <div class="asset-config-container">
+  <div
+    class="asset-config-container"
+    @keydown="handleSearchShortcut"
+  >
     <div class="split-layout">
       <div class="left-section">
         <AssetSearch
@@ -19,7 +22,6 @@
         <AssetList
           :asset-groups="assetGroups"
           :search-value="searchValue"
-          :wide-layout="!isRightSectionVisible"
           :selection-mode="selectionMode"
           :selected-uuids="selectedAssetUuids"
           :selection-disabled="batchDeleteLoading"
@@ -29,6 +31,7 @@
           @asset-double-click="handleAssetConnect"
           @asset-edit="handleAssetEdit"
           @asset-delete="handleAssetRemove"
+          @asset-favorite="handleAssetFavorite"
           @asset-context-menu="handleAssetContextMenu"
           @empty-new-asset="openNewPanel"
           @empty-import-assets="handleEmptyImportAssets"
@@ -42,6 +45,9 @@
           @connect="handleContextMenuConnect"
           @edit="handleContextMenuEdit"
           @clone="handleContextMenuClone"
+          @favorite="handleContextMenuFavorite"
+          @copy-ip="handleContextMenuCopy('ip')"
+          @copy-ssh-command="handleContextMenuCopy('ssh')"
           @refresh="handleContextMenuRefresh"
           @remove="handleContextMenuRemove"
           @manage-assets="handleContextMenuManageAssets"
@@ -62,6 +68,7 @@
           :default-groups="defaultGroups"
           :jump-host-options="jumpHostOptions"
           :editing-asset-uuid="editingAssetUUID"
+          :submitting="isSubmitting"
           @close="closeForm"
           @submit="handleFormSubmit"
           @add-keychain="addKeychain"
@@ -143,6 +150,7 @@ import { useOnboardingStore } from '@/store/onboardingStore'
 import { handleRefreshOrganizationAssets } from '../components/refreshOrganizationAssets'
 import type { AssetNode, AssetFormData, KeyChainItem, PasswordChainItem, SshProxyConfigItem } from '../utils/types'
 import { isOrganizationAsset } from '../utils/types'
+import { buildSshCommand } from '../utils/assetListView'
 import {
   buildExportTree,
   collectAllGroupKeys,
@@ -265,7 +273,8 @@ const formData = reactive<AssetFormData>({
   asset_type: 'person',
   needProxy: false,
   proxyName: '',
-  jumpHostUuid: ''
+  jumpHostUuid: '',
+  colorTag: ''
 })
 
 const resetForm = () => {
@@ -281,7 +290,8 @@ const resetForm = () => {
     asset_type: 'person',
     needProxy: false,
     proxyName: '',
-    jumpHostUuid: ''
+    jumpHostUuid: '',
+    colorTag: ''
   })
 }
 
@@ -312,6 +322,14 @@ const handleEmptyImportAssets = () => {
 
 const handleShowAssetImportHelp = () => {
   assetSearchRef.value?.showImportHelp()
+}
+
+// Cmd/Ctrl+F focuses the host search while focus is inside this page.
+const handleSearchShortcut = (event: KeyboardEvent) => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
+    event.preventDefault()
+    assetSearchRef.value?.focusSearch()
+  }
 }
 
 const handleAssetClick = (asset: AssetNode) => {
@@ -355,7 +373,8 @@ const handleAssetEdit = (asset: AssetNode) => {
     asset_type: asset.asset_type || 'person',
     needProxy: asset.needProxy || false,
     proxyName: asset.proxyName || '',
-    jumpHostUuid: asset.jumpHostUuid || ''
+    jumpHostUuid: asset.jumpHostUuid || '',
+    colorTag: asset.colorTag || ''
   })
 
   getAssetGroup()
@@ -392,7 +411,8 @@ const handleAssetClone = (asset: AssetNode) => {
     asset_type: asset.asset_type || 'person',
     needProxy: asset.needProxy || false,
     proxyName: asset.proxyName || '',
-    jumpHostUuid: asset.jumpHostUuid || ''
+    jumpHostUuid: asset.jumpHostUuid || '',
+    colorTag: asset.colorTag || ''
   })
 
   getAssetGroup()
@@ -402,6 +422,22 @@ const handleAssetClone = (asset: AssetNode) => {
     getPasswordChainData()
   }
   isRightSectionVisible.value = true
+}
+
+const handleAssetFavorite = async (asset: AssetNode) => {
+  if (!asset.uuid) return
+  try {
+    // The favorite column stores 1 for favorite and 2 for not favorite.
+    const res = await window.api.updateLocalAsseFavorite({ uuid: asset.uuid, status: asset.favorite ? 2 : 1 })
+    if (res?.data?.message === 'success') {
+      await getAssetList()
+      eventBus.emit('LocalAssetMenu')
+    } else {
+      message.error(t('personal.favoriteUpdateFailure'))
+    }
+  } catch {
+    message.error(t('personal.favoriteUpdateError'))
+  }
 }
 
 const handleAssetRefresh = async (asset: AssetNode) => {
@@ -454,6 +490,26 @@ const handleContextMenuClone = () => {
     handleAssetClone(selectedAsset.value)
   }
   closeContextMenu()
+}
+
+const handleContextMenuFavorite = () => {
+  if (selectedAsset.value) {
+    handleAssetFavorite(selectedAsset.value)
+  }
+  closeContextMenu()
+}
+
+const handleContextMenuCopy = async (kind: 'ip' | 'ssh') => {
+  const asset = selectedAsset.value
+  closeContextMenu()
+  if (!asset?.ip) return
+  const text = kind === 'ip' ? asset.ip : buildSshCommand(asset)
+  try {
+    await navigator.clipboard.writeText(text)
+    message.success(t('personal.copySuccess'))
+  } catch {
+    message.error(t('personal.copyFailed'))
+  }
 }
 
 const handleContextMenuRefresh = () => {
@@ -1496,7 +1552,10 @@ const addKeychain = () => {
   eventBus.emit('openUserTab', 'keyManagement')
 }
 
+const isSubmitting = ref(false)
+
 const handleFormSubmit = async (data: AssetFormData) => {
+  isSubmitting.value = true
   try {
     if (isEditMode.value) {
       await handleSaveAsset(data)
@@ -1505,6 +1564,8 @@ const handleFormSubmit = async (data: AssetFormData) => {
     }
   } catch (error) {
     logger.error('Form submission error', { error: error })
+  } finally {
+    isSubmitting.value = false
   }
 }
 
@@ -1527,7 +1588,8 @@ const handleCreateAsset = async (data: AssetFormData) => {
       asset_type: data.asset_type,
       needProxy: data.needProxy,
       proxyName: data.proxyName,
-      jumpHostUuid: data.jumpHostUuid || ''
+      jumpHostUuid: data.jumpHostUuid || '',
+      colorTag: data.colorTag || ''
     }
 
     const api = window.api as any
@@ -1576,7 +1638,8 @@ const handleSaveAsset = async (data: AssetFormData) => {
       asset_type: data.asset_type,
       needProxy: data.needProxy,
       proxyName: data.proxyName,
-      jumpHostUuid: data.jumpHostUuid || ''
+      jumpHostUuid: data.jumpHostUuid || '',
+      colorTag: data.colorTag || ''
     }
 
     const api = window.api as any
@@ -1671,7 +1734,6 @@ watch(isRightSectionVisible, (val) => {
 .left-section {
   flex: 1 1 auto;
   position: relative;
-  transition: all 0.3s ease;
   padding: 10px;
   overflow-y: auto;
   background-color: var(--bg-color);
@@ -1683,7 +1745,14 @@ watch(isRightSectionVisible, (val) => {
 .right-section {
   flex: 0 0 30%;
   background: var(--bg-color);
-  transition: all 0.3s ease;
+  border-left: 1px solid color-mix(in srgb, var(--text-color) 8%, transparent);
+  transition:
+    flex var(--motion-duration-slow) var(--motion-ease),
+    width var(--motion-duration-slow) var(--motion-ease),
+    max-width var(--motion-duration-slow) var(--motion-ease),
+    min-width var(--motion-duration-slow) var(--motion-ease),
+    opacity var(--motion-duration-slow) var(--motion-ease),
+    visibility var(--motion-duration-slow) var(--motion-ease);
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -1719,10 +1788,6 @@ watch(isRightSectionVisible, (val) => {
     background-color: var(--bg-color-senary) !important;
   }
 
-  .ant-modal-title {
-    color: var(--text-color) !important;
-  }
-
   .ant-modal-close {
     color: var(--text-color-secondary) !important;
     &:hover {
@@ -1739,7 +1804,7 @@ watch(isRightSectionVisible, (val) => {
   .export-modal-tip {
     margin: 0;
     color: var(--text-color-secondary) !important;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 
   .export-modal-toolbar {
@@ -1767,8 +1832,8 @@ watch(isRightSectionVisible, (val) => {
 
       &:focus,
       &.ant-input-focused {
-        border-color: #1890ff !important;
-        box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2) !important;
+        border-color: var(--primary-color) !important;
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 20%, transparent) !important;
       }
     }
 
@@ -1784,8 +1849,8 @@ watch(isRightSectionVisible, (val) => {
       color: var(--text-color) !important;
 
       &:hover {
-        color: #1890ff !important;
-        border-color: #1890ff !important;
+        color: var(--primary-color) !important;
+        border-color: var(--primary-color) !important;
       }
     }
   }
@@ -1794,7 +1859,7 @@ watch(isRightSectionVisible, (val) => {
     max-height: 320px;
     overflow: auto;
     border: 1px solid var(--border-color) !important;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     padding: 6px 8px;
     background-color: var(--bg-color-senary) !important;
   }
@@ -1810,14 +1875,14 @@ watch(isRightSectionVisible, (val) => {
     .ant-tree-node-content-wrapper {
       color: var(--text-color) !important;
       background-color: transparent !important;
-      transition: background-color 0.15s ease;
+      transition: background-color var(--motion-duration-fast) var(--motion-ease);
 
       &:hover {
         background-color: rgba(255, 255, 255, 0.06) !important;
       }
 
       &.ant-tree-node-selected {
-        background-color: rgba(24, 144, 255, 0.18) !important;
+        background-color: color-mix(in srgb, var(--primary-color) 18%, transparent) !important;
         color: var(--text-color) !important;
       }
     }
@@ -1833,8 +1898,8 @@ watch(isRightSectionVisible, (val) => {
 
     .ant-tree-checkbox-checked .ant-tree-checkbox-inner,
     .ant-tree-checkbox-indeterminate .ant-tree-checkbox-inner {
-      background-color: #1890ff !important;
-      border-color: #1890ff !important;
+      background-color: var(--primary-color) !important;
+      border-color: var(--primary-color) !important;
     }
 
     .ant-tree-checkbox-disabled .ant-tree-checkbox-inner {
@@ -1851,12 +1916,12 @@ watch(isRightSectionVisible, (val) => {
     padding: 24px 0;
     text-align: center;
     color: var(--text-color-secondary) !important;
-    font-size: 13px;
+    font-size: var(--font-size-sm);
   }
 
   .export-modal-count {
     text-align: right;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     color: var(--text-color-secondary) !important;
   }
 
@@ -1868,8 +1933,8 @@ watch(isRightSectionVisible, (val) => {
       color: var(--text-color) !important;
 
       &:hover:not([disabled]) {
-        color: #1890ff !important;
-        border-color: #1890ff !important;
+        color: var(--primary-color) !important;
+        border-color: var(--primary-color) !important;
       }
 
       &[disabled] {
@@ -1880,13 +1945,13 @@ watch(isRightSectionVisible, (val) => {
     }
 
     .ant-btn-primary:not([disabled]) {
-      background-color: #1890ff !important;
-      border-color: #1890ff !important;
+      background-color: var(--primary-color) !important;
+      border-color: var(--primary-color) !important;
       color: #fff !important;
 
       &:hover {
-        background-color: #40a9ff !important;
-        border-color: #40a9ff !important;
+        background-color: var(--primary-color-hover) !important;
+        border-color: var(--primary-color-hover) !important;
         color: #fff !important;
       }
     }
