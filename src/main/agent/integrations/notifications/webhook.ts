@@ -58,6 +58,14 @@ export function cutToBytes(text: string, maxBytes: number): string {
   return `${lastLineEnd > 0 ? cut.slice(0, lastLineEnd).trimEnd() : cut}${CUT_MARK}`
 }
 
+/** `text` as a markdown code block, cut to `maxBytes`, so that a command keeps its line breaks and is shown as written. */
+export function toCodeBlock(text: string, maxBytes: number): string {
+  const body = cutToBytes(text.trim(), maxBytes)
+  // The fence has to be longer than any run of backticks in the text.
+  const fence = '`'.repeat(Math.max(3, ...(body.match(/`+/g) ?? []).map((run) => run.length + 1)))
+  return `${fence}\n${body}\n${fence}`
+}
+
 const isTableLine = (line: string): boolean => line.trimStart().startsWith('|')
 const tableCells = (line: string): string[] =>
   line
@@ -174,11 +182,11 @@ export async function sendToChannel(
 }
 
 /** Bytes the robot of `type` has for the message itself, after the heading that is sent with it. */
-const messageBudget = (type: NotificationChannelType, title: string): number =>
-  MAX_CONTENT_BYTES[type] - (type === 'feishu' ? 0 : Buffer.byteLength(`**[Chaterm] ${title}**\n\n`))
+const messageBudget = (type: NotificationChannelType, title: string, maxMessageBytes: number): number =>
+  Math.min(maxMessageBytes, MAX_CONTENT_BYTES[type] - (type === 'feishu' ? 0 : Buffer.byteLength(`**[Chaterm] ${title}**\n\n`)))
 
-const exceedsBudget = (type: NotificationChannelType, title: string, message: string): boolean =>
-  Buffer.byteLength(type === 'dingtalk' ? tablesToLists(message) : message) > messageBudget(type, title)
+const exceedsBudget = (type: NotificationChannelType, title: string, message: string, maxMessageBytes: number): boolean =>
+  Buffer.byteLength(type === 'dingtalk' ? tablesToLists(message) : message) > messageBudget(type, title, maxMessageBytes)
 
 /**
  * Have the model shorten `message` to `maxBytes` and mark it as shortened.
@@ -205,23 +213,25 @@ async function condenseMessage(message: string, maxBytes: number, modelName?: st
 /**
  * Send a message to every enabled channel subscribed to `event`. Never throws.
  * A message too long for a robot is shortened first, so it is not cut off: by the model named `modelName`,
- * or by the default model without one. A title given as a function is written in the language of the client.
+ * or by the default model without one. `maxMessageBytes` has a message shortened that the robots would accept
+ * but that is too long to read as a notification. A title given as a function is written in the language of the client.
  */
 export async function notifyChannels(
   event: NotificationEvent,
   message: { title: string | ((texts: NotificationTexts) => string); message?: string },
-  modelName?: string
+  modelName?: string,
+  maxMessageBytes = Infinity
 ): Promise<void> {
   try {
     const channels = (await ChatermDatabaseService.getInstance()).listNotificationChannels()
     const targets = channels.filter((channel) => channel.enabled && channel.events.includes(event))
     const title = typeof message.title === 'function' ? message.title(await getNotificationMessages()) : message.title
     const text = message.message ?? ''
-    const tooLongFor = targets.filter((channel) => exceedsBudget(channel.type, title, text))
+    const tooLongFor = targets.filter((channel) => exceedsBudget(channel.type, title, text, maxMessageBytes))
     // One shortened version, sized for the tightest of the robots that need it.
     const condensed =
       tooLongFor.length > 0
-        ? await condenseMessage(text, Math.min(...tooLongFor.map((channel) => messageBudget(channel.type, title))), modelName)
+        ? await condenseMessage(text, Math.min(...tooLongFor.map((channel) => messageBudget(channel.type, title, maxMessageBytes))), modelName)
         : undefined
     await Promise.all(
       targets.map((channel) =>

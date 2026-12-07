@@ -31,6 +31,7 @@ import {
   cutToBytes,
   getNotificationMessages,
   notifyChannels,
+  toCodeBlock,
   registerNotificationChannels,
   sendToChannel,
   splitByTables,
@@ -106,6 +107,17 @@ describe('webhook notifications', () => {
 
       expect(Buffer.byteLength(cut)).toBeLessThanOrEqual(4096)
       expect(cut).toMatch(/^盘+\n\n…$/)
+    })
+  })
+
+  describe('toCodeBlock', () => {
+    it('keeps the line breaks of a command and cuts a long one inside the block', () => {
+      expect(toCodeBlock('  for h in a b; do\n  ssh $h uptime\ndone\n', 100)).toBe('```\nfor h in a b; do\n  ssh $h uptime\ndone\n```')
+      expect(toCodeBlock('echo one\necho two\necho three', 20)).toBe('```\necho one\n\n…\n```')
+    })
+
+    it('uses a fence longer than the backticks in the command', () => {
+      expect(toCodeBlock('echo "```"', 100)).toBe('````\necho "```"\n````')
     })
   })
 
@@ -280,6 +292,23 @@ describe('webhook notifications', () => {
       expect(condenseReportMock).toHaveBeenCalledWith(longReport, 1333, 'opus-5-5')
       expect(sentTo('key=one').markdown_v2.content).toBe(`**[Chaterm] Done**\n\nRoot is 81% full\n\n${note}`)
       expect(sentTo('hook/two').card.body.elements[0].content).toBe(longReport)
+    })
+
+    it('has the model shorten a message over the limit of the caller, although the robot would accept it', async () => {
+      dbService.listNotificationChannels.mockReturnValue([stored({})])
+      condenseReportMock.mockResolvedValue('Root is 81% full')
+      // 1700 bytes.
+      const report = Array(80).fill('| 根分区 | 81% |').join('\n')
+
+      await notifyChannels('scheduledTask', { title: 'Done', message: report }, undefined, 2000)
+      expect(condenseReportMock).not.toHaveBeenCalled()
+      expect(sentTo('key=one').markdown_v2.content).toBe(`**[Chaterm] Done**\n\n${report}`)
+
+      fetchMock.mockClear()
+      await notifyChannels('scheduledTask', { title: 'Done', message: report }, undefined, 1500)
+      // 1500 bytes, less the note, at three bytes per character.
+      expect(condenseReportMock).toHaveBeenCalledWith(report, 474, undefined)
+      expect(sentTo('key=one').markdown_v2.content).toBe(`**[Chaterm] Done**\n\nRoot is 81% full\n\n${note}`)
     })
 
     it('counts a DingTalk message with its tables rewritten as lists', async () => {
