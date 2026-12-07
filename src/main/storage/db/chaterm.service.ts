@@ -569,7 +569,7 @@ export class ChatermDatabaseService {
     return startScheduledTaskRunLogic(this.db, scheduledTaskId, chatTaskId)
   }
 
-  finishScheduledTaskRun(runId: string, outcome: { status: ScheduledRunStatus; error?: string; blockedCommands: string[] }): void {
+  finishScheduledTaskRun(runId: string, outcome: { status: ScheduledRunStatus; error?: string; result?: string; blockedCommands: string[] }): void {
     finishScheduledTaskRunLogic(this.db, runId, outcome)
   }
 

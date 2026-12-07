@@ -135,16 +135,20 @@ describe('Task interactive command notification', () => {
       enabled: false,
       enableNotifications: true
     }
-    task.messages = { approvalRequiredNotification: 'Approval Required' }
-
     task.showNotificationIfNeeded('Chaterm needs your approval: df -hT')
 
     expect(showSystemNotification).toHaveBeenCalledWith({
-      subtitle: 'Approval Required',
+      subtitle: expect.any(Function),
       message: 'df -hT',
       taskId: 'task-approval'
     })
-    expect(notifyChannels).toHaveBeenCalledWith('aiApprovalRequired', { title: 'Approval Required', message: 'df -hT' })
+    const { subtitle } = vi.mocked(showSystemNotification).mock.calls[0][0] as unknown as {
+      subtitle: (texts: { approvalRequired: string }) => string
+    }
+    expect(subtitle({ approvalRequired: '需要審批' })).toBe('需要審批')
+    expect(notifyChannels).toHaveBeenCalledWith('aiApprovalRequired', { title: expect.any(Function), message: 'df -hT' })
+    const { title } = vi.mocked(notifyChannels).mock.calls[0][1] as { title: (texts: { approvalRequired: string }) => string }
+    expect(title({ approvalRequired: '需要審批' })).toBe('需要審批')
   })
 
   it('does not announce an approval to the notification channels during an unattended run', () => {

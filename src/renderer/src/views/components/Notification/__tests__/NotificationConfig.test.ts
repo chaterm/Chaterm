@@ -16,7 +16,8 @@ const api = {
   listNotificationChannels: vi.fn(),
   saveNotificationChannel: vi.fn(),
   deleteNotificationChannel: vi.fn(),
-  testNotificationChannel: vi.fn()
+  testNotificationChannel: vi.fn(),
+  openExternalUrl: vi.fn()
 }
 
 const channel = (overrides: Record<string, unknown> = {}) => ({
@@ -115,6 +116,37 @@ describe('NotificationConfig', () => {
     const wrapper = await mountConfig()
 
     expect(wrapper.find('.empty-state').text()).toBe('notification.empty')
+  })
+
+  it('opens the setup guide while there is no channel and links to the docs of each platform', async () => {
+    api.listNotificationChannels.mockResolvedValue([])
+    const wrapper = await mountConfig()
+
+    expect(wrapper.findAll('.guide-step-title').map((title) => title.text())).toEqual([
+      'notification.guide.addRobotTitle',
+      'notification.guide.copyUrlTitle',
+      'notification.guide.addChannelTitle',
+      'notification.guide.testTitle'
+    ])
+    expect(wrapper.findAll('.guide-platform-path').map((path) => path.text())).toEqual([
+      'notification.guide.path.wecom',
+      'notification.guide.path.dingtalk',
+      'notification.guide.path.feishu'
+    ])
+
+    await wrapper.findAll('.guide-docs-link')[2].trigger('click')
+    expect(api.openExternalUrl).toHaveBeenCalledWith('https://open.feishu.cn/document/client-docs/bot-v3/add-custom-bot')
+  })
+
+  it('keeps the setup guide closed when channels exist, until it is asked for', async () => {
+    const wrapper = await mountConfig()
+    expect(wrapper.find('.channel-guide').exists()).toBe(false)
+
+    await wrapper.find('.guide-btn').trigger('click')
+    expect(wrapper.find('.channel-guide').exists()).toBe(true)
+
+    await wrapper.find('.guide-btn').trigger('click')
+    expect(wrapper.find('.channel-guide').exists()).toBe(false)
   })
 
   it('adds a channel: WeCom has no secret field, the other types do', async () => {
