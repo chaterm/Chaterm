@@ -1,5 +1,12 @@
-/** The fallback chain Chaterm shipped before the font became configurable. */
-const FALLBACK_FAMILIES = ['Menlo', 'Monaco', 'Courier New', 'Consolas', 'Courier']
+/**
+ * The fallback chain behind every terminal font. Consolas comes before Courier New
+ * because Windows has neither Menlo nor Monaco, so the first family present there
+ * decides what a default install looks like.
+ */
+const FALLBACK_FAMILIES = ['Menlo', 'Monaco', 'Consolas', 'Courier New', 'Courier']
+
+/** The default stack as it was stored before the setting held a single family name. */
+const LEGACY_DEFAULT_STACK = 'Menlo, Monaco, "Courier New", Consolas, Courier, monospace'
 
 /**
  * CJK families from the app's UI font stack (base.css). Monospace fonts carry no
@@ -29,7 +36,7 @@ export const DEFAULT_TERMINAL_FONT_STACK = buildStack(FALLBACK_FAMILIES)
  */
 export const resolveTerminalFontFamily = (fontFamily: unknown): string => {
   const raw = typeof fontFamily === 'string' ? fontFamily.trim() : ''
-  if (!raw) return DEFAULT_TERMINAL_FONT_STACK
+  if (!raw || raw === LEGACY_DEFAULT_STACK) return DEFAULT_TERMINAL_FONT_STACK
 
   if (raw.includes(',')) {
     const families = raw

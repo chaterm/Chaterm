@@ -395,6 +395,51 @@ describe('Terminal Settings Component', () => {
     expect(userConfigStore.saveConfig).toHaveBeenCalledWith(expect.objectContaining({ fontFamily: 'My Local Mono' }))
   })
 
+  describe('platform default font', () => {
+    const loadFontFamily = async (navigatorPlatform: string, savedConfig: Record<string, unknown> | null) => {
+      vi.spyOn(navigator, 'platform', 'get').mockReturnValue(navigatorPlatform)
+      mockGetConfig.mockResolvedValue(savedConfig)
+      wrapper = createWrapper()
+      await flushPromises()
+      return (wrapper.vm as any).userConfig.fontFamily
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('shows Consolas on Windows for the stored Menlo default and for a blank value', async () => {
+      expect(await loadFontFamily('Win32', { fontSize: 12, fontFamily: 'Menlo', scrollBack: 1000 })).toBe('Consolas')
+      wrapper.unmount()
+      expect(await loadFontFamily('Win32', { fontSize: 12, scrollBack: 1000 })).toBe('Consolas')
+    })
+
+    it('keeps a font the user chose on Windows', async () => {
+      expect(await loadFontFamily('Win32', { fontSize: 12, fontFamily: 'Fira Code', scrollBack: 1000 })).toBe('Fira Code')
+    })
+
+    it('keeps Menlo on macOS', async () => {
+      expect(await loadFontFamily('MacIntel', { fontSize: 12, fontFamily: 'Menlo', scrollBack: 1000 })).toBe('Menlo')
+    })
+
+    it('picks the same platform default when no config is stored', async () => {
+      expect(await loadFontFamily('Win32', null)).toBe('Consolas')
+      wrapper.unmount()
+      expect(await loadFontFamily('MacIntel', null)).toBe('Menlo')
+    })
+  })
+
+  it('lists every font while the field still holds a known font', async () => {
+    wrapper = createWrapper()
+    await flushPromises()
+
+    const vm = wrapper.vm as any
+    const consolas = { value: 'Consolas', label: 'Consolas' }
+    expect(vm.filterFontOption('Menlo', consolas)).toBe(true)
+    expect(vm.filterFontOption('menl', consolas)).toBe(false)
+    expect(vm.filterFontOption('cons', consolas)).toBe(true)
+  })
+
   it('reports adding a key to the SSH agent, and a failed add, as toasts', async () => {
     wrapper = createWrapper()
     await flushPromises()

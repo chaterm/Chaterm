@@ -1,10 +1,14 @@
 import { defineStore } from 'pinia'
+import { getDefaultLanguage } from '@utils/edition'
 
 export const userConfigStore = defineStore('userConfig', {
   state: () => {
     return {
       userConfig: {
-        language: 'zh-CN',
+        // The saved config reaches this store only after the layout has loaded it,
+        // and the main process asks for the language before that (asset tree group
+        // titles). Start from the language vue-i18n starts from, not a fixed one.
+        language: localStorage.getItem('lang') || getDefaultLanguage(),
         aliasStatus: 1,
         uid: 0,
         autoCompleteStatus: 1,

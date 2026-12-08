@@ -7,8 +7,10 @@ import {
   getWorkspaceState,
   getAllExtensionState,
   updateApiConfiguration,
-  resetExtensionState
+  resetExtensionState,
+  getUserConfig
 } from '../state'
+import { userConfigStore } from '@/store/userConfigStore'
 import { storageContext } from '../storage-context'
 import { DEFAULT_CHAT_SETTINGS } from '@shared/ChatSettings'
 import { ApiProvider } from '@shared/api'
@@ -392,6 +394,24 @@ describe('State Management', () => {
       // Check that update was called with undefined for each workspace key
       expect(storageContext.workspaceState.update).toHaveBeenCalledWith('localClineRulesToggles', undefined)
       expect(storageContext.workspaceState.update).toHaveBeenCalledWith('someWorkspaceKey', undefined)
+    })
+  })
+
+  describe('getUserConfig', () => {
+    const withStoredLanguage = (language: string) =>
+      vi.mocked(userConfigStore).mockReturnValueOnce({ getUserConfig: { language, fontSize: 12 } } as unknown as ReturnType<typeof userConfigStore>)
+
+    test('keeps an explicit language and the other fields', async () => {
+      withStoredLanguage('en-US')
+
+      expect(await getUserConfig()).toEqual({ language: 'en-US', fontSize: 12 })
+    })
+
+    test('resolves the follow-system sentinel to a real locale', async () => {
+      vi.spyOn(navigator, 'language', 'get').mockReturnValue('ja-JP')
+      withStoredLanguage('system')
+
+      expect((await getUserConfig()).language).toBe('ja-JP')
     })
   })
 })

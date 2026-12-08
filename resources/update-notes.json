@@ -2,6 +2,24 @@
   "releaseNotesUrl": "https://github.com/chaterm/Chaterm/releases/tag/v",
   "versions": [
     {
+      "version": "0.14.1",
+      "date": "2026-12-08",
+      "highlights": {
+        "zh-CN": [
+          "修复 Windows 上终端默认字体回退到 Courier New 导致显示发虚的问题，默认改用 Consolas",
+          "修复终端字体下拉框只列出当前字体、需先清空才能选择其他字体的问题",
+          "修复切换语言并重启后，主机列表中的“最近连接”和“收藏栏”仍显示为中文的问题",
+          "修复语言设置为跟随系统时，主机列表分组等内容未按系统语言显示的问题"
+        ],
+        "en-US": [
+          "Fixed the default terminal font on Windows falling back to Courier New and looking thin; it now uses Consolas",
+          "Fixed the terminal font dropdown listing only the current font until the field was cleared",
+          "Fixed \"Recent Connections\" and \"Favorites\" in the host list staying in Chinese after changing the language and restarting",
+          "Fixed host list group titles and similar text ignoring the system language when the language is set to follow the system"
+        ]
+      }
+    },
+    {
       "version": "0.14.0",
       "date": "2026-12-07",
       "highlights": {

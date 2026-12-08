@@ -706,13 +706,20 @@ const legacyFontFamilyAliases: Record<string, string> = {
 const filterFontOption = (inputValue: string, option?: FontFamilyOption): boolean => {
   const keyword = inputValue.trim().toLowerCase()
   if (!keyword) return true
+  // The field opens holding the current font. Filtering on it would leave that one
+  // font as the only suggestion, so an exact match lists every option instead.
+  if (fontFamilyOptions.some((font) => font.value.toLowerCase() === keyword)) return true
 
   return [option?.label, option?.value].some((text) => text?.toLowerCase().includes(keyword))
 }
 
+// Menlo is the stored default on every platform but only exists on macOS. On
+// Windows the terminal falls through to Consolas, so show that instead.
 const normalizeFontFamily = (fontFamily: unknown): string => {
-  if (typeof fontFamily !== 'string' || !fontFamily.trim()) return 'Menlo'
-  return legacyFontFamilyAliases[fontFamily] || fontFamily
+  const defaultFamily = navigator.platform.toUpperCase().includes('WIN') ? 'Consolas' : 'Menlo'
+  if (typeof fontFamily !== 'string' || !fontFamily.trim()) return defaultFamily
+  const family = legacyFontFamilyAliases[fontFamily] || fontFamily
+  return family === 'Menlo' ? defaultFamily : family
 }
 
 const cursorStyleOptions: Array<{ value: 'block' | 'bar' | 'underline'; label: string }> = [
@@ -777,18 +784,6 @@ const proxyConfigColumns = [
   }
 ]
 
-const getDefaultFontFamily = async (): Promise<string> => {
-  try {
-    const platform = await api.getPlatform()
-    if (platform === 'darwin') {
-      return 'SF Mono'
-    }
-  } catch (error) {
-    logger.warn('Failed to get platform, using default font', { error: error })
-  }
-  return 'Menlo'
-}
-
 // Load saved configuration
 // True while loadSavedConfig assigns the loaded values, so the deep watcher below
 // does not write them straight back to storage.
@@ -823,7 +818,7 @@ const loadSavedConfig = async () => {
         sshProxyConfigs: (savedConfig.sshProxyConfigs || []) as ProxyConfig[]
       }
     } else {
-      userConfig.value.fontFamily = await getDefaultFontFamily()
+      userConfig.value.fontFamily = normalizeFontFamily(undefined)
     }
     hasLoadedConfig = true
   } catch (error) {
