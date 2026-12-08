@@ -78,6 +78,8 @@ nsis:
   createDesktopShortcut: always
 mac:
   icon: resources/icon.icns
+  # "maximum" makes 7za run 15 deflate passes on the zip target (about 30 minutes per zip in CI).
+  compression: normal
   target:
     - target: dmg
       arch:
@@ -93,6 +95,8 @@ mac:
     - NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
     - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
 dmg:
+  # Keep the bzip2 image that "compression: maximum" used to select.
+  format: UDBZ
   artifactName: ${name}-${version}-macos-${arch}.${ext}
   title: ${productName}-${version}-${arch}
 linux:
