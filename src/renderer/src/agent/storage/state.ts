@@ -17,6 +17,7 @@ import { storageContext } from './storage-context'
 import { sanitizeSecret } from './sanitize-secret'
 import { getUserInfo } from '@/utils/permission'
 import { userConfigStore } from '@/store/userConfigStore'
+import { resolveAppliedLanguage } from '@/utils/languageUtils'
 import { markSyncMetaDirty } from '@/services/configSyncManager'
 
 // global
@@ -609,5 +610,9 @@ export async function getUserConfig(): Promise<any> {
   const store = userConfigStore()
   // Return the actual config object from the getter
   // Clone the object to avoid serialization issues when passing to main process
-  return JSON.parse(JSON.stringify(store.getUserConfig))
+  const config = JSON.parse(JSON.stringify(store.getUserConfig))
+  // The main process looks translations up by locale, so hand it the locale in
+  // use instead of the "follow system" sentinel.
+  config.language = resolveAppliedLanguage(config.language)
+  return config
 }
