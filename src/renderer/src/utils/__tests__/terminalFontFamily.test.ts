@@ -3,7 +3,7 @@ import { DEFAULT_TERMINAL_FONT_STACK, resolveTerminalFontFamily } from '../termi
 
 const LEGACY_DEFAULT = 'Menlo, Monaco, "Courier New", Consolas, Courier, monospace'
 const CJK = '"PingFang SC", "Microsoft YaHei"'
-const DEFAULT_STACK = `Menlo, Monaco, "Courier New", Consolas, Courier, ${CJK}, monospace`
+const DEFAULT_STACK = `Menlo, Monaco, Consolas, "Courier New", Courier, ${CJK}, monospace`
 
 describe('resolveTerminalFontFamily', () => {
   it('uses the legacy chain plus the UI CJK fonts as the no-preference default', () => {
@@ -21,8 +21,17 @@ describe('resolveTerminalFontFamily', () => {
     expect(resolveTerminalFontFamily('Menlo')).toBe(DEFAULT_STACK)
   })
 
+  it('prefers Consolas over Courier New where Menlo and Monaco are missing (Windows)', () => {
+    const families = DEFAULT_TERMINAL_FONT_STACK.split(', ')
+    expect(families.indexOf('Consolas')).toBeLessThan(families.indexOf('"Courier New"'))
+  })
+
+  it('resolves the legacy stored default stack to the current default stack', () => {
+    expect(resolveTerminalFontFamily(LEGACY_DEFAULT)).toBe(DEFAULT_STACK)
+  })
+
   it('keeps a bare family first, then appends the fallback chain', () => {
-    expect(resolveTerminalFontFamily('Monaco')).toBe(`Monaco, Menlo, "Courier New", Consolas, Courier, ${CJK}, monospace`)
+    expect(resolveTerminalFontFamily('Monaco')).toBe(`Monaco, Menlo, Consolas, "Courier New", Courier, ${CJK}, monospace`)
   })
 
   it('falls back to the default stack when the value is blank or not a string', () => {
@@ -33,7 +42,7 @@ describe('resolveTerminalFontFamily', () => {
   })
 
   it('quotes families that need it and leaves simple names bare', () => {
-    expect(resolveTerminalFontFamily('Intel One Mono')).toBe(`"Intel One Mono", Menlo, Monaco, "Courier New", Consolas, Courier, ${CJK}, monospace`)
+    expect(resolveTerminalFontFamily('Intel One Mono')).toBe(`"Intel One Mono", Menlo, Monaco, Consolas, "Courier New", Courier, ${CJK}, monospace`)
     expect(resolveTerminalFontFamily('Monaco').startsWith('Monaco,')).toBe(true)
   })
 
@@ -48,7 +57,6 @@ describe('resolveTerminalFontFamily', () => {
   it('inserts the CJK fonts before the generic family of a comma-separated stack', () => {
     const legacy = 'Monaco, "Courier New", Consolas, Courier, monospace'
     expect(resolveTerminalFontFamily(legacy)).toBe(`Monaco, "Courier New", Consolas, Courier, ${CJK}, monospace`)
-    expect(resolveTerminalFontFamily(LEGACY_DEFAULT)).toBe(DEFAULT_STACK)
   })
 
   it('appends the CJK fonts and monospace to a stack that lacks a generic family', () => {
@@ -67,7 +75,6 @@ describe('resolveTerminalFontFamily', () => {
 
   it('round-trips the legacy stored stacks without losing their families', () => {
     const stacks = [
-      LEGACY_DEFAULT,
       'Monaco, "Courier New", Consolas, Courier, monospace',
       '"MesloLGS NF", "MesloLGS NF", "Courier New", Courier, monospace',
       '"DejaVu Sans Mono", "Bitstream Vera Sans Mono", Monaco, "Courier New", Courier, monospace'
@@ -124,7 +131,7 @@ describe('resolveTerminalFontFamily', () => {
     ]
 
     it('escapes backslashes so a trailing one cannot escape the closing quote', () => {
-      expect(resolveTerminalFontFamily('My\\')).toBe(`"My\\\\", Menlo, Monaco, "Courier New", Consolas, Courier, ${CJK}, monospace`)
+      expect(resolveTerminalFontFamily('My\\')).toBe(`"My\\\\", Menlo, Monaco, Consolas, "Courier New", Courier, ${CJK}, monospace`)
     })
 
     it('keeps quotes balanced and the fallback chain intact for hostile names', () => {
