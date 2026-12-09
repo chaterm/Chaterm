@@ -1,6 +1,7 @@
-import { describe, it, expect, vi } from 'vitest'
-import { ref } from 'vue'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
+import { nextTick, ref } from 'vue'
 import { parseContextDragPayload, useEditableContent } from '../useEditableContent'
+import { clearInputHistory, recordInputHistory } from '../useInputHistory'
 import { getImageMediaType, isImageFile } from '../../utils'
 import type { ContentPart, ContextDocRef, ContextPastChatRef, ContextCommandRef, ContextSkillRef } from '@shared/WebviewMessage'
 import type { DocOption } from '../../types'
@@ -536,6 +537,154 @@ describe('useEditableContent', () => {
       }
 
       vi.useRealTimers()
+    })
+  })
+
+  describe('input history recall with the arrow keys', () => {
+    const text = (value: string): ContentPart[] => [{ type: 'text', text: value }]
+
+    // Mount the editable with the given draft and put the caret at a text offset
+    const setupHistory = (draft: string, caretOffset: number) => {
+      const api = setup()
+      const el = api.editableRef.value as HTMLDivElement
+      document.body.appendChild(el)
+      const placeCaret = (offset: number) => {
+        const selection = window.getSelection() as Selection
+        const range = document.createRange()
+        const textNode = el.querySelector('p')?.firstChild
+        if (textNode) {
+          range.setStart(textNode, offset)
+        } else {
+          range.selectNodeContents(el)
+        }
+        range.collapse(true)
+        selection.removeAllRanges()
+        selection.addRange(range)
+      }
+      const show = (value: string, offset: number) => {
+        api.chatInputParts.value = value ? text(value) : []
+        if (value) {
+          api.renderFromParts(api.chatInputParts.value)
+        } else {
+          el.innerHTML = ''
+        }
+        placeCaret(offset)
+      }
+      const press = (key: string, init: Partial<KeyboardEvent> = {}, mode: 'create' | 'edit' = 'create') => {
+        const preventDefault = vi.fn()
+        api.handleEditableKeyDown({ key, isComposing: false, preventDefault, ...init } as unknown as KeyboardEvent, mode)
+        return preventDefault
+      }
+      show(draft, caretOffset)
+      return { ...api, el, show, press, placeCaret }
+    }
+
+    beforeEach(() => {
+      clearInputHistory()
+    })
+
+    afterEach(() => {
+      document.body.innerHTML = ''
+      vi.restoreAllMocks()
+    })
+
+    it('recalls the last sent input and restores the draft on the way back', async () => {
+      recordInputHistory(text('sent before'))
+      const { chatInputParts, press, show, el } = setupHistory('draft', 5)
+
+      expect(press('ArrowUp')).toHaveBeenCalled()
+      expect(chatInputParts.value).toEqual(text('sent before'))
+
+      // The component re-renders from the parts; the caret then goes to the end
+      show('sent before', 0)
+      await nextTick()
+      const selection = window.getSelection() as Selection
+      expect(selection.isCollapsed).toBe(true)
+      expect(selection.getRangeAt(0).startContainer).toBe(el)
+
+      expect(press('ArrowDown')).toHaveBeenCalled()
+      expect(chatInputParts.value).toEqual(text('draft'))
+    })
+
+    it('keeps the arrow keys for moving between the lines of a multi-line input', () => {
+      recordInputHistory(text('sent before'))
+      const { chatInputParts, press, placeCaret } = setupHistory('line1\nline2', 8)
+
+      // Caret on the second line: up moves to the first line
+      expect(press('ArrowUp')).not.toHaveBeenCalled()
+      expect(chatInputParts.value).toEqual(text('line1\nline2'))
+
+      placeCaret(2)
+      expect(press('ArrowUp')).toHaveBeenCalled()
+      expect(chatInputParts.value).toEqual(text('sent before'))
+    })
+
+    it('only leaves a recalled multi-line input from its last line', () => {
+      recordInputHistory(text('line1\nline2'))
+      const { chatInputParts, press, show, placeCaret } = setupHistory('', 0)
+
+      expect(press('ArrowUp')).toHaveBeenCalled()
+      show('line1\nline2', 2)
+
+      expect(press('ArrowDown')).not.toHaveBeenCalled()
+      expect(chatInputParts.value).toEqual(text('line1\nline2'))
+
+      placeCaret(11)
+      expect(press('ArrowDown')).toHaveBeenCalled()
+      expect(chatInputParts.value).toEqual([])
+    })
+
+    it('does nothing without history, with modifiers, without a caret in the input or in edit mode', () => {
+      const { chatInputParts, press, el } = setupHistory('draft', 5)
+
+      expect(press('ArrowUp')).not.toHaveBeenCalled()
+      expect(press('ArrowDown')).not.toHaveBeenCalled()
+
+      recordInputHistory(text('sent before'))
+      expect(press('ArrowUp', { shiftKey: true })).not.toHaveBeenCalled()
+      expect(press('ArrowUp', { isComposing: true })).not.toHaveBeenCalled()
+      expect(press('ArrowUp', {}, 'edit')).not.toHaveBeenCalled()
+
+      const selection = window.getSelection() as Selection
+      selection.selectAllChildren(el)
+      expect(press('ArrowUp')).not.toHaveBeenCalled()
+
+      selection.removeAllRanges()
+      expect(press('ArrowUp')).not.toHaveBeenCalled()
+
+      // Caret somewhere outside the input
+      selection.collapse(document.body, 0)
+      expect(press('ArrowUp')).not.toHaveBeenCalled()
+      expect(chatInputParts.value).toEqual(text('draft'))
+    })
+
+    it('uses the caret box to tell soft-wrapped lines apart', () => {
+      recordInputHistory(text('sent before'))
+      const { chatInputParts, press } = setupHistory('one long line that wraps onto three rows', 20)
+      const rect = (top: number, height: number) => ({ top, height, bottom: top + height }) as DOMRect
+      // Three 20px rows; the caret is collapsed, the content range is not
+      let caretTop = 20
+      Range.prototype.getBoundingClientRect = vi.fn(function (this: Range) {
+        return this.collapsed ? rect(caretTop, 20) : rect(0, 60)
+      })
+
+      try {
+        // Middle row: neither edge
+        expect(press('ArrowUp')).not.toHaveBeenCalled()
+        expect(press('ArrowDown')).not.toHaveBeenCalled()
+
+        caretTop = 0
+        expect(press('ArrowUp')).toHaveBeenCalled()
+        expect(chatInputParts.value).toEqual(text('sent before'))
+
+        // First row of three is not the last one
+        expect(press('ArrowDown')).not.toHaveBeenCalled()
+        caretTop = 40
+        expect(press('ArrowDown')).toHaveBeenCalled()
+        expect(chatInputParts.value).toEqual(text('one long line that wraps onto three rows'))
+      } finally {
+        delete (Range.prototype as Partial<Range>).getBoundingClientRect
+      }
     })
   })
 })

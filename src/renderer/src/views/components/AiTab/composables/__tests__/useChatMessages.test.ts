@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
 import { useChatMessages } from '../useChatMessages'
 import { useSessionState } from '../useSessionState'
+import { clearInputHistory, useInputHistory } from '../useInputHistory'
 import type { ChatMessage, Host } from '../../types'
 import type { QueuedMessage } from '../useSessionState'
 import type { BackgroundCommandInfo, ExtensionMessage } from '@shared/ExtensionMessage'
@@ -378,6 +379,19 @@ describe('useChatMessages', () => {
       expect(mockTab.session.messageQueue).toHaveLength(1)
       expect(mockTab.session.messageQueue[0]).toMatchObject({ content: 'next step', injecting: false })
       expect(mockTab.session.chatHistory).toHaveLength(0)
+    })
+
+    it('remembers what was sent for input history recall', async () => {
+      clearInputHistory()
+      const { sendMessage } = createHook()
+      const mockState = vi.mocked(useSessionState)()
+      mockState.chatInputParts.value = [{ type: 'text', text: 'remember me' }]
+
+      await sendMessage('send')
+
+      const { navigateInputHistory } = useInputHistory(mockState.chatInputParts)
+      expect(navigateInputHistory('older')).toBe(true)
+      expect(mockState.chatInputParts.value).toEqual([{ type: 'text', text: 'remember me' }])
     })
 
     it('keeps the todo list while a message is only queued', async () => {
