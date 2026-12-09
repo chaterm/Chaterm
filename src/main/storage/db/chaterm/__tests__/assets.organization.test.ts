@@ -21,7 +21,7 @@ vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn(), on: vi.fn(), once: vi.fn(), removeAllListeners: vi.fn() }
 }))
 
-let jumpServerAssets: Array<{ name: string; address: string; description?: string }> = []
+let jumpServerAssets: Array<{ name: string; address: string; comment?: string }> = []
 let jumpServerClientConfig: Record<string, unknown> | undefined
 vi.mock('../../../../ssh/jumpserver/asset', () => ({
   default: class JumpServerClientMock {
@@ -230,8 +230,8 @@ describe('refreshOrganizationAssetsLogic', () => {
 
   it('persists jumpserver asset comment for update and insert', async () => {
     jumpServerAssets = [
-      { name: 'Linux_10.30.5.14', address: '10.30.5.14', description: 'comment-1' },
-      { name: 'Linux_10.30.5.15', address: '10.30.5.15', description: 'comment-2' }
+      { name: 'Linux_10.30.5.14', address: '10.30.5.14', comment: 'comment-1' },
+      { name: 'Linux_10.30.5.15', address: '10.30.5.15', comment: 'comment-2' }
     ]
 
     const capture: Capture = {}
