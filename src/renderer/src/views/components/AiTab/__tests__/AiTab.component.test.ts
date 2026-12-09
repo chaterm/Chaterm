@@ -16,6 +16,7 @@ import { ShortcutService } from '@/services/shortcutService'
 import eventBus from '@/utils/eventBus'
 import { useSessionState } from '../composables/useSessionState'
 import { useModelConfiguration } from '../composables/useModelConfiguration'
+import { clearInputHistory, recordInputHistory } from '../composables/useInputHistory'
 
 // Mock heavy dependencies
 vi.mock('@xterm/xterm')
@@ -507,6 +508,47 @@ describe('AiTab Component - Browser Mode Integration', () => {
       }
 
       expect(chatInputEl.innerText).toBe(expectedValue)
+    })
+  })
+
+  describe('Input History Recall (Arrow Keys)', () => {
+    const waitForInputText = async (el: HTMLElement, expected: string) => {
+      for (let attempt = 0; attempt < 30 && el.innerText !== expected; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+      expect(el.innerText).toBe(expected)
+    }
+
+    it('should recall a sent multi-line input and restore the draft', async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      clearInputHistory()
+      recordInputHistory([{ type: 'text', text: 'first line\nsecond line' }])
+
+      const chatInputEl = document.querySelector('[data-testid="ai-message-input"]') as HTMLElement
+      expect(chatInputEl).toBeTruthy()
+      chatInputEl.focus()
+      chatInputEl.click()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      await userEvent.keyboard('draft')
+      await waitForInputText(chatInputEl, 'draft')
+
+      await userEvent.keyboard('{ArrowUp}')
+      await waitForInputText(chatInputEl, 'first line\nsecond line')
+
+      // The caret lands at the end, on the last line, so down goes back to the draft
+      await userEvent.keyboard('{ArrowDown}')
+      await waitForInputText(chatInputEl, 'draft')
+
+      // Inside the recalled input, up first moves the caret to the first line
+      await userEvent.keyboard('{ArrowUp}')
+      await waitForInputText(chatInputEl, 'first line\nsecond line')
+      await userEvent.keyboard('{ArrowUp}')
+      await userEvent.keyboard('X')
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      const [firstLine, secondLine] = chatInputEl.innerText.split('\n')
+      expect(firstLine).toContain('X')
+      expect(firstLine.replace('X', '')).toBe('first line')
+      expect(secondLine).toBe('second line')
     })
   })
 

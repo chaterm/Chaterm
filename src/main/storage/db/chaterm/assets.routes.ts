@@ -103,6 +103,7 @@ function buildQizhiGroupedChildren(orgUuid: string, orgAssetType: string, nodes:
       ip: node.asset_ip,
       uuid: node.uuid,
       comment: node.comment,
+      bastionComment: node.bastion_comment,
       asset_type: orgAssetType,
       organizationId: orgUuid
     }))
@@ -126,6 +127,7 @@ function buildQizhiGroupedChildren(orgUuid: string, orgAssetType: string, nodes:
       ip: node.asset_ip,
       uuid: node.uuid,
       comment: node.comment,
+      bastionComment: node.bastion_comment,
       asset_type: orgAssetType,
       organizationId: orgUuid
     })
@@ -497,6 +499,7 @@ export async function getLocalAssetRouteLogic(db: Database, searchType: string, 
                    oa.host as asset_ip,
                    oa.hostname as asset_label,
                    oa.comment,
+                   oa.bastion_comment,
                    h.asset_port,
                    h.asset_username,
                    a.asset_type,
@@ -507,7 +510,7 @@ export async function getLocalAssetRouteLogic(db: Database, searchType: string, 
             JOIN t_assets a ON a.uuid = oa.organization_uuid
             WHERE h.organization_id != 'personal'
               AND a.asset_type IN (${orgTypePlaceholders})
-            GROUP BY h.asset_uuid, oa.host, oa.hostname, oa.comment, h.asset_port, h.asset_username, a.asset_type, oa.organization_uuid
+            GROUP BY h.asset_uuid, oa.host, oa.hostname, oa.comment, oa.bastion_comment, h.asset_port, h.asset_username, a.asset_type, oa.organization_uuid
             ORDER BY last_connected DESC
             LIMIT 10
           `)
@@ -525,6 +528,7 @@ export async function getLocalAssetRouteLogic(db: Database, searchType: string, 
                 ip: item.asset_ip || '',
                 uuid: item.asset_uuid || '',
                 comment: item.comment,
+                bastionComment: item.bastion_comment,
                 port: item.asset_port || 22,
                 username: item.asset_username || '',
                 asset_type: item.asset_type || 'organization',
@@ -567,7 +571,7 @@ export async function getLocalAssetRouteLogic(db: Database, searchType: string, 
 
         // Favorite organization sub-assets (based on available types)
         const favoriteSubAssetsStmt = db.prepare(`
-          SELECT oa.hostname as asset_name, oa.host as asset_ip, oa.organization_uuid, oa.uuid, oa.favorite, oa.comment,
+          SELECT oa.hostname as asset_name, oa.host as asset_ip, oa.organization_uuid, oa.uuid, oa.favorite, oa.comment, oa.bastion_comment,
                  a.label as org_label, a.asset_ip as org_ip, a.asset_type
           FROM t_organization_assets oa
           JOIN t_assets a ON oa.organization_uuid = a.uuid
@@ -584,6 +588,7 @@ export async function getLocalAssetRouteLogic(db: Database, searchType: string, 
             ip: subAsset.asset_ip,
             uuid: subAsset.uuid,
             comment: subAsset.comment,
+            bastionComment: subAsset.bastion_comment,
             asset_type: subAsset.asset_type || 'organization',
             organizationId: subAsset.organization_uuid
           })
@@ -615,6 +620,7 @@ export async function getLocalAssetRouteLogic(db: Database, searchType: string, 
               oa.hostname,
               oa.favorite,
               oa.comment,
+              oa.bastion_comment,
               oa.uuid as asset_uuid,
               a.label as org_label,
               a.asset_type as org_asset_type
@@ -633,6 +639,7 @@ export async function getLocalAssetRouteLogic(db: Database, searchType: string, 
             ip: asset.asset_host,
             uuid: asset.asset_uuid,
             comment: asset.comment,
+            bastionComment: asset.bastion_comment,
             asset_type: asset.org_asset_type || 'organization',
             organizationId: asset.organization_uuid,
             folderUuid: folder.uuid
@@ -705,6 +712,7 @@ export async function getLocalAssetRouteLogic(db: Database, searchType: string, 
               ip: node.asset_ip,
               uuid: node.uuid,
               comment: node.comment,
+              bastionComment: node.bastion_comment,
               asset_type: assetType,
               organizationId: orgAsset.uuid
             }))

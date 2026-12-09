@@ -545,6 +545,7 @@ describe('getLocalAssetRouteLogic - recent connections', () => {
               asset_ip: '10.0.0.9',
               asset_label: 'org-host',
               comment: 'gpu node',
+              bastion_comment: 'prod database',
               asset_port: 22,
               asset_username: 'admin',
               asset_type: 'organization',
@@ -567,8 +568,77 @@ describe('getLocalAssetRouteLogic - recent connections', () => {
 
     const recentRouter = result.data.routers.find((r: any) => r.key === 'recent_connections')
     expect(recentRouter.children[0].comment).toBe('gpu node')
+    expect(recentRouter.children[0].bastionComment).toBe('prod database')
     expect(recentSql).toHaveLength(1)
     expect(recentSql[0]).toContain('oa.comment')
+    expect(recentSql[0]).toContain('oa.bastion_comment')
+  })
+
+  it('should carry the bastion remark on every organization asset node', async () => {
+    const jumpNode = {
+      asset_name: 'server-01',
+      asset_ip: '10.0.0.11',
+      organization_uuid: 'jms-uuid',
+      uuid: 'node-1',
+      favorite: 1,
+      comment: null,
+      bastion_comment: 'prod database'
+    }
+    const qizhiNodes = [
+      { asset_name: 'server-02', asset_ip: '10.0.0.12', organization_uuid: 'qizhi-uuid', uuid: 'node-2', favorite: 0, bastion_comment: 'web' },
+      { asset_name: 'server-03', asset_ip: '10.0.0.13', organization_uuid: 'qizhi-uuid', uuid: 'node-3', favorite: 0, bastion_comment: null }
+    ]
+    const bastionPrepareMock = vi.fn((sql: string) => {
+      if (sql.includes('PRAGMA table_info')) {
+        return { all: () => [{ name: 'comment' }] }
+      }
+      if (sql.includes('SELECT name FROM sqlite_master')) {
+        return { get: () => ({ name: 'exists' }) }
+      }
+      if (sql.includes('t_connection_history')) {
+        return { all: () => [] }
+      }
+      if (sql.includes('oa.favorite = 1')) {
+        return { all: () => [{ ...jumpNode, asset_type: 'organization' }] }
+      }
+      if (sql.includes('favorite = 1')) {
+        return { all: () => [] }
+      }
+      if (sql.includes('FROM t_custom_folders')) {
+        return { all: () => [{ uuid: 'folder-1', name: 'Folder' }] }
+      }
+      if (sql.includes('FROM t_asset_folder_mapping afm')) {
+        return {
+          all: () => [
+            { organization_uuid: 'jms-uuid', asset_host: '10.0.0.11', hostname: 'server-01', asset_uuid: 'node-1', bastion_comment: 'prod database' }
+          ]
+        }
+      }
+      if (sql.includes('WHERE organization_uuid IN')) {
+        return { all: () => [jumpNode, ...qizhiNodes] }
+      }
+      if (sql.includes('FROM t_assets')) {
+        return {
+          all: () => [
+            { uuid: 'jms-uuid', label: 'JumpServer', asset_type: 'organization' },
+            { uuid: 'qizhi-uuid', label: 'Qizhi', asset_type: 'organization-qizhi' }
+          ]
+        }
+      }
+      return { all: () => [], get: () => undefined, run: () => ({ changes: 0 }) }
+    })
+
+    const { getLocalAssetRouteLogic } = await import('../assets.routes')
+    const result = await getLocalAssetRouteLogic({ prepare: bastionPrepareMock } as any, 'tree', ['organization'])
+    const routerByKey = (key: string) => result.data.routers.find((r: any) => r.key === key)
+
+    expect(routerByKey('favorites').children[0].bastionComment).toBe('prod database')
+    expect(routerByKey('folder_folder-1').children[0].bastionComment).toBe('prod database')
+    expect(routerByKey('jms-uuid').children[0].bastionComment).toBe('prod database')
+
+    const [qizhiGroup, qizhiUngrouped] = routerByKey('qizhi-uuid').children
+    expect(qizhiGroup.children[0].bastionComment).toBe('web')
+    expect(qizhiUngrouped.bastionComment).toBeNull()
   })
 
   it('should gracefully handle t_connection_history table not existing', async () => {
