@@ -7,7 +7,7 @@ import { attemptSecondaryConnection, keyboardInteractiveOpts, sftpConnections, c
 import { LEGACY_ALGORITHMS } from '../algorithms'
 import { jumpserverConnections, jumpserverShellStreams, jumpserverMarkedCommands, jumpserverInputBuffer } from './state'
 import type { JumpServerConnectionInfo } from './constants'
-import { MAX_JUMPSERVER_MFA_ATTEMPTS } from './constants'
+import { MAX_JUMPSERVER_MFA_ATTEMPTS, JUMPSERVER_MENU_PTY } from './constants'
 import { setupJumpServerInteraction } from './interaction'
 import { handleJumpServerKeyboardInteractive } from './mfa'
 import { buildErrorResponse } from './errorUtils'
@@ -146,7 +146,7 @@ const attemptJumpServerConnection = async (
           sendStatusUpdate('Reusing existing connection, creating new shell session...', 'info', 'ssh.jumpserver.reuseConnection')
 
           const conn = existingData.conn
-          conn.shell({ term: connectionInfo.terminalType || 'xterm-256color' }, (err, newStream) => {
+          conn.shell({ term: connectionInfo.terminalType || 'xterm-256color', ...JUMPSERVER_MENU_PTY }, (err, newStream) => {
             if (err) {
               logger.error('Failed to create shell with reused connection', {
                 event: 'jumpserver.shell.reuse.error',
@@ -265,7 +265,7 @@ const attemptJumpServerConnection = async (
         })
       }
 
-      conn.shell({ term: connectionInfo.terminalType || 'xterm-256color' }, (err, stream) => {
+      conn.shell({ term: connectionInfo.terminalType || 'xterm-256color', ...JUMPSERVER_MENU_PTY }, (err, stream) => {
         if (err) {
           reject(new Error(`Failed to create shell: ${err.message}`))
           return

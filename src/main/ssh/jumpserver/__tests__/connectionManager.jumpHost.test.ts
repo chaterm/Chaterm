@@ -122,6 +122,24 @@ describe('JumpServer connection through a jump host', () => {
     expect(tunnel.jumpClient.end).toHaveBeenCalledTimes(1)
   })
 
+  it('opens the menu shell below the size at which JumpServer v5 starts its TUI', async () => {
+    const existingConn = { shell: vi.fn((_opts: any, cb: (err: Error | undefined, stream: any) => void) => cb(undefined, {})), sftp: vi.fn() }
+    const supportsTui = (conn: { shell: ReturnType<typeof vi.fn> }) => {
+      const [pty] = conn.shell.mock.calls[0]
+      return pty.cols >= 80 && pty.rows >= 24
+    }
+
+    const pending = handleJumpServerConnection(baseInfo)
+    await vi.waitFor(() => expect(mocks.instances).toHaveLength(1))
+    mocks.instances[0].emit('ready')
+    await pending
+    expect(supportsTui(mocks.instances[0])).toBe(false)
+
+    jumpserverConnections.set('other-session', { conn: existingConn, jumpserverUuid: 'bastion-uuid' } as any)
+    await handleJumpServerConnection(baseInfo)
+    expect(supportsTui(existingConn)).toBe(false)
+  })
+
   it('does not dial the jump host when an authenticated bastion connection is reused', async () => {
     const existingConn = { shell: vi.fn((_opts: any, cb: (err: Error | undefined, stream: any) => void) => cb(undefined, {})), sftp: vi.fn() }
     jumpserverConnections.set('other-session', { conn: existingConn, jumpserverUuid: 'bastion-uuid' } as any)

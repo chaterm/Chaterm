@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { parseJumpserverOutput, parseJumpServerUsers, hasUserSelectionPrompt, getJumpServerAssetKey, pickJumpServerAssetId } from '../parser'
+import {
+  parseJumpserverOutput,
+  parseJumpServerUsers,
+  hasUserSelectionPrompt,
+  getJumpServerAssetKey,
+  pickJumpServerAssetId,
+  hasAssetListPrompt,
+  findJumpServerUserId
+} from '../parser'
 
 describe('JumpServer Parser', () => {
   describe('parseJumpserverOutput', () => {
@@ -349,6 +357,87 @@ Page: 1, Count: 3, Total Page: 1, Total Count: 3
     it('should return null when no listed asset has the address', () => {
       expect(pickJumpServerAssetId(searchResult, '172.100.100.1', 'host-1')).toBeNull()
       expect(pickJumpServerAssetId('[Host]> ', '172.100.100.169', 'host-169')).toBeNull()
+    })
+  })
+
+  // JumpServer v5 text mode: localized headers, "Asset>" / "Account>" prompts, row range instead of page numbers.
+  describe('JumpServer v5 text mode', () => {
+    const rule = '-'.repeat(80)
+    const assetList = (range: string) => `172.16.0.5
+  序号 | 名称    | 地址        | 平台  | 组织    | 备注
+-------+---------+-------------+-------+---------+----------
+  1    | mysql-5 | 172.16.0.5  | MySQL | Default | 示例资产
+  2    | host-5  | 172.16.0.5  | Linux | Default |
+${rule}
+搜索：172.16.0.5                                      ${range}
+共匹配 6 台资产，其中 5 台可连接
+[n] 下一页 · [序号] 选择资产 · [b] 返回帮助页 · [?] 查看帮助 · [exit] 结束会话
+Asset> `
+
+    const accountList = `1
+  Number | Name      | Username
+---------+-----------+-----------
+  1      | developer | dev_user
+  2      | admin     | root
+${'─'.repeat(80)}
+Current asset: host-5(172.16.0.5) · Protocol: ssh
+[number] Select an account · [b] Back to assets · [?] View help · [exit] End session
+Account> `
+
+    it('should detect the asset list prompt of both versions', () => {
+      expect(hasAssetListPrompt('[Host]> ')).toBe(true)
+      expect(hasAssetListPrompt('Asset> ')).toBe(true)
+      expect(hasAssetListPrompt('Opt> ')).toBe(false)
+    })
+
+    it('should parse an asset list with a localized number column', () => {
+      const { assets } = parseJumpserverOutput(assetList('1-2 / 可连接 5 / 总数 6'))
+
+      expect(assets).toEqual([
+        { id: 1, name: 'mysql-5', address: '172.16.0.5', platform: 'MySQL', organization: 'Default', comment: '示例资产' },
+        { id: 2, name: 'host-5', address: '172.16.0.5', platform: 'Linux', organization: 'Default', comment: '' }
+      ])
+    })
+
+    it('should derive the pages from the row range', () => {
+      expect(parseJumpserverOutput(assetList('1-2 / 可连接 5 / 总数 6')).pagination).toEqual({ currentPage: 1, totalPages: 3 })
+      expect(parseJumpserverOutput(assetList('3-4 / Connectable 5 / Total 6')).pagination).toEqual({ currentPage: 2, totalPages: 3 })
+      expect(parseJumpserverOutput(assetList('1-5/5/6')).pagination).toEqual({ currentPage: 1, totalPages: 1 })
+    })
+
+    it('should report the last page as the last one even when it is short', () => {
+      const { currentPage, totalPages } = parseJumpserverOutput(assetList('5-5 / 可连接 5 / 总数 6')).pagination
+
+      expect(currentPage).toBe(totalPages)
+      expect(totalPages).toBeGreaterThanOrEqual(3)
+    })
+
+    it('should keep the default pagination for an empty result', () => {
+      expect(parseJumpserverOutput(`${rule}\n搜索：10.9.9.9    0-0 / 可连接 0 / 总数 0\nAsset> `).pagination).toEqual({
+        currentPage: 1,
+        totalPages: 1
+      })
+    })
+
+    it('should pick the asset under the "Asset>" prompt', () => {
+      expect(pickJumpServerAssetId(assetList('1-2 / 可连接 5 / 总数 6'), '172.16.0.5', 'host-5')).toBe(2)
+    })
+
+    it('should detect and parse the account table under the "Account>" prompt', () => {
+      expect(hasUserSelectionPrompt(accountList)).toBe(true)
+      expect(parseJumpServerUsers(accountList)).toEqual([
+        { id: 1, name: 'developer', username: 'dev_user' },
+        { id: 2, name: 'admin', username: 'root' }
+      ])
+    })
+
+    it('should not take an "Account>" prompt without a table for a selection', () => {
+      expect(hasUserSelectionPrompt('Connection failed\r\n[number] Select an account\r\nAccount> ')).toBe(false)
+    })
+
+    it('should find the ID an account is listed under', () => {
+      expect(findJumpServerUserId(accountList, { name: 'admin', username: 'root' })).toBe(2)
+      expect(findJumpServerUserId(accountList, { name: 'admin', username: 'other' })).toBeUndefined()
     })
   })
 })

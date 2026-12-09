@@ -16,7 +16,8 @@ export const hasPasswordPrompt = (text: string): boolean => {
  * Detect if output contains password error information
  */
 export const hasPasswordError = (text: string): boolean => {
-  return text.includes('password auth error') || text.includes('[Host]>')
+  // A failed login returns to the asset list up to JumpServer v4 and to the account choice since v5
+  return text.includes('password auth error') || text.includes('[Host]>') || text.includes('Account>')
 }
 
 /**
@@ -59,6 +60,11 @@ export const hasNoAssetsPrompt = (text: string): boolean => {
   const normalized = text.toLowerCase()
 
   if (normalized.includes('no assets')) {
+    return true
+  }
+
+  // JumpServer v5 words an empty search result differently per language; the prompt without a table is the same in all
+  if (text.includes('Asset>') && !text.includes('---+---')) {
     return true
   }
 

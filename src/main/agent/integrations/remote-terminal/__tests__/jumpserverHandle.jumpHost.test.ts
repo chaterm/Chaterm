@@ -130,7 +130,7 @@ describe('agent JumpServer connection through a jump host', () => {
   })
 
   it('does not dial the jump host when an authenticated bastion connection can be shared', async () => {
-    const sharedConn = { shell: vi.fn((cb: (err: Error) => void) => cb(new Error('shell refused'))) }
+    const sharedConn = { shell: vi.fn((_opts: unknown, cb: (err: Error) => void) => cb(new Error('shell refused'))) }
     mocks.globalJumpserverConnections.set('terminal-session', { conn: sharedConn, jumpserverUuid: 'bastion-uuid' })
 
     await expect(handleJumpServerConnection({ ...baseInfo, jumpHostUuid: 'jump-uuid' })).rejects.toThrow('shell refused')
@@ -152,7 +152,7 @@ describe('agent JumpServer connection through a jump host', () => {
 
   it('closes the tunnel when a shareable bastion connection appears while the tunnel is being created', async () => {
     const tunnel = createTunnel()
-    const sharedConn = { shell: vi.fn((cb: (err: Error) => void) => cb(new Error('shell refused'))) }
+    const sharedConn = { shell: vi.fn((_opts: unknown, cb: (err: Error) => void) => cb(new Error('shell refused'))) }
     mocks.createJumpHostTunnelByUuid.mockImplementation(async () => {
       mocks.globalJumpserverConnections.set('terminal-session', { conn: sharedConn, jumpserverUuid: 'bastion-uuid' })
       return tunnel
@@ -169,7 +169,7 @@ describe('agent JumpServer connection through a jump host', () => {
     const pending = handleJumpServerConnection({ ...baseInfo, jumpHostUuid: 'jump-uuid' })
     await vi.waitFor(() => expect(mocks.instances).toHaveLength(1))
     const conn = mocks.instances[0]
-    conn.shell = vi.fn((cb: (err: Error) => void) => cb(new Error('channel refused')))
+    conn.shell = vi.fn((_opts: unknown, cb: (err: Error) => void) => cb(new Error('channel refused')))
     conn.emit('ready')
 
     await expect(pending).rejects.toThrow('Shell creation failed: channel refused')
@@ -215,7 +215,7 @@ describe('agent JumpServer connection to an asset sharing its IP with another as
     stream.stderr = new EventEmitter()
     stream.write = vi.fn()
     stream.end = vi.fn()
-    const sharedConn = { shell: vi.fn((cb: (err: Error | undefined, stream: any) => void) => cb(undefined, stream)) }
+    const sharedConn = { shell: vi.fn((_opts: unknown, cb: (err: Error | undefined, stream: any) => void) => cb(undefined, stream)) }
     mocks.globalJumpserverConnections.set('terminal-session', { conn: sharedConn, jumpserverUuid: 'bastion-uuid' })
 
     const pending = handleJumpServerConnection({ ...baseInfo, targetHostname: 'host-5' })
@@ -240,5 +240,66 @@ describe('agent JumpServer connection to an asset sharing its IP with another as
 
     stream.emit('data', Buffer.from('Last login: today\r\n'))
     await expect(pending).resolves.toMatchObject({ status: 'connected' })
+  })
+})
+
+describe('agent JumpServer v5 text mode', () => {
+  beforeEach(() => {
+    mocks.globalJumpserverConnections.clear()
+    jumpserverConnections.clear()
+  })
+
+  const openSharedShell = async () => {
+    const { EventEmitter } = await import('events')
+    const stream: any = new EventEmitter()
+    stream.stderr = new EventEmitter()
+    stream.write = vi.fn()
+    stream.end = vi.fn()
+    const sharedConn = { shell: vi.fn((_opts: unknown, cb: (err: Error | undefined, stream: any) => void) => cb(undefined, stream)) }
+    mocks.globalJumpserverConnections.set('terminal-session', { conn: sharedConn, jumpserverUuid: 'bastion-uuid' })
+
+    const pending = handleJumpServerConnection({ ...baseInfo, targetHostname: 'host-5' })
+    await vi.waitFor(() => expect(sharedConn.shell).toHaveBeenCalled())
+    return { stream, sharedConn, pending }
+  }
+
+  it('opens the menu shell below the size at which JumpServer v5 starts its TUI', async () => {
+    const { stream, sharedConn, pending } = await openSharedShell()
+
+    const [pty] = sharedConn.shell.mock.calls[0] as unknown as [{ cols: number; rows: number }]
+    expect(pty.cols < 80 || pty.rows < 24).toBe(true)
+
+    stream.emit('data', Buffer.from('Opt> '))
+    stream.emit('data', Buffer.from('Last login: today\r\n'))
+    await expect(pending).resolves.toMatchObject({ status: 'connected' })
+  })
+
+  it('selects the asset only once when a failed connection attempt lists the assets again', async () => {
+    const { stream, pending } = await openSharedShell()
+    const list = [
+      '  Number | Name    | Address    | Platform | Organization | Comment',
+      '---------+---------+------------+----------+--------------+--------',
+      '  1      | mysql-5 | 172.16.0.5 | MySQL    | Default      |',
+      '  2      | host-5  | 172.16.0.5 | Linux    | Default      |',
+      'Asset> '
+    ].join('\r\n')
+
+    stream.emit('data', Buffer.from('Opt> '))
+    stream.emit('data', Buffer.from(list))
+    stream.emit('data', Buffer.from(list))
+    expect(stream.write.mock.calls).toEqual([['172.16.0.5\r'], ['2\r']])
+
+    stream.emit('data', Buffer.from('Last login: today\r\n'))
+    await expect(pending).resolves.toMatchObject({ status: 'connected' })
+  })
+
+  it('fails when a rejected password returns to the account choice', async () => {
+    const { stream, pending } = await openSharedShell()
+
+    stream.emit('data', Buffer.from('Opt> '))
+    stream.emit('data', Buffer.from("root's password: "))
+    stream.emit('data', Buffer.from('Connection failed\r\nAccount> '))
+
+    await expect(pending).rejects.toThrow('password authentication failed')
   })
 })

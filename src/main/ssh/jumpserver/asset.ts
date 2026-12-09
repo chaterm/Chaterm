@@ -1,10 +1,11 @@
 // jumpserver-client.ts
 import { Client, ConnectConfig } from 'ssh2'
 // import * as fs from 'fs'
-import { Asset, getJumpServerAssetKey, parseJumpserverOutput } from './parser'
+import { Asset, getJumpServerAssetKey, hasAssetListPrompt, parseJumpserverOutput } from './parser'
 
 import { getPackageInfo } from './connectionManager'
 import { jumpserverConnections } from './state'
+import { JUMPSERVER_MENU_PTY } from './constants'
 import { LEGACY_ALGORITHMS } from '../algorithms'
 import { createJumpHostTunnel } from '../jumpHost'
 import type { JumpHostAuth, JumpHostTunnel } from '../jumpHost'
@@ -54,7 +55,7 @@ class JumpServerClient {
 
   private async connectViaExisting(conn: Client): Promise<void> {
     return new Promise((resolve, reject) => {
-      conn.shell((err, stream) => {
+      conn.shell(JUMPSERVER_MENU_PTY, (err, stream) => {
         if (err) {
           return reject(new Error(`Failed to open shell on existing connection: ${err.message}`))
         }
@@ -66,7 +67,7 @@ class JumpServerClient {
           const chunk = data.toString().replace(ansiRegex, '')
           this.outputBuffer += chunk
 
-          if (this.dataResolve && (this.outputBuffer.includes('[Host]>') || this.outputBuffer.includes('Opt>'))) {
+          if (this.dataResolve && (hasAssetListPrompt(this.outputBuffer) || this.outputBuffer.includes('Opt>'))) {
             this.dataResolve(this.outputBuffer)
             this.outputBuffer = ''
             this.dataResolve = null
@@ -201,7 +202,7 @@ class JumpServerClient {
           this.authResultCallback(true)
         }
 
-        this.conn!.shell((err, stream) => {
+        this.conn!.shell(JUMPSERVER_MENU_PTY, (err, stream) => {
           if (err) {
             return reject(err)
           }
@@ -214,7 +215,7 @@ class JumpServerClient {
             this.outputBuffer += chunk
 
             // If there's a waiting command, check if it's finished
-            if (this.dataResolve && (this.outputBuffer.includes('[Host]>') || this.outputBuffer.includes('Opt>'))) {
+            if (this.dataResolve && (hasAssetListPrompt(this.outputBuffer) || this.outputBuffer.includes('Opt>'))) {
               logger.debug('Command end marker detected', { event: 'jumpserver.asset.command.done', bufferLength: this.outputBuffer.length })
               this.dataResolve(this.outputBuffer)
               this.outputBuffer = '' // Clear buffer

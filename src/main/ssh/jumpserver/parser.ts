@@ -26,6 +26,14 @@ export interface JumpServerUser {
   username: string
 }
 
+// Separator under a table header. Headers are localized, the separator is not.
+const TABLE_SEPARATOR = '---+---'
+
+/**
+ * Detect the prompt JumpServer shows under an asset list: "[Host]>" up to v4, "Asset>" since v5.
+ */
+export const hasAssetListPrompt = (text: string): boolean => text.includes('[Host]>') || text.includes('Asset>')
+
 const hasUserTableHeader = (line: string): boolean => {
   const upperLine = line.toUpperCase()
   return line.includes('ID') && ((upperLine.includes('NAME') && upperLine.includes('USERNAME')) || (line.includes('名称') && line.includes('用户名')))
@@ -105,6 +113,24 @@ function parsePagination(output: string): PaginationInfo {
     }
   }
 
+  // JumpServer v5 prints the row range and the totals instead of page numbers,
+  // e.g. "1-14 / Connectable 88 / Total 90". Paging runs over the first total.
+  for (const line of output.split('\n')) {
+    if (line.includes('|')) continue
+    const rangeMatch = line.match(/(?:^|\s)(\d+)-(\d+)\s*\/\s*\D*?(\d+)\s*\/\s*\D*?\d+\s*$/)
+    if (!rangeMatch) continue
+
+    const start = parseInt(rangeMatch[1], 10)
+    const end = parseInt(rangeMatch[2], 10)
+    const total = parseInt(rangeMatch[3], 10)
+    const pageSize = end - start + 1
+    if (start < 1 || pageSize < 1) break
+
+    // The last page can be short, which overestimates the page count; it is still the last page.
+    const totalPages = Math.ceil(total / pageSize)
+    return { currentPage: end >= total ? totalPages : Math.ceil(end / pageSize), totalPages }
+  }
+
   // Default value
   return { currentPage: 1, totalPages: 1 }
 }
@@ -134,7 +160,7 @@ export function getJumpServerAssetKey(asset: Pick<Asset, 'address' | 'name'>): s
  * @returns the asset ID, or null if the output is not a complete list containing the target address
  */
 export function pickJumpServerAssetId(output: string, targetIp: string, targetHostname?: string): number | null {
-  if (!output.includes('[Host]>')) return null
+  if (!hasAssetListPrompt(output)) return null
 
   const candidates = parseAssets(output).filter((asset) => asset.address === targetIp)
   if (candidates.length === 0) return null
@@ -163,8 +189,9 @@ export function parseJumpServerUsers(output: string): JumpServerUser[] {
       continue
     }
 
-    // Skip separator lines
-    if (line.includes('---+---')) {
+    // The separator also marks the start of the rows when the header is in an unrecognized language
+    if (line.includes(TABLE_SEPARATOR)) {
+      foundUserHeader = true
       continue
     }
 
@@ -199,5 +226,16 @@ export function parseJumpServerUsers(output: string): JumpServerUser[] {
  * @returns true if user selection is required
  */
 export function hasUserSelectionPrompt(output: string): boolean {
+  // JumpServer v5 asks with an "Account>" prompt under the account table
+  if (output.includes('Account>')) return output.includes(TABLE_SEPARATOR)
+
   return (/\baccount\s+id\b/i.test(output) || /账号\s*id/i.test(output)) && output.split('\n').some(hasUserTableHeader)
+}
+
+/**
+ * Find the ID under which an account is listed in a user selection table.
+ * @returns the account ID, or undefined if the account is not listed
+ */
+export function findJumpServerUserId(output: string, user: Pick<JumpServerUser, 'name' | 'username'>): number | undefined {
+  return parseJumpServerUsers(output).find((item) => item.name === user.name && item.username === user.username)?.id
 }

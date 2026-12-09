@@ -10,6 +10,7 @@ import { createJumpHostTunnelByUuid } from '../../../ssh/jumpHostResolver'
 import { parseJumpServerUsers, hasUserSelectionPrompt, pickJumpServerAssetId } from '../../../ssh/jumpserver/parser'
 import { hasNoAssetsPrompt, createNoAssetsError } from '../../../ssh/jumpserver/navigator'
 import { handleJumpServerUserSelectionWithWindow } from '../../../ssh/jumpserver/userSelection'
+import { JUMPSERVER_MENU_PTY } from '../../../ssh/jumpserver/constants'
 import { jumpserverConnections as globalJumpserverConnections } from '../../../ssh/jumpserverHandle'
 const logger = createLogger('remote-terminal')
 
@@ -87,6 +88,8 @@ const initializeJumpServerShell = (
 
   let connectionEstablished = false
   let connectionFailed = false
+  // JumpServer v5 lists the assets again when a connection attempt fails; selecting again would retry forever.
+  let assetSelected = false
   let outputBuffer = ''
   let connectionPhase = 'connecting'
 
@@ -119,7 +122,8 @@ const initializeJumpServerShell = (
   }
 
   const hasPasswordError = (text: string): boolean => {
-    return text.includes('password auth error') || text.includes('[Host]>')
+    // A failed login returns to the asset list up to JumpServer v4 and to the account choice since v5
+    return text.includes('password auth error') || text.includes('[Host]>') || text.includes('Account>')
   }
 
   const detectDirectConnectionReason = (text: string): string | null => {
@@ -186,12 +190,13 @@ const initializeJumpServerShell = (
       }
 
       const assetId = pickJumpServerAssetId(outputBuffer, connectionInfo.targetIp, connectionInfo.targetHostname)
-      if (assetId !== null) {
+      if (assetId !== null && !assetSelected) {
         logger.debug('Multiple assets share the target IP, selecting by name', {
           event: 'remote-terminal.jumpserver.asset.select',
           connectionId,
           assetId
         })
+        assetSelected = true
         outputBuffer = ''
         stream.write(assetId.toString() + '\r')
         return
@@ -441,7 +446,7 @@ export const handleJumpServerConnection = async (connectionInfo: {
           reject(new Error('JumpServer reused connection failed: Shell creation timeout'))
         }, 35000)
 
-        reusable.conn.shell((err, stream) => {
+        reusable.conn.shell(JUMPSERVER_MENU_PTY, (err, stream) => {
           if (err) {
             clearTimeout(connectionTimeout)
             logger.error('Reused connection shell creation failed', {
@@ -613,7 +618,7 @@ export const handleJumpServerConnection = async (connectionInfo: {
         })
       }
 
-      conn.shell((err, stream) => {
+      conn.shell(JUMPSERVER_MENU_PTY, (err, stream) => {
         if (err) {
           clearTimeout(connectionTimeout)
           logger.error('Shell creation failed', { event: 'remote-terminal.jumpserver.shell.error', connectionId, error: err.message })
