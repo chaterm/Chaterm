@@ -1096,8 +1096,10 @@ const filterTreeNodes = (inputValue: string): AssetNode[] => {
         const titleMatch = node.title.toLowerCase().includes(lowerCaseInput)
         const ipMatch = node.ip && node.ip.toLowerCase().includes(lowerCaseInput)
         const commentMatch = node.comment && node.comment.toLowerCase().includes(lowerCaseInput)
+        // Remark that the bastion host itself holds for the asset (e.g. the JumpServer asset comment)
+        const bastionCommentMatch = node.bastionComment && node.bastionComment.toLowerCase().includes(lowerCaseInput)
 
-        if (titleMatch || ipMatch || commentMatch) {
+        if (titleMatch || ipMatch || commentMatch || bastionCommentMatch) {
           return { ...node }
         }
 

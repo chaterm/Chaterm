@@ -580,7 +580,8 @@ export async function refreshOrganizationAssetsLogic(
         jumpHostAuth = buildJumpHostAuth(jumpAsset)
       }
       const client = new JumpServerClient({ ...finalConfig, jumpHostAuth }, keyboardInteractiveHandler, authResultCallback)
-      assets = await client.getAllAssets()
+      // The JumpServer asset list calls its remark column "comment"
+      assets = (await client.getAllAssets()).map((a) => ({ name: a.name, address: a.address, description: a.comment }))
       client.close()
     }
 

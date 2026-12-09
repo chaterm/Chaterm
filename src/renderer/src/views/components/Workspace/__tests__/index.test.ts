@@ -741,6 +741,33 @@ describe('Workspace search keyboard navigation', () => {
     wrapper.unmount()
   })
 
+  it('finds hosts by the remark the bastion host holds for them', async () => {
+    const wrapper = await mountWorkspace()
+    const vm = wrapper.vm as any
+    vm.originalTreeData = [
+      {
+        key: 'jms',
+        title: 'JumpServer',
+        children: [
+          { key: 'a', title: 'server-01', ip: '10.0.0.11', bastionComment: '生产环境数据库 DB01' },
+          { key: 'b', title: 'server-02', ip: '10.0.0.12', bastionComment: '测试环境数据库' },
+          { key: 'c', title: 'server-03', ip: '10.0.0.13' }
+        ]
+      }
+    ]
+
+    await search(wrapper, '生产')
+    expect(vm.assetTreeData[0].children.map((node: any) => node.key)).toEqual(['a'])
+
+    await search(wrapper, 'db01')
+    expect(vm.assetTreeData[0].children.map((node: any) => node.key)).toEqual(['a'])
+
+    await search(wrapper, 'server-03')
+    expect(vm.assetTreeData[0].children.map((node: any) => node.key)).toEqual(['c'])
+
+    wrapper.unmount()
+  })
+
   it('skips hosts inside collapsed folders', async () => {
     const wrapper = await mountWorkspace()
     const vm = wrapper.vm as any

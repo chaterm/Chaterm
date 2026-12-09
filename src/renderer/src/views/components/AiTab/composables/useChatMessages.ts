@@ -13,6 +13,7 @@ import { Notice } from '@/views/components/Notice'
 import { useSessionState } from './useSessionState'
 import { reconcileUserTurnTimestamps } from './useChatNavRail'
 import { useMessageQueue } from './useMessageQueue'
+import { recordInputHistory } from './useInputHistory'
 import { getGlobalState, updateGlobalState } from '@renderer/agent/storage/state'
 import i18n from '@/locales'
 import { AI_TAB_DEFAULT_WORKSPACE, type AiTabWorkspace } from '../workspace'
@@ -342,6 +343,8 @@ export function useChatMessages(
     //   })
     //   return 'ASSET_ERROR'
     // }
+
+    recordInputHistory(contentParts)
 
     if (sendType === 'send' && currentSession.value?.responseLoading) {
       chatInputParts.value = []
