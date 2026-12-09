@@ -191,6 +191,7 @@ import { getLastNonEmptyLine, isTerminalPromptLine } from './utils/terminalPromp
 import { formatWelcomeLine } from './utils/welcomeMessage'
 import { clampMenuTop } from './utils/contextMenuPosition'
 import { findBlockAt } from './utils/terminalBlocks'
+import { buildCursorClickSequence } from './utils/terminalCursorClick'
 import { stripAnsiBasic, stripAnsiExtended } from './utils/ansiUtils'
 import { useDeviceStore } from '@/store/useDeviceStore'
 import { isFocusInAiTab } from '@/utils/domUtils'
@@ -1096,6 +1097,36 @@ const selectBlockAtPointer = (clientX: number, clientY: number) => {
   }
 }
 
+// Click to position: a plain click on the command being edited moves the shell
+// cursor to the clicked character by sending the matching arrow keys. Returns
+// true when the click was on that command, so it is not also a block click.
+const moveCursorToPointer = (clientX: number, clientY: number): boolean => {
+  const termInstance = terminal.value
+  if (!termInstance || !isConnected.value) return false
+  // Full-screen apps (vim, less, htop) and apps that track the mouse own their clicks.
+  if (termInstance.buffer.active.type !== 'normal') return false
+  if (termInstance.modes.mouseTrackingMode !== 'none') return false
+  if (commandRunning) return false
+  if (!isThisTerminalActive()) return false
+  if (termInstance.hasSelection()) return false
+
+  const clicked = resolveClickedCell(clientX, clientY)
+  if (!clicked) return false
+
+  const buffer = termInstance.buffer.active
+  const sequence = buildCursorClickSequence({
+    clicked,
+    cursor: { line: buffer.baseY + buffer.cursorY, column: buffer.cursorX },
+    cols: termInstance.cols,
+    lineCount: buffer.length,
+    getLine: (y: number) => buffer.getLine(y),
+    applicationCursorKeys: termInstance.modes.applicationCursorKeysMode
+  })
+  if (sequence === null) return false
+  if (sequence) sendDataAutoSwitchTerminal(sequence)
+  return true
+}
+
 const cancelPendingBlockSelection = () => {
   if (pendingBlockSelection === null) return
   clearTimeout(pendingBlockSelection)
@@ -1138,6 +1169,7 @@ const handleTerminalPointerUp = (event: MouseEvent) => {
 
   pendingBlockSelection = setTimeout(() => {
     pendingBlockSelection = null
+    if (moveCursorToPointer(clientX, clientY)) return
     selectBlockAtPointer(clientX, clientY)
   }, 0)
 }
