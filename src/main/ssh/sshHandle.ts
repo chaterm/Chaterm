@@ -35,6 +35,7 @@ try {
 }
 import { createProxySocket } from './proxy'
 import { buildErrorResponse } from './jumpserver/errorUtils'
+import { hasAssetListPrompt } from './jumpserver/parser'
 import { createJumpHostTunnel, JumpHostAuth } from './jumpHost'
 
 import {
@@ -1692,7 +1693,7 @@ export const registerSSHHandlers = () => {
         const exitCommands = ['exit', 'logout', '\x04']
 
         // JumpServer menu exit detection
-        if (dataStr.includes('[Host]>') && lastCommand && exitCommands.includes(lastCommand)) {
+        if (hasAssetListPrompt(dataStr) && lastCommand && exitCommands.includes(lastCommand)) {
           jumpserverLastCommand.delete(id)
           stream.write('q\r', (err) => {
             if (err)

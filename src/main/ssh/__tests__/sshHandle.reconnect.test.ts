@@ -312,3 +312,28 @@ describe('sshHandle reconnect close classification', () => {
     expect(pickReconnectConnectionInfo({})).toBeNull()
   })
 })
+
+describe('sshHandle JumpServer session exit', () => {
+  afterEach(() => {
+    vi.clearAllMocks()
+  })
+
+  // The asset list prompt is "[Host]>" up to JumpServer v4 and "Asset>" since v5.
+  it.each(['[Host]> ', 'Asset> '])('leaves the JumpServer menu when the target shell exits back to "%s"', async (prompt) => {
+    const { handlers } = await setupHandlers()
+    const jumpserver = await import('../jumpserverHandle')
+    const id = 'jumpserver-session'
+    const stream = new FakeShellStream()
+    const write = vi.spyOn(stream, 'write')
+    const conn = { end: vi.fn() }
+    jumpserver.jumpserverConnections.set(id, { conn } as any)
+    jumpserver.jumpserverShellStreams.set(id, stream as any)
+    jumpserver.jumpserverLastCommand.set(id, 'exit')
+
+    await handlers.get('ssh:shell')!({ sender: { send: vi.fn() } }, { id })
+    stream.emit('data', Buffer.from(`logout\r\n${prompt}`))
+
+    expect(write).toHaveBeenCalledWith('q\r', expect.any(Function))
+    expect(conn.end).toHaveBeenCalledTimes(1)
+  })
+})
