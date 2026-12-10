@@ -3458,7 +3458,11 @@ const setupTerminalInput = () => {
         return
       }
       const cmd = terminalState.value.content
-      if (cmd && terminalMode.value === 'none') {
+      // Enter that confirms a suggestion only fills in the command line, so no
+      // command starts. Marking one as running here would never be cleared:
+      // the prompt check needs a bare prompt and the row now holds a command.
+      const confirmsSuggestion = displaySuggestions.value.length > 0 && activeSuggestion.value >= 0
+      if (cmd && !confirmsSuggestion && terminalMode.value === 'none') {
         commandActivity.commandStarted(cmd, Date.now())
         commandRunning = true
       }
