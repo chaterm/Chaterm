@@ -1,6 +1,6 @@
 {
   "name": "chaterm",
-  "version": "0.14.1",
+  "version": "0.14.2",
   "description": "Open source AI terminal for cloud and infrastructure management, enabling you to deploy, troubleshoot, and automate services using natural language and intelligent agents.",
   "main": "./out/main/index.js",
   "author": "chaterm.ai",
@@ -173,7 +173,7 @@
     "@vue/test-utils": "^2.5.1",
     "ant-design-vue": "^4.2.6",
     "cross-env": "^10.1.0",
-    "electron": "^45.6.1",
+    "electron": "^45.6.2",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "eslint": "^10.13.0",
