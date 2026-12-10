@@ -2,6 +2,24 @@
   "releaseNotesUrl": "https://github.com/chaterm/Chaterm/releases/tag/v",
   "versions": [
     {
+      "version": "0.14.2",
+      "date": "2026-12-10",
+      "highlights": {
+        "zh-CN": [
+          "修复连接 JumpServer v5 堡垒机时停在“成功连接到堡垒机”后无法继续的问题",
+          "在终端命令行上单击可将光标移动到所点击的字符位置",
+          "AI 对话输入框支持用上下方向键调出之前发送过的内容",
+          "工作区支持按 JumpServer 资产备注搜索堡垒机资产"
+        ],
+        "en-US": [
+          "Fixed connections to JumpServer v5 bastion hosts stopping after \"Successfully connected to bastion host\"",
+          "Clicking on the terminal command line now moves the cursor to the clicked character",
+          "The AI chat input now recalls previously sent inputs with the Up and Down arrow keys",
+          "Bastion assets in the workspace can now be searched by their JumpServer remark"
+        ]
+      }
+    },
+    {
       "version": "0.14.1",
       "date": "2026-12-08",
       "highlights": {
