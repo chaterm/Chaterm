@@ -184,7 +184,7 @@
     "jsdom": "^31.0.1",
     "less": "^4.9.0",
     "lint-staged": "^17.6.0",
-    "marked": "^18.1.2",
+    "marked": "^18.4.1",
     "prettier": "^3.10.2",
     "typescript": "^5.8.3",
     "unplugin-auto-import": "^21.1.0",
