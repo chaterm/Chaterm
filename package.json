@@ -166,7 +166,7 @@
     "@vitejs/plugin-vue": "^6.0.10",
     "@vitest/browser": "^4.1.12",
     "@vitest/browser-playwright": "^4.1.12",
-    "@vitest/coverage-v8": "^4.1.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "@vitest/ui": "^4.1.12",
     "@vue/eslint-config-prettier": "^10.2.0",
     "@vue/eslint-config-typescript": "^14.9.0",
