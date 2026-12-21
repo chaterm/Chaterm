@@ -523,6 +523,46 @@ describe('Model Component', () => {
       expect(model).toMatchObject({ contextWindow: 1_000_000, maxTokens: 32_768 })
     })
 
+    it('edits and clears the limits of distributed models without saving changes to the plugin model list', async () => {
+      const state: Record<string, unknown> = {
+        enterpriseModelConfigs: [{ modelName: 'managed-model', provider: 'openai' }],
+        modelOptions: [
+          { id: 'enterprise:openai:managed-model', name: 'managed-model', checked: true, type: 'standard', apiProvider: 'openai' },
+          { id: 'local', name: 'local-model', checked: true, type: 'custom', apiProvider: 'openai' }
+        ],
+        modelLimits: { 'another-model': { maxTokens: 512 } }
+      }
+      vi.mocked(getGlobalState).mockImplementation(async (key) => state[key])
+      vi.mocked(updateGlobalState).mockImplementation(async (key, value) => {
+        state[key] = value
+      })
+
+      wrapper = createWrapper()
+      await waitForMountedAsync()
+
+      const vm = wrapper.vm as any
+      const model = vm.modelOptions.find((item: any) => item.name === 'managed-model')
+      expect(wrapper.findAll('.configure-button')).toHaveLength(1)
+      expect((wrapper.find('.a-switch').element as HTMLInputElement).disabled).toBe(true)
+      await wrapper.find('.configure-button').trigger('click')
+      await flushPromises()
+      vm.editingContextWindow = 64_000
+      vm.editingMaxTokens = 2_048
+      await vm.saveModelLimits(model)
+
+      expect(state.modelLimits).toEqual({ 'another-model': { maxTokens: 512 }, 'managed-model': { contextWindow: 64_000, maxTokens: 2_048 } })
+      expect(updateGlobalState).not.toHaveBeenCalledWith('modelOptions', expect.anything())
+
+      await vm.toggleModelLimits(model)
+      expect(vm.editingContextWindow).toBe(64_000)
+      expect(vm.editingMaxTokens).toBe(2_048)
+      vm.editingContextWindow = undefined
+      vm.editingMaxTokens = undefined
+      await vm.saveModelLimits(model)
+
+      expect(state.modelLimits).toEqual({ 'another-model': { maxTokens: 512 } })
+    })
+
     it('should not display remove button for standard models', async () => {
       ;(getGlobalState as ReturnType<typeof vi.fn>).mockImplementation(async (key: string) => {
         if (key === 'modelOptions') {
