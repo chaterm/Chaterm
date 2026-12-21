@@ -15,11 +15,11 @@ vi.mock('@logging/index', () => ({
   })
 }))
 
-vi.mock('../config/edition', () => ({
+vi.mock('../../config/edition', () => ({
   getApiBaseUrl: () => 'https://api.example.test'
 }))
 
-vi.mock('../storage/data_sync/envelope_encryption/services/auth', () => ({
+vi.mock('../../storage/data_sync/envelope_encryption/services/auth', () => ({
   chatermAuthAdapter: authMock
 }))
 
@@ -97,5 +97,22 @@ describe('enterpriseUsageStatsService', () => {
       skipped: 'unauthenticated'
     })
     expect(globalThis.fetch).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { eventType: 'skill_invoked', skillName: 'disk-inspection' },
+    { eventType: 'agent_instruction_sent', eventId: 'message-1', taskId: 'task-1' }
+  ] as const)('sends the metadata for $eventType through the existing endpoint', async (payload) => {
+    process.env.CHATERM_ENTERPRISE_STATS_ENABLED = 'true'
+    authMock.getAuthToken.mockResolvedValue('test-token')
+    authMock.getCurrentUserId.mockResolvedValue(1)
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true })
+    globalThis.fetch = fetchMock
+
+    await expect(enterpriseUsageStatsService.captureEvent(payload)).resolves.toEqual({ success: true })
+
+    const [url, request] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://api.example.test/user/usage-stats/events')
+    expect(JSON.parse(request.body)).toMatchObject(payload)
   })
 })

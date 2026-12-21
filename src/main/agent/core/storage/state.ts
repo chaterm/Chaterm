@@ -7,6 +7,7 @@
 import type { BrowserWindow } from 'electron'
 import type { GlobalStateKey, SecretKey } from './types'
 import { PROVIDER_MODEL_KEY_MAP, type ApiProvider, type ApiConfiguration, type ModelInfo } from '../../shared/api'
+import { isEnterpriseDeployEnabled } from '../../../config/edition'
 const logger = createLogger('agent')
 
 export interface ModelOption {
@@ -218,26 +219,40 @@ export async function getModelOptions(excludeThinking = false): Promise<ModelOpt
       return []
     }
 
+    const enterpriseDeployEnabled = isEnterpriseDeployEnabled()
     const script = `
       (async () => {
         if (window.storageAPI && window.storageAPI.getGlobalState) {
-          return await window.storageAPI.getGlobalState('modelOptions') || [];
+          const modelOptions = await window.storageAPI.getGlobalState('modelOptions');
+          const modelLimits = ${enterpriseDeployEnabled} ? await window.storageAPI.getGlobalState('modelLimits') : undefined;
+          return { modelOptions, modelLimits };
         }
-        return [];
+        return {};
       })()
     `
-    const modelOptions = await mainWindow.webContents.executeJavaScript(script)
+    const { modelOptions, modelLimits } = (await mainWindow.webContents.executeJavaScript(script)) as {
+      modelOptions?: ModelOption[]
+      modelLimits?: Record<string, ModelLimits>
+    }
 
     if (!Array.isArray(modelOptions)) {
       return []
     }
 
+    const resolvedOptions = enterpriseDeployEnabled
+      ? modelOptions.map((model) => {
+          if (!model.id?.startsWith('enterprise:')) return model
+          const limits = modelLimits && Object.hasOwn(modelLimits, model.name) ? modelLimits[model.name] : undefined
+          return { ...model, contextWindow: normalizeModelLimit(limits?.contextWindow), maxTokens: normalizeModelLimit(limits?.maxTokens) }
+        })
+      : modelOptions
+
     // Filter out thinking models if requested
     if (excludeThinking) {
-      return modelOptions.filter((model: ModelOption) => !model.name.endsWith('-Thinking'))
+      return resolvedOptions.filter((model) => !model.name.endsWith('-Thinking'))
     }
 
-    return modelOptions
+    return resolvedOptions
   } catch (error) {
     logger.error('Failed to get model options', { error: error })
     return []
@@ -245,6 +260,11 @@ export async function getModelOptions(excludeThinking = false): Promise<ModelOpt
 }
 
 type ModelLimits = Pick<ModelInfo, 'contextWindow' | 'maxTokens'>
+
+function normalizeModelLimit(value: unknown): number | undefined {
+  const limit = typeof value === 'string' ? Number(value) : value
+  return typeof limit === 'number' && Number.isSafeInteger(limit) && limit > 0 ? limit : undefined
+}
 
 function hasModelLimits(limits?: ModelLimits): boolean {
   return Boolean(limits?.contextWindow || limits?.maxTokens)

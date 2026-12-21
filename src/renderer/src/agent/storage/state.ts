@@ -6,6 +6,7 @@ import {
   type ApiProvider,
   type BedrockModelId,
   type ModelInfo,
+  type OpenAiModelConfig,
   type AutoApprovalSettings,
   type ChatSettings,
   type TelemetrySetting,
@@ -19,6 +20,7 @@ import { getUserInfo } from '@/utils/permission'
 import { userConfigStore } from '@/store/userConfigStore'
 import { resolveAppliedLanguage } from '@/utils/languageUtils'
 import { markSyncMetaDirty } from '@/services/configSyncManager'
+import { isEnterpriseDeployEnabled } from '@/utils/edition'
 
 // global
 
@@ -92,6 +94,23 @@ export async function updateWorkspaceState(key: string, value: any) {
 
 export async function getWorkspaceState(key: string) {
   return await storageContext.workspaceState.get(key)
+}
+
+function getEnterpriseModelEndpoints(configs: unknown, provider: ApiProvider): Record<string, OpenAiModelConfig> {
+  if (!Array.isArray(configs)) return {}
+
+  return Object.fromEntries(
+    configs
+      .filter((config) => config?.provider === provider && typeof config.modelName === 'string' && config.modelName)
+      .map((config) => [
+        config.modelName,
+        {
+          baseUrl: typeof config.baseUrl === 'string' ? config.baseUrl : '',
+          apiKey: typeof config.apiKey === 'string' ? config.apiKey : '',
+          ...(provider === 'openai' ? { apiFormat: config.apiFormat === 'responses' ? 'responses' : 'chat-completions' } : {})
+        }
+      ])
+  )
 }
 
 export async function getAllExtensionState() {
@@ -344,6 +363,9 @@ export async function getAllExtensionState() {
     await updateGlobalState('autoApprovalSettings', resolvedAutoApprovalSettings)
   }
 
+  const enterpriseModelConfigs =
+    isEnterpriseDeployEnabled() && (await getGlobalState('enterpriseModelPluginActive')) ? await getGlobalState('enterpriseModelConfigs') : undefined
+
   return {
     apiConfiguration: {
       apiProvider,
@@ -367,7 +389,7 @@ export async function getAllExtensionState() {
       openAiApiKey,
       openAiModelId,
       openAiModelInfo,
-      openAiModelConfigs: parseModelEndpointConfigs(openAiModelConfigsRaw),
+      openAiModelConfigs: { ...parseModelEndpointConfigs(openAiModelConfigsRaw), ...getEnterpriseModelEndpoints(enterpriseModelConfigs, 'openai') },
       //openAiHeaders: openAiHeaders || {},
       ollamaModelId,
       ollamaBaseUrl,
@@ -382,7 +404,10 @@ export async function getAllExtensionState() {
       anthropicApiKey,
       anthropicBaseUrl,
       anthropicModelId,
-      anthropicModelConfigs: parseModelEndpointConfigs(anthropicModelConfigsRaw),
+      anthropicModelConfigs: {
+        ...parseModelEndpointConfigs(anthropicModelConfigsRaw),
+        ...getEnterpriseModelEndpoints(enterpriseModelConfigs, 'anthropic')
+      },
       //requestyApiKey,
       //requestyModelId,
       //requestyModelInfo,
@@ -406,7 +431,10 @@ export async function getAllExtensionState() {
       liteLlmModelId,
       //liteLlmModelInfo,
       liteLlmApiKey,
-      liteLlmModelConfigs: parseModelEndpointConfigs(liteLlmModelConfigsRaw),
+      liteLlmModelConfigs: {
+        ...parseModelEndpointConfigs(liteLlmModelConfigsRaw),
+        ...getEnterpriseModelEndpoints(enterpriseModelConfigs, 'litellm')
+      },
       //fireworksApiKey,
       //fireworksModelId,
       //fireworksModelMaxCompletionTokens,
