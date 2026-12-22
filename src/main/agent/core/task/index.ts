@@ -4190,6 +4190,7 @@ export class Task {
     usageMeta?: { command?: string; targetHosts?: string; toolName?: string },
     hostInfo?: HostInfo
   ): Promise<boolean> {
+    const isAgentCommand = Boolean(usageMeta?.command) && (await this.getChatSettings())?.mode === 'agent'
     this.showNotificationIfNeeded(`Chaterm needs your approval: ${partialMessage || toolDescription}`)
     const { response, text, contentParts, toolResult } = await this.ask(type, partialMessage, false, undefined, hostInfo)
     const approved = response === 'yesButtonClicked' || response === 'autoApproveReadOnlyClicked'
@@ -4216,7 +4217,9 @@ export class Task {
       })
       if ((usageMeta?.toolName ?? toolResult.toolName) === 'execute_command' && usageMeta?.command) {
         this.captureTargetConnectionUsageIfNeeded(usageMeta.targetHosts)
-        this.captureExecuteCommandUsage(usageMeta.command)
+        if (isAgentCommand) {
+          this.captureExecuteCommandUsage(usageMeta.command)
+        }
       }
       await this.saveUserMessage(toolResult.output, undefined, 'command_output')
       await this.saveCheckpoint()

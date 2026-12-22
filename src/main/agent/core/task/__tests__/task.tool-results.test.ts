@@ -233,6 +233,28 @@ describe('Task tool result helpers', () => {
     expect(task.saveCheckpoint).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    { mode: 'agent', nextMode: 'cmd', expectedCount: 1 },
+    { mode: 'cmd', nextMode: 'agent', expectedCount: 0 }
+  ])('counts an approved command using its original $mode mode', async ({ mode, nextMode, expectedCount }) => {
+    getGlobalStateMock.mockResolvedValue({ mode })
+    task.ask = vi.fn(async () => {
+      getGlobalStateMock.mockResolvedValue({ mode: nextMode })
+      return {
+        response: 'yesButtonClicked',
+        toolResult: { output: 'uptime output', toolName: 'execute_command' }
+      }
+    })
+    task.pushToolResult = vi.fn().mockResolvedValue(undefined)
+    task.saveUserMessage = vi.fn().mockResolvedValue(undefined)
+    task.saveCheckpoint = vi.fn().mockResolvedValue(undefined)
+    task.captureTargetConnectionUsageIfNeeded = vi.fn()
+    task.captureExecuteCommandUsage = vi.fn()
+
+    await expect(task.askApproval('[execute_command]', 'command', 'uptime', { command: 'uptime', toolName: 'execute_command' })).resolves.toBe(true)
+    expect(task.captureExecuteCommandUsage).toHaveBeenCalledTimes(expectedCount)
+  })
+
   it('askApproval should enqueue command tool results for tool_result persistence', async () => {
     task.ask = vi.fn().mockResolvedValue({
       response: 'yesButtonClicked',
