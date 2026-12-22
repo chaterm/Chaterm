@@ -66,37 +66,28 @@ describe('Task user message injection', () => {
     task = createTask()
   })
 
-  it('uses different instruction IDs for commands before and after consuming an injected message', async () => {
-    task.captureAgentInstructionSent = vi.fn().mockReturnValueOnce('send-1').mockReturnValueOnce('send-2')
+  it('reports one event per command execution even when multiple messages are merged', async () => {
     const capture = vi.spyOn(enterpriseUsageStatsService, 'captureEvent').mockResolvedValue({ success: true })
     try {
-      await task.handleWebviewAskResponse('messageResponse', 'check status')
-      await task.ask('completion_result')
-      await task.drainInjectedMessages([])
+      await task.injectUserMessage('queued-1', 'check status')
       await task.injectUserMessage('queued-2', 'apply configuration')
-      task.captureExecuteCommandUsage('ps -ef', task.activeInstructionEventId)
-
       await task.drainInjectedMessages([])
-      task.captureExecuteCommandUsage('systemctl restart nginx', task.activeInstructionEventId)
+      task.captureExecuteCommandUsage('ps -ef')
+      task.captureExecuteCommandUsage('ps -ef')
+      task.captureExecuteCommandUsage('systemctl restart nginx')
 
-      expect(capture.mock.calls.map(([payload]) => [payload.eventId, payload.commandCategory])).toEqual([
-        ['send-1', 'inspect'],
-        ['send-2', 'change']
+      const events = capture.mock.calls.map(([payload]) => payload)
+      expect(events).toMatchObject([
+        { eventType: 'agent_command_executed', taskId: 'task-1', commandCategory: 'inspect' },
+        { eventType: 'agent_command_executed', taskId: 'task-1', commandCategory: 'inspect' },
+        { eventType: 'agent_command_executed', taskId: 'task-1', commandCategory: 'change' }
       ])
+      const eventIds = events.map((event) => event.eventId)
+      expect(eventIds.every((eventId) => eventId?.startsWith('exec:'))).toBe(true)
+      expect(new Set(eventIds).size).toBe(events.length)
     } finally {
       capture.mockRestore()
     }
-  })
-
-  it('does not attribute a request with multiple injected messages to one instruction', async () => {
-    task.activeInstructionEventId = 'previous-send'
-    task.captureAgentInstructionSent = vi.fn((id) => id)
-    await task.injectUserMessage('queued-1', 'check status')
-    await task.injectUserMessage('queued-2', 'apply configuration')
-
-    await task.drainInjectedMessages([])
-
-    expect(task.activeInstructionEventId).toBeUndefined()
   })
 
   describe('injectUserMessage', () => {
