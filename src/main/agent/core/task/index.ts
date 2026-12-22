@@ -375,14 +375,11 @@ export class Task {
     text?: string
     contentParts?: ContentPart[]
     toolResult?: ToolResultPayload
-    instructionEventId?: string
   }
-  private nextInstructionEventId?: string
-  private activeInstructionEventId?: string
   private nextUserInputContentParts?: ContentPart[]
   // Messages the user chose to send immediately while the agent is running.
   // They are merged into the next LLM request, or answer a pending completion ask.
-  private pendingInjectedMessages: { id: string; text: string; contentParts?: ContentPart[]; instructionEventId?: string }[] = []
+  private pendingInjectedMessages: { id: string; text: string; contentParts?: ContentPart[] }[] = []
   private isAwaitingCompletionAsk = false
   private lastMessageTs?: number
   private consecutiveMistakeCount: number = 0
@@ -796,7 +793,7 @@ export class Task {
     })
   }
 
-  private captureExecuteCommandUsage(command: string, instructionEventId?: string): void {
+  private captureExecuteCommandUsage(command: string): void {
     const normalizedCommand = command.trim()
     if (!normalizedCommand) {
       return
@@ -804,30 +801,11 @@ export class Task {
 
     void enterpriseUsageStatsService.captureEvent({
       eventType: 'agent_command_executed',
+      eventId: `exec:${randomUUID()}`,
       eventAt: new Date().toISOString(),
       commandCategory: classifyAgentCommand(normalizedCommand),
-      ...(instructionEventId ? { eventId: instructionEventId } : {})
+      taskId: this.taskId
     })
-  }
-
-  private captureAgentInstructionSent(eventId?: string): string | undefined {
-    if (this.unattendedRun || !enterpriseUsageStatsService.isEnabled()) return
-    const instructionEventId = eventId ?? randomUUID()
-    const eventAt = new Date().toISOString()
-    void this.getChatSettings()
-      .then((settings) => {
-        if (settings?.mode !== 'agent') return
-        return enterpriseUsageStatsService.captureEvent({
-          eventType: 'agent_instruction_sent',
-          eventId: instructionEventId,
-          eventAt,
-          taskId: this.taskId
-        })
-      })
-      .catch(() => {
-        logger.warn('Failed to capture agent instruction event', { event: 'usage.stats.agent_instruction.failed' })
-      })
-    return instructionEventId
   }
 
   private captureAgentTargetConnected(): void {
@@ -1787,7 +1765,6 @@ export class Task {
   }
 
   private consumeAskResponse(payload: NonNullable<Task['askResponsePayload']>) {
-    if (payload.instructionEventId) this.nextInstructionEventId = payload.instructionEventId
     this.resetAskState()
     return payload
   }
@@ -1933,8 +1910,7 @@ export class Task {
    * When the agent is already waiting on a completion ask, the message answers it directly.
    */
   async injectUserMessage(id: string, text: string, contentParts?: ContentPart[]): Promise<void> {
-    const instructionEventId = text.trim() || contentParts?.length ? this.captureAgentInstructionSent(id) : undefined
-    this.pendingInjectedMessages.push({ id, text, contentParts, ...(instructionEventId ? { instructionEventId } : {}) })
+    this.pendingInjectedMessages.push({ id, text, contentParts })
     if (this.isAwaitingCompletionAsk) {
       await this.deliverNextInjectedMessageAsReply()
     }
@@ -1948,8 +1924,7 @@ export class Task {
     this.askResponsePayload = {
       response: 'messageResponse',
       text: next.text,
-      contentParts: next.contentParts,
-      ...(next.instructionEventId ? { instructionEventId: next.instructionEventId } : {})
+      contentParts: next.contentParts
     }
     Task.clearCommandContextsForTask(this.taskId)
     await this.clearTodos('new_user_input')
@@ -1962,15 +1937,10 @@ export class Task {
   private async drainInjectedMessages(userContent: UserContent): Promise<void> {
     const drained = this.pendingInjectedMessages
     this.pendingInjectedMessages = []
-    const nextInstructionEventId = this.nextInstructionEventId
-    this.nextInstructionEventId = undefined
 
     if (drained.length === 0) {
-      if (nextInstructionEventId) this.activeInstructionEventId = nextInstructionEventId
       return
     }
-    // A model request that combines multiple instructions cannot attribute commands to one of them.
-    this.activeInstructionEventId = drained.length === 1 && !nextInstructionEventId ? drained[0].instructionEventId : undefined
 
     const mergedParts: ContentPart[] = [...(this.consumeNextUserInputContentParts() ?? [])]
     for (const message of drained) {
@@ -2005,14 +1975,11 @@ export class Task {
 
     // Consume by the next API request only (prevents repeated doc/chat reads within the same round).
     this.setNextUserInputContentParts(contentParts)
-    const instructionEventId =
-      askResponse === 'messageResponse' && (text?.trim() || contentParts?.length) ? this.captureAgentInstructionSent() : undefined
     this.askResponsePayload = {
       response: askResponse,
       text,
       contentParts,
-      toolResult,
-      ...(instructionEventId ? { instructionEventId } : {})
+      toolResult
     }
   }
 
@@ -2157,7 +2124,6 @@ export class Task {
 
     // await this.say('text', task, undefined, undefined, initialUserContentParts)
     await this.saveUserMessage(task, initialUserContentParts, 'text')
-    this.nextInstructionEventId = this.captureAgentInstructionSent()
 
     this.isInitialized = true
 
@@ -3798,7 +3764,6 @@ export class Task {
   }
 
   private async handleExecuteCommandToolUse(block: ToolUse) {
-    const instructionEventId = this.activeInstructionEventId
     let command: string | undefined = block.params.command
     let ip: string | undefined = block.params.ip
     const toolDescription = this.getToolDescription(block)
@@ -3968,7 +3933,7 @@ export class Task {
         }
 
         if (chatSettings?.mode === 'agent') {
-          this.captureExecuteCommandUsage(command!, instructionEventId)
+          this.captureExecuteCommandUsage(command!)
         }
 
         // Record tool call to active todo
@@ -4225,7 +4190,7 @@ export class Task {
     usageMeta?: { command?: string; targetHosts?: string; toolName?: string },
     hostInfo?: HostInfo
   ): Promise<boolean> {
-    const instructionEventId = this.activeInstructionEventId
+    const isAgentCommand = Boolean(usageMeta?.command) && (await this.getChatSettings())?.mode === 'agent'
     this.showNotificationIfNeeded(`Chaterm needs your approval: ${partialMessage || toolDescription}`)
     const { response, text, contentParts, toolResult } = await this.ask(type, partialMessage, false, undefined, hostInfo)
     const approved = response === 'yesButtonClicked' || response === 'autoApproveReadOnlyClicked'
@@ -4252,7 +4217,9 @@ export class Task {
       })
       if ((usageMeta?.toolName ?? toolResult.toolName) === 'execute_command' && usageMeta?.command) {
         this.captureTargetConnectionUsageIfNeeded(usageMeta.targetHosts)
-        this.captureExecuteCommandUsage(usageMeta.command, instructionEventId)
+        if (isAgentCommand) {
+          this.captureExecuteCommandUsage(usageMeta.command)
+        }
       }
       await this.saveUserMessage(toolResult.output, undefined, 'command_output')
       await this.saveCheckpoint()
