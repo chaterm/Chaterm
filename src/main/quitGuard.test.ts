@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const showMessageBoxSyncMock = vi.hoisted(() => vi.fn())
 
@@ -9,16 +9,31 @@ vi.mock('electron', () => ({
 import { confirmQuitWithActiveSessions } from './quitGuard'
 
 describe('confirmQuitWithActiveSessions', () => {
+  const originalPlatform = process.platform
+
   beforeEach(() => {
     showMessageBoxSyncMock.mockReset()
   })
 
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', { value: originalPlatform })
+  })
+
+  it.each([0, 1, 3])('quits without asking on Windows with %i connected sessions', (count) => {
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+
+    expect(confirmQuitWithActiveSessions({ getActiveSessionCount: () => count, locale: 'zh-CN' })).toBe(true)
+    expect(showMessageBoxSyncMock).not.toHaveBeenCalled()
+  })
+
   it('lets the app quit without asking when no session is connected', () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' })
     expect(confirmQuitWithActiveSessions({ getActiveSessionCount: () => 0, locale: 'en-US' })).toBe(true)
     expect(showMessageBoxSyncMock).not.toHaveBeenCalled()
   })
 
-  it('quits only when the user picks Quit', () => {
+  it.each(['darwin', 'linux'])('quits only when the user picks Quit on %s', (platform) => {
+    Object.defineProperty(process, 'platform', { value: platform })
     showMessageBoxSyncMock.mockReturnValueOnce(0).mockReturnValueOnce(1)
 
     expect(confirmQuitWithActiveSessions({ getActiveSessionCount: () => 2, locale: 'en-US' })).toBe(true)
@@ -29,6 +44,7 @@ describe('confirmQuitWithActiveSessions', () => {
   })
 
   it('uses Chinese text for Chinese locales', () => {
+    Object.defineProperty(process, 'platform', { value: 'darwin' })
     showMessageBoxSyncMock.mockReturnValue(1)
 
     confirmQuitWithActiveSessions({ getActiveSessionCount: () => 3, locale: 'zh-CN' })
