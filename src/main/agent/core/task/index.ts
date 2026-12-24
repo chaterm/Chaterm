@@ -370,7 +370,12 @@ export class Task {
   apiConversationHistory: Anthropic.MessageParam[] = []
   chatermMessages: ChatermMessage[] = []
   private commandSecurityManager: CommandSecurityManager
-  private askResponsePayload?: { response: ChatermAskResponse; text?: string; contentParts?: ContentPart[]; toolResult?: ToolResultPayload }
+  private askResponsePayload?: {
+    response: ChatermAskResponse
+    text?: string
+    contentParts?: ContentPart[]
+    toolResult?: ToolResultPayload
+  }
   private nextUserInputContentParts?: ContentPart[]
   // Messages the user chose to send immediately while the agent is running.
   // They are merged into the next LLM request, or answer a pending completion ask.
@@ -559,6 +564,7 @@ export class Task {
             }
 
             blocks.push({ type: 'text', text: skillText })
+            void enterpriseUsageStatsService.captureEvent({ eventType: 'skill_invoked', skillName: skill.metadata.name })
             await this.say('skill_activated', skill.metadata.name, false)
           }
         }
@@ -795,8 +801,10 @@ export class Task {
 
     void enterpriseUsageStatsService.captureEvent({
       eventType: 'agent_command_executed',
+      eventId: `exec:${randomUUID()}`,
       eventAt: new Date().toISOString(),
-      commandCategory: classifyAgentCommand(normalizedCommand)
+      commandCategory: classifyAgentCommand(normalizedCommand),
+      taskId: this.taskId
     })
   }
 
@@ -1706,9 +1714,7 @@ export class Task {
     }
 
     if (this.askResponsePayload) {
-      const payload = this.askResponsePayload
-      this.resetAskState()
-      return payload
+      return this.consumeAskResponse(this.askResponsePayload)
     }
 
     let askTsRef = { value: Date.now() }
@@ -1756,6 +1762,10 @@ export class Task {
     if (!payload) {
       throw new Error('Unexpected: ask response payload is missing')
     }
+    return this.consumeAskResponse(payload)
+  }
+
+  private consumeAskResponse(payload: NonNullable<Task['askResponsePayload']>) {
     this.resetAskState()
     return payload
   }
@@ -1953,7 +1963,11 @@ export class Task {
     const next = this.pendingInjectedMessages.shift()
     if (!next) return
     this.setNextUserInputContentParts(next.contentParts)
-    this.askResponsePayload = { response: 'messageResponse', text: next.text, contentParts: next.contentParts }
+    this.askResponsePayload = {
+      response: 'messageResponse',
+      text: next.text,
+      contentParts: next.contentParts
+    }
     Task.clearCommandContextsForTask(this.taskId)
     await this.clearTodos('new_user_input')
     await this.postMessageToWebview({ type: 'userMessageInjected', queuedMessageId: next.id })
@@ -1963,9 +1977,12 @@ export class Task {
    * Fold pending injected messages into the user content of the upcoming LLM request.
    */
   private async drainInjectedMessages(userContent: UserContent): Promise<void> {
-    if (this.pendingInjectedMessages.length === 0) return
     const drained = this.pendingInjectedMessages
     this.pendingInjectedMessages = []
+
+    if (drained.length === 0) {
+      return
+    }
 
     const mergedParts: ContentPart[] = [...(this.consumeNextUserInputContentParts() ?? [])]
     for (const message of drained) {
@@ -4227,6 +4244,7 @@ export class Task {
     usageMeta?: { command?: string; targetHosts?: string; toolName?: string },
     hostInfo?: HostInfo
   ): Promise<boolean> {
+    const isAgentCommand = Boolean(usageMeta?.command) && (await this.getChatSettings())?.mode === 'agent'
     this.showNotificationIfNeeded(`Chaterm needs your approval: ${partialMessage || toolDescription}`)
     const { response, text, contentParts, toolResult } = await this.ask(type, partialMessage, false, undefined, hostInfo)
     const approved = response === 'yesButtonClicked' || response === 'autoApproveReadOnlyClicked'
@@ -4253,7 +4271,9 @@ export class Task {
       })
       if ((usageMeta?.toolName ?? toolResult.toolName) === 'execute_command' && usageMeta?.command) {
         this.captureTargetConnectionUsageIfNeeded(usageMeta.targetHosts)
-        this.captureExecuteCommandUsage(usageMeta.command)
+        if (isAgentCommand) {
+          this.captureExecuteCommandUsage(usageMeta.command)
+        }
       }
       await this.saveUserMessage(toolResult.output, undefined, 'command_output')
       await this.saveCheckpoint()
@@ -5561,6 +5581,7 @@ export class Task {
       await this.pushToolResult(toolDescription, resultText)
 
       // Optionally show activation message in UI
+      void enterpriseUsageStatsService.captureEvent({ eventType: 'skill_invoked', skillName: skill.metadata.name })
       await this.say('skill_activated', skill.metadata.name, false)
 
       await this.saveCheckpoint()

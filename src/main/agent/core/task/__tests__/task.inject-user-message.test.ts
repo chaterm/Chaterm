@@ -35,6 +35,7 @@ vi.mock('@api/index', () => ({
 import { Task } from '../index'
 import { BackgroundCommandRegistry } from '../background-commands'
 import { messagesEN } from '../messages'
+import { enterpriseUsageStatsService } from '../../../../services/enterpriseUsageStatsService'
 
 type Pending = { id: string; text: string; contentParts?: unknown[] }
 
@@ -63,6 +64,30 @@ describe('Task user message injection', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     task = createTask()
+  })
+
+  it('reports one event per command execution even when multiple messages are merged', async () => {
+    const capture = vi.spyOn(enterpriseUsageStatsService, 'captureEvent').mockResolvedValue({ success: true })
+    try {
+      await task.injectUserMessage('queued-1', 'check status')
+      await task.injectUserMessage('queued-2', 'apply configuration')
+      await task.drainInjectedMessages([])
+      task.captureExecuteCommandUsage('ps -ef')
+      task.captureExecuteCommandUsage('ps -ef')
+      task.captureExecuteCommandUsage('systemctl restart nginx')
+
+      const events = capture.mock.calls.map(([payload]) => payload)
+      expect(events).toMatchObject([
+        { eventType: 'agent_command_executed', taskId: 'task-1', commandCategory: 'inspect' },
+        { eventType: 'agent_command_executed', taskId: 'task-1', commandCategory: 'inspect' },
+        { eventType: 'agent_command_executed', taskId: 'task-1', commandCategory: 'change' }
+      ])
+      const eventIds = events.map((event) => event.eventId)
+      expect(eventIds.every((eventId) => eventId?.startsWith('exec:'))).toBe(true)
+      expect(new Set(eventIds).size).toBe(events.length)
+    } finally {
+      capture.mockRestore()
+    }
   })
 
   describe('injectUserMessage', () => {

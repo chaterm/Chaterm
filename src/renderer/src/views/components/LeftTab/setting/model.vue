@@ -40,7 +40,7 @@
             </a-checkbox>
             <span class="model-item-actions">
               <a-button
-                v-if="!isLockedModel(model.name) && !enterpriseConfigLocked"
+                v-if="canEditModelLimits(model)"
                 type="text"
                 class="configure-button"
                 :title="$t('user.modelLimits')"
@@ -812,6 +812,8 @@ const isEndpointProvider = (provider: string | undefined): provider is EndpointP
 
 const isLockedModel = (name: string): boolean => lockedModelNames.value.has(name)
 const isEnterpriseModelOption = (option: Pick<ModelOption, 'id'> | undefined): boolean => Boolean(option?.id?.startsWith(ENTERPRISE_MODEL_ID_PREFIX))
+const canEditModelLimits = (model: ModelOption): boolean =>
+  enterpriseConfigLocked.value ? isEnterpriseModelOption(model) : !isLockedModel(model.name)
 
 const awsRegionOptions = ref([
   { value: 'us-east-1', label: 'us-east-1' },
@@ -1557,14 +1559,16 @@ const handleModelChange = (model) => {
   }
 }
 
-const toggleModelLimits = (model: ModelOption): void => {
+const toggleModelLimits = async (model: ModelOption): Promise<void> => {
+  if (!canEditModelLimits(model)) return
   if (editingModelId.value === model.id) {
     cancelModelLimits()
     return
   }
+  const limits = enterpriseConfigLocked.value ? normalizeStoredModelLimits(await getGlobalState('modelLimits'))[model.name] : model
+  editingContextWindow.value = limits?.contextWindow
+  editingMaxTokens.value = limits?.maxTokens
   editingModelId.value = model.id
-  editingContextWindow.value = model.contextWindow
-  editingMaxTokens.value = model.maxTokens
 }
 
 const cancelModelLimits = (): void => {
@@ -1599,11 +1603,16 @@ const normalizeStoredModelLimits = (value: unknown): Record<string, { contextWin
 }
 
 const saveModelLimits = async (model: ModelOption): Promise<void> => {
+  if (!canEditModelLimits(model)) return
   const contextWindow = normalizeEditableLimit(editingContextWindow.value)
   const maxTokens = normalizeEditableLimit(editingMaxTokens.value)
+  const previousLimits = { contextWindow: model.contextWindow, maxTokens: model.maxTokens }
   model.contextWindow = contextWindow
   model.maxTokens = maxTokens
-  await saveModelOptions()
+  if (!(await saveModelOptions(enterpriseConfigLocked.value ? model : undefined))) {
+    Object.assign(model, previousLimits)
+    return
+  }
   cancelModelLimits()
 }
 
@@ -1628,8 +1637,16 @@ const removeModel = async (model) => {
   }
 }
 
-const saveModelOptions = async () => {
+const saveModelOptions = async (enterpriseModel?: ModelOption) => {
   try {
+    if (enterpriseModel) {
+      const { name, contextWindow, maxTokens } = enterpriseModel
+      const savedLimits = normalizeStoredModelLimits(await getGlobalState('modelLimits'))
+      delete savedLimits[name]
+      await updateGlobalState('modelLimits', contextWindow || maxTokens ? { ...savedLimits, [name]: { contextWindow, maxTokens } } : savedLimits)
+      return true
+    }
+
     // Create a simple serializable object array
     const serializableModelOptions = modelOptions.value.map((model) => ({
       id: model.id,
@@ -1658,7 +1675,7 @@ const saveModelOptions = async () => {
     )
 
     await updateGlobalState('modelOptions', serializableModelOptions)
-    await updateGlobalState('modelLimits', modelLimits)
+    if (!enterpriseConfigLocked.value) await updateGlobalState('modelLimits', modelLimits)
     eventBus.emit('SettingModelOptionsChanged')
     return true
   } catch (error) {

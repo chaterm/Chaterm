@@ -3,7 +3,14 @@ import { chatermAuthAdapter } from '../storage/data_sync/envelope_encryption/ser
 
 const logger = createLogger('usageStats')
 
-type UsageStatsEventType = 'client_active' | 'agent_session_started' | 'agent_command_executed' | 'agent_ssh_connected' | 'desktop_ssh_connected'
+type UsageStatsEventType =
+  | 'client_active'
+  | 'agent_session_started'
+  | 'agent_command_executed'
+  | 'agent_ssh_connected'
+  | 'desktop_ssh_connected'
+  | 'skill_invoked'
+  | 'agent_instruction_sent'
 type UsageStatsCommandCategory = 'diagnose' | 'inspect' | 'change' | 'unknown'
 
 export interface UsageStatsEventPayload {
@@ -11,6 +18,9 @@ export interface UsageStatsEventPayload {
   eventAt?: string
   commandCategory?: UsageStatsCommandCategory
   targetCount?: number
+  skillName?: string
+  eventId?: string
+  taskId?: string
 }
 
 const parsePolicyEnabled = (raw: unknown): boolean | null => {
@@ -399,7 +409,10 @@ class EnterpriseUsageStatsService {
           eventType: payload.eventType,
           eventAt: payload.eventAt || new Date().toISOString(),
           commandCategory: payload.commandCategory || '',
-          targetCount: payload.targetCount || 0
+          targetCount: payload.targetCount || 0,
+          ...(payload.skillName ? { skillName: payload.skillName } : {}),
+          ...(payload.eventId ? { eventId: payload.eventId } : {}),
+          ...(payload.taskId ? { taskId: payload.taskId } : {})
         })
       })
 

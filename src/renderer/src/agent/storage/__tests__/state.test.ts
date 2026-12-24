@@ -220,6 +220,44 @@ describe('State Management', () => {
       expect(state.apiConfiguration.openAiModelConfigs).toEqual(configs)
     })
 
+    test.each([
+      ['enterprise deployment with active plugin', '1', true, true],
+      ['enterprise deployment with inactive plugin', '1', false, false],
+      ['public deployment with stale enterprise state', '0', true, false]
+    ])('should resolve distributed endpoints only for %s', async (_name, deployStatus, active, usesEnterpriseEndpoints) => {
+      const localEndpoint = { baseUrl: 'https://local.example.com/v1', apiKey: 'local-key', modelId: 'local-alias' }
+      const endpoint = { baseUrl: 'https://enterprise.example.com/v1', apiKey: 'enterprise-key' }
+      const distributed = [
+        { ...endpoint, provider: 'openai', modelName: 'model-a' },
+        { ...endpoint, provider: 'openai', modelName: 'model-b', apiFormat: 'responses' },
+        { ...endpoint, provider: 'litellm', modelName: 'model-c' },
+        { ...endpoint, provider: 'anthropic', modelName: 'model-d' }
+      ]
+      vi.stubEnv('RENDERER_DEPLOY_STATUS', deployStatus)
+      vi.mocked(storageContext.globalState.get).mockImplementation(async (key) => {
+        if (key === 'enterpriseModelPluginActive') return active
+        if (key === 'enterpriseModelConfigs') return distributed
+        return undefined
+      })
+      vi.mocked(storageContext.secrets.get).mockImplementation(async (key) =>
+        key === 'openAiModelConfigs' ? JSON.stringify({ 'model-a': localEndpoint }) : undefined
+      )
+
+      try {
+        const { apiConfiguration } = await getAllExtensionState()
+        expect(apiConfiguration.openAiModelConfigs).toEqual(
+          usesEnterpriseEndpoints
+            ? { 'model-a': { ...endpoint, apiFormat: 'chat-completions' }, 'model-b': { ...endpoint, apiFormat: 'responses' } }
+            : { 'model-a': localEndpoint }
+        )
+        expect(apiConfiguration.liteLlmModelConfigs).toEqual(usesEnterpriseEndpoints ? { 'model-c': endpoint } : {})
+        expect(apiConfiguration.anthropicModelConfigs).toEqual(usesEnterpriseEndpoints ? { 'model-d': endpoint } : {})
+        expect(storageContext.secrets.store).not.toHaveBeenCalled()
+      } finally {
+        vi.unstubAllEnvs()
+      }
+    })
+
     test.each(['not json', '["model-a"]', 'null'])('should ignore malformed OpenAI model endpoints: %s', async (raw) => {
       ;(storageContext.globalState.get as any).mockResolvedValue(undefined)
       ;(storageContext.workspaceState.get as any).mockResolvedValue(undefined)
