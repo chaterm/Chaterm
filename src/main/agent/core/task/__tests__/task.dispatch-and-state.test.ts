@@ -22,6 +22,13 @@ vi.mock('../../../../ssh/agentHandle', () => ({
   openWakeupShell: vi.fn(),
   findWakeupConnectionInfoByHost: vi.fn().mockReturnValue(null)
 }))
+const clusterManager = vi.hoisted(() => ({
+  getCurrentCluster: vi.fn(() => ({ clusterId: 'prod', contextName: 'production' })),
+  supportsReadOnlyCluster: vi.fn((uuid: string) => uuid === 'k8s-prod'),
+  executeKubectl: vi.fn(async () => ({ success: true, output: 'pods' }))
+}))
+vi.mock('@integrations/k8s', () => ({ getK8sAgentManager: () => clusterManager }))
+
 vi.mock('@integrations/remote-terminal', () => ({
   RemoteTerminalManager: class {
     disposeAll = vi.fn()
@@ -49,6 +56,7 @@ vi.mock('@core/prompts/responses', () => ({
   })
 }))
 
+import { CommandSecurityManager } from '../../security/CommandSecurityManager'
 import { Task } from '../index'
 
 describe('Task dispatch and state flow', () => {
@@ -835,7 +843,8 @@ describe('Task dispatch and state flow', () => {
       [false, true, false, 'df -h', true]
     ])('command policy: allowWrites=%s security=%s llmFlag=%s %s -> refused=%s', (allowWrites, security, llmFlag, command, refused) => {
       unattendedRun.allowWrites = allowWrites
-      const refusal = task.getUnattendedCommandRefusal(unattendedRun, command, security, llmFlag)
+      task.isK8sHost = vi.fn().mockReturnValue(false)
+      const refusal = task.getUnattendedCommandRefusal(unattendedRun, command, security, llmFlag, ['10.0.0.1'])
       expect(refusal !== null).toBe(refused)
     })
 
@@ -849,6 +858,7 @@ describe('Task dispatch and state flow', () => {
 
       beforeEach(() => {
         task.handleExecuteCommandToolUse = Task.prototype['handleExecuteCommandToolUse']
+        task.isK8sHost = vi.fn().mockReturnValue(false)
         task.performCommandSecurityCheck = vi.fn().mockResolvedValue({ needsSecurityApproval: false, securityMessage: '', shouldReturn: false })
         task.buildHostInfo = vi.fn(() => undefined)
         task.removeLastPartialMessageIfExistsWithType = vi.fn()
@@ -865,6 +875,299 @@ describe('Task dispatch and state flow', () => {
         expect(task.askApproval).not.toHaveBeenCalled()
         expect(task.say).toHaveBeenCalledWith('command', 'df -h', false, undefined)
         expect(task.executeCommandTool).toHaveBeenCalledWith('df -h', '10.0.0.1')
+      })
+
+      it.each([
+        'uptime',
+        'nproc',
+        'free -m',
+        'df -h',
+        'df -h',
+        'df -i',
+        'du -xh --max-depth=1 / 2>/dev/null | sort -rh | head -15',
+        "find / -xdev -type f -size +500M -printf '%s %p\\n' 2>/dev/null | sort -nr | head -10",
+        "systemctl list-units --type=service --state=failed --no-pager --plain; echo '---FAILED_UNITS_END---'",
+        'systemctl list-units --state=failed --no-pager --plain',
+        [
+          'echo "=== OOM: kernel journal last 24h ==="',
+          'journalctl -k --since "24 hours ago" --no-pager 2>/dev/null | grep -iE "out of memory|oom-killer|oom_kill|killed process" | awk \'NR<=5{print} END{print "==MATCH_COUNT==", NR}\'',
+          'echo "=== OOM: dmesg fallback (ring buffer, not scoped to 24h) ==="',
+          'dmesg -T 2>/dev/null | grep -iE "out of memory|oom-killer" | tail -3'
+        ].join('; '),
+        'journalctl -k --since "24 hours ago" --no-pager | grep -iE "out of memory|oom-killer|oom_kill|killed process"',
+        'journalctl -k --since "24 hours ago" --no-pager | grep -iE "i/o error|blk_update_request|ext4-fs error|ext4-fs warning|read-only file system|xfs.*error|ata[0-9].*error|scsi.*error|nvme.*(error|timeout|reset)|buffer i/o error|remounting filesystem read-only"',
+        'journalctl -k --since "24 hours ago" --no-pager -p err..alert',
+        'journalctl --since "24 hours ago" --no-pager | grep -iE "main process exited|failed with result|scheduled restart|failed to start|segfault|core dump|dumped core"',
+        'coredumpctl list --since "24 hours ago" --no-pager',
+        'journalctl _COMM=systemd --since "24 hours ago" --no-pager | grep -i -E "failed|crash|signal|segfault|main process exited|unit entered failed" | head -40',
+        'journalctl --no-pager _SYSTEMD_UNIT=nginx.service PRIORITY=3 --lines=20',
+        'systemctl is-system-running',
+        "ps aux | grep -E 'sshd|nginx|dockerd|containerd|chronyd|crond|cron|mysqld|redis' | grep -v grep",
+        'journalctl -p 3 -n 30 --no-pager',
+        "grep -iE 'fail|error|fatal' /var/log/syslog | tail -n 40",
+        'ss -tulnp',
+        'journalctl -u nginx -n 10 --no-pager',
+        'systemctl --failed --no-pager',
+        "journalctl -u sshd --since '24 hours ago' --no-pager",
+        "journalctl --since '24 hours ago' --no-pager | grep -E 'Failed password|Accepted password'",
+        'last -n 20',
+        "journalctl --since '24 hours ago' --no-pager | grep sudo",
+        "journalctl --since '24 hours ago' --no-pager",
+        "journalctl -k --since '24 hours ago' --no-pager",
+        "journalctl --priority=err --since '24 hours ago' --no-pager",
+        "dmesg -T | grep -Ei 'oom|error'",
+        "find /etc -name '*.pem'",
+        'openssl x509 -in /etc/ssl/cert.pem -noout -enddate -subject',
+        'openssl x509 -in /etc/ssl/cert.pem -noout -ext subjectAltName',
+        'systemctl --plain -t timer list-units --state failed --no-pager',
+        'journalctl --since="2 hours ago" --priority warning --no-pager -u billing.service | grep -iE \'retry|error\' | sort | uniq -c | sort -nr | head -5',
+        'journalctl --unit=sshd --lines=25 --output=short-iso --no-pager',
+        "sed -n '1p;$p' /var/log/auth.log && echo '--- 总失败密码次数:' && grep -c 'Failed password' /var/log/auth.log",
+        "awk -F: '$3==0 {print $1}' /etc/passwd",
+        'lastlog',
+        'systemctl is-active ssh.socket && systemctl is-enabled ssh.socket; ps -o pid,lstart,cmd -p 818',
+        'ps -o pid,lstart,cmd -p 818 --no-headers',
+        'systemctl is-active ssh sshd nginx docker mysql redis-server cron ufw aegis 2>&1; echo "---EXIT---"',
+        'docker ps --format "{{.Names}}\\t{{.Image}}\\t{{.Status}}\\t{{.Ports}}"',
+        'docker ps',
+        'docker ps -a',
+        'docker container ls',
+        'kubectl get pods -A',
+        'kubectl config current-context',
+        'kubectl get nodes -o wide',
+        'kubectl describe deployment/api -n prod',
+        'kubectl logs -n prod api-1 -c nginx --tail=50 --timestamps',
+        'kubectl top pods -A --sort-by=memory',
+        'kubectl -n prod get services',
+        'journalctl -u aegis.service --since "24 hours ago" --no-pager | tail -n 20; echo "---journal-total---"; journalctl --since "24 hours ago" --no-pager | wc -l',
+        'systemctl status aegis.service --no-pager -n 15',
+        'systemctl --lines=25 status nginx --no-pager --output=short-iso',
+        'systemctl --no-pager is-active nginx sshd',
+        'systemctl list-units --type=service --state=running --no-pager --no-legend',
+        'systemctl is-active ssh sshd nginx docker mysql mysqld redis redis-server ufw firewalld crond cron rsyslog',
+        'systemctl is-enabled ssh sshd nginx docker mysql mysqld redis redis-server ufw firewalld crond cron rsyslog',
+        'systemctl list-unit-files --type=service --state=enabled --no-legend --no-pager | head -40',
+        'last --limit=5 --ip',
+        'openssl x509 -in /etc/letsencrypt/live/example.org/fullchain.pem -noout -dates -issuer',
+        'df -h -x tmpfs -x devtmpfs -x squashfs --output=source,fstype,size,used,avail,pcent,target',
+        'df --local --total --output=source,itotal,iused,iavail,ipcent,target -x tmpfs',
+        'du -xh --max-depth=1 /var | sort -rh | head -10',
+        'lsblk -o NAME,SIZE,TYPE,MOUNTPOINT',
+        'df -hPT --output=source,fstype,size,used,avail,pcent,target 2>/dev/null || df -hPT',
+        'du -as /var/log 2>/dev/null || du -sh /var/log',
+        'df --exclude-type=tmpfs -h /var'
+      ])('checks and dispatches each query on both targets: %s', async (command) => {
+        task.performCommandSecurityCheck = Task.prototype['performCommandSecurityCheck']
+        task.commandSecurityManager = new CommandSecurityManager('test-security.json')
+        const request = block(command)
+        request.params.ip = '10.0.0.1,10.0.0.2'
+        await task.handleExecuteCommandToolUse(request)
+        expect(task.executeCommandTool.mock.calls).toEqual([
+          [command, '10.0.0.1'],
+          [command, '10.0.0.2']
+        ])
+        expect(unattendedRun.onBlockedCommand).not.toHaveBeenCalled()
+      })
+
+      it('rejects the whole query before dispatch if the fallback is unsafe', async () => {
+        const command = 'df -hPT --output=source,target 2>/dev/null || df -h > out'
+        await task.handleExecuteCommandToolUse(block(command))
+        expect(task.executeCommandTool).not.toHaveBeenCalled()
+        expect(unattendedRun.onBlockedCommand).toHaveBeenCalledWith(command)
+      })
+
+      it('refuses the entire service report when it contains a shell loop', async () => {
+        const command = [
+          "echo '=== running 状态的 service 单元 ==='",
+          'systemctl list-units --type=service --state=running --no-pager --no-legend',
+          'echo',
+          "echo '=== 关键服务逐个探测 ==='",
+          'for s in ssh sshd nginx docker mysql mysqld redis redis-server ufw firewalld crond cron rsyslog; do st=$(systemctl is-active $s 2>/dev/null); [ "$st" = "active" ] || [ "$st" = "unknown" ] && printf \'%-14s %s\\n\' "$s:" "$st" || printf \'%-14s %s\\n\' "$s:" "$st"; done',
+          'echo',
+          "echo '=== enabled 状态的服务 (开机自启，供核对) ==='",
+          'systemctl list-unit-files --type=service --state=enabled --no-legend --no-pager | head -40'
+        ].join('; ')
+        await task.handleExecuteCommandToolUse(block(command))
+        expect(task.executeCommandTool).not.toHaveBeenCalled()
+        expect(unattendedRun.onBlockedCommand).toHaveBeenCalledWith(command)
+      })
+
+      it('passes a complete resource report through both security checks before dispatch', async () => {
+        const command = [
+          'echo "===== 系统运行时长与负载 ====="',
+          'uptime',
+          'echo "CPU 核数: $(nproc)"',
+          'echo',
+          'echo "===== 内存与 Swap (MB) ====="',
+          'free -m',
+          'echo',
+          'echo "===== 磁盘使用率 ====="',
+          'df -h -P -x tmpfs -x devtmpfs -x overlay'
+        ].join('; ')
+        task.performCommandSecurityCheck = Task.prototype['performCommandSecurityCheck']
+        task.commandSecurityManager = new CommandSecurityManager('test-security.json')
+        const validate = vi.spyOn(task.commandSecurityManager, 'validateCommandSecurity')
+        await task.handleExecuteCommandToolUse(block(command))
+        expect(validate).toHaveBeenCalledWith(command)
+        expect(validate).toHaveBeenCalledWith('nproc')
+        expect(task.executeCommandTool).toHaveBeenCalledTimes(1)
+        expect(task.executeCommandTool).toHaveBeenCalledWith(command, '10.0.0.1')
+        expect(unattendedRun.onBlockedCommand).not.toHaveBeenCalled()
+      })
+
+      it.each([
+        { isAllowed: false, requiresApproval: false },
+        { isAllowed: true, requiresApproval: true }
+      ])('checks nested query permissions before running any segment: %o', async (result) => {
+        task.commandSecurityManager = { validateCommandSecurity: vi.fn().mockReturnValue(result) }
+        const command = 'uptime; echo "CPU: $(nproc)"; free -m'
+        await task.handleExecuteCommandToolUse(block(command))
+        expect(task.executeCommandTool).not.toHaveBeenCalled()
+        expect(unattendedRun.onBlockedCommand).toHaveBeenCalledWith(command)
+      })
+
+      it.each(['systemctl is-active sshd && echo ok || echo down', "df -h | awk '{print $5}'"])('dispatches %s exactly once', async (command) => {
+        await task.handleExecuteCommandToolUse(block(command))
+        expect(task.executeCommandTool).toHaveBeenCalledTimes(1)
+        expect(task.executeCommandTool).toHaveBeenCalledWith(command, '10.0.0.1')
+        expect(unattendedRun.onBlockedCommand).not.toHaveBeenCalled()
+      })
+
+      it('rejects external file helpers and only dispatches a separately submitted read-only disk report', async () => {
+        task.performCommandSecurityCheck = Task.prototype['performCommandSecurityCheck']
+        task.commandSecurityManager = new CommandSecurityManager('test-security.json')
+        const prefix = "du -xh --max-depth=1 / 2>/dev/null | sort -rh | head -15; echo '--- TOP FILES ---'; find / -xdev -type f -size +500M"
+        const original = prefix + " -exec ls -lh {} \\; 2>/dev/null | awk '{print $5, $9}' | sort -rh | head -10"
+        await task.handleExecuteCommandToolUse(block(original))
+        expect(task.executeCommandTool).not.toHaveBeenCalled()
+        expect(unattendedRun.onBlockedCommand).toHaveBeenCalledWith(original)
+        expect(task.pushToolResult).toHaveBeenCalledWith('[mock-tool]', expect.stringContaining("-printf '%s %p\\n'"))
+
+        const report = prefix + " -printf '%s %p\\n' 2>/dev/null | sort -nr | head -10"
+        await task.handleExecuteCommandToolUse(block(report))
+        expect(task.executeCommandTool).toHaveBeenCalledTimes(1)
+        expect(task.executeCommandTool).toHaveBeenCalledWith(report, '10.0.0.1')
+      })
+
+      it.each([
+        ['uptime; ls *', 'syntax near character 12', 'independent checks'],
+        ['uptime; unknown', 'program near character 9', 'native read-only query'],
+        ['uptime | sort --output=file', 'arguments near character 10', 'basic query options'],
+        ['echo ok > out', 'redirect near character 9', 'standard output'],
+        ['echo ' + 'a'.repeat(8192), 'limit', 'smaller, bounded queries']
+      ])('gives actionable guidance without dispatching (case %#)', async (command, reason, hint) => {
+        await task.handleExecuteCommandToolUse(block(command))
+        expect(task.executeCommandTool).not.toHaveBeenCalled()
+        expect(unattendedRun.onBlockedCommand).toHaveBeenCalledWith(command)
+        const feedback = task.pushToolResult.mock.calls[0][1]
+        expect(feedback).toContain(reason)
+        expect(feedback).toContain(hint)
+        expect(feedback).toContain('Do not repeat')
+        expect(feedback).not.toContain(command)
+      })
+
+      it('checks the replacement against the security policy before dispatch', async () => {
+        await task.handleExecuteCommandToolUse(block('uptime; ls *'))
+        task.performCommandSecurityCheck.mockResolvedValueOnce({ needsSecurityApproval: true, shouldReturn: false })
+        await task.handleExecuteCommandToolUse(block('uptime'))
+        expect(task.executeCommandTool).not.toHaveBeenCalled()
+        expect(unattendedRun.onBlockedCommand).toHaveBeenCalledTimes(2)
+        await task.handleExecuteCommandToolUse(block('ls -l'))
+        expect(task.performCommandSecurityCheck).toHaveBeenCalledTimes(3)
+        expect(task.executeCommandTool.mock.calls).toEqual([['ls -l', '10.0.0.1']])
+      })
+
+      it.each(['-g -i', '-i -g', '--ignore-case --grep'])('corrects journalctl %s without executing the rejected command', async (flags) => {
+        const original = 'journalctl --since "24 hours ago" --no-pager -g -i "oom|out of memory|killed process" -o short-iso'.replace('-g -i', flags)
+        await task.handleExecuteCommandToolUse(block(original))
+        expect(task.executeCommandTool).not.toHaveBeenCalled()
+        expect(task.pushToolResult).toHaveBeenCalledWith('[mock-tool]', expect.stringContaining('--case-sensitive=no -g'))
+
+        const corrected = original.replace(flags, '--case-sensitive=no -g')
+        await task.handleExecuteCommandToolUse(block(corrected))
+        expect(task.performCommandSecurityCheck).toHaveBeenCalledTimes(2)
+        expect(task.executeCommandTool.mock.calls).toEqual([[corrected, '10.0.0.1']])
+      })
+
+      it('explains invalid journal options and requires a separately checked query', async () => {
+        const original = 'journalctl -u aegis.service --since "24 hours ago" --no-pager --tail 20'
+        await task.handleExecuteCommandToolUse(block(original))
+        expect(task.executeCommandTool).not.toHaveBeenCalled()
+        expect(unattendedRun.onBlockedCommand).toHaveBeenCalledWith(original)
+        const feedback = task.pushToolResult.mock.calls[0][1]
+        expect(feedback).toContain('Unsupported --tail')
+        expect(feedback).toContain('-n 20')
+        expect(feedback).toContain('--lines=20')
+        const corrected = original.replace('--tail', '-n')
+        await task.handleExecuteCommandToolUse(block(corrected))
+        expect(task.performCommandSecurityCheck).toHaveBeenCalledTimes(2)
+        expect(task.executeCommandTool.mock.calls).toEqual([[corrected, '10.0.0.1']])
+      })
+
+      it('explains an unverified input without executing a replacement command', async () => {
+        const command = 'wc -l < /etc/hosts'
+        await task.handleExecuteCommandToolUse(block(command))
+        expect(task.executeCommandTool).not.toHaveBeenCalled()
+        expect(unattendedRun.onBlockedCommand).toHaveBeenCalledWith(command)
+        expect(task.pushToolResult).toHaveBeenCalledWith('[mock-tool]', expect.stringContaining('direct file query'))
+      })
+
+      it.each(['df -h | sort --output=file', 'pwd || sort -o file', 'df -h && echo ok > file', "df -h | awk '{print $5}' > out", 'uptime; unknown'])(
+        'blocks all branches of %s',
+        async (command) => {
+          await task.handleExecuteCommandToolUse(block(command))
+          expect(task.executeCommandTool).not.toHaveBeenCalled()
+          expect(unattendedRun.onBlockedCommand).toHaveBeenCalledWith(command)
+        }
+      )
+
+      it('refuses an ambiguous approval flag', async () => {
+        await task.handleExecuteCommandToolUse(block('df -h', 'unknown'))
+        expect(task.executeCommandTool).not.toHaveBeenCalled()
+        expect(unattendedRun.onBlockedCommand).toHaveBeenCalledWith('df -h')
+      })
+
+      it('only dispatches local read-only queries on supported platforms', async () => {
+        const request = block('df -h')
+        request.params.ip = 'localhost'
+        await task.handleExecuteCommandToolUse(request)
+        const isWindows = process.platform === 'win32'
+        expect(task.executeCommandTool).toHaveBeenCalledTimes(isWindows ? 0 : 1)
+        expect(unattendedRun.onBlockedCommand).toHaveBeenCalledTimes(isWindows ? 1 : 0)
+      })
+
+      it('requires an explicitly bound matching Kubernetes target at approval and dispatch', async () => {
+        const request = block('kubectl get pods -A')
+        request.params.ip = 'cluster'
+        task.isK8sHost = () => true
+        task.hosts = []
+        await task.handleExecuteCommandToolUse(request)
+        expect(task.executeCommandTool).not.toHaveBeenCalled()
+        task.hosts = [{ host: 'cluster', assetType: 'k8s', uuid: 'k8s-prod' }]
+        await task.handleExecuteCommandToolUse(request)
+        expect(task.executeCommandTool).toHaveBeenCalledWith(request.params.command, 'cluster')
+        task.filterCommandOutputForModel = vi.fn(async (_command, output) => output)
+        await task.runCommandTool(request.params.command, 'cluster')
+        expect(clusterManager.executeKubectl).toHaveBeenCalledWith(request.params.command, undefined, 'k8s-prod')
+        task.hosts[0].uuid = 'k8s-other'
+        await task.runCommandTool(request.params.command, 'cluster')
+        expect(clusterManager.executeKubectl).toHaveBeenCalledTimes(1)
+      })
+
+      it('checks all targets before dispatching the first command', async () => {
+        const request = block('df -h')
+        request.params.ip = '10.0.0.1,cluster'
+        task.isK8sHost = (ip: string) => ip === 'cluster'
+        await task.handleExecuteCommandToolUse(request)
+        expect(task.executeCommandTool).not.toHaveBeenCalled()
+        expect(unattendedRun.onBlockedCommand).toHaveBeenCalledWith('df -h')
+      })
+
+      it('checks the command again at the execution boundary', async () => {
+        task.connectTerminal = vi.fn()
+        await task.runCommandTool('sort --output=file', '10.0.0.1')
+        expect(task.connectTerminal).not.toHaveBeenCalled()
+        expect(unattendedRun.onBlockedCommand).toHaveBeenCalledWith('sort --output=file')
       })
 
       it('refuses a write command even when global auto-approval allows all commands', async () => {

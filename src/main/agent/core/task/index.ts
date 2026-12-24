@@ -132,7 +132,7 @@ import {
   type FileRevertOutcome
 } from './file-change'
 import { formatSubagentResults, parseSubagentSpecs, runSubagents, type SubagentLauncher, type SubagentSpec } from './subagents'
-import { isReadOnlyCommand } from '@core/security/read-only-command'
+import { getReadOnlyCommandRefusal, prepareReadOnlyExecution, readOnlyKubectlArgs } from '@core/security/read-only-command'
 import { ModelContextTracker } from '@core/context/context-tracking/ModelContextTracker'
 import { ContextManager } from '@core/context/context-management/ContextManager'
 import {
@@ -1273,7 +1273,8 @@ export class Task {
 
     try {
       // Execute the kubectl command
-      const result = await k8sAgentManager.executeKubectl(command)
+      const readOnly = this.unattendedRun && this.unattendedRun.allowWrites !== true
+      const result = readOnly ? await k8sAgentManager.executeKubectl(command, undefined, k8sHost.uuid) : await k8sAgentManager.executeKubectl(command)
 
       const output = result.success
         ? result.output || 'Command executed successfully (no output)'
@@ -1794,7 +1795,7 @@ export class Task {
         return { response: 'yesButtonClicked' }
       case 'command':
       case 'mcp_tool_call':
-        if (unattendedRun.allowWrites) {
+        if (unattendedRun.allowWrites === true) {
           return { response: 'yesButtonClicked' }
         }
         unattendedRun.onBlockedCommand(text || type)
@@ -1807,18 +1808,59 @@ export class Task {
     }
   }
 
+  private supportsReadOnlyCommands(ip: string, command: string): boolean {
+    if (!ip || ip !== ip.trim()) return false
+    if (this.isLocalHost(ip)) return process.platform !== 'win32'
+    if (!this.isK8sHost(ip)) return true
+    // Never infer an unattended target from the currently selected cluster or its URL alone.
+    const host = this.hosts?.find((item) => item.host === ip && (item.assetType === 'k8s' || item.uuid?.startsWith('k8s-')))
+    return !!host?.uuid && !!readOnlyKubectlArgs(command) && getK8sAgentManager().supportsReadOnlyCluster(host.uuid)
+  }
+
+  private allowsNestedQuery(nested: string): boolean {
+    // The general command parser treats quoted text as data. Check nested queries separately.
+    const result = this.commandSecurityManager.validateCommandSecurity(nested)
+    return result.isAllowed && !result.requiresApproval
+  }
+
   /** Reason an unattended run refuses a command, or null when it may run. */
   private getUnattendedCommandRefusal(
     unattendedRun: UnattendedRunHandler,
     command: string,
     needsSecurityApproval: boolean,
-    requiresApprovalPerLLM: boolean
+    requiresApprovalPerLLM: boolean,
+    targets: string[]
   ): string | null {
     if (needsSecurityApproval) {
       return `Refused: this task runs unattended, and the security policy requires a person to confirm this command: ${command}`
     }
-    if (!unattendedRun.allowWrites && (requiresApprovalPerLLM || !isReadOnlyCommand(command))) {
-      return `Refused: this task runs unattended in read-only mode, and this command is not on the read-only list: ${command}\nDo not retry it. Continue with plain read-only commands, or finish with what you have.`
+    if (unattendedRun.allowWrites === true) return null
+    if (requiresApprovalPerLLM) {
+      return `Refused: this command requires approval and the task runs unattended in read-only mode: ${command}`
+    }
+    const refusal = getReadOnlyCommandRefusal(command, (nested) => this.allowsNestedQuery(nested))
+    if (refusal) {
+      const { reason, offset } = refusal
+      const guidance = {
+        syntax: 'Unsupported shell syntax. Submit independent checks separately using simple commands with literal arguments.',
+        program: 'Unsupported program. Use a supported native read-only query for the same information.',
+        arguments: 'Unsupported arguments. Use basic query options and analyze the returned data in the report.',
+        redirect:
+          command[offset] === '<'
+            ? 'Unverified input redirection. For a known regular file, use a direct file query such as wc -l /path/to/file.'
+            : 'Unsupported redirection. Return the query result on standard output without writing a file.',
+        limit: 'Command too large. Split the check into smaller, bounded queries.'
+      }
+      let hint = refusal.hint ?? guidance[reason]
+      if ((reason === 'syntax' || reason === 'arguments') && /\bfind +[^;|&]*? +-exec(?:dir)?(?: |$)/.test(command)) {
+        hint =
+          "External find actions are disabled. For size and path on GNU find, use -printf '%s %p\\n' | sort -nr | head -10 after the file filters."
+      }
+      const location = reason === 'limit' ? '' : ` near character ${offset + 1}`
+      return `Refused: read-only mode (${reason}${location}). ${hint} Do not repeat the command or bypass the policy. If unresolved, mark this check unverified.`
+    }
+    if (!targets.length || !targets.every((target) => this.supportsReadOnlyCommands(target, command))) {
+      return 'Refused: this task runs in read-only mode and cannot validate commands for the selected targets.'
     }
     return null
   }
@@ -2438,7 +2480,7 @@ export class Task {
     return stopTracking
   }
 
-  async executeLocalCommandTool(command: string): Promise<ToolResponse> {
+  async executeLocalCommandTool(command: string, bashCommand = command): Promise<ToolResponse> {
     let result = ''
     let chunkTimer: NodeJS.Timeout | null = null
 
@@ -2448,7 +2490,8 @@ export class Task {
     try {
       const terminal = await this.localTerminalManager.createTerminal()
       const startedAt = await this.openCommandOutput(hostInfo)
-      const process = this.localTerminalManager.runCommand(terminal, command)
+      const useBash = bashCommand !== command && path.basename(terminal.shell) === 'bash'
+      const process = this.localTerminalManager.runCommand(terminal, useBash ? bashCommand : command)
 
       // Store the current running process so it can receive interactive input
       this.currentRunningProcess = process
@@ -2598,9 +2641,18 @@ export class Task {
   }
 
   private async runCommandTool(command: string, ip: string): Promise<ToolResponse> {
+    let bashCommand = command
+    if (this.unattendedRun && this.unattendedRun.allowWrites !== true) {
+      const checked = prepareReadOnlyExecution(command, (nested) => this.allowsNestedQuery(nested))
+      if (!checked || !this.supportsReadOnlyCommands(ip, command)) {
+        this.unattendedRun.onBlockedCommand(command)
+        return this.responseFormatter.toolError('Refused: command or target is not supported in read-only mode.')
+      }
+      bashCommand = checked
+    }
     // If it's local host, use local execution
     if (this.isLocalHost(ip)) {
-      return this.executeLocalCommandTool(command)
+      return this.executeLocalCommandTool(command, bashCommand)
     }
 
     // If it's K8S host, use K8S agent execution
@@ -2628,7 +2680,7 @@ export class Task {
       terminalInfo.terminal.show()
       const userLocale = await this.getUserLocale()
       const startedAt = await this.openCommandOutput(hostInfo)
-      const process = this.remoteTerminalManager.runCommand(terminalInfo, command, undefined, {
+      const process = this.remoteTerminalManager.runCommand(terminalInfo, bashCommand, undefined, {
         taskId: this.taskId,
         enableInteraction: true,
         llmCaller: this.createInteractionLlmCaller(),
@@ -3791,6 +3843,7 @@ export class Task {
         // Perform security check
         const securityCheck = await this.performCommandSecurityCheck(command, toolDescription)
         if (securityCheck.shouldReturn) {
+          this.unattendedRun?.onBlockedCommand(command)
           return
         }
         const { needsSecurityApproval, securityMessage } = securityCheck
@@ -3801,8 +3854,10 @@ export class Task {
         // The command card names the target host so the user knows where an approved command will run.
         const hostInfo = chatSettings?.mode === 'agent' ? this.buildHostInfo(ip) : undefined
 
+        const ipList = ip.split(',')
         if (this.unattendedRun) {
-          const refusal = this.getUnattendedCommandRefusal(this.unattendedRun, command, needsSecurityApproval, requiresApprovalPerLLM)
+          const needsApproval = requiresApprovalRaw.trim().toLowerCase() !== 'false'
+          const refusal = this.getUnattendedCommandRefusal(this.unattendedRun, command, needsSecurityApproval, needsApproval, ipList)
           this.removeLastPartialMessageIfExistsWithType('ask', 'command')
           if (refusal) {
             await this.say('command_blocked', refusal, false)
@@ -3920,7 +3975,6 @@ export class Task {
           }, 30_000)
         }
 
-        const ipList = ip!.split(',')
         for (const singleIp of ipList) {
           const output = await this.executeCommandTool(command!, singleIp)
           await this.pushToolResult(toolDescription, output, {
@@ -5144,7 +5198,7 @@ export class Task {
         return
       }
 
-      if (this.unattendedRun && !this.unattendedRun.allowWrites) {
+      if (this.unattendedRun && this.unattendedRun.allowWrites !== true) {
         const refusal = `Refused: this task runs unattended in read-only mode, so it cannot write ${filePath}.`
         await this.say('command_blocked', refusal, false)
         await this.pushToolResult(toolDescription, this.responseFormatter.toolError(refusal))

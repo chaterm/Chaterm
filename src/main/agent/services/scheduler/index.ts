@@ -40,12 +40,26 @@ export interface ScheduledTaskRunnerDeps {
 
 /** Text sent to the agent: the user's prompt plus the rules of an unattended run. */
 export function buildUnattendedPrompt(task: Pick<StoredScheduledTask, 'prompt' | 'allowWrites'>): string {
-  const rules = [
-    'This is a scheduled task running unattended: nobody can answer questions or approve commands.',
-    task.allowWrites ? '' : 'Only read-only commands are allowed; anything that changes the system will be refused.',
+  const rules = ['This is a scheduled task running unattended: nobody can answer questions or approve commands.']
+  if (task.allowWrites !== true) {
+    rules.push(
+      'Only read-only commands are allowed; anything that changes the system will be refused.',
+      'Use separate tool calls for independent checks. Avoid shell loops, variables, command substitution and scripts.',
+      'Use native time, field and row limits to fetch only the evidence needed. Analyze the data yourself.',
+      'Write section headings and format results in your report.',
+      'After a refusal, try a simpler permitted query only if it covers the same host, scope and time window. Never repeat a refused command.',
+      'Do not bypass restrictions with wrappers, interpreters or elevated privileges. If no equivalent query is available, mark that check unverified.',
+      'Prefer native batch queries such as systemctl is-active nginx sshd or systemctl is-enabled nginx sshd. Use the actual unit names.',
+      'For service lists use systemctl list-units for runtime state and systemctl list-unit-files for enablement, with --no-pager.',
+      'For container checks prefer docker ps, docker stats --no-stream, or kubectl get and top. Use the configured target and limit logs with --tail.'
+    )
+  }
+  rules.push(
+    'Report each check per host with its scope and evidence. Mark blocked, failed, or truncated checks as unverified unless an equivalent query succeeded.',
+    'Do not infer current health from missing log entries. Distinguish all units from a single unit type.',
     'When you are done, finish with a concise report of what you found.'
-  ]
-  return `${task.prompt}\n\n(${rules.filter(Boolean).join(' ')})`
+  )
+  return `${task.prompt}\n\n(${rules.join(' ')})`
 }
 
 /** Normalise and validate what the settings page sent. Throws with a readable reason. */
