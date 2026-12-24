@@ -117,8 +117,27 @@ describe('validateScheduledTaskInput', () => {
 
 describe('buildUnattendedPrompt', () => {
   it('mentions the read-only rule only for read-only tasks', () => {
-    expect(buildUnattendedPrompt({ prompt: 'Check disks', allowWrites: false })).toContain('Only read-only commands are allowed')
-    expect(buildUnattendedPrompt({ prompt: 'Check disks', allowWrites: true })).not.toContain('Only read-only commands are allowed')
+    const readOnly = buildUnattendedPrompt({ prompt: 'Check services', allowWrites: false })
+    const writable = buildUnattendedPrompt({ prompt: 'Check services', allowWrites: true })
+    for (const rule of [
+      'Only read-only commands are allowed',
+      'Use separate tool calls for independent checks',
+      'Avoid shell loops',
+      'Write section headings and format results in your report',
+      'Use native time, field and row limits',
+      'same host, scope and time window',
+      'Never repeat a refused command',
+      'Do not bypass restrictions',
+      'mark that check unverified',
+      'systemctl is-active',
+      'systemctl is-enabled',
+      'list-unit-files',
+      'docker stats --no-stream',
+      'kubectl get'
+    ]) {
+      expect(readOnly).toContain(rule)
+      expect(writable).not.toContain(rule)
+    }
   })
 })
 
