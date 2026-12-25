@@ -166,6 +166,29 @@ describe('chat run options', () => {
       expect(body).not.toHaveProperty('output_config')
       expect(body).not.toHaveProperty('speed')
     })
+
+    it('uses adaptive thinking instead of a budget on models that require it', async () => {
+      const body = await sendMessage(ANTHROPIC_SSE, anthropic({ thinkingBudgetTokens: 2048 }))
+
+      expect(body.thinking).toEqual({ type: 'adaptive', display: 'summarized' })
+    })
+
+    it('omits thinking and sampling when adaptive thinking is off', async () => {
+      const body = await sendMessage(ANTHROPIC_SSE, anthropic({}))
+
+      expect(body).not.toHaveProperty('thinking')
+      expect(body).not.toHaveProperty('temperature')
+    })
+
+    it('keeps the thinking budget and sampling on older Claude models', async () => {
+      const enabled = await sendMessage(ANTHROPIC_SSE, anthropic({ anthropicModelId: 'claude-sonnet-4-20250514', thinkingBudgetTokens: 2048 }))
+      expect(enabled.thinking).toEqual({ type: 'enabled', budget_tokens: 2048 })
+      expect(enabled).not.toHaveProperty('temperature')
+
+      const disabled = await sendMessage(ANTHROPIC_SSE, anthropic({ anthropicModelId: 'claude-sonnet-4-20250514' }))
+      expect(disabled).not.toHaveProperty('thinking')
+      expect(disabled.temperature).toBe(0)
+    })
   })
 
   it('builds a key that changes with the effort and fast mode', () => {
