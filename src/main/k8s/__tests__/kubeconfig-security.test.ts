@@ -8,7 +8,8 @@ const state = vi.hoisted(() => ({
   cluster: { kubeconfig_content: 'TEST-CREDENTIAL', kubeconfig_path: '', context_name: 'test' },
   spawn: vi.fn(),
   spawnSync: vi.fn(),
-  loadFromString: vi.fn()
+  loadFromString: vi.fn(),
+  currentUser: vi.fn()
 }))
 
 vi.mock('os', async () => ({ ...(await vi.importActual<typeof import('os')>('os')), tmpdir: () => state.tempRoot }))
@@ -47,6 +48,7 @@ vi.mock('@kubernetes/client-node', () => ({
     getContexts = () => []
     setCurrentContext = vi.fn()
     getCurrentContext = () => 'test'
+    getCurrentUser = state.currentUser
     getCurrentCluster = () => null
   }
 }))
@@ -170,6 +172,43 @@ describe('terminal kubeconfig lifecycle', () => {
 })
 
 describe('agent kubeconfig lifecycle', () => {
+  it('runs a read-only query directly with the selected cluster and rejects any other target or command', async () => {
+    const { K8sAgentManager } = await import('../../agent/integrations/k8s')
+    const agent = K8sAgentManager.getInstance()
+    state.currentUser.mockReturnValue({ name: 'test' })
+    await agent.setCurrentCluster('cluster', 'test', undefined, 'TEST-CREDENTIAL')
+    const query = 'kubectl get pods -n prod'
+    expect(await agent.executeKubectl(query, 30000, 'k8s-other')).toMatchObject({ success: false })
+    expect(await agent.executeKubectl('kubectl delete pods api', 30000, 'k8s-cluster')).toMatchObject({ success: false })
+    expect(await agent.executeKubectl('kubectl get pods --kubeconfig=file', 30000, 'k8s-cluster')).toMatchObject({ success: false })
+    expect(await agent.executeKubectl('kubectl config current-context', 30000, 'k8s-cluster')).toMatchObject({ success: true, output: 'test' })
+    state.currentUser.mockReturnValueOnce({ exec: { command: 'external' } })
+    expect(await agent.executeKubectl(query, 30000, 'k8s-cluster')).toMatchObject({ success: false })
+    expect(state.spawn).not.toHaveBeenCalled()
+
+    const result = agent.executeKubectl(query, 30000, 'k8s-cluster')
+    const config = state.spawn.mock.calls[0][2].env.KUBECONFIG
+    expect(state.spawn.mock.calls[0][1]).toEqual(['get', 'pods', '-n', 'prod', '--context=test', `--kubeconfig=${config}`])
+    expectPrivateConfig(state.spawn.mock.calls[0][2].env.KUBECONFIG)
+    state.spawn.mock.results[0].value.onExit.mock.calls[0][0]({ exitCode: 0 })
+    expect(await result).toMatchObject({ success: true })
+    agent.cleanup()
+  })
+
+  it('refuses a read-only query when the selected configuration file has changed', async () => {
+    const { K8sAgentManager } = await import('../../agent/integrations/k8s')
+    const agent = K8sAgentManager.getInstance()
+    const file = path.join(state.tempRoot, 'selected.yaml')
+    realFs.writeFileSync(file, 'TEST-CREDENTIAL')
+    state.currentUser.mockReturnValue({ name: 'test' })
+    await agent.setCurrentCluster('cluster', 'test', file)
+    expect(agent.supportsReadOnlyCluster('k8s-cluster')).toBe(true)
+    realFs.writeFileSync(file, 'UPDATED')
+    expect(await agent.executeKubectl('kubectl get pods', 30000, 'k8s-cluster')).toMatchObject({ success: false })
+    expect(state.spawn).not.toHaveBeenCalled()
+    agent.cleanup()
+  })
+
   it('uses private credentials and removes them on cluster switch and cleanup', async () => {
     const { K8sAgentManager } = await import('../../agent/integrations/k8s')
     const agent = K8sAgentManager.getInstance()

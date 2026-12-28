@@ -11,6 +11,7 @@
  */
 
 import { K8sManager, K8sProxyConfig } from '../../../services/k8s'
+import { readOnlyKubectlArgs } from '../../core/security/read-only-command'
 import { createTemporaryKubeconfig, type TemporaryKubeconfig } from '../../../services/k8s/temporaryKubeconfig'
 import { jumpserverK8sSessions } from '../../../ssh/jumpserver/state'
 import { connectK8sAssetByIdentity, closeK8sSession } from '../../../ssh/jumpserver/k8sNavigator'
@@ -252,13 +253,39 @@ export class K8sAgentManager {
     }
   }
 
+  public supportsReadOnlyCluster(hostUuid: string): boolean {
+    if (!this.currentClusterId || !this.currentContextName || !hostUuid) return false
+    if (hostUuid !== this.currentClusterId && hostUuid !== `k8s-${this.currentClusterId}`) return false
+    if (this.sourceType === 'jumpserver') return true
+    if (!this.kubeconfigPath || this.kubeConfig?.getCurrentContext() !== this.currentContextName) return false
+    const user = this.kubeConfig.getCurrentUser()
+    if (!user || user.exec || user.authProvider) return false
+    // An externally managed file may have changed since the selected context was loaded.
+    if (this.tempKubeconfig) return true
+    try {
+      return fs.readFileSync(this.kubeconfigPath, 'utf8') === this.kubeconfigContent
+    } catch {
+      return false
+    }
+  }
+
   /**
    * Execute kubectl command
    * Routes to JumpServer stream or local PTY based on source_type
    */
-  public async executeKubectl(command: string, timeout: number = 30000): Promise<K8sCommandResult> {
+  public async executeKubectl(command: string, timeout: number = 30000, readOnlyHostUuid?: string): Promise<K8sCommandResult> {
+    let queryArgs: string[] | null = null
+    if (readOnlyHostUuid !== undefined) {
+      queryArgs = readOnlyKubectlArgs(command)
+      if (!queryArgs || !this.currentContextName || !this.supportsReadOnlyCluster(readOnlyHostUuid)) {
+        return { success: false, output: '', error: 'Read-only query or cluster is not authorized.' }
+      }
+      if (queryArgs[0] === 'config' && queryArgs[1] === 'current-context') {
+        return { success: true, output: this.currentContextName }
+      }
+    }
     if (this.sourceType === 'jumpserver') {
-      return this.executeKubectlViaJumpServer(command, timeout)
+      return this.executeKubectlViaJumpServer(queryArgs ? ['kubectl', ...queryArgs].join(' ') : command, timeout)
     }
 
     if (!this.currentContextName) {
@@ -279,7 +306,8 @@ export class K8sAgentManager {
       }
 
       const pluginKubectlPath = process.env.CHATERM_KUBECTL_PATH
-      const kubectlBinary = pluginKubectlPath && fs.existsSync(pluginKubectlPath) ? `"${pluginKubectlPath}"` : 'kubectl'
+      const executable = pluginKubectlPath && fs.existsSync(pluginKubectlPath) ? pluginKubectlPath : 'kubectl'
+      const kubectlBinary = executable === 'kubectl' ? executable : `"${executable}"`
       const isPowerShell = /(?:^|[\\/])(powershell|pwsh)(?:\.exe)?$/i.test(shell)
       const shellKubectl = isPowerShell ? `& ${kubectlBinary}` : kubectlBinary
 
@@ -296,7 +324,9 @@ export class K8sAgentManager {
       let exitCode: number | undefined
 
       const shellArgs = isPowerShell ? ['-NoLogo', '-NoProfile', '-Command', fullCommand] : ['-c', fullCommand]
-      const ptyProcess = pty.spawn(shell, shellArgs, {
+      // Pass validated arguments directly so even a context name containing spaces stays one argument.
+      const args = queryArgs ? [...queryArgs, `--context=${this.currentContextName}`, `--kubeconfig=${this.kubeconfigPath}`] : shellArgs
+      const ptyProcess = pty.spawn(queryArgs ? executable : shell, args, {
         name: 'xterm-256color',
         cols: 200,
         rows: 50,
