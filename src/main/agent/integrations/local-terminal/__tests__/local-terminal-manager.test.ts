@@ -5,9 +5,15 @@ import * as fs from 'fs'
 import EventEmitter from 'events'
 import { LocalTerminalManager, LocalTerminalInfo } from '../index'
 
+const ptySpawnMock = vi.hoisted(() => vi.fn())
+
 // Mock child_process
 vi.mock('child_process', () => ({
   spawn: vi.fn()
+}))
+
+vi.mock('node-pty', () => ({
+  spawn: ptySpawnMock
 }))
 
 // Mock fs
@@ -330,6 +336,72 @@ describe('LocalTerminalManager', () => {
         })
 
         mockChildProcess.on.mock.calls.find((call: any[]) => call[0] === 'error')?.[1](testError)
+      })
+    })
+
+    describe('with allocatePty', () => {
+      let fakePty: any
+      let dataCallback: ((data: string) => void) | undefined
+      let exitCallback: ((event: { exitCode: number }) => void) | undefined
+
+      beforeEach(() => {
+        ;(os.platform as any).mockReturnValue('linux')
+        terminal.shell = '/bin/bash'
+        fakePty = {
+          onData: vi.fn((callback: (data: string) => void) => {
+            dataCallback = callback
+          }),
+          onExit: vi.fn((callback: (event: { exitCode: number }) => void) => {
+            exitCallback = callback
+          }),
+          write: vi.fn(),
+          kill: vi.fn()
+        }
+        ptySpawnMock.mockReturnValue(fakePty)
+      })
+
+      it('spawns the shell on a pty instead of pipes and forwards stdin to it', async () => {
+        const process = manager.runCommand(terminal, 'sudo apt update', undefined, { allocatePty: true })
+
+        expect(ptySpawnMock).toHaveBeenCalledWith(
+          '/bin/bash',
+          ['-l', '-c', 'sudo apt update'],
+          expect.objectContaining({ name: 'xterm', cwd: '/home/test' })
+        )
+        expect(spawn).not.toHaveBeenCalled()
+
+        const lines: string[] = []
+        const completed = new Promise<{ code: number | null; output: string }>((resolve) => process.on('completed', resolve))
+        process.on('line', (chunk: string) => lines.push(chunk))
+
+        // A sudo prompt arrives on the pty with \r\n line endings, normalized for callers
+        dataCallback?.('[sudo] password for testuser: ')
+        expect(lines).toEqual(['[sudo] password for testuser: '])
+
+        process.stdin!.write('secret\n')
+        expect(fakePty.write).toHaveBeenCalledWith('secret\n')
+
+        dataCallback?.('done\r\n')
+        exitCallback?.({ exitCode: 0 })
+        await expect(completed).resolves.toEqual({ code: 0, output: '[sudo] password for testuser: done\n' })
+      })
+
+      it('kills the pty process', () => {
+        const process = manager.runCommand(terminal, 'sleep 10', undefined, { allocatePty: true })
+
+        process.kill()
+
+        expect(fakePty.kill).toHaveBeenCalledTimes(1)
+      })
+
+      it('falls back to pipes when the pty cannot be allocated', () => {
+        ptySpawnMock.mockImplementation(() => {
+          throw new Error('pty unavailable')
+        })
+
+        manager.runCommand(terminal, 'echo test', undefined, { allocatePty: true })
+
+        expect(spawn).toHaveBeenCalledWith('/bin/bash', ['-l', '-c', 'echo test'], expect.any(Object))
       })
     })
   })

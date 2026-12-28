@@ -4,6 +4,7 @@ import * as path from 'path'
 import * as fs from 'fs'
 import EventEmitter from 'events'
 import { randomUUID } from 'crypto'
+import * as pty from 'node-pty'
 import { findOnWindowsPath, toAbsoluteWindowsShell, windowsSystemCmd } from './windowsShell'
 const logger = createLogger('agent')
 
@@ -262,9 +263,12 @@ export class LocalTerminalManager {
   }
 
   /**
-   * Run command on local host
+   * Run command on local host.
+   * With `allocatePty`, the command runs attached to a pseudo terminal so programs that
+   * read input from /dev/tty (sudo password prompts, confirmations) can receive input
+   * written to the process stdin, the same way they do on a remote SSH pty.
    */
-  runCommand(terminal: LocalTerminalInfo, command: string, cwd?: string): LocalCommandProcess {
+  runCommand(terminal: LocalTerminalInfo, command: string, cwd?: string, options?: { allocatePty?: boolean }): LocalCommandProcess {
     const commandProcess = new EventEmitter() as LocalCommandProcess
     const workingDir = cwd || os.homedir()
 
@@ -313,17 +317,11 @@ export class LocalTerminalManager {
       }
     }
 
-    const childProcess = spawn(shellCommand, shellArgs, {
-      cwd: workingDir,
-      env: env,
-      stdio: ['pipe', 'pipe', 'pipe']
-    })
-
     let output = ''
     let finished = false
     let exitDrainTimer: NodeJS.Timeout | undefined
 
-    const onOutput = (data: Buffer) => {
+    const onOutput = (data: Buffer | string) => {
       // Output of a process left running by the command arrives after completion and is dropped
       if (finished) return
       const chunk = data.toString()
@@ -337,6 +335,48 @@ export class LocalTerminalManager {
       clearTimeout(exitDrainTimer)
       commandProcess.emit('completed', { code, output })
     }
+
+    if (options?.allocatePty) {
+      try {
+        const ptyProcess = pty.spawn(shellCommand, shellArgs, {
+          name: 'xterm',
+          cols: 80,
+          rows: 24,
+          cwd: workingDir,
+          env: env
+        })
+        // A pty translates newlines to \r\n; normalize so callers see the same text as the pipe path
+        ptyProcess.onData((data) => onOutput(data.replace(/\r\n/g, '\n')))
+        ptyProcess.onExit(({ exitCode }) => {
+          exitDrainTimer = setTimeout(() => finish(exitCode), EXIT_DRAIN_MS)
+        })
+        commandProcess.stdin = {
+          write: (data: unknown) => {
+            ptyProcess.write(String(data))
+            return true
+          }
+        } as unknown as NodeJS.WritableStream
+        commandProcess.kill = () => {
+          try {
+            ptyProcess.kill()
+          } catch {
+            // The process may already have exited
+          }
+        }
+        return commandProcess
+      } catch (error) {
+        logger.error('[LocalTerminal] Failed to allocate pty, falling back to pipes', {
+          event: 'local-terminal.pty.spawn.failed',
+          error: error instanceof Error ? error.message : String(error)
+        })
+      }
+    }
+
+    const childProcess = spawn(shellCommand, shellArgs, {
+      cwd: workingDir,
+      env: env,
+      stdio: ['pipe', 'pipe', 'pipe']
+    })
 
     // Handle standard output
     childProcess.stdout?.on('data', onOutput)

@@ -53,7 +53,16 @@ import { TodoToolCallTracker } from '../services/todo_tool_call_tracker'
 import { globSearch } from '../../services/glob/list-files'
 import { regexSearchMatches as localGrepSearch } from '../../services/grep/index'
 import { buildRemoteGlobCommand, parseRemoteGlobOutput, buildRemoteGrepCommand, parseRemoteGrepOutput } from '../../services/search/remote'
-import { broadcastCommandActivity, broadcastInteractionClosed, generateCommandId } from '../../services/interaction-detector/ipc-handlers'
+import {
+  broadcastAlternateScreenEntered,
+  broadcastCommandActivity,
+  broadcastInteractionClosed,
+  broadcastInteractionNeeded,
+  broadcastInteractionSuppressed,
+  broadcastTuiDetected,
+  generateCommandId
+} from '../../services/interaction-detector/ipc-handlers'
+import { InteractionDetector } from '../../services/interaction-detector'
 import { BackgroundCommandRegistry, type BackgroundCommand } from './background-commands'
 import { buildOffloadPreview, getOffloadDir, shouldOffload, writeToolOutput } from '../offload'
 import { getUserDataPath } from '../../../config/edition'
@@ -2445,14 +2454,64 @@ export class Task {
    * Show a local command as running, so the user can send it input, interrupt it or move it to the background.
    * Returns the function that ends the tracking once the command is finished or in the background.
    */
-  private trackLocalCommand(process: LocalCommandProcess, startedAt: number, onBackground: () => void): () => void {
+  private trackLocalCommand(
+    process: LocalCommandProcess,
+    command: string,
+    startedAt: number,
+    onBackground: () => void,
+    options?: {
+      llmCaller?: (command: string, output: string, locale: string) => Promise<InteractionResult>
+      userLocale?: string
+    }
+  ): () => void {
     const commandId = generateCommandId(this.taskId)
     const activity = { commandId, taskId: this.taskId, startedAt, lastOutputAt: null, canBackground: true }
     let tracking = true
+
+    // Same prompt detection as remote commands: a sudo password prompt in the output
+    // pauses detection and shows the masked input in the dialog instead of hanging.
+    const detector = new InteractionDetector(command, commandId, options?.userLocale ? { userLocale: options.userLocale } : undefined, this.taskId)
+    if (options?.llmCaller) {
+      detector.setLlmCaller(options.llmCaller)
+    }
+    detector.on('interaction-needed', (request) => {
+      broadcastInteractionNeeded(request)
+    })
+    detector.on('interaction-suppressed', (data: { commandId: string }) => {
+      broadcastInteractionSuppressed(data.commandId)
+    })
+    detector.on('tui-detected', (data: { commandId: string; taskId?: string; message: string; isShellSpawning?: boolean }) => {
+      broadcastTuiDetected(data.commandId, data.message, data.taskId)
+      if (data.isShellSpawning) {
+        process.stdin?.write('exit\n')
+      }
+      if (process.stdin) {
+        process.stdin.write('\x03')
+      } else {
+        process.kill()
+      }
+      if (data.isShellSpawning) {
+        setTimeout(() => {
+          if (tracking) process.kill()
+        }, 1500)
+      }
+    })
+    detector.on('alternate-screen-entered', (data: { commandId: string; taskId?: string; autoCancel: boolean }) => {
+      const message = data.autoCancel
+        ? 'TUI program detected. Please interact directly in the terminal.'
+        : 'Full-screen program detected. Please interact directly in the terminal.'
+      broadcastAlternateScreenEntered(data.commandId, message, data.taskId)
+    })
+    process.on('line', (chunk: string) => {
+      if (tracking) detector.onOutput(chunk)
+    })
+
     const stopTracking = () => {
       if (!tracking) return
       tracking = false
+      detector.dispose()
       Task.unregisterCommandContext(commandId)
+      broadcastInteractionClosed(commandId)
       broadcastCommandActivity({ ...activity, running: false })
     }
 
@@ -2467,14 +2526,25 @@ export class Task {
         return { success: true }
       },
       cancel: () => {
-        process.kill()
+        // On a pty, Ctrl+C interrupts the foreground command like a user pressing it;
+        // without a writable stdin there is nothing to interrupt through
+        if (process.stdin) {
+          process.stdin.write('\x03')
+        } else {
+          process.kill()
+        }
         return { success: true }
       },
       background: () => {
         stopTracking()
         onBackground()
         return { success: true }
-      }
+      },
+      onDismiss: () => detector.onDismiss(),
+      onSuppress: () => detector.suppress(),
+      onUnsuppress: () => detector.unsuppress(),
+      onResume: () => detector.resume(),
+      onInteractionSubmitted: () => detector.onInteractionSubmitted()
     })
     broadcastCommandActivity({ ...activity, running: true })
     return stopTracking
@@ -2491,7 +2561,11 @@ export class Task {
       const terminal = await this.localTerminalManager.createTerminal()
       const startedAt = await this.openCommandOutput(hostInfo)
       const useBash = bashCommand !== command && path.basename(terminal.shell) === 'bash'
-      const process = this.localTerminalManager.runCommand(terminal, useBash ? bashCommand : command)
+      const executedCommand = useBash ? bashCommand : command
+      const userLocale = await this.getUserLocale()
+      // A pty lets sudo and other programs that read from /dev/tty receive the
+      // password typed into the interaction dialog, instead of hanging with no tty
+      const process = this.localTerminalManager.runCommand(terminal, executedCommand, undefined, { allocatePty: true })
 
       // Store the current running process so it can receive interactive input
       this.currentRunningProcess = process
@@ -2508,9 +2582,15 @@ export class Task {
       // Set once the user moves the command to the background; its later output goes there instead of the chat
       let background: BackgroundCommand | undefined
       let backgroundRequested = false
-      const stopTracking = this.trackLocalCommand(process, startedAt, () => {
-        backgroundRequested = true
-      })
+      const stopTracking = this.trackLocalCommand(
+        process,
+        executedCommand,
+        startedAt,
+        () => {
+          backgroundRequested = true
+        },
+        { llmCaller: this.createInteractionLlmCaller(), userLocale }
+      )
 
       const flushBuffer = async (force = false) => {
         if (!force && (background || chunkEnroute || outputBuffer.length === 0)) {
