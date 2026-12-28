@@ -875,7 +875,7 @@ export class Task {
           userLength: userPrompt.length
         })
       }
-      const messages: Anthropic.MessageParam[] = [{ role: 'user', content: userPrompt }]
+      const messages: Anthropic.MessageParam[] = [{ role: 'user', content: redactUrlCredentials(userPrompt) }]
       const stream = this.api.createMessage(systemPrompt, messages)
       let responseText = ''
       for await (const chunk of stream) {
@@ -2480,16 +2480,21 @@ export class Task {
     detector.on('interaction-suppressed', (data: { commandId: string }) => {
       broadcastInteractionSuppressed(data.commandId)
     })
+    const interruptProcess = () => {
+      if (process.interrupt) {
+        process.interrupt()
+      } else if (process.stdin) {
+        process.stdin.write('\x03')
+      } else {
+        process.kill()
+      }
+    }
     detector.on('tui-detected', (data: { commandId: string; taskId?: string; message: string; isShellSpawning?: boolean }) => {
       broadcastTuiDetected(data.commandId, data.message, data.taskId)
       if (data.isShellSpawning) {
         process.stdin?.write('exit\n')
       }
-      if (process.stdin) {
-        process.stdin.write('\x03')
-      } else {
-        process.kill()
-      }
+      interruptProcess()
       if (data.isShellSpawning) {
         setTimeout(() => {
           if (tracking) process.kill()
@@ -2527,12 +2532,8 @@ export class Task {
       },
       cancel: () => {
         // On a pty, Ctrl+C interrupts the foreground command like a user pressing it;
-        // without a writable stdin there is nothing to interrupt through
-        if (process.stdin) {
-          process.stdin.write('\x03')
-        } else {
-          process.kill()
-        }
+        // a pipe-backed process has no terminal, so it is killed instead
+        interruptProcess()
         return { success: true }
       },
       background: () => {
@@ -2563,6 +2564,7 @@ export class Task {
       const useBash = bashCommand !== command && path.basename(terminal.shell) === 'bash'
       const executedCommand = useBash ? bashCommand : command
       const userLocale = await this.getUserLocale()
+      if (this.abort) throw new Error('Chaterm instance aborted')
       // A pty lets sudo and other programs that read from /dev/tty receive the
       // password typed into the interaction dialog, instead of hanging with no tty
       const process = this.localTerminalManager.runCommand(terminal, executedCommand, undefined, { allocatePty: true })

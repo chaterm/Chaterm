@@ -27,6 +27,7 @@ export interface LocalTerminalInfo {
 export interface LocalCommandProcess extends EventEmitter {
   stdin: NodeJS.WritableStream | null
   kill: () => void
+  interrupt?: () => void
 }
 
 /**
@@ -346,9 +347,26 @@ export class LocalTerminalManager {
           env: env
         })
         // A pty translates newlines to \r\n; normalize so callers see the same text as the pipe path
-        ptyProcess.onData((data) => onOutput(data.replace(/\r\n/g, '\n')))
-        ptyProcess.onExit(({ exitCode }) => {
-          exitDrainTimer = setTimeout(() => finish(exitCode), EXIT_DRAIN_MS)
+        let pendingCR = false
+        ptyProcess.onData((data) => {
+          let chunk = pendingCR ? '\r' + data : data
+          pendingCR = chunk.endsWith('\r')
+          if (pendingCR) {
+            chunk = chunk.slice(0, -1)
+          }
+          chunk = chunk.replace(/\r\n/g, '\n')
+          if (chunk) {
+            onOutput(chunk)
+          }
+        })
+        ptyProcess.onExit(({ exitCode, signal }) => {
+          exitDrainTimer = setTimeout(() => {
+            if (pendingCR) {
+              pendingCR = false
+              onOutput('\r')
+            }
+            finish(signal ? null : exitCode)
+          }, EXIT_DRAIN_MS)
         })
         commandProcess.stdin = {
           write: (data: unknown) => {
@@ -362,6 +380,9 @@ export class LocalTerminalManager {
           } catch {
             // The process may already have exited
           }
+        }
+        commandProcess.interrupt = () => {
+          ptyProcess.write('\x03')
         }
         return commandProcess
       } catch (error) {
@@ -402,6 +423,9 @@ export class LocalTerminalManager {
     // Add stdin and kill methods to commandProcess
     commandProcess.stdin = childProcess.stdin
     commandProcess.kill = () => {
+      childProcess.kill()
+    }
+    commandProcess.interrupt = () => {
       childProcess.kill()
     }
 
