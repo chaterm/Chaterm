@@ -213,6 +213,7 @@ const MAX_EMPTY_RESPONSE_RETRIES = 2
 const COMPLETION_NOTIFICATION_MAX_BYTES = 1500
 // A command to approve is cut off after this many bytes in the notification channels.
 const APPROVAL_NOTIFICATION_MAX_BYTES = 1500
+const FORCE_KILL_GRACE_MS = 1500
 
 type ToolResponse = string | Array<Anthropic.TextBlockParam | Anthropic.ImageBlockParam>
 type UserContent = Array<Anthropic.ContentBlockParam>
@@ -2462,6 +2463,7 @@ export class Task {
     options?: {
       llmCaller?: (command: string, output: string, locale: string) => Promise<InteractionResult>
       userLocale?: string
+      onForceTerminate?: () => void
     }
   ): () => void {
     const commandId = generateCommandId(this.taskId)
@@ -2536,6 +2538,13 @@ export class Task {
       },
       forceTerminate: () => {
         process.kill()
+        const forceKillTimer = setTimeout(() => {
+          process.kill('SIGKILL')
+        }, FORCE_KILL_GRACE_MS)
+        const clearForceKillTimer = () => clearTimeout(forceKillTimer)
+        process.once('completed', clearForceKillTimer)
+        process.once('error', clearForceKillTimer)
+        options?.onForceTerminate?.()
         stopTracking()
       },
       background: () => {
@@ -2586,6 +2595,7 @@ export class Task {
       // Set once the user moves the command to the background; its later output goes there instead of the chat
       let background: BackgroundCommand | undefined
       let backgroundRequested = false
+      let forceTerminated = false
       const stopTracking = this.trackLocalCommand(
         process,
         executedCommand,
@@ -2593,7 +2603,13 @@ export class Task {
         () => {
           backgroundRequested = true
         },
-        { llmCaller: this.createInteractionLlmCaller(), userLocale }
+        {
+          llmCaller: this.createInteractionLlmCaller(),
+          userLocale,
+          onForceTerminate: () => {
+            forceTerminated = true
+          }
+        }
       )
 
       const flushBuffer = async (force = false) => {
@@ -2650,6 +2666,7 @@ export class Task {
           this.backgroundCommands.finish(background)
           return
         }
+        if (forceTerminated) return
         this.currentRunningProcess = null
 
         // Clear the timer and flush any remaining buffer
@@ -2667,6 +2684,7 @@ export class Task {
           this.backgroundCommands.finish(background)
           return
         }
+        if (forceTerminated) return
         this.currentRunningProcess = null
         result += `\nError: ${error.message}`
 
@@ -2681,7 +2699,7 @@ export class Task {
       // Wait for completion
       await new Promise<void>((resolve) => {
         const checkCompletion = () => {
-          if (completed || backgroundRequested) {
+          if (completed || backgroundRequested || forceTerminated) {
             resolve()
           } else {
             setTimeout(checkCompletion, 100)
@@ -2690,6 +2708,14 @@ export class Task {
         checkCompletion()
       })
       const endedAt = Date.now()
+      if (forceTerminated && !completed) {
+        this.currentRunningProcess = null
+        if (chunkTimer) {
+          clearTimeout(chunkTimer)
+          chunkTimer = null
+        }
+        throw new Error('Chaterm instance aborted')
+      }
       if (!completed) {
         background = this.backgroundCommands.add(command, '127.0.0.1', () => process.kill())
         this.currentRunningProcess = null

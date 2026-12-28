@@ -26,7 +26,7 @@ export interface LocalTerminalInfo {
 
 export interface LocalCommandProcess extends EventEmitter {
   stdin: NodeJS.WritableStream | null
-  kill: () => void
+  kill: (signal?: NodeJS.Signals) => void
   interrupt?: () => void
 }
 
@@ -374,9 +374,9 @@ export class LocalTerminalManager {
             return true
           }
         } as unknown as NodeJS.WritableStream
-        commandProcess.kill = () => {
+        commandProcess.kill = (signal?: NodeJS.Signals) => {
           try {
-            ptyProcess.kill()
+            ptyProcess.kill(signal)
           } catch {
             // The process may already have exited
           }
@@ -422,8 +422,8 @@ export class LocalTerminalManager {
 
     // Add stdin and kill methods to commandProcess
     commandProcess.stdin = childProcess.stdin
-    commandProcess.kill = () => {
-      childProcess.kill()
+    commandProcess.kill = (signal?: NodeJS.Signals) => {
+      childProcess.kill(signal)
     }
     commandProcess.interrupt = () => {
       childProcess.kill()
