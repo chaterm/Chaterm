@@ -2495,11 +2495,9 @@ export class Task {
         process.stdin?.write('exit\n')
       }
       interruptProcess()
-      if (data.isShellSpawning) {
-        setTimeout(() => {
-          if (tracking) process.kill()
-        }, 1500)
-      }
+      setTimeout(() => {
+        if (tracking) process.kill()
+      }, 1500)
     })
     detector.on('alternate-screen-entered', (data: { commandId: string; taskId?: string; autoCancel: boolean }) => {
       const message = data.autoCancel
@@ -2535,6 +2533,10 @@ export class Task {
         // a pipe-backed process has no terminal, so it is killed instead
         interruptProcess()
         return { success: true }
+      },
+      forceTerminate: () => {
+        process.kill()
+        stopTracking()
       },
       background: () => {
         stopTracking()

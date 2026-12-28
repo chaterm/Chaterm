@@ -21,6 +21,7 @@ import { EventEmitter } from 'events'
 import stripAnsi from 'strip-ansi-cjs'
 import { z } from 'zod'
 import type { InteractionResult, InteractionRequest, QuickPattern, InteractionDetectorConfig, TuiCategory, InteractionDetectorEvents } from './types'
+import { redactUrlCredentials } from '@utils/string'
 const logger = createLogger('agent')
 
 // Re-export types
@@ -1237,11 +1238,12 @@ export class InteractionDetector extends EventEmitter {
     }
 
     if (this.debugEnabled) {
-      const lastLine = output.trim().split('\n').pop() || ''
+      const redactedOutput = redactUrlCredentials(output)
+      const lastLine = redactedOutput.trim().split('\n').pop() || ''
       this.debug('llm-input-preview', {
         outputLength: output.length,
         lastLine: this.preview(lastLine),
-        tail: this.preview(output.slice(-400), 400)
+        tail: this.preview(redactedOutput.slice(-400), 400)
       })
     }
 
