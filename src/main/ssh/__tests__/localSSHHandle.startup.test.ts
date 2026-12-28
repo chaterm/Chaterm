@@ -3,6 +3,7 @@ import * as os from 'os'
 
 const ipcHandleMock = vi.hoisted(() => vi.fn())
 const spawnMock = vi.hoisted(() => vi.fn())
+const findOnWindowsPathMock = vi.hoisted(() => vi.fn(() => null))
 const originalEnv = { ...process.env }
 
 vi.mock('electron', () => ({
@@ -14,6 +15,16 @@ vi.mock('node-pty', () => ({
   spawn: spawnMock
 }))
 
+vi.mock('../../services/enterpriseUsageStatsService', () => ({
+  enterpriseUsageStatsService: { captureEvent: vi.fn() }
+}))
+
+// Keep the real Windows path rules, but never run where.exe against the runner's PATH.
+vi.mock(import('../../agent/integrations/local-terminal/windowsShell'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  findOnWindowsPath: findOnWindowsPathMock
+}))
+
 vi.mock('os', async () => {
   const actual = await vi.importActual<typeof import('os')>('os')
   return {
@@ -23,7 +34,7 @@ vi.mock('os', async () => {
   }
 })
 
-vi.mock('../../../agent/core/storage/state', () => ({
+vi.mock('../../agent/core/storage/state', () => ({
   getUserConfig: vi.fn().mockResolvedValue({ language: 'zh-CN' })
 }))
 
@@ -32,6 +43,7 @@ describe('localSSHHandle - local shell startup', () => {
     process.env = { ...originalEnv }
     vi.resetModules()
     ipcHandleMock.mockClear()
+    findOnWindowsPathMock.mockClear()
     spawnMock.mockReset()
     vi.mocked(os.platform).mockReturnValue('darwin')
     vi.mocked(os.homedir).mockReturnValue('/Users/test')
@@ -131,12 +143,14 @@ describe('localSSHHandle - local shell startup', () => {
     registerLocalSSHHandlers()
     const connectHandler = ipcHandleMock.mock.calls.find(([channel]) => channel === 'local:connect')?.[1]
 
-    // Not installed anywhere on this machine: fall back to the system cmd.exe by absolute path
+    // A missing executable must fall back to the system cmd.exe by absolute path.
     await connectHandler(null, { id: 'local-bare', shell: 'no-such-shell.exe' })
+    expect(findOnWindowsPathMock).toHaveBeenCalledWith('no-such-shell.exe')
     expect(spawnMock).toHaveBeenLastCalledWith('C:\\Windows\\System32\\cmd.exe', expect.any(Array), expect.any(Object))
 
     // An absolute path is used as given
     await connectHandler(null, { id: 'local-absolute', shell: 'D:\\shells\\nu.exe' })
+    expect(findOnWindowsPathMock).toHaveBeenCalledTimes(1)
     expect(spawnMock).toHaveBeenLastCalledWith('D:\\shells\\nu.exe', expect.any(Array), expect.any(Object))
   })
 
