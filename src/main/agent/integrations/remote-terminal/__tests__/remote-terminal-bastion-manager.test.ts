@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { createRequire, Module } from 'module'
 
 const require = createRequire(import.meta.url)
@@ -49,6 +49,13 @@ vi.mock('../jumpserverHandle', () => ({
 }))
 
 describe('RemoteTerminalManager plugin bastion routing', () => {
+  let RemoteTerminalManager: typeof import('../index').RemoteTerminalManager
+
+  // Load after registering Electron mocks, outside the first test's time budget.
+  beforeAll(async () => {
+    RemoteTerminalManager = (await import('../index')).RemoteTerminalManager
+  })
+
   beforeEach(() => {
     remoteSshConnectMock.mockReset()
     isRemoteConnectionAliveMock.mockReset()
@@ -67,7 +74,6 @@ describe('RemoteTerminalManager plugin bastion routing', () => {
       disconnect: disconnectMock
     })
 
-    const { RemoteTerminalManager } = await import('../index')
     const manager = new RemoteTerminalManager()
 
     manager.setConnectionInfo({
@@ -101,7 +107,6 @@ describe('RemoteTerminalManager plugin bastion routing', () => {
       connect: connectMock
     })
 
-    const { RemoteTerminalManager } = await import('../index')
     const manager = new RemoteTerminalManager()
 
     manager.setConnectionInfo({
@@ -127,7 +132,6 @@ describe('RemoteTerminalManager plugin bastion routing', () => {
     remoteSshConnectMock.mockResolvedValueOnce({ id: 'ssh-session-1' }).mockResolvedValueOnce({ id: 'ssh-session-2' })
     isRemoteConnectionAliveMock.mockReturnValue(false)
 
-    const { RemoteTerminalManager } = await import('../index')
     const manager = new RemoteTerminalManager()
 
     manager.setConnectionInfo({
@@ -152,7 +156,6 @@ describe('RemoteTerminalManager plugin bastion routing', () => {
       .mockResolvedValueOnce({ status: 'connected', message: 'ok' })
       .mockResolvedValueOnce({ status: 'connected', message: 'ok' })
 
-    const { RemoteTerminalManager } = await import('../index')
     const manager = new RemoteTerminalManager()
 
     manager.setConnectionInfo({
@@ -178,7 +181,6 @@ describe('RemoteTerminalManager plugin bastion routing', () => {
   it('forwards the configured jump host to the JumpServer connection', async () => {
     handleJumpServerConnectionMock.mockResolvedValueOnce({ status: 'connected', message: 'ok' })
 
-    const { RemoteTerminalManager } = await import('../index')
     const manager = new RemoteTerminalManager()
 
     manager.setConnectionInfo({
