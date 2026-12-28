@@ -11,6 +11,14 @@ import { checkProxyConnectivity, getSharedDispatcher, shouldUseProxy } from './p
 
 const logger = createLogger('agent')
 
+// Claude models from Opus 4.7 on reject the legacy `enabled` thinking budget and
+// non-default sampling; they take adaptive thinking instead.
+const ADAPTIVE_THINKING_MODEL = /\bclaude-(?:(?:opus|sonnet)-(?:4-[78]|5(?:-\d+)?)|(?:fable|mythos)-5(?:-\d+)?)\b/
+
+function requiresAdaptiveThinking(modelId: string): boolean {
+  return ADAPTIVE_THINKING_MODEL.test(modelId.toLowerCase())
+}
+
 // Anthropic Direct API handler
 // https://docs.anthropic.com/en/api/messages
 export class AnthropicHandler implements ApiHandler {
@@ -45,6 +53,7 @@ export class AnthropicHandler implements ApiHandler {
     const maxTokens = this.getModel().info.maxTokens || 8192
     const budgetTokens = this.options.thinkingBudgetTokens || 0
     const thinkingEnabled = budgetTokens > 0
+    const adaptiveThinking = requiresAdaptiveThinking(modelId)
 
     // Prompt caching: add cache_control to system prompt and last 2 user messages
     const userMsgIndices = messages.reduce((acc, msg, index) => (msg.role === 'user' ? [...acc, index] : acc), [] as number[])
@@ -59,6 +68,9 @@ export class AnthropicHandler implements ApiHandler {
     // request types, so they are added as extra body fields.
     const chatEffort = resolveChatReasoningEffort(this.options.chatReasoningEffort)
     const runOptions: Record<string, unknown> = {
+      ...(adaptiveThinking
+        ? thinkingEnabled && { thinking: { type: 'adaptive', display: 'summarized' } }
+        : { thinking: thinkingEnabled ? { type: 'enabled', budget_tokens: budgetTokens } : undefined }),
       ...(chatEffort && { output_config: { effort: chatEffort } }),
       ...(this.options.chatFastMode && { speed: 'fast' })
     }
@@ -67,8 +79,7 @@ export class AnthropicHandler implements ApiHandler {
       ...runOptions,
       model: modelId,
       max_tokens: maxTokens,
-      thinking: thinkingEnabled ? { type: 'enabled', budget_tokens: budgetTokens } : undefined,
-      temperature: thinkingEnabled ? undefined : 0,
+      temperature: adaptiveThinking || thinkingEnabled ? undefined : 0,
       system: [
         {
           text: systemPrompt,
