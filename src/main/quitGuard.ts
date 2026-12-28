@@ -8,10 +8,14 @@ export interface QuitGuardOptions {
 const isChineseLocale = (locale: string): boolean => locale.toLowerCase().startsWith('zh')
 
 /**
- * Ask before quitting while terminal sessions are still connected, since quitting drops all of them.
+ * Windows quits immediately. Other platforms ask before disconnecting active sessions.
  * Returns true when the quit may proceed.
  */
 export function confirmQuitWithActiveSessions(options: QuitGuardOptions): boolean {
+  if (process.platform === 'win32') {
+    return true
+  }
+
   const sessionCount = options.getActiveSessionCount()
   if (sessionCount === 0) {
     return true
