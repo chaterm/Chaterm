@@ -2613,6 +2613,7 @@ export class Task {
       )
 
       const flushBuffer = async (force = false) => {
+        if (forceTerminated) return
         if (!force && (background || chunkEnroute || outputBuffer.length === 0)) {
           return
         }
@@ -2642,6 +2643,7 @@ export class Task {
       }
 
       process.on('line', async (line) => {
+        if (forceTerminated) return
         if (background) {
           this.backgroundCommands.append(background, line)
           return
@@ -2666,14 +2668,16 @@ export class Task {
           this.backgroundCommands.finish(background)
           return
         }
-        if (forceTerminated) return
-        this.currentRunningProcess = null
+        if (this.currentRunningProcess === process) {
+          this.currentRunningProcess = null
+        }
 
         // Clear the timer and flush any remaining buffer
         if (chunkTimer) {
           clearTimeout(chunkTimer)
           chunkTimer = null
         }
+        if (forceTerminated) return
         await flushBuffer(true)
       })
 
@@ -2684,15 +2688,17 @@ export class Task {
           this.backgroundCommands.finish(background)
           return
         }
-        if (forceTerminated) return
-        this.currentRunningProcess = null
-        result += `\nError: ${error.message}`
+        if (this.currentRunningProcess === process) {
+          this.currentRunningProcess = null
+        }
 
         // Clear the timer and flush any remaining buffer
         if (chunkTimer) {
           clearTimeout(chunkTimer)
           chunkTimer = null
         }
+        if (forceTerminated) return
+        result += `\nError: ${error.message}`
         await flushBuffer(true)
       })
 
@@ -2708,7 +2714,7 @@ export class Task {
         checkCompletion()
       })
       const endedAt = Date.now()
-      if (forceTerminated && !completed) {
+      if (forceTerminated) {
         this.currentRunningProcess = null
         if (chunkTimer) {
           clearTimeout(chunkTimer)
