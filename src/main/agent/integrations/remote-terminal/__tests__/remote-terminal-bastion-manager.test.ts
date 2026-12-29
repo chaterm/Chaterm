@@ -41,6 +41,9 @@ vi.mock('../../../../ssh/capabilityRegistry', () => ({
 const handleJumpServerConnectionMock = vi.fn()
 const jumpserverShellStreams = new Map()
 
+// These tests do not use interaction IPC. Avoid loading the full Task dependency tree.
+vi.mock('../../../services/interaction-detector/ipc-handlers', () => ({}))
+
 vi.mock('../jumpserverHandle', () => ({
   handleJumpServerConnection: handleJumpServerConnectionMock,
   jumpserverShellStreams,

@@ -49,7 +49,8 @@ describe('pluginManager per-user storage', () => {
     const zip = new AdmZip()
     zip.addLocalFolder(pkgDir)
 
-    const zipPath = path.join(makeTempDir('plugin-zip-'), `${id}.chaterm`)
+    // Malformed IDs belong in the manifest, never in the test archive's path.
+    const zipPath = path.join(makeTempDir('plugin-zip-'), 'plugin.chaterm')
     zip.writeZip(zipPath)
     return zipPath
   }
