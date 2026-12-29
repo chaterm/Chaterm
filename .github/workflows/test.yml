@@ -7,6 +7,11 @@ on:
     branches: [main]
   # Allow a full cross-platform run on a release candidate before tagging it.
   workflow_dispatch:
+    inputs:
+      intel_mac:
+        description: Run the full macOS suite on Intel if ARM64 runners are unavailable
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,11 +49,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, macos-latest]
     name: test (${{ matrix.os }})
-    # Keep existing required check names. Use Intel for PRs while the hosted
-    # macOS ARM64 pool is constrained. Pushes to main still exercise ARM64.
-    runs-on: ${{ matrix.os == 'macos-latest' && github.event_name == 'pull_request' && 'macos-26-intel' || matrix.os }}
+    # PRs use Intel. Keep ARM64 coverage on main and by default on manual runs.
+    runs-on: ${{ matrix.os == 'macos-latest' && (github.event_name == 'pull_request' || inputs.intel_mac) && 'macos-26-intel' || matrix.os }}
 
     steps:
       - name: Enable long paths (Windows)
@@ -58,12 +62,12 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && runner.os != 'Linux' && 2 || 1 }}
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
 
       # Compare the PR merge commit with its first parent. Keep both projects for
       # shared inputs, shortcuts and OS-specific code, or if the diff is unavailable.
       - name: Check for platform-specific changes
-        if: github.event_name == 'pull_request' && runner.os != 'Linux'
+        if: github.event_name == 'pull_request'
         id: scope
         shell: bash
         run: |
@@ -78,14 +82,67 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6.0.0
         with:
           node-version: 22.x
-          cache: 'npm'
+          cache: ${{ runner.os == 'Windows' && 'npm' || '' }}
+          package-manager-cache: false
 
-      # Native SQLite tests require the Electron rebuild performed by postinstall.
+      # Share only npm's content-addressed downloads across Intel and ARM64.
+      # npm ci installs architecture-specific dependencies on each runner.
+      - name: Restore macOS npm downloads
+        if: runner.os == 'macOS'
+        id: mac-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5.2.3
+        with:
+          path: ~/.npm/_cacache
+          key: macOS-npm-content-v1-${{ hashFiles('package-lock.json') }}
+          restore-keys: macOS-npm-content-v1-
+
       - name: Install dependencies
-        run: npm ci --prefer-offline --no-audit
+        id: deps
+        shell: bash
+        run: |
+          # Only ordinary Windows PRs use the node-pty prebuild. Preserve dependency
+          # lifecycle scripts, including the ConPTY setup, and restore the manifest.
+          if [[ "$RUNNER_OS" == Windows && "$RUNNER_ARCH" == X64 && "${{ steps.scope.outputs.main_only }}" == true ]] &&
+             [[ "$(node -p "require('./package.json').scripts.postinstall")" == "electron-builder install-app-deps" ]]; then
+            cp package.json "$RUNNER_TEMP/original-package.json"
+            trap 'cp "$RUNNER_TEMP/original-package.json" package.json' EXIT
+            npm pkg set 'scripts.postinstall=electron-rebuild --module-dir . --only better-sqlite3 || electron-builder install-app-deps'
+            echo "check_pty=true" >> "$GITHUB_OUTPUT"
+          fi
+          npm ci --prefer-offline --no-audit
 
-      # Only main-process and renderer-process run here. Neither launches Chromium.
-      # Install Electron once before Vitest workers can race to extract it.
+      - name: Save macOS npm downloads for subsequent PRs
+        if: >-
+          runner.os == 'macOS' && github.event_name == 'push' &&
+          steps.mac-cache.outputs.cache-primary-key != '' && steps.mac-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5.2.3
+        with:
+          path: ~/.npm/_cacache
+          key: ${{ steps.mac-cache.outputs.cache-primary-key }}
+
+      - name: Verify Windows PTY and fall back to a full native rebuild
+        if: steps.deps.outputs.check_pty == 'true'
+        shell: bash
+        run: |
+          check_pty() {
+            node - <<'NODE'
+          const pty = require('node-pty').spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/q'])
+          const timer = setTimeout(() => { pty.kill(); process.exit(1) }, 15000)
+          let output = ''
+          pty.onData(chunk => { output += chunk })
+          pty.onExit(({ exitCode }) => {
+            clearTimeout(timer)
+            process.exit(exitCode === 0 && output.includes('PTY_Windows_NT') ? 0 : 1)
+          })
+          pty.write('echo PTY_%OS%\rexit /b 0\r')
+          NODE
+          }
+          if ! check_pty; then
+            echo "::warning::Windows PTY check failed. Rebuilding native dependencies."
+            npm run rebuild:native
+            check_pty
+          fi
+
       - name: Install Electron binary
         run: npm exec --no -- install-electron
 
@@ -94,18 +151,99 @@ jobs:
         run: npm run test:main -- --run --coverage.enabled=false
 
       - name: Run full platform tests
-        if: runner.os != 'Linux' && steps.scope.outputs.main_only != 'true'
+        if: steps.scope.outputs.main_only != 'true'
         run: npm test -- --run --project=main-process --project=renderer-process --coverage.enabled=false
 
-      - name: Run unit tests with coverage
-        if: runner.os == 'Linux'
-        run: npm run test:coverage -- --coverage.reporter=json
+  ubuntu:
+    # Keep each Vitest project intact so V8 combines all its tests before remapping.
+    name: Ubuntu (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [main-process, renderer-process]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Upload coverage to Codecov
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6.0.0
+        with:
+          node-version: 22.x
+          cache: 'npm'
+
+      - name: Install main process dependencies
+        if: matrix.project == 'main-process'
+        run: npm ci --prefer-offline --no-audit
+
+      - name: Install Electron binary
+        if: matrix.project == 'main-process'
+        run: npm exec --no -- install-electron
+
+      - name: Install jsdom dependencies without native builds
+        if: matrix.project == 'renderer-process'
+        run: npm ci --prefer-offline --no-audit --ignore-scripts
+
+      - name: Run unit tests with coverage
+        run: >-
+          npm test -- --run --coverage --project=${{ matrix.project }}
+          --reporter=default --reporter=github-actions --reporter=blob
+          --outputFile.blob=reports/blob-${{ matrix.project }}.json
+          --coverage.reporter=json-summary
+
+      - name: Save Vitest results and coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: vitest-${{ matrix.project }}
+          path: reports/blob-${{ matrix.project }}.json
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 3
+          overwrite: true
+
+  coverage:
+    # Preserve the existing required check and fail it if either project failed.
+    name: test (ubuntu-latest)
+    needs: ubuntu
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both projects to pass
+        if: needs.ubuntu.result != 'success'
+        run: exit 1
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6.0.0
+        with:
+          node-version: 22.x
+          cache: 'npm'
+
+      - name: Install reporting dependencies
+        run: npm ci --prefer-offline --no-audit --ignore-scripts
+
+      - name: Download both Vitest reports
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: vitest-*-process
+          path: ${{ runner.temp }}/vitest-blobs
+          merge-multiple: true
+
+      - name: Merge test results and coverage
+        run: |
+          reports="$RUNNER_TEMP/vitest-blobs"
+          test -s "$reports/blob-main-process.json"
+          test -s "$reports/blob-renderer-process.json"
+          npm run test:coverage -- --merge-reports="$reports" --coverage.reporter=json
+          test -s coverage/coverage-final.json
+
+      - name: Upload merged coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        if: runner.os == 'Linux'
         with:
           files: ./coverage/coverage-final.json
+          disable_search: true
           flags: unittests
           name: codecov-umbrella
           fail_ci_if_error: false
