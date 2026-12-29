@@ -13,6 +13,12 @@ import { test, fc } from '@fast-check/vitest'
 import { buildProxyUrl } from './user-proxy'
 import type { ProxyConfig } from '@shared/Proxy'
 
+function expectProxyPort(parsed: URL, port: number) {
+  // URL normalizes an explicit default port to the empty string.
+  const isDefault = (parsed.protocol === 'http:' && port === 80) || (parsed.protocol === 'https:' && port === 443)
+  expect(parsed.port).toBe(isDefault ? '' : String(port))
+}
+
 describe('buildProxyUrl property tests', () => {
   // Verify credentials with special chars don't break URL structure
   test.prop({
@@ -34,7 +40,7 @@ describe('buildProxyUrl property tests', () => {
     const parsed = new URL(url)
 
     expect(parsed.hostname).toBe(host)
-    expect(Number(parsed.port)).toBe(port)
+    expectProxyPort(parsed, port)
 
     // Round-trip: decode should recover original values
     if (username && password) {
@@ -66,7 +72,7 @@ describe('buildProxyUrl property tests', () => {
     expect(parsed.username).toBe('')
     expect(parsed.password).toBe('')
     expect(parsed.hostname).toBe(host)
-    expect(Number(parsed.port)).toBe(port)
+    expectProxyPort(parsed, port)
   })
 
   // Edge case: enableProxyIdentity=true but credentials undefined
@@ -89,10 +95,20 @@ describe('buildProxyUrl property tests', () => {
   })
 
   // Scheme must match the proxy type so the correct agent protocol is selected
-  test.prop({
-    host: fc.oneof(fc.domain(), fc.ipV4()),
-    port: fc.integer({ min: 1, max: 65535 })
-  })('derives URL scheme from proxy type', ({ host, port }) => {
+  test.prop(
+    {
+      host: fc.oneof(fc.domain(), fc.ipV4()),
+      port: fc.integer({ min: 1, max: 65535 })
+    },
+    {
+      // Check default and non-default ports for every scheme, including SOCKS.
+      examples: [
+        { host: 'proxy.example', port: 80 },
+        { host: 'proxy.example', port: 443 },
+        { host: 'proxy.example', port: 1080 }
+      ]
+    }
+  )('derives URL scheme from proxy type', ({ host, port }) => {
     const cases: Record<string, string> = {
       HTTP: 'http:',
       HTTPS: 'https:',
@@ -105,7 +121,7 @@ describe('buildProxyUrl property tests', () => {
       const parsed = new URL(url)
       expect(parsed.protocol).toBe(expectedProtocol)
       expect(parsed.hostname).toBe(host)
-      expect(Number(parsed.port)).toBe(port)
+      expectProxyPort(parsed, port)
     }
   })
 })
