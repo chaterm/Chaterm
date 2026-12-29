@@ -21,6 +21,7 @@ import { EventEmitter } from 'events'
 import stripAnsi from 'strip-ansi-cjs'
 import { z } from 'zod'
 import type { InteractionResult, InteractionRequest, QuickPattern, InteractionDetectorConfig, TuiCategory, InteractionDetectorEvents } from './types'
+import { redactUrlCredentials } from '@utils/string'
 const logger = createLogger('agent')
 
 // Re-export types
@@ -100,6 +101,7 @@ export class InteractionDetector extends EventEmitter {
   // State management
   private isPaused = false
   private isDetecting = false
+  private disposed = false
   private lastOutputTime = 0
   private llmCallCount = 0
   private currentTimeout: number
@@ -567,7 +569,7 @@ export class InteractionDetector extends EventEmitter {
     this.processOutputForDetection(cleanData)
 
     // Quick rule matching (immediate response)
-    const quickResult = this.tryQuickMatch(this.getFullOutput())
+    const quickResult = this.isSuppressed ? null : this.tryQuickMatch(this.getFullOutput())
     if (quickResult) {
       this.debug('quick-match', {
         type: quickResult.interactionType,
@@ -685,6 +687,7 @@ export class InteractionDetector extends EventEmitter {
    * Clean up resources
    */
   dispose(): void {
+    this.disposed = true
     this.cancelPagerObservation()
     this.clearPromptDebounce()
     this.cancelTuiSilenceTimer()
@@ -1085,6 +1088,7 @@ export class InteractionDetector extends EventEmitter {
   }
 
   private resetTimer(): void {
+    if (this.disposed) return
     if (this.timer) {
       clearTimeout(this.timer)
     }
@@ -1092,7 +1096,7 @@ export class InteractionDetector extends EventEmitter {
   }
 
   private async onTimeout(): Promise<void> {
-    if (this.isPaused || this.isDetecting || this.isSuppressed) return
+    if (this.disposed || this.isPaused || this.isDetecting || this.isSuppressed) return
 
     // Hash deduplication with silent timeout fallback
     const currentOutput = this.getFullOutput()
@@ -1129,6 +1133,8 @@ export class InteractionDetector extends EventEmitter {
 
     try {
       const result = await this.detectInteraction()
+
+      if (this.disposed) return
 
       // Check if new output arrived during detection
       if (this.lastOutputTime !== startTime) {
@@ -1232,11 +1238,12 @@ export class InteractionDetector extends EventEmitter {
     }
 
     if (this.debugEnabled) {
-      const lastLine = output.trim().split('\n').pop() || ''
+      const redactedOutput = redactUrlCredentials(output)
+      const lastLine = redactedOutput.trim().split('\n').pop() || ''
       this.debug('llm-input-preview', {
         outputLength: output.length,
         lastLine: this.preview(lastLine),
-        tail: this.preview(output.slice(-400), 400)
+        tail: this.preview(redactedOutput.slice(-400), 400)
       })
     }
 

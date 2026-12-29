@@ -53,7 +53,16 @@ import { TodoToolCallTracker } from '../services/todo_tool_call_tracker'
 import { globSearch } from '../../services/glob/list-files'
 import { regexSearchMatches as localGrepSearch } from '../../services/grep/index'
 import { buildRemoteGlobCommand, parseRemoteGlobOutput, buildRemoteGrepCommand, parseRemoteGrepOutput } from '../../services/search/remote'
-import { broadcastCommandActivity, broadcastInteractionClosed, generateCommandId } from '../../services/interaction-detector/ipc-handlers'
+import {
+  broadcastAlternateScreenEntered,
+  broadcastCommandActivity,
+  broadcastInteractionClosed,
+  broadcastInteractionNeeded,
+  broadcastInteractionSuppressed,
+  broadcastTuiDetected,
+  generateCommandId
+} from '../../services/interaction-detector/ipc-handlers'
+import { InteractionDetector } from '../../services/interaction-detector'
 import { BackgroundCommandRegistry, type BackgroundCommand } from './background-commands'
 import { buildOffloadPreview, getOffloadDir, shouldOffload, writeToolOutput } from '../offload'
 import { getUserDataPath } from '../../../config/edition'
@@ -204,6 +213,7 @@ const MAX_EMPTY_RESPONSE_RETRIES = 2
 const COMPLETION_NOTIFICATION_MAX_BYTES = 1500
 // A command to approve is cut off after this many bytes in the notification channels.
 const APPROVAL_NOTIFICATION_MAX_BYTES = 1500
+const FORCE_KILL_GRACE_MS = 1500
 
 type ToolResponse = string | Array<Anthropic.TextBlockParam | Anthropic.ImageBlockParam>
 type UserContent = Array<Anthropic.ContentBlockParam>
@@ -866,7 +876,7 @@ export class Task {
           userLength: userPrompt.length
         })
       }
-      const messages: Anthropic.MessageParam[] = [{ role: 'user', content: userPrompt }]
+      const messages: Anthropic.MessageParam[] = [{ role: 'user', content: redactUrlCredentials(userPrompt) }]
       const stream = this.api.createMessage(systemPrompt, messages)
       let responseText = ''
       for await (const chunk of stream) {
@@ -2445,14 +2455,68 @@ export class Task {
    * Show a local command as running, so the user can send it input, interrupt it or move it to the background.
    * Returns the function that ends the tracking once the command is finished or in the background.
    */
-  private trackLocalCommand(process: LocalCommandProcess, startedAt: number, onBackground: () => void): () => void {
+  private trackLocalCommand(
+    process: LocalCommandProcess,
+    command: string,
+    startedAt: number,
+    onBackground: () => void,
+    options?: {
+      llmCaller?: (command: string, output: string, locale: string) => Promise<InteractionResult>
+      userLocale?: string
+      onForceTerminate?: () => void
+    }
+  ): () => void {
     const commandId = generateCommandId(this.taskId)
     const activity = { commandId, taskId: this.taskId, startedAt, lastOutputAt: null, canBackground: true }
     let tracking = true
+
+    // Same prompt detection as remote commands: a sudo password prompt in the output
+    // pauses detection and shows the masked input in the dialog instead of hanging.
+    const detector = new InteractionDetector(command, commandId, options?.userLocale ? { userLocale: options.userLocale } : undefined, this.taskId)
+    if (options?.llmCaller) {
+      detector.setLlmCaller(options.llmCaller)
+    }
+    detector.on('interaction-needed', (request) => {
+      broadcastInteractionNeeded(request)
+    })
+    detector.on('interaction-suppressed', (data: { commandId: string }) => {
+      broadcastInteractionSuppressed(data.commandId)
+    })
+    const interruptProcess = () => {
+      if (process.interrupt) {
+        process.interrupt()
+      } else if (process.stdin) {
+        process.stdin.write('\x03')
+      } else {
+        process.kill()
+      }
+    }
+    detector.on('tui-detected', (data: { commandId: string; taskId?: string; message: string; isShellSpawning?: boolean }) => {
+      broadcastTuiDetected(data.commandId, data.message, data.taskId)
+      if (data.isShellSpawning) {
+        process.stdin?.write('exit\n')
+      }
+      interruptProcess()
+      setTimeout(() => {
+        if (tracking) process.kill()
+      }, 1500)
+    })
+    detector.on('alternate-screen-entered', (data: { commandId: string; taskId?: string; autoCancel: boolean }) => {
+      const message = data.autoCancel
+        ? 'TUI program detected. Please interact directly in the terminal.'
+        : 'Full-screen program detected. Please interact directly in the terminal.'
+      broadcastAlternateScreenEntered(data.commandId, message, data.taskId)
+    })
+    process.on('line', (chunk: string) => {
+      if (tracking) detector.onOutput(chunk)
+    })
+
     const stopTracking = () => {
       if (!tracking) return
       tracking = false
+      detector.dispose()
       Task.unregisterCommandContext(commandId)
+      broadcastInteractionClosed(commandId)
       broadcastCommandActivity({ ...activity, running: false })
     }
 
@@ -2467,14 +2531,32 @@ export class Task {
         return { success: true }
       },
       cancel: () => {
-        process.kill()
+        // On a pty, Ctrl+C interrupts the foreground command like a user pressing it;
+        // a pipe-backed process has no terminal, so it is killed instead
+        interruptProcess()
         return { success: true }
+      },
+      forceTerminate: () => {
+        process.kill()
+        const forceKillTimer = setTimeout(() => {
+          process.kill('SIGKILL')
+        }, FORCE_KILL_GRACE_MS)
+        const clearForceKillTimer = () => clearTimeout(forceKillTimer)
+        process.once('completed', clearForceKillTimer)
+        process.once('error', clearForceKillTimer)
+        options?.onForceTerminate?.()
+        stopTracking()
       },
       background: () => {
         stopTracking()
         onBackground()
         return { success: true }
-      }
+      },
+      onDismiss: () => detector.onDismiss(),
+      onSuppress: () => detector.suppress(),
+      onUnsuppress: () => detector.unsuppress(),
+      onResume: () => detector.resume(),
+      onInteractionSubmitted: () => detector.onInteractionSubmitted()
     })
     broadcastCommandActivity({ ...activity, running: true })
     return stopTracking
@@ -2491,7 +2573,12 @@ export class Task {
       const terminal = await this.localTerminalManager.createTerminal()
       const startedAt = await this.openCommandOutput(hostInfo)
       const useBash = bashCommand !== command && path.basename(terminal.shell) === 'bash'
-      const process = this.localTerminalManager.runCommand(terminal, useBash ? bashCommand : command)
+      const executedCommand = useBash ? bashCommand : command
+      const userLocale = await this.getUserLocale()
+      if (this.abort) throw new Error('Chaterm instance aborted')
+      // A pty lets sudo and other programs that read from /dev/tty receive the
+      // password typed into the interaction dialog, instead of hanging with no tty
+      const process = this.localTerminalManager.runCommand(terminal, executedCommand, undefined, { allocatePty: true })
 
       // Store the current running process so it can receive interactive input
       this.currentRunningProcess = process
@@ -2508,11 +2595,25 @@ export class Task {
       // Set once the user moves the command to the background; its later output goes there instead of the chat
       let background: BackgroundCommand | undefined
       let backgroundRequested = false
-      const stopTracking = this.trackLocalCommand(process, startedAt, () => {
-        backgroundRequested = true
-      })
+      let forceTerminated = false
+      const stopTracking = this.trackLocalCommand(
+        process,
+        executedCommand,
+        startedAt,
+        () => {
+          backgroundRequested = true
+        },
+        {
+          llmCaller: this.createInteractionLlmCaller(),
+          userLocale,
+          onForceTerminate: () => {
+            forceTerminated = true
+          }
+        }
+      )
 
       const flushBuffer = async (force = false) => {
+        if (forceTerminated) return
         if (!force && (background || chunkEnroute || outputBuffer.length === 0)) {
           return
         }
@@ -2542,6 +2643,7 @@ export class Task {
       }
 
       process.on('line', async (line) => {
+        if (forceTerminated) return
         if (background) {
           this.backgroundCommands.append(background, line)
           return
@@ -2566,13 +2668,16 @@ export class Task {
           this.backgroundCommands.finish(background)
           return
         }
-        this.currentRunningProcess = null
+        if (this.currentRunningProcess === process) {
+          this.currentRunningProcess = null
+        }
 
         // Clear the timer and flush any remaining buffer
         if (chunkTimer) {
           clearTimeout(chunkTimer)
           chunkTimer = null
         }
+        if (forceTerminated) return
         await flushBuffer(true)
       })
 
@@ -2583,21 +2688,24 @@ export class Task {
           this.backgroundCommands.finish(background)
           return
         }
-        this.currentRunningProcess = null
-        result += `\nError: ${error.message}`
+        if (this.currentRunningProcess === process) {
+          this.currentRunningProcess = null
+        }
 
         // Clear the timer and flush any remaining buffer
         if (chunkTimer) {
           clearTimeout(chunkTimer)
           chunkTimer = null
         }
+        if (forceTerminated) return
+        result += `\nError: ${error.message}`
         await flushBuffer(true)
       })
 
       // Wait for completion
       await new Promise<void>((resolve) => {
         const checkCompletion = () => {
-          if (completed || backgroundRequested) {
+          if (completed || backgroundRequested || forceTerminated) {
             resolve()
           } else {
             setTimeout(checkCompletion, 100)
@@ -2606,6 +2714,14 @@ export class Task {
         checkCompletion()
       })
       const endedAt = Date.now()
+      if (forceTerminated) {
+        this.currentRunningProcess = null
+        if (chunkTimer) {
+          clearTimeout(chunkTimer)
+          chunkTimer = null
+        }
+        throw new Error('Chaterm instance aborted')
+      }
       if (!completed) {
         background = this.backgroundCommands.add(command, '127.0.0.1', () => process.kill())
         this.currentRunningProcess = null

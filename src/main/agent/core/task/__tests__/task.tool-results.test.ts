@@ -971,6 +971,53 @@ describe('Task tool result helpers', () => {
         expect(task.backgroundCommands.size).toBe(0)
       })
 
+      it('runs the command on a pty so sudo can read the password from /dev/tty', async () => {
+        const { localProcess, pending } = startLocalCommand()
+        const { commandId } = await commandContext()
+
+        expect(task.localTerminalManager.runCommand).toHaveBeenCalledWith(expect.anything(), 'npm run dev', undefined, { allocatePty: true })
+
+        localProcess.emit('completed', { code: 0, output: '' })
+        await pending
+        expect(commandId).toBeTruthy()
+      })
+
+      it('detects a sudo password prompt and routes the dialog input to the command', async () => {
+        const { localProcess, pending } = startLocalCommand()
+        const { commandId, context } = await commandContext()
+
+        localProcess.emit('line', '[sudo] password for testuser:')
+
+        await vi.waitFor(() =>
+          expect(webContentsSendMock).toHaveBeenCalledWith(
+            'interaction-needed',
+            expect.objectContaining({ commandId, taskId: 'task-tool-result', interactionType: 'password' })
+          )
+        )
+        expect(context.onInteractionSubmitted).toBeTypeOf('function')
+        expect(context.onResume).toBeTypeOf('function')
+
+        await expect(context.sendInput('secret\n')).resolves.toEqual({ success: true })
+        expect(localProcess.stdin!.write).toHaveBeenCalledWith('secret\n')
+
+        localProcess.emit('completed', { code: 0, output: '[sudo] password for testuser:' })
+        expect(await pending).toContain('[sudo] password for testuser:')
+        expect(Task.getCommandContext(commandId)).toBeUndefined()
+        expect(webContentsSendMock).toHaveBeenCalledWith('interaction-closed', { commandId })
+      })
+
+      it('interrupts a running local command with Ctrl+C on its stdin', async () => {
+        const { localProcess, pending } = startLocalCommand()
+        const { context } = await commandContext()
+
+        expect(context.cancel!()).toEqual({ success: true })
+        expect(localProcess.stdin!.write).toHaveBeenCalledWith('\x03')
+        expect(localProcess.kill).not.toHaveBeenCalled()
+
+        localProcess.emit('completed', { code: 130, output: '' })
+        await pending
+      })
+
       it('returns the output so far and keeps collecting later output for the model', async () => {
         const { localProcess, pending } = startLocalCommand()
         const { commandId, context } = await commandContext()
