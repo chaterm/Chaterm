@@ -54,3 +54,10 @@ updates:
     commit-message:
       prefix: 'ci'
       include: 'scope'
+    groups:
+      codeql-actions:
+        patterns:
+          - 'github/codeql-action/*'
+        update-types:
+          - 'minor'
+          - 'patch'
