@@ -1,63 +1,59 @@
 version: 2
 updates:
-  # npm dependency updates
   - package-ecosystem: 'npm'
     directory: '/'
     schedule:
       interval: 'weekly'
-      day: 'wednesday'
+      day: 'tuesday'
       time: '02:00'
-    open-pull-requests-limit: 10
-    reviewers:
-      - 'chaterm/maintainers'
+      timezone: 'Asia/Shanghai'
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
     rebase-strategy: 'auto'
     commit-message:
       prefix: 'chore'
       prefix-development: 'chore'
       include: 'scope'
-    # Group dependencies to reduce PR count
+    # The first matching group wins. Keep major upgrades separate.
     groups:
-      dev-dependencies:
-        patterns:
-          - '@types/*'
-          - '@testing-library/*'
-          - '@vue/*'
-          - '@vitest/*'
-          - '@playwright/*'
-          - 'eslint*'
-          - 'prettier'
-          - 'typescript'
-          - 'vitest'
-          - 'vue-tsc'
-        update-types:
-          - 'minor'
-          - 'patch'
-      build-tools:
+      build-and-native:
+        applies-to: 'version-updates'
         patterns:
           - 'electron*'
-          - 'vite*'
-          - 'electron-vite'
-          - 'electron-builder'
-        update-types:
-          - 'minor'
-          - 'patch'
-  # GitHub Actions dependency updates
+          - '@electron/*'
+          - 'vite'
+          - '@vitejs/*'
+          - 'node-pty'
+          - 'better-sqlite3'
+        update-types: ['minor', 'patch']
+      dev-dependencies:
+        applies-to: 'version-updates'
+        dependency-type: 'development'
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+      production-dependencies:
+        applies-to: 'version-updates'
+        dependency-type: 'production'
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+
   - package-ecosystem: 'github-actions'
     directory: '/'
+    # Offset Actions updates from the npm review windows.
     schedule:
       interval: 'weekly'
-      day: 'wednesday'
+      day: 'thursday'
       time: '02:00'
-    open-pull-requests-limit: 5
-    reviewers:
-      - 'chaterm/maintainers'
+      timezone: 'Asia/Shanghai'
+    open-pull-requests-limit: 1
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: 'ci'
       include: 'scope'
     groups:
-      codeql-actions:
-        patterns:
-          - 'github/codeql-action/*'
-        update-types:
-          - 'minor'
-          - 'patch'
+      actions-minor-patch:
+        applies-to: 'version-updates'
+        patterns: ['*']
+        update-types: ['minor', 'patch']
