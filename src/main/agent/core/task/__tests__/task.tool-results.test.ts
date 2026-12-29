@@ -1029,23 +1029,26 @@ describe('Task tool result helpers', () => {
         const manager = new LocalTerminalManager()
         const terminal = await manager.createTerminal(process.platform === 'win32' ? 'cmd.exe' : '/bin/sh')
         const secret = 'fixture$pass.987'
-        // Exercise an actual child that deliberately prints the submitted value, even with pipes.
-        const command = "node -e \"process.stdout.write('Password: ');process.stdin.once('data',s=>process.stdout.write(s,()=>process.exit(0)))\""
-        task.localTerminalManager = { createTerminal: async () => terminal, runCommand: manager.runCommand.bind(manager) }
+        // Keep inline JavaScript and quoted paths out of cmd.exe while exercising a real child process.
+        const runCommand: typeof manager.runCommand = (info, command, _cwd, options) =>
+          manager.runCommand(info, command, join(import.meta.dirname, '__fixtures__'), options)
+        task.localTerminalManager = { createTerminal: async () => terminal, runCommand }
         task.messages = messagesEN
         task.buildHostInfo = vi.fn(() => ({ hostId: '127.0.0.1' }))
         task.say = vi.fn(async (type: string, text: string, partial: boolean) => {
           task.chatermMessages.push({ type: 'say', say: type, text, partial })
         })
         task.filterCommandOutputForModel = vi.fn(async (_command, output) => output)
-        const pending = task.executeLocalCommandTool(command)
+        const pending = task.executeLocalCommandTool('node echo-input.mjs')
         try {
           const { context } = await commandContext()
-          await vi.waitFor(
-            () => expect(webContentsSendMock).toHaveBeenCalledWith('interaction-needed', expect.objectContaining({ interactionType: 'password' })),
+          const [channel, payload] = await vi.waitUntil(
+            () => webContentsSendMock.mock.calls.find(([name]) => name === 'interaction-needed' || name === 'interaction-closed'),
             { timeout: 3000 }
           )
-          await context.sendInput(secret + '\n', 'password')
+          expect(channel, 'The echo fixture exited before requesting input').toBe('interaction-needed')
+          expect(payload.interactionType).toBe('password')
+          await expect(context.sendInput(secret + '\n', 'password')).resolves.toEqual({ success: true })
           context.onInteractionSubmitted?.('password')
           context.onResume?.()
           const result = await pending
