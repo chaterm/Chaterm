@@ -289,7 +289,7 @@ export async function remoteSshExecStream(
   command: string,
   onData: (chunk: string) => void,
   timeoutMs: number = 30 * 60 * 1000,
-  onStream?: (stream: { close: () => void }) => void
+  onStream?: (stream: { close: () => void; write: (input: string) => boolean }) => void
 ): Promise<{ success?: boolean; error?: string; stream?: any }> {
   const conn = remoteConnections.get(sessionId)
   if (!conn) {
@@ -321,6 +321,9 @@ export async function remoteSshExecStream(
 
       // Store the stream for later input operations
       remoteShellStreams.set(sessionId, stream)
+      // Decode split UTF-8 characters before matching sensitive input in the caller.
+      stream.setEncoding?.('utf8')
+      stream.stderr.setEncoding?.('utf8')
       onStream?.(stream)
 
       // A later command of the same session may have replaced the entry while this one kept running in the background

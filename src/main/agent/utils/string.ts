@@ -36,8 +36,15 @@ export function removeInvalidChars(text: string): string {
  * long enough to be a token, so `ssh://git@host` stays readable.
  */
 export function redactUrlCredentials(text: string): string {
-  return text.replace(/\b([a-z][a-z0-9+.-]*:\/\/)([^\s/@:]+)(:[^\s/@]*)?@/gi, (match, scheme: string, user: string, password?: string) => {
-    if (password) return `${scheme}${user}:***@`
-    return user.length >= 20 ? `${scheme}***@` : match
-  })
+  return text.replace(
+    /\b([a-z][a-z0-9+.-]*:\/\/)([^\s/@]+)@/gi,
+    (_match, scheme: string, userInfo: string) => scheme + redactUrlUserInfo(userInfo) + '@'
+  )
+}
+
+/** Also used by streaming output when the scheme was in an earlier chunk. */
+export function redactUrlUserInfo(userInfo: string): string {
+  const separator = userInfo.indexOf(':')
+  if (separator >= 0) return userInfo.slice(0, separator) + ':***'
+  return userInfo.length >= 20 ? '***' : userInfo
 }

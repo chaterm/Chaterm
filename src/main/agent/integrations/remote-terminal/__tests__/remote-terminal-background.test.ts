@@ -111,6 +111,30 @@ describe('RemoteTerminalProcess background commands', () => {
     expect(broadcastCommandActivityMock).not.toHaveBeenCalled()
   })
 
+  it('keeps detecting prompts without broadcasting a foreground interaction', async () => {
+    const { process, execArgs } = await runSshCommand()
+    const close = vi.fn()
+    execArgs[4]({ close })
+    const prompt = vi.fn()
+    process.on('interaction-needed', prompt)
+    process.once('background-input-required', () => process.stopBackground())
+    expect(process.moveToBackground()).toEqual({ success: true })
+    broadcastCommandActivityMock.mockClear()
+    execArgs[2]('[sudo] pass')
+    execArgs[2]('word for fixture: ')
+    expect(prompt).not.toHaveBeenCalled()
+    expect(broadcastCommandActivityMock).not.toHaveBeenCalled()
+    expect(close).toHaveBeenCalledOnce()
+  })
+
+  it('keeps a pending interaction on its own foreground channel', async () => {
+    const { process, execArgs } = await runSshCommand()
+    execArgs[2]('Password: ')
+    expect(process.moveToBackground().success).toBe(false)
+    expect(unregisterCommandContextMock).not.toHaveBeenCalled()
+    process.forceTerminate()
+  })
+
   it('stops a background command by closing its own channel', async () => {
     const { process, execArgs } = await runSshCommand()
     const close = vi.fn()

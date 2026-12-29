@@ -20,8 +20,18 @@
 import { EventEmitter } from 'events'
 import stripAnsi from 'strip-ansi-cjs'
 import { z } from 'zod'
-import type { InteractionResult, InteractionRequest, QuickPattern, InteractionDetectorConfig, TuiCategory, InteractionDetectorEvents } from './types'
+import type {
+  InteractionType,
+  SendInputResult,
+  InteractionResult,
+  InteractionRequest,
+  QuickPattern,
+  InteractionDetectorConfig,
+  TuiCategory,
+  InteractionDetectorEvents
+} from './types'
 import { redactUrlCredentials } from '@utils/string'
+import { UrlCredentialRedactor } from './terminal-output'
 const logger = createLogger('agent')
 
 // Re-export types
@@ -93,6 +103,7 @@ export class InteractionDetector extends EventEmitter {
   private timer: NodeJS.Timeout | null = null
 
   // Output buffering
+  private readonly urls = new UrlCredentialRedactor()
   private outputBuffer: string[] = []
   private lineBuffer: string = ''
   private pausedOutputBuffer: string[] = []
@@ -100,6 +111,8 @@ export class InteractionDetector extends EventEmitter {
 
   // State management
   private isPaused = false
+  private pendingInteraction?: InteractionType
+  private background = false
   private isDetecting = false
   private disposed = false
   private lastOutputTime = 0
@@ -140,7 +153,6 @@ export class InteractionDetector extends EventEmitter {
 
   // Escape buffer for cross-chunk detection
   private escapeBuffer = ''
-  private readonly ESCAPE_BUFFER_SIZE = 64
 
   // LLM caller function (injected dependency)
   private llmCaller: ((command: string, output: string, locale: string) => Promise<InteractionResult>) | null = null
@@ -319,22 +331,15 @@ export class InteractionDetector extends EventEmitter {
     { pattern: /^top\b/i, nonInteractiveArgs: [/-n\s*\d+/, /-b\b/] },
     { pattern: /^htop\b/i, nonInteractiveArgs: [] },
     { pattern: /^btop\b/i, nonInteractiveArgs: [] },
-    { pattern: /^mysql\b/i, nonInteractiveArgs: [/-e\s/, /--execute\b/, /--batch\b/, /--silent\b/] },
-    { pattern: /^psql\b/i, nonInteractiveArgs: [/-c\s/, /--command\b/, /-t\b/, /-A\b/] },
+    { pattern: /^mysql\b/i, nonInteractiveArgs: [/-e\s/, /--execute\b/, /--batch\b/, /--silent\b/, /</] },
+    { pattern: /^psql\b/i, nonInteractiveArgs: [/-c\s/, /--command\b/, /-t\b/, /-A\b/, /\s-f/, /--file\b/, /</] },
     { pattern: /^redis-cli\b/i, nonInteractiveArgs: [/--raw\b/, /\s+\w+\s*$/] },
     { pattern: /^ssh\b/i, nonInteractiveArgs: [/-T\b/, /-o\s*BatchMode=yes/i, /\s+['"]?[^-]/] },
     { pattern: /^sftp\b/i, nonInteractiveArgs: [/-b\b/] },
     { pattern: /^ftp\b/i, nonInteractiveArgs: [/-n\b/] },
     { pattern: /^mongo\b/i, nonInteractiveArgs: [/--eval\b/, /-e\s/] },
-    // Shell-spawning commands: interactive when invoked without -c or script file
-    { pattern: /^bash\b/i, nonInteractiveArgs: [/-c\s/, /\s+\S+\.\w+/, /\s+\/\S+/] },
-    { pattern: /^sh\b/i, nonInteractiveArgs: [/-c\s/, /\s+\S+\.\w+/, /\s+\/\S+/] },
-    { pattern: /^zsh\b/i, nonInteractiveArgs: [/-c\s/, /\s+\S+\.\w+/, /\s+\/\S+/] },
-    { pattern: /^ksh\b/i, nonInteractiveArgs: [/-c\s/, /\s+\S+\.\w+/, /\s+\/\S+/] },
-    { pattern: /^csh\b/i, nonInteractiveArgs: [/-c\s/, /\s+\S+\.\w+/, /\s+\/\S+/] },
-    { pattern: /^tcsh\b/i, nonInteractiveArgs: [/-c\s/, /\s+\S+\.\w+/, /\s+\/\S+/] },
-    { pattern: /^fish\b/i, nonInteractiveArgs: [/-c\s/, /\s+\S+\.\w+/, /\s+\/\S+/] },
-    { pattern: /^dash\b/i, nonInteractiveArgs: [/-c\s/, /\s+\S+\.\w+/, /\s+\/\S+/] }
+    // Shells with arguments may be executing scripts, including extensionless files and -lc commands.
+    { pattern: /^(?:bash|sh|zsh|ksh|csh|tcsh|fish|dash)$/i, nonInteractiveArgs: [] }
   ]
 
   // Pager command whitelist (higher priority than TUI)
@@ -403,7 +408,7 @@ export class InteractionDetector extends EventEmitter {
   constructor(command: string, commandId: string, config?: InteractionDetectorConfig, taskId?: string) {
     super()
 
-    this.command = command
+    this.command = redactUrlCredentials(command)
     this.commandId = commandId
     this.taskId = taskId
     this.config = { ...DEFAULT_CONFIG, ...config }
@@ -418,18 +423,11 @@ export class InteractionDetector extends EventEmitter {
     this.isShellSpawning = this.SHELL_SPAWNING_PATTERNS.some((p) => p.test(this.command.trim()))
 
     this.debug('init', {
-      command: this.command,
       commandId: this.commandId,
       userLocale: this.config.userLocale,
       isPagerCommand,
       tuiCategory: this.tuiCategory
     })
-
-    // Note: TUI auto-cancel is now triggered only after alternate screen entry + silence
-    // This prevents false positives and allows proper pager detection
-    if (this.tuiCategory === 'always' || this.tuiCategory === 'conditional') {
-      this.startTuiHardTimeout()
-    }
   }
 
   /**
@@ -443,20 +441,30 @@ export class InteractionDetector extends EventEmitter {
    * Process incoming output data
    */
   onOutput(data: string): void {
+    if (this.disposed) return
+    if (this.pendingInteraction === 'freeform') this.pendingInteraction = undefined
     this.lastOutputTime = Date.now()
 
     // Cross-chunk escape sequence detection
     const combined = this.escapeBuffer + data
-    this.escapeBuffer = combined.slice(-this.ESCAPE_BUFFER_SIZE)
+    // Retain only an incomplete control sequence. Replaying a complete exit
+    // on the next read would discard the next prompt.
+    const tail = combined.slice(combined.lastIndexOf('\x1b'))
+    const incomplete = (seq: string) => seq.length > tail.length && seq.startsWith(tail)
+    this.escapeBuffer = this.ALTERNATE_SCREEN_ENTER.some(incomplete) || this.ALTERNATE_SCREEN_EXIT.some(incomplete) ? tail : ''
 
     // Normalize CR and strip ANSI once for all subsequent processing
     const normalizedData = this.normalizeCR(data)
-    const cleanData = stripAnsi(normalizedData)
+    // Do this before the paused, line and LLM buffers can independently drop the scheme.
+    const cleanData = this.urls.filter(stripAnsi(normalizedData))
 
     // 1. Check for pager output features first (highest priority)
-    if (this.checkPagerOutput(cleanData)) {
+    // A colon arriving separately from "Password" is not a standalone pager prompt.
+    if (this.checkPagerOutput(this.lineBuffer + cleanData)) {
       const lastLine = cleanData.trim().split('\n').pop() || ''
       this.debug('pager-output-detected', { lastLine: this.preview(lastLine) })
+      this.cancelTuiHardTimeout()
+      this.cancelTuiSilenceTimer()
       this.isPager = true
       this.cancelPagerObservation()
       if (!this.isPaused) {
@@ -473,26 +481,14 @@ export class InteractionDetector extends EventEmitter {
     // 2. Detect alternate screen entry/exit
     // IMPORTANT: Check exit FIRST because combined buffer may contain both sequences
     // e.g., when user sends enter then exit in quick succession
-    let hasExitSeq = false
-    let hasEnterSeq = false
-
-    for (const seq of this.ALTERNATE_SCREEN_EXIT) {
-      if (combined.includes(seq)) {
-        hasExitSeq = true
-        break
-      }
-    }
-
-    for (const seq of this.ALTERNATE_SCREEN_ENTER) {
-      if (combined.includes(seq)) {
-        hasEnterSeq = true
-        break
-      }
-    }
+    const hasExitSeq = this.ALTERNATE_SCREEN_EXIT.some((seq) => combined.includes(seq))
+    const hasEnterSeq = this.ALTERNATE_SCREEN_ENTER.some((seq) => combined.includes(seq))
 
     // Handle exit - takes priority if both are present (exit is the final state)
     if (hasExitSeq) {
       this.inAlternateScreen = false
+      this.cancelTuiHardTimeout()
+      this.pendingInteraction = undefined
       this.isPager = false
       this.cancelPagerObservation()
       this.cancelTuiSilenceTimer()
@@ -502,7 +498,7 @@ export class InteractionDetector extends EventEmitter {
     }
 
     // Handle enter
-    if (hasEnterSeq) {
+    if (hasEnterSeq && !this.inAlternateScreen) {
       this.inAlternateScreen = true
       this.lastOutputTimeForTui = Date.now()
       this.debug('alternate-screen-enter', { commandId: this.commandId, tuiCategory: this.tuiCategory })
@@ -525,7 +521,8 @@ export class InteractionDetector extends EventEmitter {
 
       // Handle TUI based on category
       if (this.tuiCategory === 'always' || this.tuiCategory === 'conditional') {
-        // Blacklist TUI commands: start silence timer for conditional auto-cancel
+        // A name or elapsed time alone cannot distinguish a batch job from an interactive program.
+        this.startTuiHardTimeout()
         this.startTuiSilenceTimer()
         this.emit('alternate-screen-entered', { commandId: this.commandId, taskId: this.taskId, autoCancel: true })
       } else {
@@ -632,6 +629,7 @@ export class InteractionDetector extends EventEmitter {
    * Clear prompt buffers after user input submission to avoid re-triggering the same prompt.
    */
   onInteractionSubmitted(): void {
+    this.pendingInteraction = undefined
     this.clearPromptDebounce()
     this.outputBuffer = []
     this.lineBuffer = ''
@@ -641,6 +639,25 @@ export class InteractionDetector extends EventEmitter {
     this.lastOutputHash = ''
     this.hashUnchangedCount = 0
     this.lastHashChangeTime = Date.now()
+  }
+
+  get awaitingPassword(): boolean {
+    return this.pendingInteraction === 'password'
+  }
+
+  /** Detach the foreground UI but keep watching for prompts on this command only. */
+  watchInBackground(onInputRequired: () => void): SendInputResult {
+    if (this.pendingInteraction || this.inAlternateScreen || this.isPaused) {
+      return { success: false, error: this.getLocalizedMessage('answerBeforeBackground') }
+    }
+    this.background = true
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
+    this.isSuppressed = false
+    this.removeAllListeners()
+    this.once('interaction-needed', onInputRequired)
+    this.once('alternate-screen-entered', onInputRequired)
+    return { success: true }
   }
 
   /**
@@ -688,6 +705,7 @@ export class InteractionDetector extends EventEmitter {
    */
   dispose(): void {
     this.disposed = true
+    this.urls.finish()
     this.cancelPagerObservation()
     this.clearPromptDebounce()
     this.cancelTuiSilenceTimer()
@@ -756,6 +774,9 @@ export class InteractionDetector extends EventEmitter {
 
   private checkPagerOutput(output: string): boolean {
     const lastLine = output.trim().split('\n').pop() || ''
+
+    // Section headings such as NAME in log output are not evidence of a blocked background job.
+    if (this.background && !this.isPagerCommand() && !/(?:\(END\)|--More--)\s*$/i.test(lastLine)) return false
 
     // Strong pattern matching
     if (this.PAGER_OUTPUT_PATTERNS.some((p) => p.test(lastLine))) {
@@ -852,7 +873,7 @@ export class InteractionDetector extends EventEmitter {
     this.cancelTuiSilenceTimer()
     this.tuiSilenceTimer = setTimeout(() => {
       this.tuiSilenceTimer = null
-      if (this.inAlternateScreen && !this.isPager) {
+      if (this.inAlternateScreen && !this.isPager && !this.isSuppressed) {
         // Check if there was output since we started the timer
         const silenceDuration = Date.now() - this.lastOutputTimeForTui
         if (silenceDuration >= this.config.tuiCancelSilenceMs) {
@@ -893,7 +914,7 @@ export class InteractionDetector extends EventEmitter {
     this.cancelTuiHardTimeout()
     this.tuiHardTimeoutTimer = setTimeout(() => {
       this.tuiHardTimeoutTimer = null
-      if (this.isSuppressed) return
+      if (this.isSuppressed || !this.inAlternateScreen || this.isPager) return
       this.debug('tui-hard-timeout', { commandId: this.commandId })
       this.isSuppressed = true
       this.cancelTuiSilenceTimer()
@@ -969,6 +990,12 @@ export class InteractionDetector extends EventEmitter {
     }
 
     for (const candidate of candidates) {
+      // Foreground hints can be broad. In the background, avoid stopping a job on
+      // log lines that merely mention a prompt or contain a completed answer.
+      if (this.background) {
+        const looksUnanswered = /[:?：？\])]\s*$|press (?:enter|any key)\b/i.test(candidate)
+        if (!looksUnanswered || this.PROMPT_EXCLUSIONS.some((p) => p.test(candidate))) continue
+      }
       // 1. Check quick patterns (immediate, no debounce)
       for (const rule of this.QUICK_PATTERNS) {
         if (rule.pattern.test(candidate)) {
@@ -1088,7 +1115,7 @@ export class InteractionDetector extends EventEmitter {
   }
 
   private resetTimer(): void {
-    if (this.disposed) return
+    if (this.disposed || this.background) return
     if (this.timer) {
       clearTimeout(this.timer)
     }
@@ -1096,7 +1123,7 @@ export class InteractionDetector extends EventEmitter {
   }
 
   private async onTimeout(): Promise<void> {
-    if (this.disposed || this.isPaused || this.isDetecting || this.isSuppressed) return
+    if (this.disposed || this.background || this.isPaused || this.isDetecting || this.isSuppressed) return
 
     // Hash deduplication with silent timeout fallback
     const currentOutput = this.getFullOutput()
@@ -1134,7 +1161,8 @@ export class InteractionDetector extends EventEmitter {
     try {
       const result = await this.detectInteraction()
 
-      if (this.disposed) return
+      // An in-flight model guess or network failure must never stop a background job.
+      if (this.disposed || this.background) return
 
       // Check if new output arrived during detection
       if (this.lastOutputTime !== startTime) {
@@ -1157,7 +1185,7 @@ export class InteractionDetector extends EventEmitter {
         this.resetTimer()
       }
     } catch (error) {
-      this.handleDetectionError(error)
+      if (!this.disposed && !this.background) this.handleDetectionError(error)
     } finally {
       this.isDetecting = false
     }
@@ -1398,11 +1426,12 @@ export class InteractionDetector extends EventEmitter {
       ...exitKeyInfo
     }
 
+    this.pendingInteraction = request.interactionType
     this.emit('interaction-needed', enrichedRequest)
 
     // Free-text prompts are answered in a non-modal input bar, so keep watching the output for
     // later prompts instead of pausing until a reply; the reported output is not re-checked
-    if (request.interactionType === 'freeform') {
+    if (!this.disposed && request.interactionType === 'freeform') {
       this.lastOutputHash = this.hashOutput(output)
       this.resume()
     }
@@ -1440,6 +1469,10 @@ export class InteractionDetector extends EventEmitter {
     const isZh = this.config.userLocale.startsWith('zh')
 
     const messages: Record<string, { zh: string; en: string }> = {
+      answerBeforeBackground: {
+        zh: '请先处理当前命令的交互请求，再转入后台。',
+        en: 'Respond to the current prompt before moving the command to the background.'
+      },
       tuiDetected: {
         zh: '检测到全屏程序，已自动发送 Ctrl+C 终止。如需继续请重新执行命令',
         en: 'Full-screen program detected; Ctrl+C was sent to stop it. Re-run the command if needed.'

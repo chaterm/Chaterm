@@ -86,10 +86,10 @@ describe('Task credential handling', () => {
     expect(await task.executeCommandTool('git remote -v', '10.0.0.1')).toBe('origin\thttps://alice:***@github.com/acme/app.git (fetch)')
   })
 
-  it('does not rewrite the output of other commands', async () => {
+  it('hides URL credentials from non-Git commands at the model boundary too', async () => {
     const output = 'DATABASE_URL=postgres://app:pw@db/prod'
     task.runCommandTool = vi.fn(async () => output)
 
-    expect(await task.executeCommandTool('cat .env', '10.0.0.1')).toBe(output)
+    expect(await task.executeCommandTool('cat .env', '10.0.0.1')).toBe('DATABASE_URL=postgres://app:***@db/prod')
   })
 })

@@ -183,7 +183,7 @@ export interface InteractionDetectorConfig {
   userLocale?: string
   /** TUI silence timeout before auto-cancel (ms) - default 6000ms */
   tuiCancelSilenceMs?: number
-  /** Hard timeout for blacklisted TUI commands (ms) */
+  /** Maximum time in the alternate screen for a known TUI, even if it keeps drawing (ms) */
   tuiHardTimeoutMs?: number
 }
 

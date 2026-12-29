@@ -81,6 +81,8 @@ There is a saying that every agent fails all the time, but Chaterm helps you fix
 
   Every operation is auditable and traceable, and supports rapid log rollback, making AI automation more secure and reliable in production environments.
 
+  You can answer password and confirmation prompts while an Agent command runs locally or over SSH. Enter secrets only in the masked password field. If a background command requests input, Chaterm stops it and shows a warning. Check what has already run before restarting it in the foreground.
+
 - 🧠 **Smart completion**
 
   Combining user habits, local memory, and the current server context, the Agent recommends the most suitable commands, making terminal input smarter and more efficient.

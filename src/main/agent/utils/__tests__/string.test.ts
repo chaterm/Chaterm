@@ -62,6 +62,10 @@ describe('redactUrlCredentials', () => {
     )
   })
 
+  it('masks a password even when the URL has no username', () => {
+    expect(redactUrlCredentials('redis://:fixture@cache/0')).toBe('redis://:***@cache/0')
+  })
+
   it('hides a token used as the user part', () => {
     expect(redactUrlCredentials('https://ghp_0123456789abcdefghijklmnop@github.com/acme/app.git')).toBe('https://***@github.com/acme/app.git')
   })
