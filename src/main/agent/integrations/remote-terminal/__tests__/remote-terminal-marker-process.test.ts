@@ -133,6 +133,26 @@ describe('RemoteTerminalProcess marker-based execution', () => {
     await done
   })
 
+  it('masks a split echo across half-line releases without changing shell protocol markers', async () => {
+    vi.useFakeTimers()
+    const { RemoteTerminalProcess } = await loadModule()
+    const stream = createShellStream()
+    const proc = new RemoteTerminalProcess()
+    const lines: string[] = []
+    proc.on('line', (line) => lines.push(line))
+    proc.enableInteractionDetection('task-1', 'sudo id')
+    const done = proc.run('js-1', 'sudo id', undefined, 'jumpserver')
+    const { start, end } = markersOf(stream)
+    stream.emitData(start + '\r\nPassword: ')
+    await vi.advanceTimersByTimeAsync(600)
+    await proc.sendInput('fake-value\n', 'password')
+    stream.emitData('fake-')
+    await vi.advanceTimersByTimeAsync(600)
+    stream.emitData('value\r\nok\r\n' + end + ':0\r\n')
+    await done
+    expect(lines).toEqual(['Password: ', '***', 'ok'])
+  })
+
   it('warns before finishing a cancelled command when Ctrl+C is ignored', async () => {
     vi.useFakeTimers()
     const { RemoteTerminalProcess } = await loadModule()

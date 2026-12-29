@@ -386,6 +386,44 @@ describe('LocalTerminalManager', () => {
         await expect(completed).resolves.toEqual({ code: 0, output: '[sudo] password for testuser: done\n' })
       })
 
+      it.each(['sudo apt update', 'cd /tmp && /usr/bin/sudo id', 'read -s password', 'cat /dev/tty'])('auto allocates a PTY for %s', (command) => {
+        manager.runCommand(terminal, command, undefined, { mode: 'auto' })
+        expect(ptySpawnMock).toHaveBeenCalledOnce()
+        expect(spawn).not.toHaveBeenCalled()
+      })
+
+      it.each(['git diff', 'grep sudo app.log', 'psql -f migration.sql', 'mysql db < migration.sql', 'bash deploy', 'bash -lc "sleep 4"'])(
+        'keeps %s piped in auto mode',
+        (command) => {
+          manager.runCommand(terminal, command, undefined, { mode: 'auto' })
+          expect(spawn).toHaveBeenCalledOnce()
+          expect(ptySpawnMock).not.toHaveBeenCalled()
+        }
+      )
+
+      it('redacts even immediate and repeated split echoes before line and completed events', async () => {
+        const proc = manager.runCommand(terminal, 'sudo id', undefined, { mode: 'auto' })
+        const lines: string[] = []
+        proc.on('line', (chunk) => lines.push(chunk))
+        const completed = new Promise((resolve) => proc.once('completed', resolve))
+        fakePty.write.mockImplementation(() => dataCallback?.('before f$['))
+        await proc.sendInput('f$[一]***\n', 'password')
+        expect(lines.join('')).toBe('before ')
+        dataCallback?.('一]***\r')
+        dataCallback?.('\nf$[一]*** after\r\n')
+        exitCallback?.({ exitCode: 0 })
+        await expect(completed).resolves.toEqual({ code: 0, output: 'before ***\n*** after\n' })
+        expect(lines.join('')).toBe('before ***\n*** after\n')
+      })
+
+      it('closes stdin and never allocates a PTY for unattended commands', async () => {
+        mockChildProcess.stdin.end = vi.fn()
+        const proc = manager.runCommand(terminal, 'sudo id', undefined, { mode: 'auto', nonInteractive: true })
+        expect(mockChildProcess.stdin.end).toHaveBeenCalledOnce()
+        expect(ptySpawnMock).not.toHaveBeenCalled()
+        await expect(proc.sendInput('input')).resolves.toMatchObject({ success: false, code: 'not-writable' })
+      })
+
       it('kills the pty process', () => {
         const process = manager.runCommand(terminal, 'sleep 10', undefined, { allocatePty: true })
 

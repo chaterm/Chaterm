@@ -895,6 +895,18 @@ describe('Task tool result helpers', () => {
       expect(task.backgroundCommands.size).toBe(0)
     })
 
+    it('reports input requested by a background SSH channel only once', async () => {
+      const { remoteProcess, settle } = startBackgroundableCommand()
+      task.postMessageToWebview = vi.fn()
+      await moveToBackground(remoteProcess)
+      remoteProcess.emit('background-input-required')
+      remoteProcess.emit('completed')
+      settle.resolve()
+      expect(remoteProcess.stopBackground).toHaveBeenCalledOnce()
+      expect(task.backgroundCommands.report(backgroundLabels)).toContain(messagesEN.backgroundCommandNeedsInput)
+      expect(task.postMessageToWebview).toHaveBeenCalledOnce()
+    })
+
     it('does not clear the command that runs next when the background command finishes', async () => {
       const { remoteProcess, settle } = startBackgroundableCommand()
       await moveToBackground(remoteProcess)
@@ -918,9 +930,14 @@ describe('Task tool result helpers', () => {
     })
 
     describe('local command', () => {
-      const startLocalCommand = () => {
+      const startLocalCommand = (command = 'npm run dev') => {
         const localProcess = Object.assign(new EventEmitter(), {
-          stdin: { write: vi.fn() } as { write: ReturnType<typeof vi.fn> } | null,
+          stdin: { write: vi.fn() } as { write: (input: string) => void } | null,
+          sendInput: vi.fn(async (input: string, _type?: string) => {
+            if (!localProcess.stdin) return { success: false, code: 'not-writable' }
+            localProcess.stdin.write(input)
+            return { success: true }
+          }),
           kill: vi.fn()
         })
         task.messages = { ...messagesEN }
@@ -930,7 +947,7 @@ describe('Task tool result helpers', () => {
         task.say = vi.fn(async (type: string, text?: string, partial?: boolean) => {
           task.chatermMessages.push({ ts: Date.now(), type: 'say', say: type, text, partial })
         })
-        const pending = task.executeLocalCommandTool('npm run dev') as Promise<string>
+        const pending = task.executeLocalCommandTool(command) as Promise<string>
         return { localProcess, pending }
       }
 
@@ -971,11 +988,11 @@ describe('Task tool result helpers', () => {
         expect(task.backgroundCommands.size).toBe(0)
       })
 
-      it('runs the command on a pty so sudo can read the password from /dev/tty', async () => {
+      it('uses automatic PTY selection for attended commands', async () => {
         const { localProcess, pending } = startLocalCommand()
         const { commandId } = await commandContext()
 
-        expect(task.localTerminalManager.runCommand).toHaveBeenCalledWith(expect.anything(), 'npm run dev', undefined, { allocatePty: true })
+        expect(task.localTerminalManager.runCommand).toHaveBeenCalledWith(expect.anything(), 'npm run dev', undefined, { mode: 'auto' })
 
         localProcess.emit('completed', { code: 0, output: '' })
         await pending
@@ -998,12 +1015,126 @@ describe('Task tool result helpers', () => {
         expect(context.onResume).toBeTypeOf('function')
 
         await expect(context.sendInput('secret\n')).resolves.toEqual({ success: true })
+        expect(localProcess.sendInput).toHaveBeenCalledWith('secret\n', 'password')
         expect(localProcess.stdin!.write).toHaveBeenCalledWith('secret\n')
 
         localProcess.emit('completed', { code: 0, output: '[sudo] password for testuser:' })
         expect(await pending).toContain('[sudo] password for testuser:')
         expect(Task.getCommandContext(commandId)).toBeUndefined()
         expect(webContentsSendMock).toHaveBeenCalledWith('interaction-closed', { commandId })
+      })
+
+      it('redacts echoes before updating chat or producing the tool result', async () => {
+        const { LocalTerminalManager } = await vi.importActual<typeof import('@integrations/local-terminal')>('@integrations/local-terminal')
+        const manager = new LocalTerminalManager()
+        const terminal = await manager.createTerminal(process.platform === 'win32' ? 'cmd.exe' : '/bin/sh')
+        const secret = 'fixture$pass.987'
+        // Exercise an actual child that deliberately prints the submitted value, even with pipes.
+        const command = "node -e \"process.stdout.write('Password: ');process.stdin.once('data',s=>process.stdout.write(s,()=>process.exit(0)))\""
+        task.localTerminalManager = { createTerminal: async () => terminal, runCommand: manager.runCommand.bind(manager) }
+        task.messages = messagesEN
+        task.buildHostInfo = vi.fn(() => ({ hostId: '127.0.0.1' }))
+        task.say = vi.fn(async (type: string, text: string, partial: boolean) => {
+          task.chatermMessages.push({ type: 'say', say: type, text, partial })
+        })
+        task.filterCommandOutputForModel = vi.fn(async (_command, output) => output)
+        const pending = task.executeLocalCommandTool(command)
+        try {
+          const { context } = await commandContext()
+          await vi.waitFor(
+            () => expect(webContentsSendMock).toHaveBeenCalledWith('interaction-needed', expect.objectContaining({ interactionType: 'password' })),
+            { timeout: 3000 }
+          )
+          await context.sendInput(secret + '\n', 'password')
+          context.onInteractionSubmitted?.('password')
+          context.onResume?.()
+          const result = await pending
+          expect(result).toContain('***')
+          expect(
+            JSON.stringify([
+              result,
+              task.chatermMessages,
+              task.say.mock.calls,
+              task.filterCommandOutputForModel.mock.calls,
+              webContentsSendMock.mock.calls
+            ])
+          ).not.toContain(secret)
+        } finally {
+          task.currentRunningProcess?.kill()
+          manager.closeTerminal(terminal.id)
+        }
+      })
+
+      it('closes the output on forced termination without waiting for exit or reopening it on late data', async () => {
+        const { localProcess, pending } = startLocalCommand()
+        const { context } = await commandContext()
+        localProcess.emit('line', 'partial')
+        context.forceTerminate!()
+        await expect(pending).resolves.toContain('aborted')
+        expect(task.chatermMessages.at(-1)).toMatchObject({ text: 'partial', partial: false })
+        expect(task.chatermMessages.at(-2).commandDurationMs).toEqual(expect.any(Number))
+        localProcess.emit('line', 'late')
+        localProcess.emit('completed')
+        expect(task.say.mock.calls.filter((args: unknown[]) => args[2] === false)).toHaveLength(1)
+      })
+
+      it('persists the final state on a full abort when say can no longer be used', async () => {
+        const { localProcess, pending } = startLocalCommand()
+        const { context } = await commandContext()
+        task.saveChatermMessagesAndUpdateHistory = vi.fn()
+        task.postMessageToWebview = vi.fn()
+        localProcess.emit('line', 'last chunk')
+        task.abort = true
+        context.forceTerminate!()
+        await pending
+        localProcess.emit('completed')
+        expect(task.chatermMessages.at(-1)).toMatchObject({ text: 'last chunk', partial: false, commandDurationMs: expect.any(Number) })
+        expect(task.saveChatermMessagesAndUpdateHistory).toHaveBeenCalledOnce()
+        expect(task.postMessageToWebview).toHaveBeenCalledWith(expect.objectContaining({ type: 'partialMessage' }))
+      })
+
+      it('keeps an outstanding password prompt in the foreground', async () => {
+        const { localProcess, pending } = startLocalCommand()
+        const { context, commandId } = await commandContext()
+        localProcess.emit('line', '[sudo] password for testuser: ')
+        expect(context.background!().success).toBe(false)
+        expect(Task.getCommandContext(commandId)).toBe(context)
+        localProcess.emit('completed')
+        await pending
+      })
+
+      it('stops and reports a split prompt immediately after backgrounding, without interrupting the next command', async () => {
+        const { localProcess, pending } = startLocalCommand()
+        task.postMessageToWebview = vi.fn()
+        const { context } = await commandContext()
+        context.background!()
+        localProcess.emit('line', 'Pass')
+        localProcess.emit('line', 'word: ')
+        expect(localProcess.kill).toHaveBeenCalledOnce()
+        expect(task.postMessageToWebview).toHaveBeenCalledWith({
+          type: 'notification',
+          notification: { type: 'warning', description: messagesEN.backgroundCommandNeedsInput }
+        })
+        expect(task.backgroundCommands.list()).toEqual([])
+        expect(task.backgroundCommands.report(backgroundLabels)).toContain(messagesEN.backgroundCommandNeedsInput)
+        expect(webContentsSendMock).not.toHaveBeenCalledWith('interaction-needed', expect.anything())
+        localProcess.emit('completed')
+        await pending
+      })
+
+      it('does not request a terminal or broadcast input prompts for unattended runs', async () => {
+        task.unattendedRun = { allowWrites: true }
+        const { localProcess, pending } = startLocalCommand('sudo id')
+        const { context } = await commandContext()
+        expect(context.background).toBeUndefined()
+        expect(task.localTerminalManager.runCommand).toHaveBeenCalledWith(expect.anything(), 'sudo id', undefined, {
+          mode: 'pipe',
+          nonInteractive: true
+        })
+        localProcess.emit('line', 'Password: ')
+        localProcess.emit('completed')
+        await pending
+        expect(webContentsSendMock).not.toHaveBeenCalledWith('interaction-needed', expect.anything())
       })
 
       it('interrupts a running local command with Ctrl+C on its stdin', async () => {

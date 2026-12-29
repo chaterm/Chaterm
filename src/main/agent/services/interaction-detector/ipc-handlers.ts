@@ -48,7 +48,7 @@ function broadcast<T>(channel: string, data: T): void {
   for (const wc of webContents.getAllWebContents()) {
     wc.send(channel, data)
   }
-  logger.info(`[InteractionIpc] Broadcasted ${channel}`, { value: typeof data === 'object' ? JSON.stringify(data).slice(0, 100) : data })
+  logger.info('[InteractionIpc] Broadcasted event', { channel })
 }
 
 /**
@@ -149,7 +149,7 @@ export function setupInteractionIpcHandlers(): void {
         input = response.input // Use raw input for pager controls
       }
 
-      const result = await context.sendInput(input)
+      const result = await context.sendInput(input, interactionType)
 
       if (shouldResumeAfterSubmit && context.onInteractionSubmitted) {
         context.onInteractionSubmitted(interactionType)
@@ -182,8 +182,8 @@ export function setupInteractionIpcHandlers(): void {
       }
 
       // Return detailed error from sendInput
-      return { success: false, error: result.error, code: result.code }
-    } catch (error) {
+      return { success: false, error: interactionType === 'password' ? 'Password submission failed' : result.error, code: result.code }
+    } catch {
       if (shouldResumeAfterSubmit && context.onInteractionSubmitted) {
         context.onInteractionSubmitted(interactionType)
       }
@@ -192,8 +192,9 @@ export function setupInteractionIpcHandlers(): void {
         context.onResume()
       }
 
-      const errorMsg = error instanceof Error ? error.message : String(error)
-      logger.error(`[InteractionIpc] Failed to submit interaction: ${errorMsg}`)
+      // Transport exceptions may include the data passed to write().
+      const errorMsg = 'Failed to submit interaction'
+      logger.error('[InteractionIpc] Failed to submit interaction', { interactionType })
       return { success: false, error: errorMsg, code: 'write-failed' }
     }
   })

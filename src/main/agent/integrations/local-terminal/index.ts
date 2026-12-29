@@ -5,6 +5,8 @@ import * as fs from 'fs'
 import EventEmitter from 'events'
 import { randomUUID } from 'crypto'
 import * as pty from 'node-pty'
+import { TerminalOutputRedactor } from '../../services/interaction-detector/terminal-output'
+import type { InteractionType, SendInputResult } from '../../services/interaction-detector/types'
 import { findOnWindowsPath, toAbsoluteWindowsShell, windowsSystemCmd } from './windowsShell'
 const logger = createLogger('agent')
 
@@ -24,7 +26,26 @@ export interface LocalTerminalInfo {
   process?: ChildProcess
 }
 
+export type ExecutionMode = 'pipe' | 'pty' | 'auto'
+
+interface LocalCommandOptions {
+  mode?: ExecutionMode
+  /** Legacy explicit PTY selection. */
+  allocatePty?: boolean
+  nonInteractive?: boolean
+}
+
+// Ordinary commands keep pipe semantics. Never retry a command on a different
+// transport after it started, since it may already have made changes.
+function requiresTerminal(command: string): boolean {
+  if (/\/dev\/tty\b/.test(command)) return true
+  return /(?:^|[;|&(\n])\s*(?:(?:\w+=\S+|env|command|exec)\s+)*(?:[^\s;|&]*\/)?(?:sudo|su|doas|passwd|ssh|sftp|scp|ssh-add|read|read-host)(?=\s|$)/i.test(
+    command
+  )
+}
+
 export interface LocalCommandProcess extends EventEmitter {
+  sendInput: (input: string, type?: InteractionType) => Promise<SendInputResult>
   stdin: NodeJS.WritableStream | null
   kill: (signal?: NodeJS.Signals) => void
   interrupt?: () => void
@@ -265,11 +286,10 @@ export class LocalTerminalManager {
 
   /**
    * Run command on local host.
-   * With `allocatePty`, the command runs attached to a pseudo terminal so programs that
-   * read input from /dev/tty (sudo password prompts, confirmations) can receive input
-   * written to the process stdin, the same way they do on a remote SSH pty.
+   * Use pipes by default. Auto mode selects a PTY for commands that read from
+   * /dev/tty. Both transports accept dialog input through sendInput().
    */
-  runCommand(terminal: LocalTerminalInfo, command: string, cwd?: string, options?: { allocatePty?: boolean }): LocalCommandProcess {
+  runCommand(terminal: LocalTerminalInfo, command: string, cwd?: string, options?: LocalCommandOptions): LocalCommandProcess {
     const commandProcess = new EventEmitter() as LocalCommandProcess
     const workingDir = cwd || os.homedir()
 
@@ -322,22 +342,38 @@ export class LocalTerminalManager {
     let finished = false
     let exitDrainTimer: NodeJS.Timeout | undefined
 
+    const redactor = new TerminalOutputRedactor()
+    commandProcess.sendInput = async (input, type) => {
+      if (finished || !commandProcess.stdin || commandProcess.stdin.writable === false) {
+        return { success: false, error: 'Command input is not writable', code: 'not-writable' }
+      }
+      if (type === 'password') redactor.protect(input)
+      commandProcess.stdin.write(input)
+      return { success: true }
+    }
+
+    const publish = (chunk: string) => {
+      if (!chunk) return
+      output += chunk
+      commandProcess.emit('line', chunk)
+    }
+
     const onOutput = (data: Buffer | string) => {
       // Output of a process left running by the command arrives after completion and is dropped
       if (finished) return
-      const chunk = data.toString()
-      output += chunk
-      commandProcess.emit('line', chunk)
+      publish(redactor.filter(data.toString()))
     }
 
     const finish = (code: number | null) => {
       if (finished) return
       finished = true
       clearTimeout(exitDrainTimer)
+      publish(redactor.finish())
       commandProcess.emit('completed', { code, output })
     }
 
-    if (options?.allocatePty) {
+    const mode = options?.mode ?? (options?.allocatePty ? 'pty' : 'pipe')
+    if (!options?.nonInteractive && (mode === 'pty' || (mode === 'auto' && requiresTerminal(command)))) {
       try {
         const ptyProcess = pty.spawn(shellCommand, shellArgs, {
           name: 'xterm',
@@ -399,7 +435,9 @@ export class LocalTerminalManager {
       stdio: ['pipe', 'pipe', 'pipe']
     })
 
-    // Handle standard output
+    // Preserve UTF-8 across reads so a split non-ASCII password can still be matched.
+    childProcess.stdout?.setEncoding?.('utf8')
+    childProcess.stderr?.setEncoding?.('utf8')
     childProcess.stdout?.on('data', onOutput)
 
     // Handle standard error
@@ -421,7 +459,11 @@ export class LocalTerminalManager {
     })
 
     // Add stdin and kill methods to commandProcess
-    commandProcess.stdin = childProcess.stdin
+    childProcess.stdin?.on?.('error', () => {
+      commandProcess.stdin = null
+    })
+    if (options?.nonInteractive) childProcess.stdin?.end()
+    commandProcess.stdin = options?.nonInteractive ? null : childProcess.stdin
     commandProcess.kill = (signal?: NodeJS.Signals) => {
       childProcess.kill(signal)
     }

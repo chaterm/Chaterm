@@ -118,7 +118,7 @@ import { LocalTerminalManager, LocalCommandProcess } from '../../integrations/lo
 import { getK8sAgentManager } from '../../integrations/k8s'
 import { createExperienceManager } from '../../services/experience'
 import { createLlmCaller } from '../../services/interaction-detector/llm-caller'
-import type { InteractionResult, SendInputResult } from '../../services/interaction-detector/types'
+import type { InteractionResult, InteractionType, SendInputResult } from '../../services/interaction-detector/types'
 import { getFormatResponse } from '@core/prompts/responses'
 import { addUserInstructions, selectSystemPrompt } from '@core/prompts/system'
 import { getSwitchPromptByAssetType } from '@core/prompts/switch-prompts'
@@ -187,7 +187,6 @@ import { extractMcpImageParts, type McpTool } from '@shared/mcp'
 import type { ContentPart, ContextDocRef, ContextPastChatRef, ContextRefs, Host, ToolResultPayload } from '@shared/WebviewMessage'
 import type { ToolResult } from '@shared/ToolResult'
 import { ExternalAssetCache } from '../../../plugin/pluginIpc'
-import type { InteractionType } from '../../services/interaction-detector/types'
 const logger = createLogger('agent')
 
 /**
@@ -230,7 +229,7 @@ export interface CommandContext {
   /** Task ID this command belongs to */
   taskId: string
   /** Function to send input to the command */
-  sendInput: (input: string) => Promise<import('../../services/interaction-detector/types').SendInputResult>
+  sendInput: (input: string, type?: InteractionType) => Promise<SendInputResult>
   /** Function to cancel the command and report whether Ctrl+C was written */
   cancel?: () => Promise<SendInputResult> | SendInputResult
   /** Function to force terminate the process and resolve/reject its Promise */
@@ -432,10 +431,7 @@ export class Task {
   private readOnlyCommandsAutoApproved: boolean = false
 
   // Interactive command input handling
-  private currentRunningProcess:
-    | (LocalCommandProcess & { sendInput?: (input: string) => Promise<import('../../services/interaction-detector/types').SendInputResult> })
-    | RemoteTerminalProcessResultPromise
-    | null = null
+  private currentRunningProcess: LocalCommandProcess | RemoteTerminalProcessResultPromise | null = null
 
   // Commands the user moved to the background; they end when the task is stopped or closed
   private backgroundCommands = new BackgroundCommandRegistry(() => {
@@ -2423,9 +2419,6 @@ export class Task {
   }
 
   /**
-   * Execute command tool on local host
-   */
-  /**
    * Open the OUTPUT block before the command runs so its run time is visible even without output.
    * Returns the start time used for the duration recorded by finalizeCommandOutput.
    */
@@ -2443,45 +2436,90 @@ export class Task {
   /**
    * Finalize the OUTPUT block of the command that just finished, recording its run time
    */
-  private async finalizeCommandOutput(startedAt: number, endedAt: number, hostInfo?: HostInfo): Promise<void> {
+  private async finalizeCommandOutput(startedAt: number, endedAt: number, hostInfo: HostInfo, text: string): Promise<void> {
     const lastMessage = this.chatermMessages.at(-1)
-    if (lastMessage?.say === 'command_output') {
-      lastMessage.commandDurationMs = endedAt - startedAt
-      await this.say('command_output', lastMessage.text, false, hostInfo)
+    if (lastMessage?.say !== 'command_output' || !lastMessage.partial) return
+    lastMessage.commandDurationMs = endedAt - startedAt
+    if (this.abort) {
+      // say() rejects new messages after abort. Close only the output already on screen.
+      lastMessage.text = text
+      lastMessage.partial = false
+      await this.saveChatermMessagesAndUpdateHistory()
+      await this.postMessageToWebview({ type: 'partialMessage', partialMessage: lastMessage })
+    } else {
+      await this.say('command_output', text, false, hostInfo)
     }
   }
 
-  /**
-   * Show a local command as running, so the user can send it input, interrupt it or move it to the background.
-   * Returns the function that ends the tracking once the command is finished or in the background.
-   */
+  /** Serialize partial updates and drain them before closing a local or SSH output block. */
+  private bufferCommandOutput(hostInfo: HostInfo) {
+    let text = ''
+    let timer: NodeJS.Timeout | undefined
+    let flushing: Promise<void> | undefined
+    let bufferedChunks = 0
+    let bufferedBytes = 0
+    let closed = false
+    const flush = () => {
+      clearTimeout(timer)
+      if (flushing || !bufferedChunks || this.abort) return
+      bufferedChunks = bufferedBytes = 0
+      flushing = this.say('command_output', text, true, hostInfo)
+        .catch((error) => logger.error('Error while sending command output', { error }))
+        .finally(() => {
+          flushing = undefined
+          if (bufferedChunks) flush()
+        })
+    }
+    return {
+      get text() {
+        return text
+      },
+      append: (chunk: string) => {
+        if (closed) return
+        text += chunk
+        bufferedChunks++
+        bufferedBytes += Buffer.byteLength(chunk)
+        clearTimeout(timer)
+        if (bufferedChunks >= 20 || bufferedBytes >= 2048) flush()
+        else timer = setTimeout(flush, 100)
+      },
+      close: async (startedAt: number) => {
+        if (closed) return
+        closed = true
+        const endedAt = Date.now()
+        flush()
+        while (flushing) await flushing
+        await this.finalizeCommandOutput(startedAt, endedAt, hostInfo, text)
+      }
+    }
+  }
+
+  private stopForBackgroundInput(entry: BackgroundCommand): void {
+    if (!entry.running) return
+    const description = this.messages.backgroundCommandNeedsInput
+    this.backgroundCommands.append(entry, '\n' + description)
+    this.backgroundCommands.finish(entry)
+    entry.stop()
+    void this.postMessageToWebview({ type: 'notification', notification: { type: 'warning', description } })
+  }
+
+  /** Keep the detector alive after detaching the foreground UI. */
   private trackLocalCommand(
     process: LocalCommandProcess,
     command: string,
     startedAt: number,
-    onBackground: () => void,
-    options?: {
-      llmCaller?: (command: string, output: string, locale: string) => Promise<InteractionResult>
-      userLocale?: string
-      onForceTerminate?: () => void
-    }
+    userLocale: string,
+    onBackground: (stop: () => void) => void,
+    onBackgroundInput: () => void,
+    onForceTerminate: () => void
   ): () => void {
     const commandId = generateCommandId(this.taskId)
-    const activity = { commandId, taskId: this.taskId, startedAt, lastOutputAt: null, canBackground: true }
-    let tracking = true
-
-    // Same prompt detection as remote commands: a sudo password prompt in the output
-    // pauses detection and shows the masked input in the dialog instead of hanging.
-    const detector = new InteractionDetector(command, commandId, options?.userLocale ? { userLocale: options.userLocale } : undefined, this.taskId)
-    if (options?.llmCaller) {
-      detector.setLlmCaller(options.llmCaller)
-    }
-    detector.on('interaction-needed', (request) => {
-      broadcastInteractionNeeded(request)
-    })
-    detector.on('interaction-suppressed', (data: { commandId: string }) => {
-      broadcastInteractionSuppressed(data.commandId)
-    })
+    const activity = { commandId, taskId: this.taskId, startedAt, lastOutputAt: null, canBackground: !this.unattendedRun }
+    let foreground = true
+    const detector = new InteractionDetector(command, commandId, { userLocale }, this.taskId)
+    if (!this.unattendedRun) detector.setLlmCaller(this.createInteractionLlmCaller())
+    detector.on('interaction-needed', broadcastInteractionNeeded)
+    detector.on('interaction-suppressed', ({ commandId }) => broadcastInteractionSuppressed(commandId))
     const interruptProcess = () => {
       if (process.interrupt) {
         process.interrupt()
@@ -2491,67 +2529,65 @@ export class Task {
         process.kill()
       }
     }
-    detector.on('tui-detected', (data: { commandId: string; taskId?: string; message: string; isShellSpawning?: boolean }) => {
+    let tuiTimer: NodeJS.Timeout | undefined
+    detector.on('tui-detected', (data) => {
       broadcastTuiDetected(data.commandId, data.message, data.taskId)
-      if (data.isShellSpawning) {
-        process.stdin?.write('exit\n')
-      }
+      if (data.isShellSpawning) process.stdin?.write('exit\n')
       interruptProcess()
-      setTimeout(() => {
-        if (tracking) process.kill()
-      }, 1500)
+      tuiTimer = setTimeout(() => process.kill(), FORCE_KILL_GRACE_MS)
     })
-    detector.on('alternate-screen-entered', (data: { commandId: string; taskId?: string; autoCancel: boolean }) => {
+    detector.on('alternate-screen-entered', (data) => {
       const message = data.autoCancel
         ? 'TUI program detected. Please interact directly in the terminal.'
         : 'Full-screen program detected. Please interact directly in the terminal.'
       broadcastAlternateScreenEntered(data.commandId, message, data.taskId)
     })
-    process.on('line', (chunk: string) => {
-      if (tracking) detector.onOutput(chunk)
-    })
+    const detect = (chunk: string) => detector.onOutput(chunk)
+    if (!this.unattendedRun) process.on('line', detect)
 
-    const stopTracking = () => {
-      if (!tracking) return
-      tracking = false
-      detector.dispose()
+    const detach = () => {
+      if (!foreground) return
+      foreground = false
       Task.unregisterCommandContext(commandId)
       broadcastInteractionClosed(commandId)
       broadcastCommandActivity({ ...activity, running: false })
+    }
+    const stopTracking = () => {
+      detach()
+      clearTimeout(tuiTimer)
+      process.off('line', detect)
+      detector.dispose()
+    }
+    const terminate = () => {
+      stopTracking()
+      const forceKillTimer = setTimeout(() => process.kill('SIGKILL'), FORCE_KILL_GRACE_MS)
+      const clearForceKillTimer = () => clearTimeout(forceKillTimer)
+      process.once('completed', clearForceKillTimer)
+      process.once('error', clearForceKillTimer)
+      process.kill()
     }
 
     Task.registerCommandContext({
       commandId,
       taskId: this.taskId,
-      sendInput: async (input: string) => {
-        if (!process.stdin) {
-          return { success: false, error: 'Command input is not writable', code: 'not-writable' }
-        }
-        process.stdin.write(input)
-        return { success: true }
-      },
+      sendInput: (input, type) => process.sendInput(input, detector.awaitingPassword ? 'password' : type),
       cancel: () => {
-        // On a pty, Ctrl+C interrupts the foreground command like a user pressing it;
-        // a pipe-backed process has no terminal, so it is killed instead
         interruptProcess()
         return { success: true }
       },
       forceTerminate: () => {
-        process.kill()
-        const forceKillTimer = setTimeout(() => {
-          process.kill('SIGKILL')
-        }, FORCE_KILL_GRACE_MS)
-        const clearForceKillTimer = () => clearTimeout(forceKillTimer)
-        process.once('completed', clearForceKillTimer)
-        process.once('error', clearForceKillTimer)
-        options?.onForceTerminate?.()
-        stopTracking()
+        onForceTerminate()
+        terminate()
       },
-      background: () => {
-        stopTracking()
-        onBackground()
-        return { success: true }
-      },
+      background: this.unattendedRun
+        ? undefined
+        : () => {
+            const result = detector.watchInBackground(onBackgroundInput)
+            if (!result.success) return result
+            detach()
+            onBackground(terminate)
+            return result
+          },
       onDismiss: () => detector.onDismiss(),
       onSuppress: () => detector.suppress(),
       onUnsuppress: () => detector.unsuppress(),
@@ -2563,197 +2599,92 @@ export class Task {
   }
 
   async executeLocalCommandTool(command: string, bashCommand = command): Promise<ToolResponse> {
-    let result = ''
-    let chunkTimer: NodeJS.Timeout | null = null
-
-    // Get host info for local host (127.0.0.1) for multi-host identification
     const hostInfo = this.buildHostInfo('127.0.0.1')
-
+    const output = this.bufferCommandOutput(hostInfo)
+    let startedAt: number | undefined
+    let background: BackgroundCommand | undefined
+    let process: LocalCommandProcess | undefined
+    let finished = false
+    let forceTerminated = false
     try {
       const terminal = await this.localTerminalManager.createTerminal()
-      const startedAt = await this.openCommandOutput(hostInfo)
-      const useBash = bashCommand !== command && path.basename(terminal.shell) === 'bash'
-      const executedCommand = useBash ? bashCommand : command
       const userLocale = await this.getUserLocale()
+      const executedCommand = bashCommand !== command && path.basename(terminal.shell) === 'bash' ? bashCommand : command
+      startedAt = await this.openCommandOutput(hostInfo)
       if (this.abort) throw new Error('Chaterm instance aborted')
-      // A pty lets sudo and other programs that read from /dev/tty receive the
-      // password typed into the interaction dialog, instead of hanging with no tty
-      const process = this.localTerminalManager.runCommand(terminal, executedCommand, undefined, { allocatePty: true })
-
-      // Store the current running process so it can receive interactive input
+      process = this.localTerminalManager.runCommand(
+        terminal,
+        executedCommand,
+        undefined,
+        this.unattendedRun ? { mode: 'pipe', nonInteractive: true } : { mode: 'auto' }
+      )
       this.currentRunningProcess = process
 
-      // Chunked terminal output buffering
-      const CHUNK_LINE_COUNT = 20
-      const CHUNK_BYTE_SIZE = 2048 // 2KB
-      const CHUNK_DEBOUNCE_MS = 100
-
-      let outputBuffer: string[] = []
-      let outputBufferSize: number = 0
-      let chunkEnroute = false
-
-      // Set once the user moves the command to the background; its later output goes there instead of the chat
-      let background: BackgroundCommand | undefined
-      let backgroundRequested = false
-      let forceTerminated = false
+      // Settle immediately on detach/abort even if the process never emits an exit event.
+      const { promise, resolve } = Promise.withResolvers<void>()
       const stopTracking = this.trackLocalCommand(
         process,
         executedCommand,
         startedAt,
-        () => {
-          backgroundRequested = true
+        userLocale,
+        (stop) => {
+          background = this.backgroundCommands.add(redactUrlCredentials(command), '127.0.0.1', stop)
+          resolve()
         },
-        {
-          llmCaller: this.createInteractionLlmCaller(),
-          userLocale,
-          onForceTerminate: () => {
-            forceTerminated = true
-          }
+        () => {
+          if (background) this.stopForBackgroundInput(background)
+        },
+        () => {
+          forceTerminated = true
+          resolve()
         }
       )
 
-      const flushBuffer = async (force = false) => {
-        if (forceTerminated) return
-        if (!force && (background || chunkEnroute || outputBuffer.length === 0)) {
-          return
-        }
-        outputBuffer = []
-        outputBufferSize = 0
-        chunkEnroute = true
-        try {
-          // Send the complete output up to now, for the frontend to replace entirely
-          // Include host info for multi-host identification
-          await this.say('command_output', result, true, hostInfo)
-        } catch (error) {
-          logger.error('Error while saying for command output', { error: error }) // Log error
-        } finally {
-          chunkEnroute = false
-          // If more output accumulated while chunkEnroute, flush again
-          if (outputBuffer.length > 0) {
-            await flushBuffer()
-          }
-        }
-      }
-
-      const scheduleFlush = () => {
-        if (chunkTimer) {
-          clearTimeout(chunkTimer)
-        }
-        chunkTimer = setTimeout(async () => await flushBuffer(), CHUNK_DEBOUNCE_MS)
-      }
-
-      process.on('line', async (line) => {
-        if (forceTerminated) return
+      process.on('line', (chunk: string) => {
+        if (finished || forceTerminated) return
         if (background) {
-          this.backgroundCommands.append(background, line)
+          if (background.running) this.backgroundCommands.append(background, chunk)
           return
         }
-        result += line
-        outputBuffer.push(line)
-        outputBufferSize += Buffer.byteLength(line, 'utf8')
-
-        // Flush if buffer is large enough
-        if (outputBuffer.length >= CHUNK_LINE_COUNT || outputBufferSize >= CHUNK_BYTE_SIZE) {
-          await flushBuffer()
-        } else {
-          scheduleFlush()
-        }
+        output.append(chunk)
       })
 
-      let completed = false
-      process.once('completed', async () => {
-        completed = true
+      const finish = (error?: Error) => {
+        if (finished) return
+        finished = true
         stopTracking()
         if (background) {
           this.backgroundCommands.finish(background)
           return
         }
-        if (this.currentRunningProcess === process) {
-          this.currentRunningProcess = null
-        }
-
-        // Clear the timer and flush any remaining buffer
-        if (chunkTimer) {
-          clearTimeout(chunkTimer)
-          chunkTimer = null
-        }
-        if (forceTerminated) return
-        await flushBuffer(true)
-      })
-
-      process.on('error', async (error) => {
-        completed = true
-        stopTracking()
-        if (background) {
-          this.backgroundCommands.finish(background)
-          return
-        }
-        if (this.currentRunningProcess === process) {
-          this.currentRunningProcess = null
-        }
-
-        // Clear the timer and flush any remaining buffer
-        if (chunkTimer) {
-          clearTimeout(chunkTimer)
-          chunkTimer = null
-        }
-        if (forceTerminated) return
-        result += `\nError: ${error.message}`
-        await flushBuffer(true)
-      })
-
-      // Wait for completion
-      await new Promise<void>((resolve) => {
-        const checkCompletion = () => {
-          if (completed || backgroundRequested || forceTerminated) {
-            resolve()
-          } else {
-            setTimeout(checkCompletion, 100)
-          }
-        }
-        checkCompletion()
-      })
-      const endedAt = Date.now()
-      if (forceTerminated) {
-        this.currentRunningProcess = null
-        if (chunkTimer) {
-          clearTimeout(chunkTimer)
-          chunkTimer = null
-        }
-        throw new Error('Chaterm instance aborted')
+        if (error && !forceTerminated) output.append('\nError: ' + error.message)
+        resolve()
       }
-      if (!completed) {
-        background = this.backgroundCommands.add(command, '127.0.0.1', () => process.kill())
-        this.currentRunningProcess = null
-        // A flush still scheduled does nothing once the command is in the background, so show the latest output now
-        await flushBuffer(true)
+      process.once('completed', () => finish())
+      process.once('error', finish)
+      await promise
+      if (this.currentRunningProcess === process) this.currentRunningProcess = null
+      await output.close(startedAt)
+      const result = output.text
+      if (forceTerminated || this.abort) throw new Error('Chaterm instance aborted')
+      if (background) {
+        return this.messages.commandMovedToBackground + (result ? this.messages.commandHereIsOutput + result : '')
       }
-
-      // Wait for a short delay to ensure all messages are sent to the webview
-      // This delay allows time for non-awaited promises to be created and
-      // for their associated messages to be sent to the webview, maintaining
-      // the correct order of messages
-      await new Promise((resolve) => setTimeout(resolve, 100))
-
-      await this.finalizeCommandOutput(startedAt, endedAt, hostInfo)
-
-      if (!background) {
-        const modelOutput = await this.filterCommandOutputForModel(command, result)
-        return `${this.messages.commandExecutedOutput}${modelOutput.length > 0 ? `\nOutput:\n${modelOutput}` : ''}`
-      } else {
-        return `${this.messages.commandMovedToBackground}${result.length > 0 ? `${this.messages.commandHereIsOutput}${result}` : ''}`
-      }
+      const modelOutput = await this.filterCommandOutputForModel(command, result)
+      return this.messages.commandExecutedOutput + (modelOutput ? '\nOutput:\n' + modelOutput : '')
     } catch (error) {
-      logger.error('Error executing local command', { error: error })
-      this.currentRunningProcess = null
-      return `Local command execution failed: ${error instanceof Error ? error.message : String(error)}`
+      logger.error('Error executing local command', { error })
+      return 'Local command execution failed: ' + (error instanceof Error ? error.message : String(error))
+    } finally {
+      if (this.currentRunningProcess === process) this.currentRunningProcess = null
+      if (startedAt !== undefined) await output.close(startedAt)
     }
   }
 
   async executeCommandTool(command: string, ip: string): Promise<ToolResponse> {
     const response = await this.runCommandTool(command, ip)
-    // Git prints remote URLs, which may carry a token; keep it away from the model.
-    return typeof response === 'string' && /\bgit\b/.test(command) ? redactUrlCredentials(response) : response
+    // Also cover non-streaming tools and transport errors at the model boundary.
+    return typeof response === 'string' ? redactUrlCredentials(response) : response
   }
 
   private async runCommandTool(command: string, ip: string): Promise<ToolResponse> {
@@ -2776,12 +2707,9 @@ export class Task {
       return this.executeK8sCommandTool(command, ip)
     }
 
-    let result = ''
-    let chunkTimer: NodeJS.Timeout | null = null
-
-    // Get host info for multi-host identification (assign stable color per host)
     const hostInfo = this.buildHostInfo(ip)
-
+    const output = this.bufferCommandOutput(hostInfo)
+    let startedAt: number | undefined
     try {
       const terminalInfo = await this.connectTerminal(ip)
       if (!terminalInfo) {
@@ -2795,7 +2723,7 @@ export class Task {
       }
       terminalInfo.terminal.show()
       const userLocale = await this.getUserLocale()
-      const startedAt = await this.openCommandOutput(hostInfo)
+      startedAt = await this.openCommandOutput(hostInfo)
       const process = this.remoteTerminalManager.runCommand(terminalInfo, bashCommand, undefined, {
         taskId: this.taskId,
         enableInteraction: true,
@@ -2806,121 +2734,36 @@ export class Task {
       // Store the current running process so it can receive interactive input
       this.currentRunningProcess = process
 
-      // Chunked terminal output buffering
-      const CHUNK_LINE_COUNT = 20
-      const CHUNK_BYTE_SIZE = 2048 // 2KB
-      const CHUNK_DEBOUNCE_MS = 100
-
-      let outputBuffer: string[] = []
-      let outputBufferSize: number = 0
-      let chunkEnroute = false
-
-      // Set once the user moves the command to the background; its later output goes there instead of the chat
       let background: BackgroundCommand | undefined
-
-      const flushBuffer = async (force = false) => {
-        if (!force && (background || chunkEnroute || outputBuffer.length === 0)) {
-          return
-        }
-        // const chunk = outputBuffer.join('\n')
-        outputBuffer = []
-        outputBufferSize = 0
-        chunkEnroute = true
-        try {
-          // Send the complete output up to now, for the frontend to replace entirely
-          // Include host info for multi-host identification
-          await this.say('command_output', result, true, hostInfo)
-        } catch (error) {
-          logger.error('Error while saying for command output', { error: error }) // Log error
-        } finally {
-          chunkEnroute = false
-          // If more output accumulated while chunkEnroute, flush again
-          if (outputBuffer.length > 0) {
-            await flushBuffer()
-          }
-        }
-      }
-
-      const scheduleFlush = () => {
-        if (chunkTimer) {
-          clearTimeout(chunkTimer)
-        }
-        chunkTimer = setTimeout(async () => await flushBuffer(), CHUNK_DEBOUNCE_MS)
-      }
-
-      process.on('line', async (line) => {
+      process.on('line', (line) => {
         if (background) {
-          this.backgroundCommands.append(background, line + '\n')
-          return
-        }
-        result += line + '\n'
-        outputBuffer.push(line)
-        outputBufferSize += Buffer.byteLength(line, 'utf8')
-
-        // Flush if buffer is large enough
-        if (outputBuffer.length >= CHUNK_LINE_COUNT || outputBufferSize >= CHUNK_BYTE_SIZE) {
-          await flushBuffer()
+          if (background.running) this.backgroundCommands.append(background, line + '\n')
         } else {
-          scheduleFlush()
+          output.append(line + '\n')
         }
       })
-
-      let completed = false
-      process.once('completed', async () => {
-        completed = true
-        if (background) {
-          this.backgroundCommands.finish(background)
-          return
-        }
-
-        // Clear the current running process reference
-        this.currentRunningProcess = null
-
-        // Flush any remaining buffered output
-        if (outputBuffer.length > 0) {
-          if (chunkTimer) {
-            clearTimeout(chunkTimer)
-            chunkTimer = null
-          }
-          await flushBuffer(true)
-        }
+      process.once('completed', () => {
+        if (background) this.backgroundCommands.finish(background)
       })
-
       process.once('no_shell_integration', async () => {
         await this.say('shell_integration_warning')
       })
-
-      logger.debug('Waiting for command process completion', {
-        event: 'agent.task.execute_command.wait',
-        taskId: this.taskId
+      process.once('background-input-required', () => {
+        if (background) this.stopForBackgroundInput(background)
       })
-      const backgrounded = new Promise<void>((resolve) => process.once('backgrounded', resolve))
-      await Promise.race([process, backgrounded])
-      const endedAt = Date.now()
-      if (!completed) {
-        background = this.backgroundCommands.add(command, ip, () => process.stopBackground())
-        this.currentRunningProcess = null
-        // Nobody awaits the command any more, so its failure only ends the background entry
-        const entry = background
-        process.catch(() => {
-          this.backgroundCommands.finish(entry)
+      // Register synchronously so even an immediate prompt after detaching goes to the right command.
+      const backgrounded = new Promise<void>((resolve) => {
+        process.once('backgrounded', () => {
+          const entry = this.backgroundCommands.add(redactUrlCredentials(command), ip, () => process.stopBackground())
+          background = entry
+          process.catch(() => this.backgroundCommands.finish(entry))
+          resolve()
         })
-        // A flush still scheduled does nothing once the command is in the background, so show the latest output now
-        await flushBuffer(true)
-      }
-      logger.debug('Command process completed', {
-        event: 'agent.task.execute_command.complete',
-        taskId: this.taskId
       })
-
-      // Wait for a short delay to ensure all messages are sent to the webview
-      // This delay allows time for non-awaited promises to be created and
-      // for their associated messages to be sent to the webview, maintaining
-      // the correct order of messages
-      await new Promise((resolve) => setTimeout(resolve, 100))
-
-      await this.finalizeCommandOutput(startedAt, endedAt, hostInfo)
-      result = result.trim()
+      await Promise.race([process, backgrounded])
+      if (this.currentRunningProcess === process) this.currentRunningProcess = null
+      await output.close(startedAt)
+      const result = output.text.trim()
 
       if (!background) {
         const modelOutput = await this.filterCommandOutputForModel(command, result)
@@ -2936,11 +2779,8 @@ export class Task {
       // Clear the current running process reference on error
       this.currentRunningProcess = null
 
-      // Clear any pending timer to prevent additional command_output messages
-      if (chunkTimer) {
-        clearTimeout(chunkTimer)
-        chunkTimer = null
-      }
+      if (startedAt !== undefined) await output.close(startedAt)
+      const result = output.text
 
       // Check if this is a graceful cancel with partial output
       if (this.gracefulCancel && result && result.trim()) {

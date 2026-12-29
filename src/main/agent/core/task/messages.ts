@@ -91,6 +91,7 @@ export interface Messages {
   commandHereIsOutput: string
   commandUpdateFuture: string
   commandMovedToBackground: string
+  backgroundCommandNeedsInput: string
   backgroundCommandsTitle: string
   backgroundCommandRunning: string
   backgroundCommandFinished: string
@@ -266,6 +267,7 @@ export const messagesEN: Messages = {
   commandUpdateFuture: '\n\nYou will be updated on the terminal status and new output in the future.',
   commandMovedToBackground:
     'The user moved this command to the background. It is still running: do not wait for it and do not run it again. Its status and new output will be listed under "Background Commands" in later messages.',
+  backgroundCommandNeedsInput: 'A background command requested input and was stopped. Check its progress before running it again in the foreground.',
   backgroundCommandsTitle: 'Background Commands',
   backgroundCommandRunning: 'still running',
   backgroundCommandFinished: 'finished',
@@ -438,6 +440,7 @@ export const messagesCN: Messages = {
   commandHereIsOutput: '\n到目前为止的输出：\n',
   commandUpdateFuture: '\n\n您将获得有关终端状态和新输出的更新。',
   commandMovedToBackground: '用户已将该命令转入后台。命令仍在运行：不要等待它，也不要重复执行。它的状态和新输出会列在后续消息的“后台命令”中。',
+  backgroundCommandNeedsInput: '后台命令需要输入，已停止。请先检查执行进度，再决定是否在前台重新运行。',
   backgroundCommandsTitle: '后台命令',
   backgroundCommandRunning: '仍在运行',
   backgroundCommandFinished: '已结束',

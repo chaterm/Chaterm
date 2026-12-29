@@ -6,6 +6,7 @@
  */
 
 import type { EventEmitter } from 'events'
+import { StringDecoder } from 'string_decoder'
 const logger = createLogger('remote-terminal')
 
 /**
@@ -43,6 +44,8 @@ export interface MarkerRunnerConfig {
   renderForDisplay: (line: string) => string
   /** Check if a line is a command echo that should be filtered */
   shouldFilterEcho: (line: string) => boolean
+  /** Filter after parsing protocol markers, before displaying or detecting prompts. */
+  filterOutput?: (chunk: string) => string
   /** Emit a line of output */
   onLine: (line: string) => void
   /** Feed output to interaction detector (optional) */
@@ -113,6 +116,7 @@ export function runMarkerBasedCommand(config: MarkerRunnerConfig): Promise<Marke
   } = config
 
   return new Promise((resolve) => {
+    const decoder = new StringDecoder('utf8')
     let lineBuffer = ''
     let commandStarted = false
     let commandCompleted = false
@@ -175,13 +179,21 @@ export function runMarkerBasedCommand(config: MarkerRunnerConfig): Promise<Marke
       resolve({ completed: true, exitCode, timedOut })
     }
 
+    const publishLine = (line: string, complete: boolean) => {
+      const raw = complete ? line + '\n' : line
+      const filtered = config.filterOutput?.(raw) ?? raw
+      if (!filtered) return
+      const safeLine = complete ? filtered.slice(0, -1) : filtered
+      onLine(renderForDisplay(safeLine) || '\n')
+      onDetectorOutput?.(safeLine + '\n')
+    }
+
     const releaseLineBuffer = () => {
       if (lineBuffer && commandStarted && !commandCompleted && isListening()) {
         const cleanLine = stripForDetect(lineBuffer).trim()
         // Don't release if it looks like a marker
         if (cleanLine && !cleanLine.includes('===CHATERM_')) {
-          onLine(renderForDisplay(lineBuffer))
-          onDetectorOutput?.(lineBuffer + '\n')
+          publishLine(lineBuffer, false)
         }
         lineBuffer = ''
       }
@@ -232,7 +244,7 @@ export function runMarkerBasedCommand(config: MarkerRunnerConfig): Promise<Marke
         if (lineBuffer && isListening()) {
           const cleanBufferLine = stripForDetect(lineBuffer).trim()
           if (cleanBufferLine && !cleanBufferLine.includes(endMarker)) {
-            onLine(renderForDisplay(lineBuffer))
+            publishLine(lineBuffer, false)
           }
         }
 
@@ -244,8 +256,7 @@ export function runMarkerBasedCommand(config: MarkerRunnerConfig): Promise<Marke
       if (commandStarted && !commandCompleted) {
         // Allow empty lines but exclude marker lines
         if (!cleanLine.includes(startMarker) && !cleanLine.includes(endMarker) && !cleanLine.includes('===CHATERM_')) {
-          onLine(renderForDisplay(line) || '\n')
-          onDetectorOutput?.(line + '\n')
+          publishLine(line, true)
         }
       }
     }
@@ -253,7 +264,7 @@ export function runMarkerBasedCommand(config: MarkerRunnerConfig): Promise<Marke
     const dataHandler = (data: Buffer) => {
       if (commandCompleted) return
 
-      const chunk = data.toString('utf8')
+      const chunk = typeof data === 'string' ? data : decoder.write(data)
 
       if (!isListening()) return
 

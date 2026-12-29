@@ -25,7 +25,8 @@ import {
   type InteractionResult,
   type InteractionRequest
 } from '../../services/interaction-detector'
-import type { SendInputResult } from '../../services/interaction-detector/types'
+import { TerminalOutputRedactor } from '../../services/interaction-detector/terminal-output'
+import type { InteractionType, SendInputResult } from '../../services/interaction-detector/types'
 import {
   registerCommandContext,
   unregisterCommandContext,
@@ -79,6 +80,7 @@ export interface RemoteTerminalProcessEvents extends Record<string, any[]> {
   exitCode: [code: number]
   /** The user moved the command to the background; it keeps running and emitting lines */
   backgrounded: []
+  'background-input-required': []
   /** The command ignored Ctrl+C after a timeout; the shell session is no longer usable */
   'interrupt-failed': []
   no_shell_integration: []
@@ -274,7 +276,8 @@ function processAnsiCodes(text: string): string {
 // Remote terminal process class, using custom event emitter
 export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProcessEvents> {
   private isListening: boolean = true
-  private fullOutput: string = ''
+  private readonly redactor = new TerminalOutputRedactor()
+  private background = false
   isHot: boolean = false
   private pendingOutputTimer: NodeJS.Timeout | null = null
   private readonly PENDING_OUTPUT_DELAY = 150 // 150ms delay
@@ -298,7 +301,7 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
   /** True when the command has a channel of its own, so the session can run other commands while it continues */
   backgroundable = false
   /** Channel of a plain SSH exec command, kept so a background command can be stopped on its own */
-  private execStream: { close: () => void } | null = null
+  private execStream: { close: () => void; write: (input: string) => boolean } | null = null
 
   constructor() {
     super()
@@ -328,7 +331,7 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
     registerCommandContext({
       commandId: this.commandId,
       taskId: this.taskId,
-      sendInput: (input: string) => this.sendInput(input),
+      sendInput: (input, type) => this.sendInput(input, detector.awaitingPassword ? 'password' : type),
       cancel: () => this.cancel(),
       forceTerminate: () => this.forceTerminate(),
       background: () => this.moveToBackground(),
@@ -440,12 +443,16 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
       this.manualInterruptTimer = null
     }
     if (this.interactionDetector) {
-      unregisterCommandContext(this.commandId)
-      broadcastInteractionClosed(this.commandId)
-      this.broadcastActivity(false)
+      if (!this.background) this.detachInteractionUI()
       this.interactionDetector.dispose()
       this.interactionDetector = null
     }
+  }
+
+  private detachInteractionUI(): void {
+    unregisterCommandContext(this.commandId)
+    broadcastInteractionClosed(this.commandId)
+    this.broadcastActivity(false)
   }
 
   /**
@@ -483,7 +490,10 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
     if (!this.backgroundable) {
       return { success: false, error: 'This connection runs one command at a time, so the command cannot run in the background' }
     }
-    this.cleanupInteractionDetector()
+    const result = this.interactionDetector?.watchInBackground(() => this.emit('background-input-required'))
+    if (result && !result.success) return result
+    this.background = true
+    this.detachInteractionUI()
     this.emit('backgrounded')
     return { success: true }
   }
@@ -493,6 +503,7 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
    */
   stopBackground(): void {
     this.isListening = false
+    this.cleanupInteractionDetector()
     try {
       this.execStream?.close()
     } catch (error) {
@@ -506,6 +517,7 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
   private onCommandOutput(chunk: string): void {
     if (!this.interactionDetector) return
     this.interactionDetector.onOutput(chunk)
+    if (this.background) return
     this.lastOutputAt = Date.now()
     const wait = this.lastActivityBroadcastAt + this.ACTIVITY_BROADCAST_INTERVAL - this.lastOutputAt
     if (wait <= 0) {
@@ -548,6 +560,7 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
    */
   forceTerminate(): void {
     logger.debug('Force terminate called', { event: 'remote-terminal.process.force.terminate', commandId: this.commandId })
+    this.isListening = false
     this.markerAbort?.abort()
     this.cleanupInteractionDetector()
     this.emit('completed')
@@ -654,11 +667,15 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
       this.cleanupInteractionDetector()
       this.emit('error', error instanceof Error ? error : new Error(String(error)))
       throw error
+    } finally {
+      this.redactor.finish()
     }
   }
 
   // Send input to running command with detailed error reporting
-  async sendInput(input: string): Promise<SendInputResult> {
+  async sendInput(input: string, type?: InteractionType): Promise<SendInputResult> {
+    if (this.background || !this.isListening) return { success: false, error: 'Command input closed', code: 'closed' }
+    if (type === 'password') this.redactor.protect(input)
     try {
       if (this.sshType === 'jumpserver') {
         const { jumpserverShellStreams } = await import('./jumpserverHandle')
@@ -681,7 +698,16 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
         }
         return { success: true }
       } else if (this.sshType === 'ssh') {
-        // For SSH, call handler function directly
+        // Bind input to this exec channel, even if another command has since reused the session.
+        if (this.execStream) {
+          this.execStream.write(input)
+          return { success: true }
+        }
+        // Never send a password to a session's previous command while the new channel is opening.
+        if (type === 'password' && !isWakeupSession(this.sessionId)) {
+          return { success: false, error: 'SSH channel is not ready', code: 'not-writable' }
+        }
+        // Wakeup sessions use the shared shell.
         const { handleRemoteExecInput } = await import('../../../ssh/agentHandle')
         const result = handleRemoteExecInput(this.sessionId, input)
         if (!result.success) {
@@ -697,16 +723,13 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
         try {
           bastionCapability.write({ id: this.sessionId, data: input })
           return { success: true }
-        } catch (writeError) {
-          return { success: false, error: String(writeError), code: 'write-failed' }
+        } catch {
+          return { success: false, error: 'Bastion write failed', code: 'write-failed' }
         }
       }
-    } catch (error) {
-      logger.error('Failed to send input to command', {
-        event: 'remote-terminal.input.error',
-        error: error
-      })
-      return { success: false, error: String(error), code: 'write-failed' }
+    } catch {
+      logger.error('Failed to send input to command', { event: 'remote-terminal.input.error' })
+      return { success: false, error: 'Command input failed', code: 'write-failed' }
     }
   }
 
@@ -783,7 +806,7 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
     }
 
     const onChunk = (chunk: string) => {
-      this.fullOutput += chunk
+      if (!chunk || !this.isListening) return
 
       // Feed data to interaction detector
       this.onCommandOutput(chunk)
@@ -826,9 +849,18 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
       }
     }
 
-    const execResult = await remoteSshExecStream(sessionId, commandToExecute, onChunk, undefined, (stream) => {
-      this.execStream = stream
-    })
+    const execResult = await remoteSshExecStream(
+      sessionId,
+      commandToExecute,
+      (data) => onChunk(this.redactor.filter(data)),
+      undefined,
+      (stream) => {
+        this.execStream = stream
+        if (!this.isListening) stream.close()
+      }
+    )
+    onChunk(this.redactor.finish())
+    this.execStream = null
 
     // Clean up timer and ensure sending last buffer content
     if (this.pendingOutputTimer) {
@@ -896,6 +928,7 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
       stripForDetect: stripAnsiSimple,
       renderForDisplay: processAnsiCodes,
       shouldFilterEcho: isCommandEcho,
+      filterOutput: (chunk) => this.redactor.filter(chunk),
       onLine: (line) => this.emit('line', line),
       onDetectorOutput: (chunk) => this.onCommandOutput(chunk),
       onCompleted: () => this.emit('completed'),
@@ -949,6 +982,7 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
       stripForDetect: stripAnsiSimple,
       renderForDisplay: stripAnsiSimple, // Bastion uses simple strip instead of HTML conversion
       shouldFilterEcho: isBastionCommandEcho,
+      filterOutput: (chunk) => this.redactor.filter(chunk),
       onLine: (line) => this.emit('line', line),
       onDetectorOutput: (chunk) => this.onCommandOutput(chunk),
       onCompleted: () => this.emit('completed'),
@@ -1006,6 +1040,7 @@ export class RemoteTerminalProcess extends BrownEventEmitter<RemoteTerminalProce
       stripForDetect: stripAnsiSimple,
       renderForDisplay: stripAnsiSimple,
       shouldFilterEcho: isWakeupCommandEcho,
+      filterOutput: (chunk) => this.redactor.filter(chunk),
       onLine: (line) => this.emit('line', line),
       onDetectorOutput: (chunk) => this.onCommandOutput(chunk),
       onCompleted: () => this.emit('completed'),

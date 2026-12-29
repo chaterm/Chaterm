@@ -59,6 +59,19 @@ describe('interaction-detector ipc-handlers', () => {
     expect(result.success).toBe(false)
   })
 
+  it('passes the password flag before the write and keeps write errors private', async () => {
+    const secret = 'fixture.password'
+    const sendInput = vi.fn().mockRejectedValue(new Error('write failed for ' + secret))
+    taskMock.getCommandContext.mockReturnValue({ sendInput })
+    const result = await handlers.get('submit-interaction')!(
+      {},
+      { commandId: 'cmd-1', input: secret, appendNewline: true, interactionType: 'password' }
+    )
+    expect(sendInput).toHaveBeenCalledWith(secret + '\n', 'password')
+    expect(result).toMatchObject({ success: false, code: 'write-failed' })
+    expect(result.error).not.toContain(secret)
+  })
+
   it('returns the Ctrl+C write failure from the cancel handler', async () => {
     const cancel = vi.fn().mockResolvedValue({ success: false, error: 'stream closed', code: 'closed' })
 

@@ -50,7 +50,6 @@ describe('InteractionDetector TUI Conditional Auto-Cancel', () => {
   describe('Shell-Spawning Command Classification', () => {
     it('should classify sudo su as always-TUI', () => {
       detector = new InteractionDetector('sudo su', 'cmd-su-1', testConfig)
-      // sudo su is always-TUI, hard timeout should be started
       const state = detector.getState()
       expect(state.isSuppressed).toBe(false)
     })
@@ -79,26 +78,6 @@ describe('InteractionDetector TUI Conditional Auto-Cancel', () => {
       expect(state.isSuppressed).toBe(false)
     })
 
-    it('should auto-cancel sudo su via hard timeout', () => {
-      vi.useFakeTimers()
-
-      const hardTimeoutConfig: InteractionDetectorConfig = {
-        ...testConfig,
-        tuiCancelSilenceMs: 5000,
-        tuiHardTimeoutMs: 200
-      }
-      detector = new InteractionDetector('sudo su', 'cmd-su-6', hardTimeoutConfig)
-      const tuiDetectedHandler = vi.fn()
-      detector.on('tui-detected', tuiDetectedHandler)
-
-      vi.advanceTimersByTime(201)
-      expect(tuiDetectedHandler).toHaveBeenCalledWith(
-        expect.objectContaining({
-          commandId: 'cmd-su-6'
-        })
-      )
-    })
-
     it('should not treat bash -c as TUI (non-interactive)', () => {
       detector = new InteractionDetector('bash -c "echo hello"', 'cmd-sh-1', testConfig)
       const tuiDetectedHandler = vi.fn()
@@ -124,46 +103,6 @@ describe('InteractionDetector TUI Conditional Auto-Cancel', () => {
 
       detector.onOutput('\x1b[?1049h')
       expect(tuiDetectedHandler).not.toHaveBeenCalled()
-    })
-
-    it('should auto-cancel bare bash via hard timeout', () => {
-      vi.useFakeTimers()
-
-      const hardTimeoutConfig: InteractionDetectorConfig = {
-        ...testConfig,
-        tuiCancelSilenceMs: 5000,
-        tuiHardTimeoutMs: 200
-      }
-      detector = new InteractionDetector('bash', 'cmd-sh-4', hardTimeoutConfig)
-      const tuiDetectedHandler = vi.fn()
-      detector.on('tui-detected', tuiDetectedHandler)
-
-      vi.advanceTimersByTime(201)
-      expect(tuiDetectedHandler).toHaveBeenCalledWith(
-        expect.objectContaining({
-          commandId: 'cmd-sh-4'
-        })
-      )
-    })
-
-    it('should auto-cancel bare zsh via hard timeout', () => {
-      vi.useFakeTimers()
-
-      const hardTimeoutConfig: InteractionDetectorConfig = {
-        ...testConfig,
-        tuiCancelSilenceMs: 5000,
-        tuiHardTimeoutMs: 200
-      }
-      detector = new InteractionDetector('zsh', 'cmd-sh-5', hardTimeoutConfig)
-      const tuiDetectedHandler = vi.fn()
-      detector.on('tui-detected', tuiDetectedHandler)
-
-      vi.advanceTimersByTime(201)
-      expect(tuiDetectedHandler).toHaveBeenCalledWith(
-        expect.objectContaining({
-          commandId: 'cmd-sh-5'
-        })
-      )
     })
   })
 
@@ -342,25 +281,38 @@ describe('InteractionDetector TUI Conditional Auto-Cancel', () => {
       vi.useFakeTimers()
     })
 
-    it('auto-cancels blacklisted commands even without alternate screen output', () => {
-      const hardTimeoutConfig: InteractionDetectorConfig = {
-        ...testConfig,
-        tuiCancelSilenceMs: 5000,
-        tuiHardTimeoutMs: 200
-      }
-      detector = new InteractionDetector('top', 'cmd-16', hardTimeoutConfig)
-      const tuiDetectedHandler = vi.fn()
-      detector.on('tui-detected', tuiDetectedHandler)
+    it.each([
+      'top',
+      'bash',
+      'zsh',
+      'sudo su',
+      'su -c id',
+      'tmux ls',
+      'psql -f migration.sql',
+      'psql --file=migration.sql',
+      'mysql db < migration.sql',
+      'bash deploy',
+      'bash -lc "sleep 4"',
+      'sh deploy.sh'
+    ])('never interrupts %s based on name and elapsed time alone', (command) => {
+      detector = new InteractionDetector(command, 'cmd-16', testConfig)
+      const cancelled = vi.fn()
+      detector.on('tui-detected', cancelled)
+      vi.advanceTimersByTime(3000)
+      detector.onOutput('still working\n')
+      vi.advanceTimersByTime(4000)
+      expect(cancelled).not.toHaveBeenCalled()
+    })
 
-      vi.advanceTimersByTime(199)
-      expect(tuiDetectedHandler).not.toHaveBeenCalled()
-
-      vi.advanceTimersByTime(2)
-      expect(tuiDetectedHandler).toHaveBeenCalledWith(
-        expect.objectContaining({
-          commandId: 'cmd-16'
-        })
-      )
+    it.each(['\x1b[?1049l', 'lines 1-10 (END)'])('disarms both timers on exit or pager detection (%s)', (end) => {
+      detector = new InteractionDetector('htop', 'cmd-exit', testConfig)
+      const cancelled = vi.fn()
+      detector.on('tui-detected', cancelled)
+      detector.onOutput('\x1b[?10')
+      detector.onOutput('49h')
+      detector.onOutput(end)
+      vi.advanceTimersByTime(4000)
+      expect(cancelled).not.toHaveBeenCalled()
     })
 
     it('does not auto-cancel when blacklisted command has non-interactive args', () => {
