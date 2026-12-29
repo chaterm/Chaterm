@@ -22,7 +22,31 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Configure required reviewers for the dependabot-ci environment before enabling this workflow.
+  # Use the PR author so a maintainer pushing to a bot PR still requires a fresh review.
+  approval:
+    name: Dependabot CI approval
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    environment: dependabot-ci
+    permissions:
+      actions: read
+    runs-on: ubuntu-latest
+    steps:
+      # GitHub can create a missing environment without any protection rules.
+      - name: Verify required reviewers are configured
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh api "repos/$GITHUB_REPOSITORY/environments/dependabot-ci" |
+            jq -e 'any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0)' >/dev/null; then
+            echo "::error::Cannot verify required reviewers for dependabot-ci. Check the environment before running tests."
+            exit 1
+          fi
+
   static:
+    needs: approval
+    if: ${{ !cancelled() && (github.event.pull_request.user.login != 'dependabot[bot]' || needs.approval.result == 'success') }}
     name: Lint and typecheck
     runs-on: ubuntu-latest
     steps:
@@ -46,6 +70,8 @@ jobs:
         run: npm run typecheck
 
   test:
+    needs: approval
+    if: ${{ !cancelled() && (github.event.pull_request.user.login != 'dependabot[bot]' || needs.approval.result == 'success') }}
     strategy:
       fail-fast: false
       matrix:
@@ -155,6 +181,8 @@ jobs:
         run: npm test -- --run --project=main-process --project=renderer-process --coverage.enabled=false
 
   ubuntu:
+    needs: approval
+    if: ${{ !cancelled() && (github.event.pull_request.user.login != 'dependabot[bot]' || needs.approval.result == 'success') }}
     # Keep each Vitest project intact so V8 combines all its tests before remapping.
     name: Ubuntu (${{ matrix.project }})
     runs-on: ubuntu-latest
@@ -204,8 +232,8 @@ jobs:
   coverage:
     # Preserve the existing required check and fail it if either project failed.
     name: test (ubuntu-latest)
-    needs: ubuntu
-    if: ${{ !cancelled() }}
+    needs: [approval, ubuntu]
+    if: ${{ !cancelled() && (github.event.pull_request.user.login != 'dependabot[bot]' || needs.approval.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - name: Require both projects to pass
