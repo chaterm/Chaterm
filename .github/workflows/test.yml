@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Allow a full cross-platform run on a release candidate before tagging it.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,11 +17,34 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  static:
+    name: Lint and typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6.0.0
+        with:
+          node-version: 22.x
+          cache: 'npm'
+
+      # Static checks do not load Electron or its native modules.
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit --ignore-scripts
+
+      - name: Run linting
+        run: npm exec --no -- eslint .
+
+      - name: Run type checking
+        run: npm run typecheck
+
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest, macos-latest, ubuntu-latest]
     name: test (${{ matrix.os }})
     # Keep existing required check names. Use Intel for PRs while the hosted
     # macOS ARM64 pool is constrained. Pushes to main still exercise ARM64.
@@ -32,6 +57,22 @@ jobs:
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && runner.os != 'Linux' && 2 || 1 }}
+
+      # Compare the PR merge commit with its first parent. Keep both projects for
+      # shared inputs, shortcuts and OS-specific code, or if the diff is unavailable.
+      - name: Check for platform-specific changes
+        if: github.event_name == 'pull_request' && runner.os != 'Linux'
+        id: scope
+        shell: bash
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- package.json package-lock.json vitest.config.mts electron.vite.config.ts \
+               .github/workflows/test.yml tests/setup-renderer.ts src/preload src/shared src/main/agent/shared \
+               'src/renderer/**/*[Ss]hortcut*' &&
+             git diff --quiet -G '[Pp]latform|userAgent|darwin|win32|macOS|isMac|[Ww]indows|[Ll]inux|metaKey|ctrlKey' HEAD^1 HEAD -- src/renderer; then
+            echo "main_only=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Use Node.js 22.x
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6.0.0
@@ -39,45 +80,30 @@ jobs:
           node-version: 22.x
           cache: 'npm'
 
-      - name: Fix package-lock.json
-        run: node scripts/patch-package-lock.js
-
-      # postinstall already rebuilds native modules for Electron.
+      # Native SQLite tests require the Electron rebuild performed by postinstall.
       - name: Install dependencies
-        run: npm ci --prefer-offline
+        run: npm ci --prefer-offline --no-audit
 
       # Only main-process and renderer-process run here. Neither launches Chromium.
       # Install Electron once before Vitest workers can race to extract it.
       - name: Install Electron binary
         run: npm exec --no -- install-electron
 
-      - name: Run linting
-        if: runner.os == 'macOS'
-        run: npm exec --no -- eslint .
+      - name: Run main process tests
+        if: steps.scope.outputs.main_only == 'true'
+        run: npm run test:main -- --run --coverage.enabled=false
 
-      - name: Run type checking
-        if: runner.os == 'macOS'
-        run: npm run typecheck
-
-      - name: Run unit tests
-        if: runner.os == 'Windows'
+      - name: Run full platform tests
+        if: runner.os != 'Linux' && steps.scope.outputs.main_only != 'true'
         run: npm test -- --run --project=main-process --project=renderer-process --coverage.enabled=false
 
       - name: Run unit tests with coverage
-        if: runner.os == 'macOS'
-        run: npm run test:coverage
-
-      - name: Save Coverage Reports
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.0
-        # Only upload artifacts on macOS - We only need coverage from one OS
-        if: runner.os == 'macOS'
-        with:
-          name: pr-coverage-reports
-          path: coverage
+        if: runner.os == 'Linux'
+        run: npm run test:coverage -- --coverage.reporter=json
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        if: runner.os == 'macOS'
+        if: runner.os == 'Linux'
         with:
           files: ./coverage/coverage-final.json
           flags: unittests
