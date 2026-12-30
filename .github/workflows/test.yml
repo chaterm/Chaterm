@@ -96,13 +96,28 @@ jobs:
         if: github.event_name == 'pull_request'
         id: scope
         shell: bash
+        env:
+          IS_DEPENDABOT: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
         run: |
-          if git diff --quiet HEAD^1 HEAD -- package.json package-lock.json vitest.config.mts electron.vite.config.ts \
-               .github/workflows/test.yml tests/setup-renderer.ts src/preload src/shared src/main/agent/shared \
-               'src/renderer/**/*[Ss]hortcut*' &&
-             git diff --quiet -G '[Pp]latform|userAgent|darwin|win32|macOS|isMac|[Ww]indows|[Ll]inux|metaKey|ctrlKey' HEAD^1 HEAD -- src/renderer; then
-            echo "main_only=true" >> "$GITHUB_OUTPUT"
+          git diff --quiet HEAD^1 HEAD -- package.json package-lock.json vitest.config.mts electron.vite.config.ts \
+            tests/setup-renderer.ts src/preload src/shared src/main/agent/shared \
+            'src/renderer/**/*[Ss]hortcut*' || exit 0
+          git diff --quiet -G '[Pp]latform|userAgent|darwin|win32|macOS|isMac|[Ww]indows|[Ll]inux|metaKey|ctrlKey' HEAD^1 HEAD -- src/renderer || exit 0
+
+          if ! git diff --quiet HEAD^1 HEAD -- .github/workflows/test.yml; then
+            # Allow only Dependabot workflow PRs that change pinned Ubuntu reporting
+            # actions. Compare both complete files so step additions or edits still run both suites.
+            [[ "$IS_DEPENDABOT" == true ]] || exit 0
+            git diff --quiet HEAD^1 HEAD -- . ':(exclude,glob).github/workflows/*.yml' ':(exclude,glob).github/workflows/*.yaml' || exit 0
+            normalize_reporting_pins() {
+              git show "$1:.github/workflows/test.yml" |
+                sed -E '/^  ubuntu:$/,$s~^( +uses: (actions/(upload|download)-artifact|codecov/codecov-action))@[0-9a-f]{40}( +# v[0-9.]+)?$~\1@PIN~'
+            }
+            base=$(normalize_reporting_pins HEAD^1) || exit 0
+            head=$(normalize_reporting_pins HEAD) || exit 0
+            [[ "$base" == "$head" ]] || exit 0
           fi
+          echo "main_only=true" >> "$GITHUB_OUTPUT"
 
       - name: Use Node.js 22.x
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6.0.0
@@ -172,12 +187,17 @@ jobs:
       - name: Install Electron binary
         run: npm exec --no -- install-electron
 
+      # Fail fast on PRs. Ubuntu still runs both projects for full diagnostics.
       - name: Run main process tests
-        if: steps.scope.outputs.main_only == 'true'
-        run: npm run test:main -- --run --coverage.enabled=false
+        if: github.event_name == 'pull_request'
+        run: npm run test:main -- --run --coverage.enabled=false --bail=1
+
+      - name: Run renderer process tests
+        if: success() && github.event_name == 'pull_request' && steps.scope.outputs.main_only != 'true'
+        run: npm run test:renderer -- --run --coverage.enabled=false --bail=1
 
       - name: Run full platform tests
-        if: steps.scope.outputs.main_only != 'true'
+        if: github.event_name != 'pull_request'
         run: npm test -- --run --project=main-process --project=renderer-process --coverage.enabled=false
 
   ubuntu:
