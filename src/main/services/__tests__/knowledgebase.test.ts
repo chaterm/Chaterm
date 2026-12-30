@@ -35,6 +35,11 @@ vi.mock('electron', () => {
   }
 })
 
+// File and seed operations do not use cloud sync, search indexing or model providers.
+vi.mock('../knowledgebase/sync', () => ({}))
+vi.mock('../knowledgebase/search/index', () => ({}))
+vi.mock('../knowledgebase/rerank', () => ({}))
+
 vi.mock('../knowledgebase/default-seeds', () => {
   return {
     get KB_DEFAULT_SEEDS_VERSION() {
@@ -98,21 +103,6 @@ function getMarkdownGuideImagePath() {
   return path.join(getKbRoot(), 'images', 'interface.png')
 }
 
-async function loadHandlers() {
-  handlers.clear()
-  // KnowledgeBase module entry (folder-based).
-  const mod = await import('../knowledgebase')
-  mod.registerKnowledgeBaseHandlers()
-  const ensureRoot = handlers.get('kb:ensure-root')
-  const rename = handlers.get('kb:rename')
-  const del = handlers.get('kb:delete')
-  const move = handlers.get('kb:move')
-  if (!ensureRoot || !rename || !del || !move) {
-    throw new Error('Expected kb handlers to be registered')
-  }
-  return { ensureRoot, rename, del, move }
-}
-
 async function readText(absPath: string) {
   return await fsp.readFile(absPath, 'utf-8')
 }
@@ -122,55 +112,56 @@ async function readMeta() {
   return JSON.parse(raw) as any
 }
 
-async function loadAllHandlers() {
+function getHandler(channel: string) {
+  const handler = handlers.get(channel)
+  if (!handler) throw new Error(`Expected ${channel} to be registered`)
+  return handler
+}
+
+async function loadHandlers() {
+  vi.resetModules()
   handlers.clear()
-  const mod = await import('../knowledgebase')
-  mod.registerKnowledgeBaseHandlers()
+  const { registerKnowledgeBaseHandlers } = await import('../knowledgebase')
+  registerKnowledgeBaseHandlers()
   return {
-    ensureRoot: handlers.get('kb:ensure-root')!,
-    readFile: handlers.get('kb:read-file')!,
-    writeFile: handlers.get('kb:write-file')!,
-    createFile: handlers.get('kb:create-file')!,
-    createImage: handlers.get('kb:create-image')!,
-    rename: handlers.get('kb:rename')!,
-    del: handlers.get('kb:delete')!,
-    move: handlers.get('kb:move')!
+    ensureRoot: getHandler('kb:ensure-root'),
+    readFile: getHandler('kb:read-file'),
+    writeFile: getHandler('kb:write-file'),
+    createImage: getHandler('kb:create-image'),
+    rename: getHandler('kb:rename'),
+    del: getHandler('kb:delete'),
+    move: getHandler('kb:move')
   }
 }
 
+let kb: Awaited<ReturnType<typeof loadHandlers>>
+
+// Keep cold module loading outside the file-operation timeout on slower CI runners.
+beforeEach(async () => {
+  vi.clearAllMocks()
+  mockDefaultCommandsVersion = 1
+  mockSummarySeedContent = 'seed-v1'
+  mockKbReadmeSeedContent = 'kb-readme-v1'
+  mockMarkdownGuideSeedContent = 'markdown-guide-v1'
+  mockMarkdownGuideImageSeedContent = Buffer.from([0x89, 0x50, 0x4e, 0x47])
+  mockMarkdownGuideRelPathEn = 'Markdown Guide.md'
+  mockMarkdownGuideRelPathZh = 'Markdown语法指南.md'
+  mockUserConfig.language = 'en-US'
+  mockUserDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-test-'))
+  kb = await loadHandlers()
+}, 15_000)
+
+afterEach(async () => {
+  await fsp.rm(mockUserDataPath, { recursive: true, force: true })
+})
+
 describe('KnowledgeBase file operations', () => {
-  const tempDirs: string[] = []
-
   beforeEach(async () => {
-    handlers.clear()
-    vi.clearAllMocks()
-    vi.resetModules()
-
-    mockDefaultCommandsVersion = 1
-    mockSummarySeedContent = 'seed-v1'
-    mockMarkdownGuideImageSeedContent = Buffer.from([0x89, 0x50, 0x4e, 0x47])
-    mockMarkdownGuideRelPathEn = 'Markdown Guide.md'
-    mockMarkdownGuideRelPathZh = 'Markdown语法指南.md'
-    mockUserConfig.language = 'en-US'
-
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-file-ops-'))
-    tempDirs.push(dir)
-    mockUserDataPath = dir
-  })
-
-  afterEach(async () => {
-    for (const dir of tempDirs) {
-      try {
-        await fsp.rm(dir, { recursive: true, force: true })
-      } catch {
-        // ignore
-      }
-    }
+    await kb.ensureRoot({})
   })
 
   it('reads file with utf-8 encoding by default', async () => {
-    const { ensureRoot, readFile, writeFile } = await loadAllHandlers()
-    await ensureRoot({} as any)
+    const { readFile, writeFile } = kb
 
     // Create a text file
     await writeFile({} as any, { relPath: 'test.txt', content: 'hello world' })
@@ -182,8 +173,7 @@ describe('KnowledgeBase file operations', () => {
   })
 
   it('reads file with base64 encoding', async () => {
-    const { ensureRoot, readFile } = await loadAllHandlers()
-    await ensureRoot({} as any)
+    const { readFile } = kb
 
     // Create a binary file directly
     const kbRoot = path.join(mockUserDataPath, 'knowledgebase')
@@ -200,8 +190,7 @@ describe('KnowledgeBase file operations', () => {
   })
 
   it('writes file with utf-8 encoding by default', async () => {
-    const { ensureRoot, writeFile } = await loadAllHandlers()
-    await ensureRoot({} as any)
+    const { writeFile } = kb
 
     await writeFile({} as any, { relPath: 'test.txt', content: 'hello world' })
 
@@ -211,8 +200,7 @@ describe('KnowledgeBase file operations', () => {
   })
 
   it('writes file with base64 encoding', async () => {
-    const { ensureRoot, writeFile } = await loadAllHandlers()
-    await ensureRoot({} as any)
+    const { writeFile } = kb
 
     const testData = Buffer.from([0x89, 0x50, 0x4e, 0x47])
     const base64Content = testData.toString('base64')
@@ -225,8 +213,7 @@ describe('KnowledgeBase file operations', () => {
   })
 
   it('creates image file from base64 data', async () => {
-    const { ensureRoot, createImage } = await loadAllHandlers()
-    await ensureRoot({} as any)
+    const { createImage } = kb
 
     const testData = Buffer.from([0x89, 0x50, 0x4e, 0x47])
     const base64Content = testData.toString('base64')
@@ -240,8 +227,7 @@ describe('KnowledgeBase file operations', () => {
   })
 
   it('creates image in subdirectory', async () => {
-    const { ensureRoot, createImage } = await loadAllHandlers()
-    await ensureRoot({} as any)
+    const { createImage } = kb
 
     const testData = Buffer.from([0xff, 0xd8, 0xff, 0xe0]) // JPEG header
     const base64Content = testData.toString('base64')
@@ -255,8 +241,7 @@ describe('KnowledgeBase file operations', () => {
   })
 
   it('generates unique name when image already exists', async () => {
-    const { ensureRoot, createImage } = await loadAllHandlers()
-    await ensureRoot({} as any)
+    const { createImage } = kb
 
     const testData = Buffer.from([0x89, 0x50, 0x4e, 0x47])
     const base64Content = testData.toString('base64')
@@ -270,12 +255,11 @@ describe('KnowledgeBase file operations', () => {
   })
 
   it('allows renaming when only case changes', async () => {
-    const { ensureRoot, writeFile, rename } = await loadAllHandlers()
-    await ensureRoot({} as any)
+    const { writeFile, rename } = kb
 
     await writeFile({} as any, { relPath: 'README.md', content: 'original' })
 
-    const res = await rename({} as any, { relPath: 'README.md', newName: 'readme.md' })
+    const res = await rename({}, { relPath: 'README.md', newName: 'readme.md' })
     expect(res.relPath).toBe('readme.md')
 
     const kbRoot = path.join(mockUserDataPath, 'knowledgebase')
@@ -283,8 +267,7 @@ describe('KnowledgeBase file operations', () => {
   })
 
   it('rejects invalid file names for image creation', async () => {
-    const { ensureRoot, createImage } = await loadAllHandlers()
-    await ensureRoot({} as any)
+    const { createImage } = kb
 
     const base64Content = Buffer.from([0x89, 0x50]).toString('base64')
 
@@ -292,8 +275,7 @@ describe('KnowledgeBase file operations', () => {
   })
 
   it('returns correct mime types for different image formats', async () => {
-    const { ensureRoot, readFile } = await loadAllHandlers()
-    await ensureRoot({} as any)
+    const { readFile } = kb
 
     const kbRoot = path.join(mockUserDataPath, 'knowledgebase')
     const testData = Buffer.from([0x00, 0x00, 0x00, 0x00])
@@ -320,39 +302,8 @@ describe('KnowledgeBase file operations', () => {
 })
 
 describe('KnowledgeBase default commands initialization (scheme A)', () => {
-  const tempDirs: string[] = []
-
-  beforeEach(async () => {
-    handlers.clear()
-    vi.clearAllMocks()
-    vi.resetModules()
-
-    mockDefaultCommandsVersion = 1
-    mockSummarySeedContent = 'seed-v1'
-    mockKbReadmeSeedContent = 'kb-readme-v1'
-    mockMarkdownGuideSeedContent = 'markdown-guide-v1'
-    mockMarkdownGuideRelPathEn = 'Markdown Guide.md'
-    mockMarkdownGuideRelPathZh = 'Markdown语法指南.md'
-    mockUserConfig.language = 'en-US'
-
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-default-commands-'))
-    tempDirs.push(dir)
-    mockUserDataPath = dir
-  })
-
-  afterEach(async () => {
-    for (const dir of tempDirs) {
-      try {
-        await fsp.rm(dir, { recursive: true, force: true })
-      } catch {
-        // ignore
-      }
-    }
-  })
-
   it('creates default command and writes meta on first init', async () => {
-    const { ensureRoot } = await loadHandlers()
-    await ensureRoot({} as any)
+    await kb.ensureRoot({})
 
     const cmdPath = path.join(getCommandsDir(), 'Summary to Doc.md')
     expect(fs.existsSync(cmdPath)).toBe(true)
@@ -394,8 +345,7 @@ describe('KnowledgeBase default commands initialization (scheme A)', () => {
 
   it('uses user language to select default seed path', async () => {
     mockUserConfig.language = 'zh-CN'
-    const { ensureRoot } = await loadHandlers()
-    await ensureRoot({} as any)
+    await kb.ensureRoot({})
 
     const zhGuidePath = path.join(getKbRoot(), mockMarkdownGuideRelPathZh)
     expect(fs.existsSync(zhGuidePath)).toBe(true)
@@ -405,10 +355,7 @@ describe('KnowledgeBase default commands initialization (scheme A)', () => {
 
   it('does not overwrite user-modified content when version upgrades', async () => {
     // init v1
-    {
-      const { ensureRoot } = await loadHandlers()
-      await ensureRoot({} as any)
-    }
+    await kb.ensureRoot({})
 
     const cmdPath = path.join(getCommandsDir(), 'Summary to Doc.md')
     await fsp.writeFile(cmdPath, 'user-edited', 'utf-8')
@@ -416,10 +363,8 @@ describe('KnowledgeBase default commands initialization (scheme A)', () => {
     // upgrade to v2
     mockDefaultCommandsVersion = 2
     mockSummarySeedContent = 'seed-v2'
-    vi.resetModules()
-
-    const { ensureRoot } = await loadHandlers()
-    await ensureRoot({} as any)
+    const upgraded = await loadHandlers()
+    await upgraded.ensureRoot({})
 
     expect(await readText(cmdPath)).toBe('user-edited')
     const meta = await readMeta()
@@ -428,15 +373,11 @@ describe('KnowledgeBase default commands initialization (scheme A)', () => {
 
   it('after user renames the default file, init must not recreate it at default name', async () => {
     // init v1
-    {
-      const { ensureRoot } = await loadHandlers()
-      await ensureRoot({} as any)
-    }
+    await kb.ensureRoot({})
 
-    const { rename } = await loadHandlers()
     const oldRelPath = 'commands/Summary to Doc.md'
     const newName = 'Summary Renamed.md'
-    const res = await rename({} as any, { relPath: oldRelPath, newName })
+    const res = await kb.rename({}, { relPath: oldRelPath, newName })
     expect(res?.relPath).toBe('commands/Summary Renamed.md')
 
     const oldAbs = path.join(getCommandsDir(), 'Summary to Doc.md')
@@ -447,10 +388,8 @@ describe('KnowledgeBase default commands initialization (scheme A)', () => {
     // upgrade to v2, should NOT recreate old name
     mockDefaultCommandsVersion = 2
     mockSummarySeedContent = 'seed-v2'
-    vi.resetModules()
-
-    const { ensureRoot } = await loadHandlers()
-    await ensureRoot({} as any)
+    const upgraded = await loadHandlers()
+    await upgraded.ensureRoot({})
 
     expect(fs.existsSync(oldAbs)).toBe(false)
     expect(fs.existsSync(newAbs)).toBe(true)
@@ -458,13 +397,9 @@ describe('KnowledgeBase default commands initialization (scheme A)', () => {
 
   it('after user deletes the default file, init must not recreate it', async () => {
     // init v1
-    {
-      const { ensureRoot } = await loadHandlers()
-      await ensureRoot({} as any)
-    }
+    await kb.ensureRoot({})
 
-    const { del } = await loadHandlers()
-    await del({} as any, { relPath: 'commands/Summary to Doc.md', recursive: false })
+    await kb.del({}, { relPath: 'commands/Summary to Doc.md', recursive: false })
 
     const cmdPath = path.join(getCommandsDir(), 'Summary to Doc.md')
     expect(fs.existsSync(cmdPath)).toBe(false)
@@ -472,10 +407,8 @@ describe('KnowledgeBase default commands initialization (scheme A)', () => {
     // upgrade to v2, should NOT recreate
     mockDefaultCommandsVersion = 2
     mockSummarySeedContent = 'seed-v2'
-    vi.resetModules()
-
-    const { ensureRoot } = await loadHandlers()
-    await ensureRoot({} as any)
+    const upgraded = await loadHandlers()
+    await upgraded.ensureRoot({})
 
     expect(fs.existsSync(cmdPath)).toBe(false)
     const meta = await readMeta()
@@ -484,13 +417,9 @@ describe('KnowledgeBase default commands initialization (scheme A)', () => {
 
   it('after user moves the default file, init must not recreate it at default location', async () => {
     // init v1
-    {
-      const { ensureRoot } = await loadHandlers()
-      await ensureRoot({} as any)
-    }
+    await kb.ensureRoot({})
 
-    const { move } = await loadHandlers()
-    const res = await move({} as any, { srcRelPath: 'commands/Summary to Doc.md', dstRelDir: '' })
+    const res = await kb.move({}, { srcRelPath: 'commands/Summary to Doc.md', dstRelDir: '' })
     expect(res?.relPath).toBe('Summary to Doc.md')
 
     const movedAbs = path.join(getKbRoot(), 'Summary to Doc.md')
@@ -501,10 +430,8 @@ describe('KnowledgeBase default commands initialization (scheme A)', () => {
     // upgrade to v2, should NOT recreate default path
     mockDefaultCommandsVersion = 2
     mockSummarySeedContent = 'seed-v2'
-    vi.resetModules()
-
-    const { ensureRoot } = await loadHandlers()
-    await ensureRoot({} as any)
+    const upgraded = await loadHandlers()
+    await upgraded.ensureRoot({})
 
     expect(fs.existsSync(movedAbs)).toBe(true)
     expect(fs.existsSync(oldAbs)).toBe(false)
