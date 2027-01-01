@@ -60,7 +60,11 @@ describe('clampedMenuShowPosition', () => {
     // The re-show places the menu at `shown.top` in document coordinates; the
     // resulting viewport top is shown.top - scrollY. Re-measuring that rect must
     // not request another re-show.
-    const afterReshow: ContextMenuRect = { top: (shown as ContextMenuShowPosition).top - scroll.scrollY, left: shown!.left - scroll.scrollX, height: 496 }
+    const afterReshow: ContextMenuRect = {
+      top: (shown as ContextMenuShowPosition).top - scroll.scrollY,
+      left: shown!.left - scroll.scrollX,
+      height: 496
+    }
     expect(clampedMenuShowPosition(afterReshow, scroll)).toBeNull()
   })
 })
@@ -105,6 +109,36 @@ describe('createContextMenuClampHandler', () => {
     handler()
     runQueue(queue)
     expect(shows).toEqual([])
+  })
+
+  it('releases the re-entry guard when the re-show emits no echo', async () => {
+    const queue: Array<() => void> = []
+    const shows: ContextMenuShowPosition[] = []
+    let rect: ContextMenuRect = { top: 300, left: 40, height: 496 }
+    const handler = createContextMenuClampHandler(
+      () => rect,
+      () => viewport(),
+      (pos) => {
+        shows.push(pos)
+        rect = { top: 252, left: 40, height: 496 }
+      },
+      (fn) => queue.push(fn)
+    )
+
+    handler()
+    runQueue(queue)
+    expect(shows).toHaveLength(1)
+
+    // No @show echo arrives (e.g. the menu was hidden meanwhile); the guard is
+    // released on the next macrotask so a later open is still clamped.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    rect = { top: 300, left: 40, height: 496 }
+    handler()
+    runQueue(queue)
+    expect(shows).toEqual([
+      { top: 252, left: 40 },
+      { top: 252, left: 40 }
+    ])
   })
 
   it('ignores a missing menu element', () => {

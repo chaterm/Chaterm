@@ -74,6 +74,12 @@ export function createContextMenuClampHandler(
       if (!position) return
       repositioning = true
       show(position)
+      // show() emits @show in its own nextTick (a microtask). If the menu was
+      // hidden or unmounted meanwhile no echo arrives, so release the guard on
+      // the next macrotask: it can never outlive its own show.
+      setTimeout(() => {
+        repositioning = false
+      }, 0)
     })
   }
 }
