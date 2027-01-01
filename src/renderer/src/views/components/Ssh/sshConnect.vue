@@ -189,7 +189,7 @@ import { shouldSkipAssetLookup } from './utils/wakeupConnection'
 import { registerSshConnection, unregisterSshConnection } from './utils/sshConnectionRegistry'
 import { getLastNonEmptyLine, isTerminalPromptLine } from './utils/terminalPrompt'
 import { formatWelcomeLine } from './utils/welcomeMessage'
-import { clampMenuTop } from './utils/contextMenuPosition'
+import { createContextMenuClampHandler } from './utils/contextMenuPosition'
 import { findBlockAt } from './utils/terminalBlocks'
 import { buildCursorClickSequence } from './utils/terminalCursorClick'
 import { stripAnsiBasic, stripAnsiExtended } from './utils/ansiUtils'
@@ -618,18 +618,17 @@ const terminalElement = ref<HTMLDivElement | undefined>(undefined)
 const terminalContainer = ref<HTMLDivElement | null>(null)
 const contextmenu = ref()
 // The menu is taller than half the window, so the library cannot always flip it above
-// the pointer. Re-show it at a clamped position once its height is known.
-const keepContextMenuInView = () => {
-  nextTick(() => {
+// the pointer. Re-show it at a clamped position once its height is known; the handler
+// also skips the @show echo of its own re-show so it cannot re-enter itself.
+const keepContextMenuInView = createContextMenuClampHandler(
+  () => {
     const el = contextmenu.value?.contextmenuRef as HTMLElement | undefined
-    if (!el) return
-    const rect = el.getBoundingClientRect()
-    const top = clampMenuTop(rect.top, rect.height, window.innerHeight)
-    if (Math.abs(top - rect.top) >= 1) {
-      contextmenu.value.show({ top, left: rect.left })
-    }
-  })
-}
+    return el ? el.getBoundingClientRect() : null
+  },
+  () => ({ height: window.innerHeight, scrollX: window.scrollX, scrollY: window.scrollY }),
+  (position) => contextmenu.value.show(position),
+  nextTick
+)
 // xterm stops key events from bubbling while the terminal has focus, so listen in the
 // capture phase. Escape closes the open menu and is not passed on to the shell.
 const closeContextMenuOnEscape = (e: KeyboardEvent) => {
